@@ -33,7 +33,7 @@ extension Server {
     public func itemLinks(of id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
         -> ItemLinks
     {
-        guard Server.isItemID(id) else {
+        guard ItemID.isValid(id) else {
             throw .invalid(message: "an item's ID is a lowercase UUIDv7")
         }
         let data = try await send(
@@ -47,10 +47,6 @@ extension Server {
             throw .decoding(message: "\(origin) answered an item's links in a form this build cannot read")
         }
         return ItemLinks(web: web, app: app)
-    }
-
-    private static func isItemID(_ text: String) -> Bool {
-        text.wholeMatch(of: /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/) != nil
     }
 }
 

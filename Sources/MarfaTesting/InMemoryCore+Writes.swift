@@ -1,6 +1,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 extension InMemoryCore {
@@ -13,7 +14,7 @@ extension InMemoryCore {
         return try state.withLock { state in
             try Checks.tags(draft.tags)
             try Properties.keptAsWritten(draft.properties)
-            if let id = draft.id, !Minted.isID(id) {
+            if let id = draft.id, !ItemID.isValid(id) {
                 throw Refuse.validation("invalid_id", "Invalid id: \"\(id)\" is not a UUIDv7 in lowercase")
             }
             try Checks.writable(draft.type)
@@ -27,7 +28,7 @@ extension InMemoryCore {
             try Self.requireFields(of: type, in: kept)
             try Checks.statusWord(kept, of: type, call: "items.create")
             let properties = Self.inAnswerOrder(kept, of: type, in: types)
-            let id = draft.id ?? Minted.id()
+            let id = draft.id ?? ItemID.make()
             try Self.refuseUnwritable(
                 edges.flatMap { named in
                     named.targets.map { target in
@@ -369,7 +370,7 @@ extension InMemoryCore {
         try Properties.cross(draft.properties)
         return try state.withLock { state in
             try Self.refuseUnqueueable(draft, in: state)
-            let id = draft.id ?? Minted.id()
+            let id = draft.id ?? ItemID.make()
             let body = JsonObject(members: [
                 .init(key: "id", value: .string(id)), .init(key: "from_id", value: .string(draft.fromId)),
                 .init(key: "to_id", value: .string(draft.toId)),
@@ -566,8 +567,8 @@ extension InMemoryCore.State {
                 && (edge != nil ? $0.write.edgeId == edge : $0.write.edgeId == nil && $0.write.itemId == item)
         }
         let write = QueuedWrite(
-            id: Minted.id(), kind: kind, itemId: item, toId: target, edgeId: edge, namespace: namespace, tag: tag,
-            blob: nil, baseVersion: baseVersion, idempotencyKey: Minted.id(), dependsOn: dependsOn,
+            id: ItemID.make(), kind: kind, itemId: item, toId: target, edgeId: edge, namespace: namespace, tag: tag,
+            blob: nil, baseVersion: baseVersion, idempotencyKey: ItemID.make(), dependsOn: dependsOn,
             follows: ahead?.write.id, verdict: nil, waiting: false, body: body, answer: nil, refusals: 0,
             environmentalStreak: 0, lastFailure: nil, queuedAt: Minted.now(), answeredAt: nil)
         entries.append(InMemoryCore.Entry(write: write, effect: effect))

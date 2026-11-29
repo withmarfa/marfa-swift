@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 /// What a view write answered, kept under its idempotency key.
@@ -29,7 +30,7 @@ extension InMemoryCore {
             let at = Minted.now()
             let properties = Properties.served(settings)
             let item = Item(
-                id: Minted.id(), type: Self.viewType, properties: properties, state: .active, tier: .library,
+                id: ItemID.make(), type: Self.viewType, properties: properties, state: .active, tier: .library,
                 version: 1, schemaVersion: 1, source: "device", sourceId: nil, occurredAt: at, createdAt: at,
                 updatedAt: at, tags: [], title: Properties.string(properties, "title"), body: nil)
             let row = Self.hold(item, in: &state)

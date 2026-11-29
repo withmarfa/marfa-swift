@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 /// The refusals the core makes before it queues a write.
@@ -302,7 +303,7 @@ enum Checks {
                     "edge_type_not_found", "edges names an edge type with an empty id, which no edge type has")
             }
             for target in targets {
-                if !Minted.isID(target) {
+                if !ItemID.isValid(target) {
                     throw Refuse.validation("invalid_id", "Invalid edges: \"\(target)\" is not a UUIDv7 in lowercase")
                 }
                 if draft.id == target {
