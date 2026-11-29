@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 /// The refusals of an edge that the core gives from what the copy holds, in the core's order, each with the
@@ -19,7 +20,7 @@ extension InMemoryCore {
 
     /// The checks `create_edge` makes before it queues, in the core's order.
     static func refuseUnqueueable(_ draft: EdgeDraft, in state: State) throws {
-        if let id = draft.id, !Minted.isID(id) {
+        if let id = draft.id, !ItemID.isValid(id) {
             throw Refuse.validation("invalid_id", "Invalid id: \"\(id)\" is not a UUIDv7 in lowercase")
         }
         try refuseSelfLoop(draft.edgeType, draft.fromId, draft.toId)

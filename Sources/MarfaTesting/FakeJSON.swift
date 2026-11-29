@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
-import Synchronization
 
 /// What the core does to a property value, done the same way: the binding's
 /// refusals, the form the server answers in, and the limit on a write's depth.
@@ -222,44 +222,8 @@ enum Refuse {
     }
 }
 
-/// Identifiers and times in the form the core makes them.
+/// Times in the form the core makes them.
 enum Minted {
-    private struct Last {
-        var milliseconds: UInt64 = 0
-        var counter: UInt16 = 0
-    }
-
-    private static let last = Mutex(Last())
-
-    /// A UUIDv7 that sorts after every one made before it, as the core's do.
-    static func id() -> String {
-        var bytes = (0..<16).map { _ in UInt8.random(in: .min ... .max) }
-        let (milliseconds, counter) = last.withLock { last -> (UInt64, UInt16) in
-            let now = UInt64(Date.now.timeIntervalSince1970 * 1000)
-            if now > last.milliseconds {
-                last = Last(milliseconds: now, counter: 0)
-            } else if last.counter < 0x0FFF {
-                last.counter += 1
-            } else {
-                last = Last(milliseconds: last.milliseconds + 1, counter: 0)
-            }
-            return (last.milliseconds, last.counter)
-        }
-        for position in 0..<6 {
-            bytes[position] = UInt8(truncatingIfNeeded: milliseconds >> UInt64(8 * (5 - position)))
-        }
-        bytes[6] = 0x70 | UInt8(counter >> 8)
-        bytes[7] = UInt8(counter & 0xFF)
-        bytes[8] = (bytes[8] & 0x3F) | 0x80
-        let hex = bytes.map { String(format: "%02x", $0) }
-        return [hex[0..<4], hex[4..<6], hex[6..<8], hex[8..<10], hex[10..<16]].map { $0.joined() }
-            .joined(separator: "-")
-    }
-
-    static func isID(_ text: String) -> Bool {
-        text.wholeMatch(of: /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/) != nil
-    }
-
     static func now() -> String {
         Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
