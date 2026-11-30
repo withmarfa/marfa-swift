@@ -4,8 +4,10 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// Which writes `queue.withdraw(_:)` takes. A real copy blocks a write only for a server's own reasons, or on a store
-/// that was set aside, so the fake's verdict chooser stands for them here.
+/// The writes the fake's queue withdraws, as the core does.
+///
+/// A real copy blocks a write only for a server's own reasons, or on a store that was set aside, so the fake's verdict
+/// chooser stands for them here.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeWithdraw {
     static let withdrawable: [Verdict] = [
@@ -45,8 +47,9 @@ struct FakeWithdraw {
     }
 
     @Test func everyBlockedReasonIsEitherWithdrawnOrKept() {
-        let named = Self.withdrawable.compactMap { if case .blocked(let reason, _) = $0 { reason } else { nil } }
-            + Self.kept.compactMap { if case .blocked(let reason, _) = $0 { reason } else { nil } }
+        let named = (Self.withdrawable + Self.kept).compactMap { verdict -> BlockedReason? in
+            if case .blocked(let reason, _) = verdict { reason } else { nil }
+        }
         #expect(Set(named) == Set(BlockedReason.allCases))
     }
 }
