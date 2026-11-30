@@ -96,7 +96,7 @@ private final class CountingCore: Core, @unchecked Sendable {
 
     override func catchUp(stop: MarfaCore.Stop?) throws -> MarfaCore.CatchUpReport {
         MarfaCore.CatchUpReport(
-            applied: 0, skipped: 0, readOnlyHeld: 0, cursor: "1", catalogChanged: false,
+            applied: 0, skipped: 0, readOnlyHeld: 0, cursor: "1", catalogChanged: false, tables: .empty(),
             changedTables: state.withLock { $0.tables })
     }
 }

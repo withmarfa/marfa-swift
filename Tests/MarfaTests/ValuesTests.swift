@@ -433,6 +433,13 @@ struct OwnValueTypes {
         #expect(Marfa.CatchUpReport(caught.core) == caught)
         #expect(caught.core.readOnlyHeld == 4)
         #expect(Marfa.CatchUpReport(applied: 0, skipped: 0, cursor: "c").readOnlyHeld == 0)
+        let owed = Marfa.CatchUpReport(
+            applied: 1, skipped: 0, cursor: "c",
+            tables: Marfa.TableFill(
+                whole: 1, online: 2, unfilled: 3, pages: 4, rows: 5, failed: 6, failure: "unreachable"))
+        #expect(Marfa.CatchUpReport(owed.core) == owed)
+        #expect(owed.core.tables.failure == "unreachable" && owed.core.tables.unfilled == 3)
+        #expect(Marfa.CatchUpReport(applied: 0, skipped: 0, cursor: "c").tables == Marfa.TableFill())
         let status = Marfa.Status(
             serverOrigin: "o", sliceTypes: ["t"], sliceTier: .library, sliceEdgeTypes: ["e"], pinned: ["p"],
             eventCursor: "c", hydration: .inProgress, items: 1, itemsExpected: 10, itemsListed: 4, edges: 2,

@@ -133,6 +133,9 @@ final class Heard: Sendable {
 /// replaced. It keeps the core's rules: a listener is told `ended` a moment
 /// after `stop`, and once.
 final class FakeCore: Core, @unchecked Sendable {
+    /// The stream is held by the follow, so a fill answers nil and leaves its tables owed.
+    override func fillTables(stop: MarfaCore.Stop?) throws -> MarfaCore.TableFill? { nil }
+
     struct Place {
         let listener: any MarfaCore.ChangeListener
         let toldUnreachable: Bool
@@ -145,7 +148,8 @@ final class FakeCore: Core, @unchecked Sendable {
         var places: [Place] = []
         var watchRefused: MarfaCore.MarfaError?
         var caughtUp = MarfaCore.CatchUpReport(
-            applied: 0, skipped: 0, readOnlyHeld: 0, cursor: "1", catalogChanged: false, changedTables: [])
+            applied: 0, skipped: 0, readOnlyHeld: 0, cursor: "1", catalogChanged: false, tables: .empty(),
+            changedTables: [])
         var drained = MarfaCore.DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [], stopped: nil,
             unclaimedSources: [], retryAfterSeconds: nil)
@@ -1044,5 +1048,13 @@ final class ManualClock: Clock, Sendable {
             return due
         }
         for waiter in due { waiter.continuation.resume() }
+    }
+}
+
+extension MarfaCore.TableFill {
+    /// A fill that did nothing, or the stated part of it.
+    static func empty(unfilled: UInt64 = 0, failed: UInt64 = 0, failure: String? = nil) -> MarfaCore.TableFill {
+        MarfaCore.TableFill(
+            whole: 0, online: 0, unfilled: unfilled, pages: 0, rows: 0, failed: failed, failure: failure)
     }
 }

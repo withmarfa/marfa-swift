@@ -30,7 +30,7 @@ public struct TableFill: Sendable, Hashable {
     public var unfilled: UInt64
     public var pages: UInt64
     public var rows: UInt64
-    /// Tables whose read failed, each left to the next pass.
+    /// Tables whose fill failed, each left to the next pass.
     public var failed: UInt64
     /// Why the last of them failed.
     public var failure: String?
@@ -55,6 +55,12 @@ public struct TableFill: Sendable, Hashable {
         self.init(
             whole: core.whole, online: core.online, unfilled: core.unfilled, pages: core.pages, rows: core.rows,
             failed: core.failed, failure: core.failure)
+    }
+
+    var core: MarfaCore.TableFill {
+        MarfaCore.TableFill(
+            whole: whole, online: online, unfilled: unfilled, pages: pages, rows: rows, failed: failed,
+            failure: failure)
     }
 }
 

@@ -20,7 +20,7 @@ extension InMemoryCore {
         HeldTables(choices: [], tables: [])
     }
 
-    func fillTables(stop: Stop?) throws -> TableFill {
+    func fillTables(stop: Stop?) throws -> TableFill? {
         try unsupported("tables.fill")
     }
 

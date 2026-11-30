@@ -8,7 +8,7 @@ import Testing
 /// Supplies scripted answers for table holds and fills.
 private final class HoldingCore: Core, @unchecked Sendable {
     private let answer = Mutex(MarfaCore.TableHold(type: "t", table: "steps", wasHeld: false, fill: nil))
-    private let filled = Mutex(
+    private let filled: Mutex<MarfaCore.TableFill?> = Mutex(
         MarfaCore.TableFill(
             whole: 0, online: 0, unfilled: 0, pages: 0, rows: 0, failed: 0, failure: nil))
 
@@ -19,14 +19,14 @@ private final class HoldingCore: Core, @unchecked Sendable {
         answer.withLock { $0 = MarfaCore.TableHold(type: "t", table: "steps", wasHeld: wasHeld, fill: fill) }
     }
 
-    func answerFill(_ fill: MarfaCore.TableFill) { filled.withLock { $0 = fill } }
+    func answerFill(_ fill: MarfaCore.TableFill?) { filled.withLock { $0 = fill } }
 
     override func heldHandle() -> MarfaCore.Handle { .writer }
     override func status() throws -> MarfaCore.Status { emptyStatus() }
     override func holdTable(typeId: String, table: String, stop: MarfaCore.Stop?) throws -> MarfaCore.TableHold {
         answer.withLock { $0 }
     }
-    override func fillTables(stop: MarfaCore.Stop?) throws -> MarfaCore.TableFill { filled.withLock { $0 } }
+    override func fillTables(stop: MarfaCore.Stop?) throws -> MarfaCore.TableFill? { filled.withLock { $0 } }
 }
 
 private func fill(whole: UInt64 = 0, online: UInt64 = 0, rows: UInt64 = 0) -> MarfaCore.TableFill {
@@ -71,7 +71,7 @@ struct TableHolds {
         let tables = Marfa.Change(origin: .refreshed(.tables), itemId: nil, edgeId: nil)
 
         core.answerFill(fill(online: 1))
-        #expect(try await copy.tables.fill().online == 1)
+        #expect(try await copy.tables.fill()?.online == 1)
         try await eventually("the table past the cap is told") { heard.all == [tables] }
 
         core.answerFill(fill())
@@ -82,6 +82,60 @@ struct TableHolds {
         }
         try await eventually("each fill that changed a table is told") { heard.all.count == 3 }
         #expect(heard.all == Array(repeating: tables, count: 3))
+        heard.stop()
+        await copy.close()
+    }
+
+    @Test func aFillThatAnsweredNilTellsNoStreamAndAnswersNil() async throws {
+        let core = HoldingCore()
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
+        let heard = Heard(copy.changes())
+        let tables = Marfa.Change(origin: .refreshed(.tables), itemId: nil, edgeId: nil)
+
+        core.answerFill(nil)
+        #expect(try await copy.tables.fill() == nil)
+
+        // The witness: the same call, with a fill that read rows, is told, and is the first thing any stream heard.
+        core.answerFill(fill(rows: 3))
+        #expect(try await copy.tables.fill()?.rows == 3)
+        try await eventually("the fill that read rows is told") { heard.all == [tables] }
+        heard.stop()
+        await copy.close()
+    }
+
+    @Test func aFillLeftOwedToTheFollowIsToldByTheFollowsOwnChangeWithItsItem() async throws {
+        let core = FakeCore.writer()
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true)
+        let heard = Heard(copy.changes())
+
+        // The follow holds the stream, so the fill answers nil and tells no one.
+        #expect(try await copy.tables.fill() == nil)
+
+        await core.change(0, MarfaCore.Change.tableFilled(itemId: "item", table: "steps", cursor: "4"))
+        let told = Marfa.Change(origin: .refreshed(.tables), itemId: "item", edgeId: nil)
+        try await eventually("the table the follow filled is told") { heard.all == [told] }
+        try await bounded("close") { await copy.close() }
+    }
+
+    @Test func aCatchUpWhoseTableFillCouldNotReachTheServerSucceedsAndNamesTheFailure() async throws {
+        let core = FakeCore.writer()
+        let owed = MarfaCore.TableFill.empty(unfilled: 2, failed: 2, failure: "the server is unreachable")
+        core.state.withLock {
+            $0.caughtUp = MarfaCore.CatchUpReport(
+                applied: 3, skipped: 0, readOnlyHeld: 0, cursor: "7", catalogChanged: false, tables: owed,
+                changedTables: [])
+        }
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true)
+        let heard = Heard(copy.changes())
+
+        let report = try await copy.catchUp()
+        #expect(report.cursor == "7" && report.applied == 3)
+        #expect(report.tables == TableFill(unfilled: 2, failed: 2, failure: "the server is unreachable"))
+        // The fill changed no table, so no stream hears a table refresh; the events it took are still told.
+        try await eventually("the catch-up is told") {
+            heard.all.contains { $0.origin == .refreshed(.caughtUp) }
+        }
+        #expect(!heard.all.contains { $0.origin == .refreshed(.tables) })
         heard.stop()
         await copy.close()
     }

@@ -314,6 +314,10 @@ public final class WorkingCopy: Sendable {
     /// A catch-up that applied no event can still have moved rows, which `readOnlyHeld` counts; every held stream is
     /// told `.refreshed(.caughtUp)` for either, and `.refreshed(.tables)` for a held table it filled or changed.
     ///
+    /// Once the events have committed, the catch-up fills each held table that is not whole. A fill that cannot
+    /// reach the server does not fail the call: it answers success, and ``CatchUpReport/tables`` names the failure
+    /// and counts the tables left owed for the next catch-up or follow.
+    ///
     /// A catch-up made while a hydration runs, such as the refill a held
     /// `changes()` stream starts, waits for it and then catches up from the
     /// cursor it left.
