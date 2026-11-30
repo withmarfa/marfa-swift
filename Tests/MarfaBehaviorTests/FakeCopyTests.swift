@@ -407,6 +407,101 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
+    /// A blocked answer keeps the clear, and the accepting drain sends that time once.
+    @Test func aBlockedCreateKeepsThePendingClearUntilItIsAccepted() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2020-01-01T00:00:00.000Z"
+        let receipt = "2026-01-01T00:00:00.000Z"
+        let sentTimes = Mutex<[String]>([])
+        fake.verdict = { $0.kind == .createItem ? nil : .accepted }
+        let created = try await copy.items.create(
+            Draft(type: "core.note", properties: ["body": "b"], occurredAt: named))
+        let id = try #require(created.itemId)
+        let sent = try await copy.queue.drain()
+        #expect(sent.undelivered == 1)
+
+        fake.answeredCreatedAt = { _ in receipt }
+        let held = try #require(try await copy.items.get(id))
+        _ = try await copy.items.update(id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        fake.verdict = { write in
+            if write.kind == .updateItem, let time = write.body["occurred_at"]?.string {
+                sentTimes.withLock { $0.append(time) }
+            }
+            return write.kind == .createItem ? .blocked(reason: .failingAlone) : .accepted
+        }
+        let blocked = try await copy.queue.drain()
+        #expect(blocked.verdicts.first { $0.id == created.id }?.verdict == .blocked(reason: .failingAlone))
+        #expect(sentTimes.withLock { $0 }.isEmpty)
+        #expect(try await copy.items.get(id)?.occurredAt == named)
+        #expect(try await copy.items.get(id)?.createdAt == named)
+
+        #expect(try await copy.queue.release(created.id))
+        fake.verdict = { write in
+            if write.kind == .updateItem, let time = write.body["occurred_at"]?.string {
+                sentTimes.withLock { $0.append(time) }
+            }
+            return .accepted
+        }
+        _ = try await copy.queue.drain()
+        #expect(sentTimes.withLock { $0 } == [receipt])
+        let taken = try #require(try await copy.items.get(id))
+        #expect(taken.occurredAt == receipt && taken.createdAt == receipt)
+        #expect(try await copy.queue.all().first { $0.kind == .createItem }?.body["occurred_at"] == .string(named))
+
+        _ = try await copy.queue.drain()
+        #expect(sentTimes.withLock { $0 } == [receipt], "a second drain sends the clear no further time")
+        await copy.close()
+    }
+
+    /// The clear queued while the chooser holds the create is offered ahead of the receipt time.
+    @Test func aClearQueuedWhileTheCreateChooserRunsIsSentInThatDrain() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2020-01-01T00:00:00.000Z"
+        let receipt = "2026-01-01T00:00:00.000Z"
+        let holding = Mutex(false)
+        let offered = Mutex<[String]>([])
+        let release = DispatchSemaphore(value: 0)
+        CoreQueue.blocking.allow(atLeast: 16)
+        fake.answeredCreatedAt = { _ in receipt }
+        fake.verdict = { write in
+            guard write.kind == .createItem else {
+                offered.withLock { $0.append(write.body["occurred_at"]?.string ?? "clear") }
+                return .accepted
+            }
+            holding.withLock { $0 = true }
+            release.wait()
+            return .accepted
+        }
+        let id = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"], occurredAt: named)).itemId
+        )
+        let draining = Task { try await copy.queue.drain() }
+        let outcome: Result<Void, any Error>
+        do {
+            try await eventually("the chooser holds the create") { holding.withLock { $0 } }
+            let held = try #require(try await copy.items.get(id))
+            _ = try await copy.items.update(
+                id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+            release.signal()
+            let report = try await draining.value
+            #expect(offered.withLock { $0 } == ["clear", receipt])
+            #expect(report.answered == 3 && report.held == 0)
+            let taken = try #require(try await copy.items.get(id))
+            #expect(taken.occurredAt == receipt && taken.createdAt == receipt)
+            let create = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+            #expect(create.body["occurred_at"] == .string(named))
+            outcome = .success(())
+        } catch {
+            release.signal()
+            _ = try? await draining.value
+            outcome = .failure(error)
+        }
+        await copy.close()
+        try outcome.get()
+    }
+
     @Test func theVerdictChooserAcceptsByDefaultAndReadsBackWhatWasSet() async throws {
         let fake = Self.seeded()
         let write = QueuedWrite(id: "w", kind: .addTag, idempotencyKey: "k", queuedAt: "")

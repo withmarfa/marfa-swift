@@ -91,8 +91,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// The creation time a sent create's answer carries, so a clear of its time can be sent. `nil` where the test
         /// has not scripted one.
         var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
-        /// An edit queued while a create's answer was taken, which the same drain still has to offer.
-        var owedFollow: String?
     }
 
     let state: Mutex<State>

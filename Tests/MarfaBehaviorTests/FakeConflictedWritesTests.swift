@@ -131,6 +131,30 @@ struct FakeConflictedWrites {
         #expect(try await setup.entry(later).verdict == nil)
     }
 
+    /// Swift equates these bodies and the core does not, so the later edit follows the copy.
+    @Test func aLaterEditThatSendsTheCopiedBodyInDifferentBytesIsRefused() async throws {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        #expect(composed == decomposed)
+        #expect(Array(composed.utf8) != Array(decomposed.utf8))
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let first = try await setup.copy.items.update(
+            item, Edit(properties: ["body": .string(composed)], baseVersion: version))
+        let later = try await setup.copy.items.update(
+            item, Edit(properties: ["title": "A", "body": .string(decomposed)], baseVersion: version))
+        setup.script.answer(first, with: .conflicted(siblingId: "copy", fields: ["body"]))
+
+        await #expect(
+            throws: FakeCopyError.unsupported(
+                call: "a conflicted edit a later edit continues (edit-follows-copy)")
+        ) { try await setup.drain() }
+
+        #expect(try await setup.entry(first).verdict == nil, "the refusal is before the conflicted answer is stored")
+        #expect(try await setup.entry(later).verdict == nil)
+    }
+
     /// A later edit that sends the body it already read has not changed it, so it stays on the item.
     @Test func aLaterEditThatSendsTheBodyItReadStaysOnTheItem() async throws {
         let setup = try await Setup()

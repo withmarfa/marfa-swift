@@ -25,6 +25,7 @@ extension InMemoryCore {
             state.clearSelfClearing()
             return state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
         }
+        var offered = Set(pending)
         // A conflict the fake cannot place throws after answers already taken in this drain. Replay those before
         // the error leaves, or the rows stay as the refused writes showed them.
         do {
@@ -55,13 +56,22 @@ extension InMemoryCore {
                     report.unsent += 1
                 case .ready(let write, let choose):
                     if let verdict = choose(write) {
-                        let answered = try state.withLock { state -> (DrainVerdict, String?) in
+                        let known = offered
+                        let answered = try state.withLock { state -> (DrainVerdict, [String]) in
                             let answered = try state.answer(id, verdict)
-                            return (answered, state.owedFollow)
+                            // A clear queued while the chooser ran is ahead of the follow this answer stored.
+                            let fresh = state.entries.compactMap { entry -> String? in
+                                let queued = entry.write.id
+                                guard entry.inQueue, entry.write.verdict == nil, !known.contains(queued) else {
+                                    return nil
+                                }
+                                return queued
+                            }
+                            return (answered, fresh)
                         }
                         report.verdicts.append(answered.0)
                         report.answered += 1
-                        if let follow = answered.1 { pending.append(follow) }
+                        for queued in answered.1 where offered.insert(queued).inserted { pending.append(queued) }
                     } else {
                         report.undelivered += 1
                     }
@@ -235,7 +245,6 @@ extension InMemoryCore.State {
     /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
     /// lets a person release.
     mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) throws -> DrainVerdict {
-        owedFollow = nil
         guard let index = at(id) else {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
@@ -252,7 +261,10 @@ extension InMemoryCore.State {
             switch verdict {
             case .accepted, .merged:
                 rebaseBehindTakenCreate(write)
-                owedFollow = queueOwedTimeClear(at: index)
+                _ = queueOwedTimeClear(at: index)
+            case .blocked:
+                // A block is not an answer, so the clear stays until a later accept sends it.
+                break
             default:
                 entries[index].owedCreatedAt = nil
             }
@@ -339,7 +351,7 @@ extension InMemoryCore.State {
 
     /// Whether `later` changes only copied fields, each from the value the conflicted edit put there.
     ///
-    /// A field carried at the value it was read at is unchanged. An edit with no recorded read never moves. The copy
+    /// A field carried at the bytes it was read at is unchanged. An edit with no recorded read never moves. The copy
     /// holds no value of the type's link, so a change of that link from any value but none stays on the item.
     private func continuesOntoCopy(_ later: InMemoryCore.Entry, fields: [String], from conflicted: InMemoryCore.Entry)
         -> Bool
@@ -353,7 +365,7 @@ extension InMemoryCore.State {
         for key in Self.carried(body) {
             guard let value = Self.sentValue(body, key) else { continue }
             let was = Properties.value(read, key) ?? .null
-            if value == was { continue }
+            if value.sameBytes(was) { continue }
             let copied: JsonValue? =
                 if let link, key.isBytes(link), fields.contains(where: { $0.isBytes(key) }) {
                     .null
@@ -362,7 +374,7 @@ extension InMemoryCore.State {
                 } else {
                     nil
                 }
-            guard let copied, copied == was else { return false }
+            guard let copied, copied.sameBytes(was) else { return false }
             changed = true
         }
         return changed

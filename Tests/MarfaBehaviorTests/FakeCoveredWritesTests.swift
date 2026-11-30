@@ -212,6 +212,37 @@ struct FakeCoveredWrites {
         #expect(held.properties["body"] == "d")
     }
 
+    /// Swift equates the two bodies, so the bytes that were sent stay, with a field the edit did not read.
+    @Test func aDeadReplacementKeepsABodyWhoseBytesItChangedAndAFieldItDidNotRead() async throws {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        #expect(composed == decomposed)
+        #expect(Array(composed.utf8) != Array(decomposed.utf8))
+        let setup = try await Setup()
+        let item = try await ItemsOffline.note("A", in: setup.copy, body: composed)
+        try await setup.drain()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let dead = try await setup.copy.items.update(
+            item,
+            Edit(
+                properties: ["title": "A", "body": .string(decomposed)], replaceProperties: true,
+                baseVersion: version))
+        setup.script.answer(dead, with: .dead)
+        try await setup.drain()
+
+        let next = try #require(try await setup.copy.items.get(item)).version
+        let merged = try await setup.copy.items.update(
+            item, Edit(properties: ["extra": "kept"], baseVersion: next))
+        setup.script.answer(merged, with: .merged(fields: ["extra"]))
+        try await setup.drain()
+
+        let held = try #require(try await setup.copy.items.get(item))
+        let body = try #require(held.properties["body"]?.string)
+        #expect(Array(body.utf8) == Array(decomposed.utf8))
+        #expect(held.properties["extra"] == "kept")
+        #expect(held.properties["title"] == "A")
+    }
+
     @Test(arguments: stuck)
     func anAcceptedTagCoversOnlyThatTagOfAReplacement(stuck: Verdict) async throws {
         let setup = try await Setup()
