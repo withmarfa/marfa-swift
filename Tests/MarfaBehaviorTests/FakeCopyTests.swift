@@ -249,6 +249,29 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
+    @Test func clearingTheOwnTimeOfASentCreateLeavesTheCreateAsSent() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2026-01-02T03:04:05.000Z"
+        fake.verdict = { $0.kind == .createItem ? nil : .accepted }
+        let created = try await copy.items.create(
+            Draft(type: "core.note", properties: ["body": "b"], occurredAt: named))
+        let id = try #require(created.itemId)
+        let report = try await copy.queue.drain()
+        #expect(report.undelivered == 1)
+        let held = try #require(try await copy.items.get(id))
+
+        let write = try #require(
+            try await copy.items.update(id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true)))
+
+        #expect(write.body["occurred_at"] == nil)
+        let sent = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        #expect(sent.verdict == nil && sent.body["occurred_at"] == .string(named))
+        let cleared = try #require(try await copy.items.get(id))
+        #expect(cleared.occurredAt == cleared.createdAt)
+        await copy.close()
+    }
+
     @Test func theVerdictChooserAcceptsByDefaultAndReadsBackWhatWasSet() async throws {
         let fake = Self.seeded()
         let write = QueuedWrite(id: "w", kind: .addTag, idempotencyKey: "k", queuedAt: "")

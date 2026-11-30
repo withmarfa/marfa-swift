@@ -164,15 +164,18 @@ extension InMemoryCore {
             if let tier { body.members.append(.init(key: "tier", value: .string(tier.name))) }
             // The server holds no empty time: an item with none of its own takes its creation time. While its
             // create is unsent, none is sent at all, and the server places the create at its own creation time.
+            // A create already sent keeps the time it named (`device/edit-occurred-at-clear-sent`). The fake's
+            // create is shown at that same time, so an answer cannot name a different creation time to send later.
             let waiting = state.entries.indices.filter {
                 let entry = state.entries[$0]
                 return entry.inQueue && entry.write.verdict == nil && entry.write.kind == .createItem
                     && entry.write.itemId == id
             }
-            var unsentCreate: Int?
+            let unsentCreate: Int? =
+                if let at = waiting.count == 1 ? waiting[0] : nil, !state.entries[at].sent { at } else { nil }
+            let sentCreate = edit.clearOccurredAt && waiting.count == 1 && state.entries[waiting[0]].sent
             if edit.clearOccurredAt {
-                if waiting.count == 1 { unsentCreate = waiting[0] }
-                if unsentCreate == nil {
+                if unsentCreate == nil && !sentCreate {
                     body.members.append(.init(key: "occurred_at", value: .string(held.createdAt)))
                 }
             } else if let occurredAt = edit.occurredAt {
