@@ -1204,9 +1204,12 @@ public struct Queue: Sendable {
     /// Takes a write that can never be sent out of the queue, and puts its
     /// row back to what the server holds.
     ///
-    /// Only a dead write, or one blocked `ancestorUnavailable`, `conflictUnresolved`, `failingAlone`,
-    /// `instanceChanged`, `recordUnread` or `serverRestored`, is taken; any other answers an empty list. Writes
-    /// waiting on it are refused unsent. It reads the row from the server first, so it needs
+    /// Only a dead write, or one blocked `keySpent`, `ancestorUnavailable`, `conflictUnresolved`, `failingAlone`,
+    /// `instanceChanged`, `recordUnread` or `serverRestored`, is taken; any other answers an empty list. Each write
+    /// that waits for it in ``QueuedWrite/dependsOn`` is refused unsent, so ``discard(_:)`` it once the person has its
+    /// content back. A write that only follows it, in ``QueuedWrite/follows``, stays as it is and goes on the next
+    /// drain. Withdraw a `keySpent` write the app has already given back to the person, since a release sends it
+    /// under a fresh key and the server runs it again. It reads the row from the server first, so it needs
     /// the server, and answers an empty list when the copy moved during the read;
     /// ask again. It answers the id of every write it took out of the queue, which holds more than `id` where
     /// the write belonged to a batch the core withdraws whole.
