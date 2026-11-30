@@ -43,11 +43,13 @@ struct ReleasedKeySpent {
     enum Release: CaseIterable, CustomTestStringConvertible {
         case byReason
         case byID
+        case byIDAndReason
 
         var testDescription: String {
             switch self {
             case .byReason: "by reason"
             case .byID: "by id"
+            case .byIDAndReason: "by id and reason"
             }
         }
 
@@ -55,6 +57,7 @@ struct ReleasedKeySpent {
             switch self {
             case .byReason: try await copy.queue.release(reason: .keySpent)
             case .byID: try await copy.queue.release(write.id) ? 1 : 0
+            case .byIDAndReason: try await copy.queue.release(write.id, ifBlockedFor: .keySpent) ? 1 : 0
             }
         }
     }
@@ -83,11 +86,42 @@ struct ReleasedKeySpent {
         let item = try await ItemsOffline.note("A", in: copy)
         let edit = try await copy.items.update(item, Edit(properties: ["title": "B"], baseVersion: 0))
 
+        let before = try await copy.queue.all()
+        #expect(try await copy.queue.release(ItemID.make(), ifBlockedFor: .keySpent) == false)
+        #expect(try await copy.queue.release(edit.id, ifBlockedFor: .keySpent) == false)
+        #expect(try await copy.queue.all() == before)
         #expect(try await copy.queue.release(reason: .keySpent) == 0)
         #expect(try await copy.queue.release(edit.id) == false)
         let held = try await Self.entry(edit, in: copy)
         #expect(held.idempotencyKey == edit.idempotencyKey)
         #expect(held.verdict == nil)
+        await copy.close()
+    }
+
+    @Test func releasingOneWriteChecksItsCurrentReasonAndLeavesItsPeerHeld() async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let first = try await copy.items.create(Draft(type: "core.note", properties: ["title": "A", "body": "a"]))
+        let second = try await copy.items.create(Draft(type: "core.note", properties: ["title": "B", "body": "b"]))
+        fake.verdict = { .blocked(reason: $0.id == first.id ? .credentialRefused : .keySpent) }
+        _ = try await copy.queue.drain()
+        #expect(try await Self.entry(first, in: copy).verdict == .blocked(reason: .credentialRefused))
+
+        // The next drain retries a credential refusal and the server now reports a spent key.
+        fake.verdict = { _ in .blocked(reason: .keySpent) }
+        _ = try await copy.queue.drain()
+        let held = try await copy.queue.all()
+        try #require(held.map(\.id) == [first.id, second.id])
+        try #require(held.allSatisfy { $0.verdict == .blocked(reason: .keySpent) })
+        #expect(try await copy.queue.release(first.id, ifBlockedFor: .credentialRefused) == false)
+        #expect(try await copy.queue.release(ItemID.make(), ifBlockedFor: .keySpent) == false)
+        #expect(try await copy.queue.all() == held)
+
+        #expect(try await copy.queue.release(first.id, ifBlockedFor: .keySpent))
+        let released = try await Self.entry(first, in: copy)
+        #expect(released.verdict == nil)
+        #expect(released.idempotencyKey != first.idempotencyKey)
+        #expect(try await Self.entry(second, in: copy) == held[1])
         await copy.close()
     }
 

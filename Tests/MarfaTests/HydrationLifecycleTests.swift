@@ -231,7 +231,8 @@ struct HydrationLifecycle {
         await copy.close()
     }
 
-    @Test func aWriteHeldForAnotherInstanceIsReleasedToTheCurrentOneOrWithdrawn() async throws {
+    @Test(arguments: [false, true])
+    func aWriteHeldForAnotherInstanceIsReleasedToTheCurrentOneOrWithdrawn(selectByID: Bool) async throws {
         let script = HydrationScript()
         let server = try await script.start()
         defer { server.stop() }
@@ -254,14 +255,21 @@ struct HydrationLifecycle {
         script.set("/items", [.page(["held"])])
         _ = try await copy.hydrate(types: ["*"], tier: .library)
         let held = try await copy.queue.all()
-        #expect(held.map(\.id) == queued)
+        try #require(held.map(\.id) == queued)
         #expect(held.allSatisfy { if case .blocked(.instanceChanged, _)? = $0.verdict { true } else { false } })
 
+        if selectByID {
+            #expect(try await copy.queue.release(queued[0], ifBlockedFor: .keySpent) == false)
+            #expect(try await copy.queue.all() == held)
+            #expect(try await copy.queue.release(queued[0], ifBlockedFor: .instanceChanged))
+            #expect(try await copy.queue.all().first { $0.id == queued[1] } == held[1])
+        }
         // One held write is withdrawn, which reads its row from the server.
         let withdrawn = try await copy.queue.withdraw(queued[1])
         #expect(withdrawn == [queued[1]])
-        // The other is released to the current instance and goes on the next drain.
-        #expect(try await copy.queue.release(reason: .instanceChanged) == 1)
+        if !selectByID {
+            #expect(try await copy.queue.release(reason: .instanceChanged) == 1)
+        }
         script.set("/items/held", [.unavailable])
         _ = try? await copy.queue.drain()
         #expect(server.log.all.contains { $0.hasPrefix("PATCH /items/held?") }, "the released write was not sent")

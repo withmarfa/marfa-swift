@@ -127,6 +127,16 @@ extension InMemoryCore {
         }
     }
 
+    func releaseIfBlocked(id: String, reason: BlockedReason) throws -> Bool {
+        state.withLock { state in
+            guard let at = state.at(id), case .blocked(reason, _)? = state.entries[at].write.verdict,
+                state.release(at)
+            else { return false }
+            state.replay()
+            return true
+        }
+    }
+
     func releaseReason(reason: BlockedReason) throws -> UInt64 {
         state.withLock { state in
             var released: UInt64 = 0
