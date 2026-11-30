@@ -224,11 +224,12 @@ public final class FakeCopy: Sendable {
 
     /// The IDs of the items the server holds although their creates are blocked or dead.
     ///
-    /// These are the items the read `queue.withdraw(_:)` makes finds. Empty by default.
+    /// The read that `queue.withdraw(_:)` makes finds these items. Empty by default.
     ///
     /// Withdrawing the create of such an item takes the create as accepted, as the core does when its read finds
-    /// the item: the item stays at version 1, and the writes waiting for the create stop waiting for it and go to the
-    /// item in a later drain, a delete made on the create on version 1. Withdrawing any other create refuses them.
+    /// the item: the item moves to version 1, and the writes waiting for the create stop waiting for it and go to the
+    /// item in a later drain, with a delete made on the create sent on version 1. Withdrawing any other create
+    /// refuses them.
     public var landedCreates: Set<String> {
         get { core.state.withLock { $0.landedCreates } }
         set { core.state.withLock { $0.landedCreates = newValue } }
