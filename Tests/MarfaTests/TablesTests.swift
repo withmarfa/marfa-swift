@@ -98,7 +98,13 @@ struct TableHolds {
         // The witness: the same call, with a fill that read rows, is told, and is the first thing any stream heard.
         core.answerFill(fill(rows: 3))
         #expect(try await copy.tables.fill()?.rows == 3)
-        try await eventually("the fill that read rows is told") { heard.all == [tables] }
+
+        // A stream is told in the order the changes were announced, so once it has heard a change announced after
+        // both fills, a wrongly announced one from the first would have been heard too.
+        let barrier = Marfa.Change(origin: .refreshed(.forgotten), itemId: nil, edgeId: nil)
+        copy.announce(barrier)
+        try await eventually("the barrier is heard") { heard.all.contains(barrier) }
+        #expect(heard.all == [tables, barrier])
         heard.stop()
         await copy.close()
     }
