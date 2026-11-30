@@ -158,5 +158,45 @@ struct ReleasedKeySpent {
         #expect(try await copy.items.get(item)?.title == "B")
         await copy.close()
     }
+
+    /// The reasons a release spends the key, which also drops the tags a replacement read.
+    static let freshKey: [BlockedReason] = [.keySpent, .conflictUnresolved, .ancestorUnavailable]
+
+    @Test(arguments: freshKey)
+    func aFreshKeyDropsTheTagsAReplacementRead(reason: BlockedReason) async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let item = try await ItemsOffline.note("A", in: copy, tags: ["old"])
+        _ = try await copy.queue.drain()
+        let replaced = try await copy.metadata.replaceTags(of: item, with: ["new"])
+        #expect(replaced.body["read_tags"] == ["old"])
+        fake.verdict = { $0.id == replaced.id ? .blocked(reason: reason) : .accepted }
+        _ = try await copy.queue.drain()
+
+        #expect(try await copy.queue.release(replaced.id))
+
+        let released = try await Self.entry(replaced, in: copy)
+        #expect(released.idempotencyKey != replaced.idempotencyKey)
+        #expect(released.body["tags"] == ["new"])
+        #expect(released.body["read_tags"] == nil)
+        await copy.close()
+    }
+
+    @Test func aReleaseThatKeepsTheKeyKeepsTheTagsItRead() async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let item = try await ItemsOffline.note("A", in: copy, tags: ["old"])
+        _ = try await copy.queue.drain()
+        let replaced = try await copy.metadata.replaceTags(of: item, with: ["new"])
+        fake.verdict = { $0.id == replaced.id ? .blocked(reason: .failingAlone) : .accepted }
+        _ = try await copy.queue.drain()
+
+        #expect(try await copy.queue.release(replaced.id))
+
+        let released = try await Self.entry(replaced, in: copy)
+        #expect(released.idempotencyKey == replaced.idempotencyKey)
+        #expect(released.body["read_tags"] == ["old"])
+        await copy.close()
+    }
 }
 #endif

@@ -33,11 +33,12 @@ extension InMemoryCore {
             case .refused(let reason):
                 let refusal = Refusal(
                     reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil, requestLimit: nil)
-                report.verdicts.append(state.withLock { $0.answer(id, .refused(refusal: refusal), sent: false) })
+                let answered = try state.withLock { try $0.answer(id, .refused(refusal: refusal), sent: false) }
+                report.verdicts.append(answered)
                 report.unsent += 1
             case .ready(let write, let choose):
                 if let verdict = choose(write) {
-                    report.verdicts.append(state.withLock { $0.answer(id, verdict) })
+                    report.verdicts.append(try state.withLock { try $0.answer(id, verdict) })
                     report.answered += 1
                 } else {
                     state.withLock { $0.markInFlight(id) }
@@ -60,7 +61,7 @@ extension InMemoryCore {
                 if kind == .createItem, let item = state.entries[at].write.itemId,
                     state.landedCreates.contains(item)
                 {
-                    _ = state.answer(id, .accepted)
+                    _ = try state.answer(id, .accepted)
                     state.entries[at].inQueue = false
                     state.stopWaiting(on: id)
                     state.replay()
@@ -71,7 +72,7 @@ extension InMemoryCore {
                     let refusal = Refusal(
                         reason: "the \(kind.name) it waits for was withdrawn", code: nil, message: nil, fields: [],
                         trashed: false, grant: nil, requestLimit: nil)
-                    _ = state.answer(waited, .refused(refusal: refusal), sent: false)
+                    _ = try state.answer(waited, .refused(refusal: refusal), sent: false)
                 }
                 state.entries[at].withdrawn = true
                 state.replay()
@@ -206,11 +207,12 @@ extension InMemoryCore.State {
 
     /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
     /// lets a person release.
-    mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) -> DrainVerdict {
+    mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) throws -> DrainVerdict {
         guard let index = at(id) else {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
         }
+        try refuseEditFollowingCopy(at: index, verdict: verdict)
         let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
         entries[index].write.waiting = false
@@ -220,7 +222,7 @@ extension InMemoryCore.State {
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
-            case .accepted, .merged: rebaseDeletes(behind: write)
+            case .accepted, .merged: rebaseBehindTakenCreate(write)
             default: break
             }
         }
@@ -229,21 +231,74 @@ extension InMemoryCore.State {
             replayed: false)
     }
 
-    /// The core moves a delete queued at version 0 behind its own create to
-    /// version 1 when that create is taken, so the delete goes on the version
-    /// the create made.
-    private mutating func rebaseDeletes(behind create: QueuedWrite) {
+    /// Moves a delete or an edit queued at version 0 behind its own create to version 1 when that create is taken.
+    ///
+    /// Version 1 is the one the create made, and version 0 is one no server mints. A read that finds the item past
+    /// that version is not a case this fake can script.
+    private mutating func rebaseBehindTakenCreate(_ create: QueuedWrite) {
         for at in entries.indices {
             let entry = entries[at].write
-            guard entries[at].inQueue, entry.verdict == nil, entry.kind == .deleteItem,
-                entry.itemId == create.itemId, entry.baseVersion == 0
+            guard entries[at].inQueue, !entries[at].sent, entry.itemId == create.itemId, entry.baseVersion == 0
             else { continue }
+            switch entry.verdict {
+            case nil, .blocked?: break
+            default: continue
+            }
+            switch entry.kind {
+            case .deleteItem, .updateItem: break
+            default: continue
+            }
             entries[at].write.baseVersion = 1
             for member in entries[at].write.body.members.indices
             where entries[at].write.body.members[member].key == "version" {
                 entries[at].write.body.members[member].value = .integer(1)
             }
         }
+    }
+
+    /// Refuses a conflicted answer whose later unsent edit would continue onto the copy.
+    ///
+    /// `queue-and-verdicts/edit-follows-copy` sends that edit to the conflicted copy. The verdict names the copy
+    /// and the fields, not the strategy or the values, and the fake holds no copy, so it refuses rather than leave
+    /// the edit on the item.
+    private func refuseEditFollowingCopy(at index: Int, verdict: Verdict) throws {
+        guard case .conflicted(let sibling, let fields, _) = verdict, let sibling, !sibling.isEmpty,
+            entries[index].write.kind == .updateItem, let item = entries[index].write.itemId
+        else { return }
+        let kept = fields
+        guard !kept.isEmpty else { return }
+        for later in entries[(index + 1)...] {
+            guard later.inQueue, !later.sent, !later.withdrawn, later.write.kind == .updateItem,
+                later.write.itemId == item
+            else { continue }
+            switch later.write.verdict {
+            case nil, .blocked?: break
+            default: continue
+            }
+            if Self.continuesOntoCopy(later.write.body, fields: kept) {
+                throw FakeCopyError.unsupported(
+                    call: "a conflicted edit a later edit continues (edit-follows-copy)")
+            }
+        }
+    }
+
+    /// Whether `body` is a properties-only edit, not exact and not a replacement, that changes only `fields`.
+    private static func continuesOntoCopy(_ body: JsonObject, fields: [String]) -> Bool {
+        let allowed = ["version", "properties", "clear_properties"]
+        guard body.members.allSatisfy({ member in allowed.contains { $0.isBytes(member.key) } }) else { return false }
+        var changed: [String] = []
+        for member in body.members where member.key.isBytes("properties") {
+            guard case .object(let properties) = member.value else { return false }
+            changed += properties.members.map(\.key)
+        }
+        for member in body.members where member.key.isBytes("clear_properties") {
+            guard case .array(let names) = member.value else { return false }
+            for name in names {
+                guard case .string(let key) = name else { return false }
+                changed.append(key)
+            }
+        }
+        return !changed.isEmpty && changed.allSatisfy { key in fields.contains { $0.isBytes(key) } }
     }
 
     /// The core's `stop_waiting_on`: every queued write that depends on `id` no longer does.
@@ -322,6 +377,10 @@ extension InMemoryCore.State {
             switch entries[released].write.verdict {
             case .blocked(.conflictUnresolved, _)?, .blocked(.ancestorUnavailable, _)?, .blocked(.keySpent, _)?:
                 entries[released].write.idempotencyKey = ItemID.make()
+                // A fresh key is a new write. The tags it read belonged to the key the server already answered.
+                if entries[released].write.kind == .replaceTags {
+                    entries[released].write.body.members.removeAll { $0.key.isBytes("read_tags") }
+                }
             default: break
             }
             entries[released].write.verdict = nil

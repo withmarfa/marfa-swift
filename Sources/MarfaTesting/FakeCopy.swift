@@ -93,7 +93,8 @@ import Synchronization
 ///   unless it is the create of an item in ``landedCreates``, and
 ///   `queue.release(_:)` sends a blocked, dead or unsent-refused write and the
 ///   writes refused with it again, under a fresh key where the core spends
-///   one. The instance checks the core makes on a release are not made. The copy lays the writes still waiting
+///   one. A tag replacement released under that fresh key names no tags it read.
+///   The instance checks the core makes on a release are not made. The copy lays the writes still waiting
 ///   (unanswered, blocked or dead) over what the answered ones made. Once a later write from the copy to the same
 ///   item or edge is answered `accepted`, it stops laying a blocked or dead write's effect on the fields, tags or
 ///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
@@ -103,17 +104,19 @@ import Synchronization
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
 ///   moves the row to the next version, as the real copy shows the answers. A
-///   write waiting behind another is answered on the version it was queued
-///   on, where the real copy sends it on the answer ahead of it. A transition
-///   and a tag leave the version where it was. A delete queued
-///   behind its own item's create is rebased to version 1 when that create is
-///   taken, as the real copy does, and it is refused unsent only where the
-///   real copy refuses one: a delete of an item it holds at version 0 with no
-///   create unanswered.
+///   delete or an edit queued at version 0 behind its own item's create is
+///   rebased to version 1 when that create is taken, which is the version the
+///   create made. A read that finds the item further on is not one the fake
+///   can script, and any other write waiting behind another is answered on
+///   the version it was queued on, where the real copy sends it on the answer
+///   ahead of it. A transition and a tag leave the version where it was. A
+///   delete is refused unsent only where the real copy refuses one: a delete
+///   of an item it holds at version 0 with no create unanswered.
 /// - An edit of an item that the verdict chooser answers `conflicted` is not laid over the item: the core takes the
 ///   server's row, which keeps its own value where the edit collided, and lays only the writes still waiting over it.
 ///   The row stays at the version the server's answer left it, and the fake makes no conflicted copy to show the
-///   values set aside.
+///   values set aside. A drain that would send a later unsent edit onto that copy throws
+///   ``FakeCopyError/unsupported(call:)``: the verdict names no strategy and no values the copy holds.
 /// - An extension write or delete takes a `readRevision` and drops it: the fake holds no extension namespace to
 ///   compare it to, so only the verdict chooser, which stands for the server, can block such a write as a conflict.
 ///   An empty `readRevision` throws `invalid`, as the core does.

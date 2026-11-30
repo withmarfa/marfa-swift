@@ -272,6 +272,9 @@ struct FakeHeldBehindCreate {
             let held = try await Self.entry(write, in: copy)
             #expect(held.verdict == nil && held.dependsOn.isEmpty, "\(write.kind)")
         }
+        let edit = try await Self.entry(later[0], in: copy)
+        #expect(edit.kind == .updateItem && edit.baseVersion == 1)
+        #expect(edit.body["version"] == .integer(1), "the edit goes on the version the create made")
         let delete = try await Self.entry(later[4], in: copy)
         #expect(delete.kind == .deleteItem && delete.baseVersion == 1)
         let drained = try await copy.queue.drain()

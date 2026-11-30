@@ -66,5 +66,47 @@ struct FakeConflictedWrites {
         #expect(held.title == "C")
         #expect(held.body == "a")
     }
+
+    /// The core sends this later edit to the conflicted copy.
+    ///
+    /// The fake holds no copy, so the drain refuses.
+    @Test func aConflictedEditALaterEditContinuesIsRefused() async throws {
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let first = try await setup.copy.items.update(
+            item, Edit(properties: ["body": "first"], baseVersion: version))
+        let later = try await setup.copy.items.update(
+            item, Edit(properties: ["body": "second"], baseVersion: version))
+        setup.script.answer(first, with: Self.conflicted)
+
+        await #expect(
+            throws: FakeCopyError.unsupported(
+                call: "a conflicted edit a later edit continues (edit-follows-copy)")
+        ) { try await setup.drain() }
+
+        #expect(try await setup.entry(first).verdict == nil, "the refusal is before the conflicted answer is stored")
+        #expect(try await setup.entry(later).itemId == item)
+        #expect(try await setup.entry(later).baseVersion == version)
+    }
+
+    /// A later edit of another field stays on the item.
+    ///
+    /// The conflicted answer set aside a different field, so this edit is not a continuation.
+    @Test func aLaterEditOfAnotherFieldStaysOnTheItem() async throws {
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let first = try await setup.copy.items.update(
+            item, Edit(properties: ["body": "first"], baseVersion: version))
+        _ = try await setup.copy.items.update(item, Edit(properties: ["title": "second"], baseVersion: version))
+        setup.script.answer(first, with: .conflicted(siblingId: "copy", fields: ["body"]))
+
+        try await setup.drain()
+
+        let held = try await setup.shown(item)
+        #expect(held.title == "second")
+        #expect(held.body == "a", "the conflicted edit is not laid, and the later edit did not follow a copy")
+    }
 }
 #endif
