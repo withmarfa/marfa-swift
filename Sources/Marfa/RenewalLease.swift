@@ -7,8 +7,9 @@ import Synchronization
 /// Tests replace it with a clock they move by hand, so a wait is measured in the time they give it and never in
 /// how fast a loaded machine runs.
 struct LeaseWait: Sendable {
-    /// Nanoseconds on a clock that only this holder's wait is measured on.
+    /// Nanoseconds on the clock the wait is measured on, the device's uptime clock unless a test replaces it.
     var now: @Sendable () -> UInt64 = RenewalLease.uptime
+    /// Pauses the calling thread, as `Thread.sleep` does unless a test replaces it.
     var sleep: @Sendable (Duration) -> Void = { Thread.sleep(forTimeInterval: $0.seconds) }
 
     /// Nanoseconds left until `moment` on this clock, none once it has passed.
