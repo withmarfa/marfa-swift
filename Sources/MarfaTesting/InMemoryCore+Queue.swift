@@ -48,7 +48,10 @@ extension InMemoryCore {
         try state.withLock { state in
             guard let at = state.at(id) else { throw Refuse.write(id) }
             switch state.entries[at].write.verdict {
-            case .blocked(.ancestorUnavailable, _)?, .blocked(.conflictUnresolved, _)?, .blocked(.failingAlone, _)?:
+            case .dead?, .blocked(.keySpent, _)?, .blocked(.ancestorUnavailable, _)?, .blocked(.conflictUnresolved, _)?,
+                .blocked(.failingAlone, _)?, .blocked(.instanceChanged, _)?, .blocked(.recordUnread, _)?,
+                .blocked(.serverRestored, _)?:
+                let kind = state.entries[at].write.kind
                 state.entries[at].inQueue = false
                 for other in state.entries.indices
                 where state.entries[other].inQueue && state.entries[other].write.verdict == nil
@@ -56,7 +59,7 @@ extension InMemoryCore {
                 {
                     let waited = state.entries[other].write.id
                     let refusal = Refusal(
-                        reason: "waited on \(id), which was withdrawn", code: nil, message: nil, fields: [],
+                        reason: "the \(kind.name) it waits for was withdrawn", code: nil, message: nil, fields: [],
                         trashed: false, grant: nil, requestLimit: nil)
                     _ = state.answer(waited, .refused(refusal: refusal))
                 }

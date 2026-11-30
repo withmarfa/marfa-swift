@@ -436,6 +436,55 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
+    @Test(arguments: [BlockedReason.keySpent, .instanceChanged, .recordUnread, .serverRestored])
+    func aBlockedWriteOnlyAPersonCanEndIsWithdrawnUnsentAndWhatWaitsForItIsRefused(reason: BlockedReason) async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let offered = Mutex<[String]>([])
+        fake.verdict = { write in
+            offered.withLock { $0.append(write.id) }
+            return write.kind == .createItem ? .blocked(reason: reason) : .accepted
+        }
+        let created = try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"], tags: ["t"]))
+        let id = try #require(created.itemId)
+        _ = try await copy.queue.drain()
+        #expect(offered.withLock { $0 } == [created.id], "the witness: a drain offers the create")
+
+        #expect(try await copy.queue.withdraw(created.id) == [created.id])
+        _ = try await copy.queue.drain()
+
+        #expect(offered.withLock { $0 } == [created.id], "a drain offered a withdrawn write")
+        let left = try await copy.queue.all()
+        let tag = try #require(left.first)
+        #expect(left.count == 1 && tag.dependsOn == [created.id])
+        guard case .refused(let refusal)? = tag.verdict else {
+            Issue.record("the tag was \(String(describing: tag.verdict))")
+            return
+        }
+        #expect(refusal.reason == "the create_item it waits for was withdrawn")
+        #expect(try await copy.queue.discard(tag.id))
+        #expect(try await copy.queue.all().isEmpty)
+        #expect(try await copy.items.get(id) == nil, "withdrawing left the row")
+        await copy.close()
+    }
+
+    @Test func aWriteThatOnlyFollowsAWithdrawnKeySpentWriteStaysAsItIs() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        fake.verdict = { $0.kind == .updateItem ? .blocked(reason: .keySpent) : .accepted }
+        let edit = try await copy.items.update(Self.note.id, Edit(properties: ["title": "1"], baseVersion: 4))
+        let tag = try await copy.tags.add("t", to: Self.note.id)
+        #expect(tag.follows == edit.id && tag.dependsOn.isEmpty)
+        _ = try await copy.queue.drain()
+        let before = try await copy.queue.all()
+        #expect(before.first { $0.id == tag.id }?.verdict == .accepted)
+
+        #expect(try await copy.queue.withdraw(edit.id) == [edit.id])
+
+        #expect(try await copy.queue.all() == before.filter { $0.id != edit.id })
+        await copy.close()
+    }
+
     @Test func aWriteBehindABlockedOneWaitsAndAWithdrawRefusesIt() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -458,7 +507,7 @@ struct FakeCopyBehavior {
             Issue.record("the tag was \(String(describing: left.first?.verdict))")
             return
         }
-        #expect(refusal.reason.contains(created.id))
+        #expect(refusal.reason == "the create_item it waits for was withdrawn")
         #expect(try await copy.items.get(id) == nil, "withdrawing left the row")
         #expect(try await copy.queue.withdraw(tag.id) == [])
         await copy.close()
