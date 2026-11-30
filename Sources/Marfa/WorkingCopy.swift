@@ -1205,14 +1205,16 @@ public struct Queue: Sendable {
     /// row back to what the server holds.
     ///
     /// Only a dead write, or one blocked `keySpent`, `ancestorUnavailable`, `conflictUnresolved`, `failingAlone`,
-    /// `instanceChanged`, `recordUnread` or `serverRestored`, is taken; any other answers an empty list. Each write
-    /// that waits for it in ``QueuedWrite/dependsOn`` is refused unsent, so ``discard(_:)`` it once the person has its
-    /// content back. A write that only follows it, in ``QueuedWrite/follows``, stays as it is and goes on the next
-    /// drain. Withdraw a `keySpent` write the app has already given back to the person, since a release sends it
-    /// under a fresh key and the server runs it again. It reads the row from the server first, so it needs
-    /// the server, and answers an empty list when the copy moved during the read;
-    /// ask again. It answers the id of every write it took out of the queue, which holds more than `id` where
-    /// the write belonged to a batch the core withdraws whole.
+    /// `instanceChanged`, `recordUnread` or `serverRestored`, is eligible. For any other verdict, the result is empty.
+    /// Writes still waiting on it through ``QueuedWrite/dependsOn`` are refused unsent. Use ``discard(_:)`` once the
+    /// person has recovered their content. If the server already holds the item a withdrawn create made, its
+    /// dependents lose that dependency and keep their verdicts. A write that only follows the withdrawn write in
+    /// ``QueuedWrite/follows`` keeps its place in the queue.
+    ///
+    /// Withdrawing a `keySpent` write avoids sending it again after the app has returned its content to the person.
+    /// The copy needs the server to read the affected rows. If the copy changes during that read, the result is
+    /// empty and the caller can retry. The result includes the ID of every write withdrawn, including the other
+    /// writes in a table batch.
     public func withdraw(_ id: String) async throws -> [String] {
         let withdrawn = try await holder.run { core in try core.withdraw(id: id) }
         if !withdrawn.isEmpty {

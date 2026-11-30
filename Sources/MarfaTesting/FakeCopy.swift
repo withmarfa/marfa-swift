@@ -239,10 +239,8 @@ public final class FakeCopy: Sendable {
     ///
     /// The read that `queue.withdraw(_:)` makes finds these items. Empty by default.
     ///
-    /// Withdrawing the create of such an item takes the create as accepted, as the core does when its read finds
-    /// the item: the item moves to version 1, and the writes waiting for the create stop waiting for it and go to the
-    /// item in a later drain, with a delete made on the create sent on version 1. Withdrawing any other create
-    /// refuses them.
+    /// Withdrawing the create shows the item at version 1. Queued writes lose their dependency on the create.
+    /// An unanswered edit or delete based on version 0 moves to version 1. A write already refused keeps its verdict.
     public var landedCreates: Set<String> {
         get { core.state.withLock { $0.landedCreates } }
         set { core.state.withLock { $0.landedCreates = newValue } }

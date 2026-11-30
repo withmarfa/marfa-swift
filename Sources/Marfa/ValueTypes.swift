@@ -102,8 +102,8 @@ public enum WriteKind: Sendable, Hashable, CaseIterable {
 /// Why a write is stopped until something outside the queue changes.
 public enum BlockedReason: Sendable, Hashable, CaseIterable {
     case credentialRefused
-    /// The server holds the write's idempotency key for a write with another body. Release it to send it under a
-    /// fresh key, which the server runs as a new write, or withdraw it to drop it unsent.
+    /// The server cannot apply this write under its idempotency key. The key belongs to a different request or
+    /// holds a refusal from an earlier contract. Release the write to try a fresh key, or withdraw it.
     case keySpent
     case ancestorUnavailable
     case conflictUnresolved
