@@ -55,6 +55,62 @@ struct ItemIDs {
         #expect(ItemID.isValid(first) && ItemID.isValid(second))
     }
 
+    @Test func theSameDateAndSeedMakeTheSameID() {
+        let date = Date(timeIntervalSince1970: 1_577_836_800.123)
+        let first = ItemID.make(at: date, seed: "contact-42")
+        #expect(first == ItemID.make(at: date, seed: "contact-42"))
+        #expect(first == ItemID.make(at: Date(timeIntervalSince1970: 1_577_836_800.1239), seed: "contact-42"))
+        #expect(ItemID.isValid(first))
+        #expect(Self.milliseconds(of: first) == 1_577_836_800_123)
+    }
+
+    @Test func aDifferentDateOrSeedMakesADifferentID() {
+        let date = Date(timeIntervalSince1970: 1_577_836_800.123)
+        let first = ItemID.make(at: date, seed: "contact-42")
+        let ids = [
+            ItemID.make(at: date, seed: "contact-43"),
+            ItemID.make(at: date, seed: "Contact-42"),
+            ItemID.make(at: date, seed: ""),
+            ItemID.make(at: date.addingTimeInterval(0.001), seed: "contact-42"),
+        ]
+        #expect(Set(ids + [first]).count == 5)
+        #expect(ids.allSatisfy(ItemID.isValid))
+    }
+
+    @Test func aSeededIDStaysWhatItWasInEveryRelease() {
+        let date = Date(timeIntervalSince1970: 1_577_836_800.123)
+        #expect(ItemID.make(at: date, seed: "contact-42") == "016f5e66-e87b-7767-b6e6-81547d0264e2")
+        #expect(ItemID.make(at: date, seed: "café") == "016f5e66-e87b-740f-a42a-a9ece01a9246")
+        #expect(ItemID.make(at: Date(timeIntervalSince1970: 0), seed: "") == "00000000-0000-7f55-b0f5-a1810b7af78c")
+    }
+
+    @Test func manySeedsMakeManyIDsInTheOrderOfTheirDates() {
+        let dates = (0..<1_000).map { Date(timeIntervalSince1970: 1_700_000_000 + Double($0)) }
+        let ids = dates.map { ItemID.make(at: $0, seed: "s") }
+        #expect(ids == ids.sorted())
+        #expect(Set(ids).count == ids.count)
+    }
+
+    @Test(arguments: [
+        Date.distantPast, Date.distantFuture, Date(timeIntervalSince1970: .infinity), Date(timeIntervalSince1970: .nan),
+    ])
+    func aSeededIDForADateItCannotCarryIsHeldToTheNearestOneItCan(date: Date) {
+        let id = ItemID.make(at: date, seed: "s")
+        #expect(ItemID.isValid(id))
+        #expect(id == ItemID.make(at: date, seed: "s"))
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aSeededIDIsOneTheCopyKeeps(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let id = ItemID.make(at: Date(timeIntervalSince1970: 1_577_836_800), seed: "contact-42")
+        let draft = Draft(type: "core.note", properties: ["title": "kept", "body": "b"], id: id)
+        let write = try await copy.items.create(draft)
+        #expect(write.itemId == id)
+        #expect(try await copy.items.get(id)?.id == id)
+        await copy.close()
+    }
+
     @Test func aMadeIDForTheSameMillisecondIsStillDistinct() {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         #expect(Set((0..<200).map { _ in ItemID.make(at: date) }).count == 200)

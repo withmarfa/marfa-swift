@@ -1,9 +1,10 @@
+import CryptoKit
 import Foundation
 import Synchronization
 
 /// An item's ID, which Marfa takes only as a lowercase UUIDv7 (RFC 9562).
 ///
-/// Make one with ``make()`` or ``make(at:)`` when an app needs the ID before the create, such as to keep a record's
+/// Make one with ``make()``, ``make(at:)`` or ``make(at:seed:)`` when an app needs the ID before the create, such as to keep a record's
 /// ID when it moves into Marfa, and pass it as ``Draft/id``. A `Draft` with no ID gets one from the core.
 public enum ItemID {
     /// Whether `text` is an item ID: a lowercase UUIDv7, in the form `xxxxxxxx-xxxx-7xxx-yxxx-xxxxxxxxxxxx` with `y`
@@ -40,6 +41,22 @@ public enum ItemID {
         text(milliseconds: milliseconds(of: date), counter: UInt16.random(in: 0...0x0FFF))
     }
 
+    /// An item ID that carries `date` and is the same for the same `date` and `seed`, so an app can make a
+    /// record's ID again from what it knows about the record.
+    ///
+    /// The ID's other bits come from a SHA-256 hash of the date's millisecond and the seed's UTF-8 bytes, and stay the
+    /// same in later releases. Different seeds or dates give different IDs. A seed is any text, such as the record's
+    /// ID in the app it came from; text that is canonically equivalent but encoded differently is a different seed.
+    /// Two items made from one date and seed would share an ID, so make a seed for each item. A date is held to what an
+    /// ID can carry, as in ``make(at:)``.
+    public static func make(at date: Date, seed: String) -> String {
+        let milliseconds = milliseconds(of: date)
+        var input = Data()
+        withUnsafeBytes(of: milliseconds.bigEndian) { input.append(contentsOf: $0) }
+        input.append(contentsOf: seed.utf8)
+        return text(milliseconds: milliseconds, tail: Array(SHA256.hash(data: input).prefix(10)))
+    }
+
     private struct Clock {
         var milliseconds: UInt64 = 0
         var counter: UInt16 = 0
@@ -55,12 +72,16 @@ public enum ItemID {
     }
 
     private static func text(milliseconds: UInt64, counter: UInt16) -> String {
-        var bytes = (0..<16).map { _ in UInt8.random(in: .min ... .max) }
-        for position in 0..<6 {
-            bytes[position] = UInt8(truncatingIfNeeded: milliseconds >> UInt64(8 * (5 - position)))
-        }
-        bytes[6] = 0x70 | UInt8(counter >> 8)
-        bytes[7] = UInt8(counter & 0xFF)
+        var tail = (0..<10).map { _ in UInt8.random(in: .min ... .max) }
+        tail[0] = UInt8(counter >> 8)
+        tail[1] = UInt8(counter & 0xFF)
+        return text(milliseconds: milliseconds, tail: tail)
+    }
+
+    /// The ID of `milliseconds` and ten more bytes, with the version and variant bits set over them.
+    private static func text(milliseconds: UInt64, tail: [UInt8]) -> String {
+        var bytes = (0..<6).map { UInt8(truncatingIfNeeded: milliseconds >> UInt64(8 * (5 - $0))) } + tail
+        bytes[6] = 0x70 | (bytes[6] & 0x0F)
         bytes[8] = (bytes[8] & 0x3F) | 0x80
         let hex = bytes.map { String(format: "%02x", $0) }
         return [hex[0..<4], hex[4..<6], hex[6..<8], hex[8..<10], hex[10..<16]].map { $0.joined() }
