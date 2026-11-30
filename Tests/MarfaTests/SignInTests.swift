@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import MarfaCore
+import MarfaTesting
 import MarfaTypes
 import Synchronization
 import Testing
@@ -148,11 +149,10 @@ private final class KeychainFault: Sendable {
     ///
     /// Adding an item never fails.
     func on(_ keychain: Keychain, account: String) -> Keychain {
-        Keychain(identity: keychain.identity) { query, forNewItem in
+        keychain.inspecting { query, forNewItem in
             if !forNewItem, query[kSecAttrAccount] as? String == account, self.take() {
                 throw Keychain.Failure(status: errSecInteractionNotAllowed)
             }
-            try keychain.narrow(&query, forNewItem)
         }
     }
 }
@@ -245,6 +245,78 @@ private final class RefusesWrites: Sendable {
     func allow() { items.state.withLock { $0.refusing = false } }
 }
 
+/// A keychain in memory whose reads of an item's label, or deletions by label, fail as the file keychain's do when
+/// another keychain churns it, with `errSecInvalidRecord`.
+private final class FailsLabelCalls: KeychainBackend {
+    private struct State {
+        var reads = 0
+        var deletions = 0
+        var failedReads = 0
+        var failedDeletions = 0
+        var failingReads = 0
+        var failingDeletions = 0
+    }
+
+    private let inner: any KeychainBackend
+    private let state = Mutex(State())
+
+    init(_ memory: MemoryKeychain) { inner = memory.keychain.backend! }
+
+    /// Fails the next `count` reads of a label.
+    func failReads(_ count: Int = .max) { state.withLock { $0.failingReads = count } }
+    /// Fails the next `count` deletions by label.
+    func failDeletions(_ count: Int = .max) { state.withLock { $0.failingDeletions = count } }
+    func stop() {
+        state.withLock {
+            $0.failingReads = 0
+            $0.failingDeletions = 0
+        }
+    }
+
+    var failedReads: Int { state.withLock { $0.failedReads } }
+    var failedDeletions: Int { state.withLock { $0.failedDeletions } }
+
+    func data(service: String, account: String) throws -> Data? { try inner.data(service: service, account: account) }
+    func put(_ data: Data, service: String, account: String) throws {
+        try inner.put(data, service: service, account: account)
+    }
+    func delete(service: String, account: String) throws { try inner.delete(service: service, account: account) }
+    func holds(service: String, account: String?) throws -> Bool {
+        try inner.holds(service: service, account: account)
+    }
+    func add(label: String, service: String, account: String) throws -> Bool {
+        try inner.add(label: label, service: service, account: account)
+    }
+
+    func label(service: String, account: String) throws -> String? {
+        let fails = state.withLock { state in
+            state.reads += 1
+            guard state.failingReads > 0 else { return false }
+            state.failingReads -= 1
+            state.failedReads += 1
+            return true
+        }
+        if fails { throw Keychain.Failure(status: errSecInvalidRecord) }
+        return try inner.label(service: service, account: account)
+    }
+
+    func delete(label: String, service: String, account: String) throws {
+        let fails = state.withLock { state in
+            state.deletions += 1
+            guard state.failingDeletions > 0 else { return false }
+            state.failingDeletions -= 1
+            state.failedDeletions += 1
+            return true
+        }
+        if fails { throw Keychain.Failure(status: errSecInvalidRecord) }
+        try inner.delete(label: label, service: service, account: account)
+    }
+
+    func relabel(from: String, to: String, service: String, account: String) throws -> Bool {
+        try inner.relabel(from: from, to: to, service: service, account: account)
+    }
+}
+
 /// A keychain stand-in that counts the lookups of a lease and can hold back the next read of a sign-in until the
 /// test lets it go, as a keychain that is slow to answer does.
 private final class KeychainProbe: Sendable {
@@ -267,7 +339,7 @@ private final class KeychainProbe: Sendable {
 
     /// `keychain`, the same place, as seen by one sign-in at `account`.
     func on(_ keychain: Keychain, account: String) -> Keychain {
-        Keychain(identity: keychain.identity) { query, forNewItem in
+        keychain.inspecting { query, forNewItem in
             if !forNewItem {
                 let asked = query[kSecAttrAccount] as? String
                 if asked == "\(account) renewing" {
@@ -284,7 +356,6 @@ private final class KeychainProbe: Sendable {
                     }
                 }
             }
-            try keychain.narrow(&query, forNewItem)
         }
     }
 }
@@ -294,7 +365,7 @@ private final class KeychainProbe: Sendable {
 /// It stays held for as long as the test runs, since a test's leases lapse only when the test moves their clock.
 private func heldElsewhere(_ place: SignInPlace, _ transport: SignInTransport) async throws -> RenewalLease {
     let other = SignInPlace(
-        keychain: Keychain(narrow: place.keychain.narrow), service: place.service, account: place.account)
+        keychain: place.keychain.another(), service: place.service, account: place.account)
     return try await background { try RenewalLease.take(other, transport) }
 }
 
@@ -1351,7 +1422,7 @@ struct TokenRenewal {
         throws -> Credential
     {
         let authorization = try Authorization(
-            server: server.url, client: client, keychain: Keychain(narrow: keychain.narrow), service: service,
+            server: server.url, client: client, keychain: keychain.another(), service: service,
             transport: transport)
         return try #require(try authorization.credential())
     }
@@ -1731,7 +1802,7 @@ struct TokenRenewal {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             try await lapsedLease(keychain) { lease, place, transport, fault in
                 let other = SignInPlace(
-                    keychain: Keychain(narrow: keychain.narrow), service: place.service, account: place.account)
+                    keychain: keychain.another(), service: place.service, account: place.account)
                 let taken = try await background { try RenewalLease.take(other, transport) }
                 defer { taken.release() }
                 fault.stop()
@@ -1752,6 +1823,68 @@ struct TokenRenewal {
                 #expect(!RenewalLease.lapsed(label, lifetime: transport.leaseLifetime, now: transport.leaseClock()))
             }
         }
+    }
+
+    @Test func aKeychainThatKeepsAMemoryBackendKeepsItForAnotherHolder() throws {
+        let memory = MemoryKeychain()
+        let other = memory.keychain.another()
+        #expect(other.backend != nil)
+        #expect(other != memory.keychain)
+        #expect(try memory.keychain.add(label: "held", service: service, account: "lease"))
+        #expect(try other.label(service: service, account: "lease") == "held")
+        #expect(try !other.add(label: "again", service: service, account: "lease"))
+    }
+
+    /// A keychain that fails a read of the lease item for a moment proves nothing about who holds it.
+    @Test func aKeychainErrorReadingTheHeldLeaseIsPolledAgain() async throws {
+        let flaky = FailsLabelCalls(MemoryKeychain())
+        let transport = ScriptedAuthServer().transport()
+        let account = "https://lease.example"
+        let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
+        let held = try await background { try RenewalLease.take(place, transport) }
+        defer { held.release() }
+        flaky.failReads(1)
+        let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
+        let waiting = Task { try await background { try RenewalLease.take(other, transport) } }
+        try await eventually("the wait meets the keychain error") { flaky.failedReads == 1 }
+        held.release()
+        let taken = try await waiting.value
+        taken.release()
+    }
+
+    @Test func aKeychainErrorDeletingALapsedLeaseIsPolledAgain() async throws {
+        let flaky = FailsLabelCalls(MemoryKeychain())
+        let transport = ScriptedAuthServer().transport()
+        let place = SignInPlace(
+            keychain: Keychain(backend: flaky), service: service, account: "https://lease.example")
+        let lapsed = "dead \(RenewalLease.bootSession) \(transport.leaseClock() - 1_000_000_000)"
+        #expect(try place.keychain.add(label: lapsed, service: service, account: place.leaseAccount))
+        flaky.failDeletions(1)
+        let taken = try await background { try RenewalLease.take(place, transport) }
+        taken.release()
+        #expect(flaky.failedDeletions == 1)
+    }
+
+    /// Retrying without a bound would hold a locked keychain's caller for two lifetimes.
+    @Test func aKeychainThatKeepsFailingToReadTheLeaseEndsTheWaitWithItsErrorWithinAThirdOfALifetime() async throws {
+        let flaky = FailsLabelCalls(MemoryKeychain())
+        let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
+        let account = "https://lease.example"
+        let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
+        let held = try await background { try RenewalLease.take(place, transport) }
+        defer { held.release() }
+        flaky.failReads()
+        let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
+        let started = ContinuousClock.now
+        await #expect {
+            try await background { try RenewalLease.take(other, transport) }
+        } throws: { error in
+            (error as? Keychain.Failure)?.status == errSecInvalidRecord
+        }
+        let waited = ContinuousClock.now - started
+        #expect(flaky.failedReads > 1, "the read was tried again")
+        #expect(waited >= .seconds(1), "the error was not final at once")
+        #expect(waited < .seconds(2) + .milliseconds(500), "the retry was bounded by a third of a lifetime")
     }
 
     @Test func aRenewalOnTheMainThreadIsRefusedRatherThanBlockingIt() async throws {
@@ -1789,7 +1922,7 @@ struct TokenRenewal {
                 return !RenewalLease.lapsed(label, lifetime: transport.leaseLifetime, now: leases.now)
             }
             let other = SignInPlace(
-                keychain: Keychain(narrow: keychain.narrow), service: place.service, account: place.account)
+                keychain: keychain.another(), service: place.service, account: place.account)
             await #expect(throws: RenewalLease.Held.self) {
                 try await background { try RenewalLease.take(other, transport) }
             }
@@ -2268,6 +2401,26 @@ struct SigningInAgain {
     }
 
     @Test(arguments: [false, true])
+    func aKeychainErrorReadingTheLeaseWhileTheWriteWaitsDoesNotFailTheSignIn(forgotten: Bool) async throws {
+        let server = replacingServer(forgetting: forgotten)
+        let flaky = FailsLabelCalls(MemoryKeychain())
+        let keychain = Keychain(backend: flaky)
+        let transport = server.transport()
+        let (authorization, _) = try signedIn(server, keychain, transport: transport)
+        let held = try await heldElsewhere(
+            SignInPlace(keychain: keychain, service: service, account: server.origin), transport)
+        defer { held.release() }
+        flaky.failReads(1)
+        let signingIn = Task { try await authorization.signIn(browser: approveAtOnce) }
+        try await eventually("the write meets the keychain error while it waits for the lease") {
+            flaky.failedReads == 1
+        }
+        held.release()
+        let credential = try await signingIn.value
+        #expect(try authorization.credential()?.clientID == credential.clientID)
+    }
+
+    @Test(arguments: [false, true])
     func aCancelWhileTheKeychainReadsTheReplacedSignInChangesNothingKeptAndRevokesTheNewSignIn(
         forgotten: Bool
     ) async throws {
@@ -2606,7 +2759,7 @@ struct SigningInAgainOnTheKeptClient {
     ) throws -> Authorization {
         let place = authorization.place
         return try Authorization(
-            server: server.url, client: client, keychain: Keychain(narrow: place.keychain.narrow),
+            server: server.url, client: client, keychain: place.keychain.another(),
             service: place.service, transport: server.transport())
     }
 

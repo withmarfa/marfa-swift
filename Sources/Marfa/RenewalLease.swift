@@ -54,6 +54,11 @@ final class RenewalLease: Sendable {
 
     /// Takes the place's lease, waiting while another holder has it, for up to two lifetimes.
     ///
+    /// A keychain error while looking at the lease item proves nothing about who holds it, since a file keychain
+    /// answers `errSecInvalidRecord` to a read that races another process's delete. The look is tried again every
+    /// poll, for up to a third of a lifetime of errors in a row and never past the wait, and the last error is
+    /// thrown if the keychain still fails then. An error adding the item is final.
+    ///
     /// Blocks the calling thread while it waits; never call it on the main thread.
     static func take(_ place: SignInPlace, _ transport: SignInTransport) throws -> RenewalLease {
         let lifetime = transport.leaseLifetime
@@ -62,16 +67,20 @@ final class RenewalLease: Sendable {
         let gate = gate(for: place)
         guard gate.wait(timeout: giveUp) == .success else { throw Held() }
         do {
+            var failingSince: DispatchTime?
             while true {
                 let mine = label(lapsingAt: transport.leaseClock() + nanoseconds(lifetime))
                 if try place.keychain.add(label: mine, service: place.service, account: place.leaseAccount) {
                     return RenewalLease(place: place, transport: transport, label: mine, gate: gate)
                 }
-                guard let held = try place.keychain.label(service: place.service, account: place.leaseAccount)
-                else { continue }
-                if lapsed(held, lifetime: lifetime, now: transport.leaseClock()) {
-                    try place.keychain.delete(label: held, service: place.service, account: place.leaseAccount)
-                    continue
+                do {
+                    let free = try clearIfFree(place, lifetime: lifetime, now: transport.leaseClock())
+                    failingSince = nil
+                    if free { continue }
+                } catch {
+                    let since = failingSince ?? .now()
+                    failingSince = since
+                    if DispatchTime.now() >= min(giveUp, since + (lifetime / 3).seconds) { throw error }
                 }
                 if DispatchTime.now() >= giveUp { throw Held() }
                 Thread.sleep(forTimeInterval: transport.leasePoll.seconds)
@@ -80,6 +89,16 @@ final class RenewalLease: Sendable {
             gate.signal()
             throw error
         }
+    }
+
+    /// Whether the lease item is gone or lapsed, a lapsed one deleted, so adding it may succeed now.
+    private static func clearIfFree(_ place: SignInPlace, lifetime: Duration, now: UInt64) throws -> Bool {
+        guard let held = try place.keychain.label(service: place.service, account: place.leaseAccount) else {
+            return true
+        }
+        guard lapsed(held, lifetime: lifetime, now: now) else { return false }
+        try place.keychain.delete(label: held, service: place.service, account: place.leaseAccount)
+        return true
     }
 
     /// Moves the lapse on a full lifetime and runs `work`, only while the keychain still shows this holder's

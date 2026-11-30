@@ -71,3 +71,27 @@ private struct IsolatedKeychain {
 private func check(_ status: OSStatus) throws {
     if status != errSecSuccess { throw Keychain.Failure(status: status) }
 }
+
+extension Keychain {
+    /// This keychain's place as another process sharing it holds it: the same items under an identity of its own.
+    ///
+    /// A keychain a test keeps in memory keeps its backend. Built from `narrow` alone it would read the login
+    /// keychain.
+    func another() -> Keychain {
+        if let backend { return Keychain(backend: backend) }
+        return Keychain(narrow: narrow)
+    }
+
+    /// This keychain, under its own identity, running `inspect` before each query, which may throw.
+    ///
+    /// A keychain kept in memory narrows no query, so `inspect` would never run on it: it is refused rather than
+    /// left unwatched.
+    func inspecting(_ inspect: @escaping @Sendable (inout [CFString: Any], Bool) throws -> Void) -> Keychain {
+        precondition(backend == nil, "a keychain kept in memory runs no query hook; use a KeychainBackend")
+        let narrow = narrow
+        return Keychain(identity: identity) { query, forNewItem in
+            try inspect(&query, forNewItem)
+            try narrow(&query, forNewItem)
+        }
+    }
+}
