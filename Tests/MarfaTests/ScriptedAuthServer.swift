@@ -136,6 +136,38 @@ final class LeaseClock: Sendable {
     }
 }
 
+/// The time a test gives a holder waiting for a lease, which passes only as that holder sleeps.
+///
+/// A wait is then measured in the time the test gives it, so no assertion depends on how quickly a loaded
+/// machine runs. `afterSleep` runs on the waiting thread each time it has slept, with the time passed in all,
+/// so a test changes the keychain at a chosen moment of the wait with nothing racing it.
+final class LeaseWaitClock: Sendable {
+    private let state = Mutex((passed: Duration.zero, sleeps: 0))
+    private let afterSleep: @Sendable (Duration) -> Void
+
+    init(afterSleep: @escaping @Sendable (Duration) -> Void = { _ in }) {
+        self.afterSleep = afterSleep
+    }
+
+    /// The time the waiting holder has slept in all.
+    var elapsed: Duration { state.withLock { $0.passed } }
+    /// How many times the waiting holder slept.
+    var sleeps: Int { state.withLock { $0.sleeps } }
+
+    var wait: LeaseWait {
+        LeaseWait(
+            now: { RenewalLease.nanoseconds(self.elapsed) },
+            sleep: { duration in
+                let passed = self.state.withLock { state in
+                    state.passed += duration
+                    state.sleeps += 1
+                    return state.passed
+                }
+                self.afterSleep(passed)
+            })
+    }
+}
+
 /// A reply held back until the test lets it go.
 final class Hold: Sendable {
     private let waiting = Mutex<(released: Bool, deliveries: [@Sendable () -> Void])>((false, []))
