@@ -255,6 +255,31 @@ struct FakeHeldBehindCreate {
         await copy.close()
     }
 
+    @Test(arguments: stuck.filter { $0 != .dead })
+    func withdrawingABlockedCreateTheServerHoldsSendsTheWritesWaitingBehindItToTheItem(answer: Verdict) async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let create = try await Self.note(in: copy)
+        let id = try #require(create.itemId)
+        Self.stick(create, with: answer, in: fake)
+        let later = try await Self.laterWrites(to: create, in: copy)
+        _ = try await copy.queue.drain()
+        fake.landedCreates = [id]
+
+        #expect(try await copy.queue.withdraw(create.id) == [create.id])
+        #expect(try await copy.items.get(id)?.version == 1)
+        for write in later {
+            let held = try await Self.entry(write, in: copy)
+            #expect(held.verdict == nil && held.dependsOn.isEmpty, "\(write.kind)")
+        }
+        let delete = try await Self.entry(later[4], in: copy)
+        #expect(delete.kind == .deleteItem && delete.baseVersion == 1)
+        let drained = try await copy.queue.drain()
+        #expect(drained.verdicts.map(\.id) == later.map(\.id))
+        #expect(drained.verdicts.allSatisfy { $0.verdict == .accepted })
+        await copy.close()
+    }
+
     @Test func withdrawingAStuckEdgeCreateRefusesTheEdgeWritesBehindIt() async throws {
         let fake = try await CopyKind.makeFake()
         let copy = fake.copy

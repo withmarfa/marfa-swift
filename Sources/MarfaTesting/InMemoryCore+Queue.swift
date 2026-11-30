@@ -57,6 +57,15 @@ extension InMemoryCore {
                 .blocked(.failingAlone, _)?, .blocked(.instanceChanged, _)?, .blocked(.recordUnread, _)?,
                 .blocked(.serverRestored, _)?:
                 let kind = state.entries[at].write.kind
+                if kind == .createItem, let item = state.entries[at].write.itemId,
+                    state.landedCreates.contains(item)
+                {
+                    _ = state.answer(id, .accepted)
+                    state.entries[at].inQueue = false
+                    state.stopWaiting(on: id)
+                    state.replay()
+                    return [id]
+                }
                 state.entries[at].inQueue = false
                 for waited in state.unsentDependents(of: id) {
                     let refusal = Refusal(
@@ -232,6 +241,13 @@ extension InMemoryCore.State {
             where entries[at].write.body.members[member].key == "version" {
                 entries[at].write.body.members[member].value = .integer(1)
             }
+        }
+    }
+
+    /// The core's `stop_waiting_on`: every queued write that depends on `id` no longer does.
+    mutating func stopWaiting(on id: String) {
+        for index in entries.indices where entries[index].inQueue {
+            entries[index].write.dependsOn.removeAll { $0 == id }
         }
     }
 

@@ -90,8 +90,9 @@ import Synchronization
 ///   offered and left unanswered is in flight: no verdict, and not waiting. A
 ///   drain first puts what it held, and a write blocked `credentialRefused`,
 ///   back to unanswered. `queue.withdraw(_:)` refuses what waits for the write,
-///   and `queue.release(_:)` sends a blocked, dead or unsent-refused write and
-///   the writes refused with it again, under a fresh key where the core spends
+///   unless it is the create of an item in ``landedCreates``, and
+///   `queue.release(_:)` sends a blocked, dead or unsent-refused write and the
+///   writes refused with it again, under a fresh key where the core spends
 ///   one. The instance checks the core makes on a release are not made.
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
@@ -219,6 +220,18 @@ public final class FakeCopy: Sendable {
     public var verdict: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict? {
         get { chooser.verdict }
         set { chooser.verdict = newValue }
+    }
+
+    /// The IDs of the items the server holds although their creates are blocked or dead.
+    ///
+    /// These are the items the read `queue.withdraw(_:)` makes finds. Empty by default.
+    ///
+    /// Withdrawing the create of such an item takes the create as accepted, as the core does when its read finds
+    /// the item: the item stays at version 1, and the writes waiting for the create stop waiting for it and go to the
+    /// item in a later drain, a delete made on the create on version 1. Withdrawing any other create refuses them.
+    public var landedCreates: Set<String> {
+        get { core.state.withLock { $0.landedCreates } }
+        set { core.state.withLock { $0.landedCreates = newValue } }
     }
 }
 

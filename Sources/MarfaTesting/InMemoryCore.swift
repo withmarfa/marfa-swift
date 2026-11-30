@@ -68,6 +68,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// What a view write answered under its idempotency key, so a retry gets the first answer.
         var viewAnswers: [String: ViewAnswer?] = [:]
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
+        /// The items the server holds whatever their create's verdict, as a withdraw's read finds them.
+        var landedCreates: Set<String> = []
     }
 
     let state: Mutex<State>
