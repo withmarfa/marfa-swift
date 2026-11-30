@@ -13,11 +13,12 @@ import Synchronization
 /// does not hold. So a sign-in after the server was reset, restored or replaced at the same address registers a new
 /// client and works as the first one did. Any other answer registers nothing and is thrown.
 ///
-/// A reused client can be approved for any scope the server grants, such as a type the owner made after the app
-/// registered, and the owner's approval adds it to the client's registration. The exception is another app's
-/// `app.<vendor>` namespace that the client did not register, which is left out of a browser sign-in's approval
-/// and refused for a device sign-in as `invalid_scope`. ``Credential/scopesLeftOut`` lists what an approval left
-/// out.
+/// What a reused client can be approved for depends on the server. A current server offers any scope it grants,
+/// such as a type the owner made after the app registered, and the owner's approval adds that scope to the client's
+/// registration. An older server approves only the scopes the client registered and the scopes it offers every
+/// client, so it leaves a type the owner made out of a browser sign-in's approval and refuses it for a device
+/// sign-in as `invalid_scope`. Every server treats another app's `app.<vendor>` namespace that the client did not
+/// register the same way. ``Credential/scopesLeftOut`` lists what an approval left out.
 ///
 /// Signing in again replaces the sign-in kept for the server. A sign-in on the kept client shares that sign-in's
 /// grant, so only the replaced access token is revoked, and a sign-in on the kept client that cannot be kept
@@ -226,7 +227,8 @@ public struct Authorization: Sendable {
     ///
     /// Throws ``SignInError/refused(code:message:)`` when the server refuses the request, registering nothing
     /// after any other refusal of the kept client. The server refuses as `invalid_scope` a scope it cannot grant,
-    /// and another app's namespace that the kept client did not register. Throws ``SignInError/unavailable(message:)``
+    /// another app's namespace that the kept client did not register and, on an older server, a type the owner made
+    /// after the client registered. Throws ``SignInError/unavailable(message:)``
     /// when the server cannot be reached, and ``SignInError/unreadable(message:)`` for an answer this package
     /// cannot use.
     public func startDeviceSignIn() async throws -> DeviceSignIn {
@@ -625,9 +627,10 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     /// The scopes the app asked for that the owner's approval left out, in the order the app named them.
     ///
     /// Filled only on a credential a sign-in returned, and empty when the approval holds every scope asked for.
-    /// The owner may approve fewer scopes, or choose types in place of all content, and the server leaves out a
-    /// scope it cannot grant, so an app can tell the person what it cannot do rather than fail later. A credential
-    /// read from the keychain has none.
+    /// The owner may approve fewer scopes, or choose types in place of all content. The server leaves out a scope
+    /// it cannot grant to the client, and an older server also leaves out a type the owner made after the client
+    /// registered. An app can tell the person what it cannot do rather than fail later. A credential read from the
+    /// keychain has none.
     public let scopesLeftOut: [String]
     let place: SignInPlace
     let transport: SignInTransport
