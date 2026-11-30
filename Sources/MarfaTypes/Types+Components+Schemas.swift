@@ -12998,7 +12998,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/HousekeepingJob/last_error`.
             public var lastError: Swift.String?
-            /// What the last run reported, or `null` if it reported nothing.
+            /// What the last run reported, or `null` if it reported nothing. A `release-check` run that does not succeed leaves the previous value in place.
             ///
             /// - Remark: Generated from `#/components/schemas/HousekeepingJob/last_result`.
             public var lastResult: Components.Schemas.MarfaNullableHousekeepingReport
@@ -13013,7 +13013,7 @@ extension Components {
             ///   - lastFinishedAt: When the last run finished, in UTC, or `null` if none has finished.
             ///   - lastOutcome: How the last run ended, or `null` if none has finished.
             ///   - lastError: The error the last run hit, or `null` if it had none.
-            ///   - lastResult: What the last run reported, or `null` if it reported nothing.
+            ///   - lastResult: What the last run reported, or `null` if it reported nothing. A `release-check` run that does not succeed leaves the previous value in place.
             public init(
                 name: Swift.String,
                 intervalSeconds: Swift.Int,
@@ -23857,7 +23857,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Update/latest`.
             public var latest: Components.Schemas.MarfaNullableUpdateLatest
-            /// `true` if `latest` is newer than `version`.
+            /// `true` if `latest` is newer than `release`, the release this server runs.
             ///
             /// - Remark: Generated from `#/components/schemas/Update/available`.
             public var available: Swift.Bool
@@ -23892,7 +23892,7 @@ extension Components {
             ///   - checkedAt: When a check last found the newest release, in UTC, or `null` if none has.
             ///   - checkError: Why the latest check failed, or `null` if it did not. A failed check keeps `latest` as it was.
             ///   - latest: The newest published release Marfa found, or `null` if it has found none or the check is off.
-            ///   - available: `true` if `latest` is newer than `version`.
+            ///   - available: `true` if `latest` is newer than `release`, the release this server runs.
             ///   - method: How this server moves to a newer release. `server`: it can update itself when you start an update. `manual`: someone takes the step in `step` on its host.
             ///   - step: What to do on the host to move to `latest`, in plain words, when `available` is `true` and `method` is `manual`; otherwise `null`.
             ///   - progress: The update under way, if any.
@@ -24595,7 +24595,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/CloudLink`.
         public struct CloudLink: Codable, Hashable, Sendable {
-            /// `not_linked`: no link, or Marfa Cloud ended it, as `ended` says. `linking`: waiting for approval on Marfa Cloud. `linked`: approved, with a name and address. `failed`: the link ended without linking, as `failure` says.
+            /// `not_linked`: no link, or Marfa Cloud ended it (see `ended`). `linking`: awaiting approval. `linked`: approved, with a name and address. `failed`: the link failed or its stored data is unreadable (see `failure`).
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLink/state`.
             @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -24604,7 +24604,7 @@ extension Components {
                 case linked = "linked"
                 case failed = "failed"
             }
-            /// `not_linked`: no link, or Marfa Cloud ended it, as `ended` says. `linking`: waiting for approval on Marfa Cloud. `linked`: approved, with a name and address. `failed`: the link ended without linking, as `failure` says.
+            /// `not_linked`: no link, or Marfa Cloud ended it (see `ended`). `linking`: awaiting approval. `linked`: approved, with a name and address. `failed`: the link failed or its stored data is unreadable (see `failure`).
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLink/state`.
             public var state: Components.Schemas.CloudLink.StatePayload
@@ -25107,7 +25107,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLink/failure`.
             public struct FailurePayload: Codable, Hashable, Sendable {
-                /// `denied`: the approval was declined. `expired`: it wasn't approved in time. `refused`: Marfa Cloud refused it, as `message` says. `unlinked`: Marfa Cloud ended it. `unreadable`: a secret of the link no longer opens.
+                /// `denied`: approval was declined. `expired`: approval timed out. `refused`: Marfa Cloud refused it (see `message`). `unlinked`: Marfa Cloud ended it. `unreadable`: a secret can't be opened or a required name, address or reason is missing.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/failure/reason`.
                 @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -25117,7 +25117,7 @@ extension Components {
                     case unlinked = "unlinked"
                     case unreadable = "unreadable"
                 }
-                /// `denied`: the approval was declined. `expired`: it wasn't approved in time. `refused`: Marfa Cloud refused it, as `message` says. `unlinked`: Marfa Cloud ended it. `unreadable`: a secret of the link no longer opens.
+                /// `denied`: approval was declined. `expired`: approval timed out. `refused`: Marfa Cloud refused it (see `message`). `unlinked`: Marfa Cloud ended it. `unreadable`: a secret can't be opened or a required name, address or reason is missing.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/failure/reason`.
                 public var reason: Components.Schemas.CloudLink.FailurePayload.ReasonPayload
@@ -25128,7 +25128,7 @@ extension Components {
                 /// Creates a new `FailurePayload`.
                 ///
                 /// - Parameters:
-                ///   - reason: `denied`: the approval was declined. `expired`: it wasn't approved in time. `refused`: Marfa Cloud refused it, as `message` says. `unlinked`: Marfa Cloud ended it. `unreadable`: a secret of the link no longer opens.
+                ///   - reason: `denied`: approval was declined. `expired`: approval timed out. `refused`: Marfa Cloud refused it (see `message`). `unlinked`: Marfa Cloud ended it. `unreadable`: a secret can't be opened or a required name, address or reason is missing.
                 ///   - message: Marfa Cloud's reason for a refusal. Present when `reason` is `refused`.
                 public init(
                     reason: Components.Schemas.CloudLink.FailurePayload.ReasonPayload,
@@ -25164,7 +25164,7 @@ extension Components {
             /// Creates a new `CloudLink`.
             ///
             /// - Parameters:
-            ///   - state: `not_linked`: no link, or Marfa Cloud ended it, as `ended` says. `linking`: waiting for approval on Marfa Cloud. `linked`: approved, with a name and address. `failed`: the link ended without linking, as `failure` says.
+            ///   - state: `not_linked`: no link, or Marfa Cloud ended it (see `ended`). `linking`: awaiting approval. `linked`: approved, with a name and address. `failed`: the link failed or its stored data is unreadable (see `failure`).
             ///   - serviceTold: `false` while Marfa Cloud hasn't been told of an unlink, which Marfa keeps trying to tell it. Present only then, while `state` is `not_linked`.
             ///   - ended: Why the last link ended without an unlink here. Present while `state` is `not_linked` after Marfa Cloud ended the link.
             ///   - linking: How to approve the link. Present while `state` is `linking`.

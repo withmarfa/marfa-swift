@@ -184074,16 +184074,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/resource`.
                 public var resource: Swift.String?
-                /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/prompt`.
-                @frozen public enum PromptPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case login = "login"
-                    case none = "none"
-                    case consent = "consent"
-                }
-                /// `login` asks the person to sign in again; `none` returns `login_required` or `consent_required` instead of showing a page.
+                /// Use `login` to ask for a new sign-in, `consent` to ask for approval, or `none` to ask for no page. Separate values with spaces. Combining `none` with another value returns `invalid_request`.
                 ///
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/prompt`.
-                public var prompt: Operations.AuthorizeApp.Input.Query.PromptPayload?
+                public var prompt: Swift.String?
                 /// How many seconds ago the person may have signed in. If they signed in longer ago, Marfa asks them to sign in again before it answers, as `401 insufficient_user_authentication` asks; `0` always asks.
                 ///
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/max_age`.
@@ -184099,7 +184093,7 @@ public enum Operations {
                 ///   - scope: Space-separated scopes to ask for. Defaults to the scopes the app registered for.
                 ///   - state: A value Marfa returns unchanged on the redirect, so you can match it to your request.
                 ///   - resource: The resource the token is for (RFC 8707), such as the MCP endpoint's URL.
-                ///   - prompt: `login` asks the person to sign in again; `none` returns `login_required` or `consent_required` instead of showing a page.
+                ///   - prompt: Use `login` to ask for a new sign-in, `consent` to ask for approval, or `none` to ask for no page. Separate values with spaces. Combining `none` with another value returns `invalid_request`.
                 ///   - maxAge: How many seconds ago the person may have signed in. If they signed in longer ago, Marfa asks them to sign in again before it answers, as `401 insufficient_user_authentication` asks; `0` always asks.
                 public init(
                     responseType: Operations.AuthorizeApp.Input.Query.ResponseTypePayload,
@@ -184110,7 +184104,7 @@ public enum Operations {
                     scope: Swift.String? = nil,
                     state: Swift.String? = nil,
                     resource: Swift.String? = nil,
-                    prompt: Operations.AuthorizeApp.Input.Query.PromptPayload? = nil,
+                    prompt: Swift.String? = nil,
                     maxAge: Swift.Int? = nil
                 ) {
                     self.responseType = responseType
@@ -184905,10 +184899,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/oauth/device-authorization/POST/requestBody/urlEncodedForm/client_id`.
                     public var clientId: Swift.String
-                    /// Space-separated scopes to ask for. Defaults to the scopes the app registered for.
+                    /// Space-separated scopes to ask for. A request that names none is refused with `invalid_scope`.
                     ///
                     /// - Remark: Generated from `#/paths/oauth/device-authorization/POST/requestBody/urlEncodedForm/scope`.
-                    public var scope: Swift.String?
+                    public var scope: Swift.String
                     /// Seconds since the owner last signed in that the approval accepts. An older browser session is asked to sign in again before it approves. `0` asks for a sign-in after this request.
                     ///
                     /// - Remark: Generated from `#/paths/oauth/device-authorization/POST/requestBody/urlEncodedForm/max_age`.
@@ -184917,11 +184911,11 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - clientId: The client ID from `POST /oauth/register`.
-                    ///   - scope: Space-separated scopes to ask for. Defaults to the scopes the app registered for.
+                    ///   - scope: Space-separated scopes to ask for. A request that names none is refused with `invalid_scope`.
                     ///   - maxAge: Seconds since the owner last signed in that the approval accepts. An older browser session is asked to sign in again before it approves. `0` asks for a sign-in after this request.
                     public init(
                         clientId: Swift.String,
-                        scope: Swift.String? = nil,
+                        scope: Swift.String,
                         maxAge: Swift.String? = nil
                     ) {
                         self.clientId = clientId
@@ -185127,8 +185121,10 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/oauth/device-authorization/POST/responses/400/content/json/error`.
                         @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case invalidRequest = "invalid_request"
+                            case invalidClient = "invalid_client"
                             case invalidScope = "invalid_scope"
                             case unauthorizedClient = "unauthorized_client"
+                            case temporarilyUnavailable = "temporarily_unavailable"
                         }
                         /// The OAuth error code.
                         ///
@@ -185186,9 +185182,11 @@ public enum Operations {
                 }
             }
             /// An error in the shape RFC 8628 defines:
-            /// - `invalid_request`: `client_id` is missing.
-            /// - `invalid_scope`: no scope asked for can be granted.
-            /// - `unauthorized_client`: the client isn't registered for the device grant.
+            /// - `invalid_request`: missing `client_id`, invalid `max_age` or a repeated parameter.
+            /// - `invalid_client`: unknown client ID or invalid client metadata.
+            /// - `invalid_scope`: missing or disallowed scope.
+            /// - `unauthorized_client`: the app lacks the device grant.
+            /// - `temporarily_unavailable`: the client's metadata document can't be read right now.
             ///
             /// - Remark: Generated from `#/paths//oauth/device-authorization/post(requestDeviceCode)/responses/400`.
             ///
@@ -185270,7 +185268,7 @@ public enum Operations {
                 }
             }
             /// An error in the shape RFC 6749 defines:
-            /// - `invalid_client`: the `client_id` names no client, or the request authenticates the client, which a public client doesn't.
+            /// - `invalid_client`: the request sends an `Authorization` header or a client credential field. Marfa's clients are public.
             ///
             /// - Remark: Generated from `#/paths//oauth/device-authorization/post(requestDeviceCode)/responses/401`.
             ///
@@ -187183,7 +187181,7 @@ public enum Operations {
                 }
             }
             /// An error in the shape RFC 7009 defines:
-            /// - `invalid_request`: `token` or `client_id` is missing.
+            /// - `invalid_request`: `token` or `client_id` is missing, or a parameter is repeated.
             ///
             /// - Remark: Generated from `#/paths//oauth/revoke/post(revokeToken)/responses/400`.
             ///
@@ -211917,11 +211915,11 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `cloud_link_exists`: a link is linking or linked.
+            /// - `cloud_link_exists`: a link is linking, linked or unreadable.
             /// - `conflict`: the instance changed during the start. Send it again.
             /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance.
             /// - `no_public_listener`: this server runs with only its control socket.
-            /// - `sign_in_address_change_unconfirmed`: the body lacks `confirm_sign_in_address_change: true`. `details.consequences` lists the effects.
+            /// - `sign_in_address_change_unconfirmed`: the body lacks `confirm_sign_in_address_change: true`. `details.consequences` lists them.
             ///
             /// - Remark: Generated from `#/paths//cloud/link/post(startCloudLink)/responses/409`.
             ///

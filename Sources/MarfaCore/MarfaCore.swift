@@ -10949,8 +10949,21 @@ public struct QueuedWrite: Equatable, Hashable {
      * What the write last met when the failure was environmental.
      */
     public var lastFailure: LastFailure?
+    /**
+     * The write's queue number, given when it was queued: higher than that of
+     * every write the store queued before it, never given twice and never
+     * changed. Not the order writes are sent in, which a hydration changes
+     * when it puts kept row writes first.
+     */
+    public var seq: Int64
     public var queuedAt: String
     public var answeredAt: String?
+    /**
+     * The highest `seq` the store had given when the answer was stored, so
+     * a write was queued before the answer when its `seq` is no higher.
+     * None while unanswered, and for an answer stored before it was kept.
+     */
+    public var answeredAfterSeq: Int64?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -10985,7 +10998,18 @@ public struct QueuedWrite: Equatable, Hashable {
          */environmentalStreak: Int64, 
         /**
          * What the write last met when the failure was environmental.
-         */lastFailure: LastFailure?, queuedAt: String, answeredAt: String?) {
+         */lastFailure: LastFailure?, 
+        /**
+         * The write's queue number, given when it was queued: higher than that of
+         * every write the store queued before it, never given twice and never
+         * changed. Not the order writes are sent in, which a hydration changes
+         * when it puts kept row writes first.
+         */seq: Int64, queuedAt: String, answeredAt: String?, 
+        /**
+         * The highest `seq` the store had given when the answer was stored, so
+         * a write was queued before the answer when its `seq` is no higher.
+         * None while unanswered, and for an answer stored before it was kept.
+         */answeredAfterSeq: Int64?) {
         self.id = id
         self.kind = kind
         self.itemId = itemId
@@ -11005,8 +11029,10 @@ public struct QueuedWrite: Equatable, Hashable {
         self.refusals = refusals
         self.environmentalStreak = environmentalStreak
         self.lastFailure = lastFailure
+        self.seq = seq
         self.queuedAt = queuedAt
         self.answeredAt = answeredAt
+        self.answeredAfterSeq = answeredAfterSeq
     }
 
     
@@ -11044,8 +11070,10 @@ public struct FfiConverterTypeQueuedWrite: FfiConverterRustBuffer {
                 refusals: FfiConverterInt64.read(from: &buf), 
                 environmentalStreak: FfiConverterInt64.read(from: &buf), 
                 lastFailure: FfiConverterOptionTypeLastFailure.read(from: &buf), 
+                seq: FfiConverterInt64.read(from: &buf), 
                 queuedAt: FfiConverterString.read(from: &buf), 
-                answeredAt: FfiConverterOptionString.read(from: &buf)
+                answeredAt: FfiConverterOptionString.read(from: &buf), 
+                answeredAfterSeq: FfiConverterOptionInt64.read(from: &buf)
         )
     }
 
@@ -11069,8 +11097,10 @@ public struct FfiConverterTypeQueuedWrite: FfiConverterRustBuffer {
         FfiConverterInt64.write(value.refusals, into: &buf)
         FfiConverterInt64.write(value.environmentalStreak, into: &buf)
         FfiConverterOptionTypeLastFailure.write(value.lastFailure, into: &buf)
+        FfiConverterInt64.write(value.seq, into: &buf)
         FfiConverterString.write(value.queuedAt, into: &buf)
         FfiConverterOptionString.write(value.answeredAt, into: &buf)
+        FfiConverterOptionInt64.write(value.answeredAfterSeq, into: &buf)
     }
 }
 
@@ -12132,17 +12162,11 @@ public struct SetAside: Equatable, Hashable {
      */
     public var whole: Bool
     /**
-     * The carried writes held blocked `instanceChanged`, because the old
-     * store did not say which instance it was built from; release one to
-     * send it to the instance the new store is hydrated from.
-     */
-    public var held: UInt64
-    /**
      * The carried writes held blocked `recordUnread`, because a record that
      * decides how each is sent could not be read; release one to send it
      * without that record. Where the store is built from another instance
-     * than the one it was made against, or the set-aside could not tell
-     * which, a release holds it `instanceChanged` instead.
+     * than the one the write was made for, or that one cannot be told, a
+     * release holds it `instanceChanged` instead.
      */
     public var recordUnread: UInt64
 
@@ -12170,23 +12194,17 @@ public struct SetAside: Equatable, Hashable {
          * where the set-aside put it.
          */whole: Bool, 
         /**
-         * The carried writes held blocked `instanceChanged`, because the old
-         * store did not say which instance it was built from; release one to
-         * send it to the instance the new store is hydrated from.
-         */held: UInt64, 
-        /**
          * The carried writes held blocked `recordUnread`, because a record that
          * decides how each is sent could not be read; release one to send it
          * without that record. Where the store is built from another instance
-         * than the one it was made against, or the set-aside could not tell
-         * which, a release holds it `instanceChanged` instead.
+         * than the one the write was made for, or that one cannot be told, a
+         * release holds it `instanceChanged` instead.
          */recordUnread: UInt64) {
         self.setAside = setAside
         self.carried = carried
         self.unread = unread
         self.unreadIds = unreadIds
         self.whole = whole
-        self.held = held
         self.recordUnread = recordUnread
     }
 
@@ -12211,7 +12229,6 @@ public struct FfiConverterTypeSetAside: FfiConverterRustBuffer {
                 unread: FfiConverterUInt64.read(from: &buf), 
                 unreadIds: FfiConverterSequenceString.read(from: &buf), 
                 whole: FfiConverterBool.read(from: &buf), 
-                held: FfiConverterUInt64.read(from: &buf), 
                 recordUnread: FfiConverterUInt64.read(from: &buf)
         )
     }
@@ -12222,7 +12239,6 @@ public struct FfiConverterTypeSetAside: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.unread, into: &buf)
         FfiConverterSequenceString.write(value.unreadIds, into: &buf)
         FfiConverterBool.write(value.whole, into: &buf)
-        FfiConverterUInt64.write(value.held, into: &buf)
         FfiConverterUInt64.write(value.recordUnread, into: &buf)
     }
 }

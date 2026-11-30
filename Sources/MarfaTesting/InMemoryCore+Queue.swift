@@ -235,6 +235,7 @@ extension InMemoryCore.State {
             case .blocked(.credentialRefused, _)?:
                 entries[index].write.verdict = nil
                 entries[index].write.answeredAt = nil
+                entries[index].write.answeredAfterSeq = nil
                 entries[index].write.waiting = false
             default:
                 break
@@ -254,6 +255,7 @@ extension InMemoryCore.State {
         entries[index].write.verdict = verdict
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
+        entries[index].write.answeredAfterSeq = queueSeq
         entries[index].sent = sent
         if verdict == .accepted, !wasAccepted { learnCovered(by: index) }
         let write = entries[index].write
@@ -501,6 +503,7 @@ extension InMemoryCore.State {
             entries[released].covered = InMemoryCore.Covered()
             entries[released].write.waiting = false
             entries[released].write.answeredAt = nil
+            entries[released].write.answeredAfterSeq = nil
         }
         return true
     }

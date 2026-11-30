@@ -79,6 +79,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var edgeTypes: [String: EdgeType] = [:]
         var declared: [String: JsonObject] = [:]
         var entries: [Entry] = []
+        /// The highest queue number given here, which clearing a write does not give again.
+        var queueSeq: Int64 = 0
         /// Items made through the copy, which the core holds as pinned.
         var made: Set<String> = []
         /// A view's settings at each version the fake saw, which a stale change is judged against.

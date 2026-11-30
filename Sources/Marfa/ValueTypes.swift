@@ -506,16 +506,26 @@ public struct QueuedWrite: Sendable, Hashable {
     /// Releasing the write clears it at once, before the write is answered
     /// again. `nil` when the write has met none since.
     public var lastFailure: LastFailure?
+    /// The write's queue number, given when it was queued.
+    ///
+    /// Higher than every write this store has queued, including ones since cleared, never reused and never
+    /// changed. Not the order writes are sent in.
+    public var seq: Int64
     public var queuedAt: String
     public var answeredAt: String?
+    /// The highest `seq` this store had given when the answer was stored.
+    ///
+    /// A write whose `seq` is no higher was queued before the answer. `nil` while this write is unanswered, and
+    /// for an answer stored before the store kept the number.
+    public var answeredAfterSeq: Int64?
 
     public init(
         id: String, kind: WriteKind, itemId: String? = nil, toId: String? = nil, edgeId: String? = nil,
         namespace: String? = nil, tag: String? = nil, blob: String? = nil, baseVersion: Int64? = nil,
         idempotencyKey: String, dependsOn: [String] = [], follows: String? = nil, verdict: Verdict? = nil,
         waiting: Bool = false, body: JSONObject = [:], answer: JSONValue? = nil, refusals: Int64 = 0,
-        environmentalStreak: Int64 = 0, lastFailure: LastFailure? = nil,
-        queuedAt: String, answeredAt: String? = nil
+        environmentalStreak: Int64 = 0, lastFailure: LastFailure? = nil, seq: Int64 = 0,
+        queuedAt: String, answeredAt: String? = nil, answeredAfterSeq: Int64? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -536,8 +546,10 @@ public struct QueuedWrite: Sendable, Hashable {
         self.refusals = refusals
         self.environmentalStreak = environmentalStreak
         self.lastFailure = lastFailure
+        self.seq = seq
         self.queuedAt = queuedAt
         self.answeredAt = answeredAt
+        self.answeredAfterSeq = answeredAfterSeq
     }
 
     package init(_ core: MarfaCore.QueuedWrite) {
@@ -548,7 +560,8 @@ public struct QueuedWrite: Sendable, Hashable {
             follows: core.follows, verdict: core.verdict.map(Verdict.init), waiting: core.waiting,
             body: JSONObject(core.body), answer: core.answer.map(JSONValue.init), refusals: core.refusals,
             environmentalStreak: core.environmentalStreak, lastFailure: core.lastFailure.map(LastFailure.init),
-            queuedAt: core.queuedAt, answeredAt: core.answeredAt)
+            seq: core.seq, queuedAt: core.queuedAt, answeredAt: core.answeredAt,
+            answeredAfterSeq: core.answeredAfterSeq)
     }
 
     var core: MarfaCore.QueuedWrite {
@@ -557,8 +570,8 @@ public struct QueuedWrite: Sendable, Hashable {
             tag: tag, blob: blob, baseVersion: baseVersion, idempotencyKey: idempotencyKey,
             dependsOn: dependsOn, follows: follows, verdict: verdict?.core, waiting: waiting,
             body: body.core, answer: answer?.core, refusals: refusals,
-            environmentalStreak: environmentalStreak, lastFailure: lastFailure?.core,
-            queuedAt: queuedAt, answeredAt: answeredAt)
+            environmentalStreak: environmentalStreak, lastFailure: lastFailure?.core, seq: seq,
+            queuedAt: queuedAt, answeredAt: answeredAt, answeredAfterSeq: answeredAfterSeq)
     }
 }
 

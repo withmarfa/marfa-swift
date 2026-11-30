@@ -623,11 +623,13 @@ extension InMemoryCore.State {
             $0.inQueue && !$0.written
                 && (edge != nil ? $0.write.edgeId == edge : $0.write.edgeId == nil && $0.write.itemId == item)
         }
+        queueSeq += 1
         let write = QueuedWrite(
             id: ItemID.make(), kind: kind, itemId: item, toId: target, edgeId: edge, namespace: namespace, tag: tag,
             blob: nil, baseVersion: baseVersion, idempotencyKey: ItemID.make(), dependsOn: dependsOn,
             follows: ahead?.write.id, verdict: nil, waiting: false, body: body, answer: nil, refusals: 0,
-            environmentalStreak: 0, lastFailure: nil, queuedAt: Minted.now(), answeredAt: nil)
+            environmentalStreak: 0, lastFailure: nil, seq: queueSeq, queuedAt: Minted.now(), answeredAt: nil,
+            answeredAfterSeq: nil)
         entries.append(InMemoryCore.Entry(write: write, effect: effect))
         return write
     }

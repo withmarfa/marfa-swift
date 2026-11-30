@@ -401,7 +401,7 @@ struct OwnValueTypes {
             blob: "b", baseVersion: 2, idempotencyKey: "k", dependsOn: ["d"], follows: "f",
             verdict: .refused(Self.refusal), body: ["title": "kept", "n": 1], answer: ["data": ["id": "i"]],
             refusals: 3, environmentalStreak: 4, lastFailure: Marfa.LastFailure(status: 413, text: "Too Large"),
-            queuedAt: "t0", answeredAt: "t1")
+            seq: 7, queuedAt: "t0", answeredAt: "t1", answeredAfterSeq: 9)
         #expect(Marfa.QueuedWrite(write.core) == write)
         #expect(write.core.environmentalStreak == 4)
         #expect(write.core.lastFailure == MarfaCore.LastFailure(status: 413, text: "Too Large"))
