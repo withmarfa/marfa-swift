@@ -563,7 +563,7 @@ extension InMemoryCore.State {
         effect: InMemoryCore.Effect = .none
     ) -> QueuedWrite {
         let ahead = entries.last {
-            $0.inQueue && $0.write.verdict == nil
+            $0.inQueue && !$0.written
                 && (edge != nil ? $0.write.edgeId == edge : $0.write.edgeId == nil && $0.write.itemId == item)
         }
         let write = QueuedWrite(
@@ -711,9 +711,20 @@ extension InMemoryCore.State {
         return found
     }
 
+    /// The creates the server has not taken that an edge write waits for: the edge's own create, and the create
+    /// of an item whose draft showed the edge.
     func pendingCreate(ofEdge id: String) -> [String] {
-        entries.filter {
-            $0.inQueue && $0.write.kind == .createEdge && $0.write.edgeId == id && $0.write.verdict == nil
+        entries.filter { entry in
+            guard entry.inQueue else { return false }
+            switch entry.write.verdict {
+            case nil, .blocked?, .dead?: break
+            default: return false
+            }
+            switch (entry.write.kind, entry.effect) {
+            case (.createEdge, _): return entry.write.edgeId == id
+            case (.createItem, .made(_, let shown)): return shown.contains { $0.id == id }
+            default: return false
+            }
         }.map(\.write.id)
     }
 }

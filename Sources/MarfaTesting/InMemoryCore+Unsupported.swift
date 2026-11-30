@@ -118,14 +118,6 @@ extension InMemoryCore {
         try unsupported("blobs.put")
     }
 
-    func release(id: String) throws -> Bool {
-        try unsupported("queue.release")
-    }
-
-    func releaseReason(reason: BlockedReason) throws -> UInt64 {
-        try unsupported("queue.release(reason:)")
-    }
-
     func thumbnail(id: String) throws -> Thumbnail? {
         try unsupported("items.thumbnail")
     }

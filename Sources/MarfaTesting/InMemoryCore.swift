@@ -37,6 +37,16 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// Taken out by a withdraw, so it no longer shows in the rows.
         var withdrawn = false
         var inQueue = true
+        /// Whether the server answered the write, as against the queue refusing it unsent.
+        var sent = false
+
+        /// Whether the server took the write, as an accepted, merged or conflicted answer.
+        var written: Bool {
+            switch write.verdict {
+            case .accepted?, .merged?, .conflicted?: true
+            default: false
+            }
+        }
     }
 
     struct State {

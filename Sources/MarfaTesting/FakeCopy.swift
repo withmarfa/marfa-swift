@@ -47,8 +47,8 @@ import Synchronization
 ///   grouping or searching that view throws ``FakeCopyError/unsupported(call:)``. A view's
 ///   `query.types` is not checked against the types the fake holds.
 /// - The queue: `queue.all()`, `queue.drain()`, `queue.withdraw(_:)`,
-///   `queue.discard(_:)`, `queue.forgetAnswered()`, with or without `ids`, and
-///   `queue.takeAnswered()`.
+///   `queue.release(_:)`, `queue.release(reason:)`, `queue.discard(_:)`,
+///   `queue.forgetAnswered()`, with or without `ids`, and `queue.takeAnswered()`.
 /// - `changes()`, which tells the app's own writes, and the changes ``send(_:)``
 ///   puts on it, and `updates()`, which tells `.local` and the updates ``sendUpdate(_:)`` scripts.
 ///
@@ -81,7 +81,14 @@ import Synchronization
 ///   at a time. A refused write puts back the row it changed, as the real copy
 ///   shows it after the server refused; a write that depends on a refused or
 ///   dead one is refused unsent, and one that depends on a blocked or
-///   unanswered one waits.
+///   unanswered one waits. A write to an item depends on the item's create
+///   until the server takes it, and a write to an edge on the edge's create and
+///   on the create of the item that showed the edge; a write behind a blocked
+///   or dead write that is no create depends on nothing and goes, though it
+///   follows that write. `queue.withdraw(_:)` refuses what waits for the write,
+///   and `queue.release(_:)` sends a blocked, dead or unsent-refused write and
+///   the writes refused with it again, under a fresh key where the core spends
+///   one. The instance checks the core makes on a release are not made.
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
 ///   moves the row to the next version, as the real copy shows the answers. A

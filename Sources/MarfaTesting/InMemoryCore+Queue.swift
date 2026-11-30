@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 extension InMemoryCore {
@@ -29,7 +30,7 @@ extension InMemoryCore {
             case .refused(let reason):
                 let refusal = Refusal(
                     reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil, requestLimit: nil)
-                report.verdicts.append(state.withLock { $0.answer(id, .refused(refusal: refusal)) })
+                report.verdicts.append(state.withLock { $0.answer(id, .refused(refusal: refusal), sent: false) })
                 report.unsent += 1
             case .ready(let write, let choose):
                 if let verdict = choose(write) {
@@ -53,15 +54,11 @@ extension InMemoryCore {
                 .blocked(.serverRestored, _)?:
                 let kind = state.entries[at].write.kind
                 state.entries[at].inQueue = false
-                for other in state.entries.indices
-                where state.entries[other].inQueue && state.entries[other].write.verdict == nil
-                    && state.entries[other].write.dependsOn.contains(id)
-                {
-                    let waited = state.entries[other].write.id
+                for waited in state.unsentDependents(of: id) {
                     let refusal = Refusal(
                         reason: "the \(kind.name) it waits for was withdrawn", code: nil, message: nil, fields: [],
                         trashed: false, grant: nil, requestLimit: nil)
-                    _ = state.answer(waited, .refused(refusal: refusal))
+                    _ = state.answer(waited, .refused(refusal: refusal), sent: false)
                 }
                 state.entries[at].withdrawn = true
                 state.replay()
@@ -69,6 +66,29 @@ extension InMemoryCore {
             default:
                 return []
             }
+        }
+    }
+
+    func release(id: String) throws -> Bool {
+        try state.withLock { state in
+            guard let at = state.at(id) else { throw Refuse.write(id) }
+            let released = state.release(at)
+            if released { state.replay() }
+            return released
+        }
+    }
+
+    func releaseReason(reason: BlockedReason) throws -> UInt64 {
+        state.withLock { state in
+            var released: UInt64 = 0
+            for id in state.entries.filter(\.inQueue).map(\.write.id) {
+                guard let at = state.at(id), case .blocked(reason, _)? = state.entries[at].write.verdict else {
+                    continue
+                }
+                if state.release(at) { released += 1 }
+            }
+            if released > 0 { state.replay() }
+            return released
         }
     }
 
@@ -142,7 +162,9 @@ extension InMemoryCore.State {
         if let index = at(id) { entries[index].write.waiting = true }
     }
 
-    mutating func answer(_ id: String, _ verdict: Verdict) -> DrainVerdict {
+    /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
+    /// lets a person release.
+    mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) -> DrainVerdict {
         guard let index = at(id) else {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
@@ -150,6 +172,7 @@ extension InMemoryCore.State {
         entries[index].write.verdict = verdict
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
+        entries[index].sent = sent
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
@@ -179,10 +202,82 @@ extension InMemoryCore.State {
         }
     }
 
+    /// Whether a write still needs `id`.
+    ///
+    /// One does that depends on it and is unanswered, blocked, dead or refused without being sent. A write that only
+    /// follows it does not wait for it.
     func isWaitedOn(_ id: String) -> Bool {
         entries.contains {
-            $0.inQueue && $0.write.verdict == nil && ($0.write.dependsOn.contains(id) || $0.write.follows == id)
+            guard $0.inQueue, $0.write.dependsOn.contains(id) else { return false }
+            return switch $0.write.verdict {
+            case nil, .blocked?, .dead?: true
+            case .refused?: !$0.sent
+            case .accepted?, .merged?, .conflicted?: false
+            }
         }
+    }
+
+    /// The ids of the queued writes that are not yet answered and wait, through what they depend on, for `id`.
+    func unsentDependents(of id: String) -> [String] {
+        var found: [String] = []
+        var waited: Set<String> = [id]
+        var grown = true
+        while grown {
+            grown = false
+            for entry in entries
+            where entry.inQueue && entry.write.verdict == nil && !found.contains(entry.write.id)
+                && !waited.isDisjoint(with: entry.write.dependsOn)
+            {
+                found.append(entry.write.id)
+                waited.insert(entry.write.id)
+                grown = true
+            }
+        }
+        return found
+    }
+
+    /// Puts a blocked, dead or unsent-refused write back to unanswered, as the core's release does.
+    ///
+    /// The unsent-refused writes that waited for it go back with it. Answers whether it released anything.
+    ///
+    /// A write refused because what it waited for was withdrawn stays refused. A write blocked
+    /// `conflictUnresolved`, `ancestorUnavailable` or `keySpent` goes again under a fresh key.
+    mutating func release(_ index: Int) -> Bool {
+        switch entries[index].write.verdict {
+        case .blocked?, .dead?: break
+        case .refused? where !entries[index].sent: break
+        default: return false
+        }
+        if waitsForWithdrawn(entries[index].write) { return false }
+        var released = [entries[index].write.id]
+        var at = 0
+        while at < released.count {
+            let id = released[at]
+            at += 1
+            for other in entries.indices where entries[other].inQueue && entries[other].write.dependsOn.contains(id) {
+                guard case .refused? = entries[other].write.verdict, !entries[other].sent,
+                    !released.contains(entries[other].write.id), !waitsForWithdrawn(entries[other].write)
+                else { continue }
+                released.append(entries[other].write.id)
+            }
+        }
+        for id in released {
+            guard let released = self.at(id) else { continue }
+            switch entries[released].write.verdict {
+            case .blocked(.conflictUnresolved, _)?, .blocked(.ancestorUnavailable, _)?, .blocked(.keySpent, _)?:
+                entries[released].write.idempotencyKey = ItemID.make()
+            default: break
+            }
+            entries[released].write.verdict = nil
+            entries[released].write.waiting = false
+            entries[released].write.answeredAt = nil
+            entries[released].sent = false
+        }
+        return true
+    }
+
+    private func waitsForWithdrawn(_ write: QueuedWrite) -> Bool {
+        entries.contains { $0.withdrawn && write.dependsOn.contains($0.write.id) }
     }
 
     /// Clears answered writes, keeping those a waiting write needs, the ones

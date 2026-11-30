@@ -175,8 +175,6 @@ struct FakeCopyBehavior {
             ("blobs.trim", { _ = try await copy.blobs.trim() }),
             ("blobs.removeFetched", { _ = try await copy.blobs.removeFetchedFiles() }),
             ("blobs.fetchKept", { _ = try await copy.blobs.fetchKept() }),
-            ("queue.release", { _ = try await copy.queue.release(id) }),
-            ("queue.release(reason:)", { _ = try await copy.queue.release(reason: .keySpent) }),
             ("items.list(filter:)", { _ = try await copy.items.list(ListFilters(filter: "x")) }),
             ("items.create(sourceId:)", { _ = try await copy.items.create(Draft(type: "core.note", sourceId: "k")) }),
             ("revokeFolder", { _ = try await copy.revokeFolder(id) }),
