@@ -85,10 +85,11 @@ import Synchronization
 ///   until the server takes it, and a write to an edge on the edge's create and
 ///   on the create of the item that showed the edge; a write behind a blocked
 ///   or dead write that is no create depends on nothing and goes, though it
-///   follows that write. A write behind one with no verdict, or blocked `credentialRefused`, waits until that one is
-///   answered. A write a drain offered and left unanswered is in flight: no verdict, and not waiting. A drain first
-///   puts what it held, and a write blocked `credentialRefused`, back to unanswered. `queue.withdraw(_:)` refuses
-///   what waits for the write,
+///   follows that write. A write behind one with no verdict, or blocked
+///   `credentialRefused`, waits until that one is answered. A write a drain
+///   offered and left unanswered is in flight: no verdict, and not waiting. A
+///   drain first puts what it held, and a write blocked `credentialRefused`,
+///   back to unanswered. `queue.withdraw(_:)` refuses what waits for the write,
 ///   and `queue.release(_:)` sends a blocked, dead or unsent-refused write and
 ///   the writes refused with it again, under a fresh key where the core spends
 ///   one. The instance checks the core makes on a release are not made.
@@ -212,9 +213,9 @@ public final class FakeCopy: Sendable {
     /// Returning `nil` leaves the write unanswered, as when the server is lost: in flight, with no verdict and not
     /// waiting. The default accepts every write.
     ///
-    /// A write that depends on an unanswered or blocked write waits, and one that
-    /// depends on a refused or dead write is refused without being offered. A write behind one with no verdict, or
-    /// blocked `credentialRefused`, waits without being offered.
+    /// A write that depends on an unanswered or blocked write waits, and one that depends on a refused or dead write
+    /// is refused without being offered. A write behind one with no verdict, or blocked `credentialRefused`, waits
+    /// without being offered.
     public var verdict: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict? {
         get { chooser.verdict }
         set { chooser.verdict = newValue }
