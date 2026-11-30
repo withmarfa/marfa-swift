@@ -13,6 +13,10 @@ import Testing
 /// (`queue-and-verdicts/answer-frees-follower`).
 ///
 /// A copy with no server sends nothing, so only the fake can show a write in flight.
+///
+/// A write's queue number stays after a later write is cleared. An answer records the highest number given by then.
+/// A release, or the next drain's retry of a write blocked `credential_refused`, clears that recorded number and
+/// leaves the write's own number as it was.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeInFlight {
     static func entry(_ write: QueuedWrite, in copy: WorkingCopy) async throws -> QueuedWrite {
@@ -85,6 +89,49 @@ struct FakeInFlight {
         #expect(freed.answered == 2 && freed.held == 0)
         #expect(try await Self.entry(ahead, in: copy).verdict == .accepted)
         #expect(try await Self.entry(behind, in: copy).verdict == .accepted)
+        await copy.close()
+    }
+
+    @Test func aBlockRecordsAClearedWritesNumberAndAReleaseOrCredentialRetryClearsIt() async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let older = try await copy.items.create(Draft(type: "core.note", properties: ["title": "A", "body": "b"]))
+        let newer = try await copy.items.create(Draft(type: "core.note", properties: ["title": "B", "body": "b"]))
+        #expect(older.follows == nil && newer.follows == nil && newer.seq > older.seq)
+        #expect(try await copy.queue.all().map(\.id) == [older.id, newer.id])
+
+        let newerID = newer.id
+        fake.verdict = { $0.id == newerID ? .accepted : nil }
+        let taken = try await copy.queue.drain()
+        #expect(taken.answered == 1 && taken.undelivered == 1)
+        let cleared = try await Self.entry(newer, in: copy).seq
+        #expect(try await copy.queue.forgetAnswered() == 1)
+        #expect(try await copy.queue.all().map(\.id) == [older.id])
+
+        fake.verdict = { _ in .blocked(reason: .failingAlone) }
+        #expect(try await copy.queue.drain().answered == 1)
+        let blocked = try await Self.entry(older, in: copy)
+        #expect(blocked.seq == older.seq && blocked.answeredAfterSeq == cleared)
+
+        #expect(try await copy.queue.release(older.id))
+        let released = try await Self.entry(older, in: copy)
+        #expect(released.seq == older.seq && released.answeredAfterSeq == nil && released.verdict == nil)
+
+        let next = try await copy.items.create(Draft(type: "core.note", properties: ["title": "C", "body": "b"]))
+        #expect(next.seq > cleared && next.answeredAfterSeq == nil)
+
+        let olderID = older.id
+        fake.verdict = { $0.id == olderID ? .blocked(reason: .credentialRefused) : nil }
+        #expect(try await copy.queue.drain().answered == 1)
+        let refused = try await Self.entry(older, in: copy)
+        #expect(refused.seq == older.seq && refused.answeredAfterSeq == next.seq)
+
+        // Leaving it unanswered is how this test sees the retry clear the recorded number before the write is offered.
+        fake.verdict = { _ in nil }
+        _ = try await copy.queue.drain()
+        let retried = try await Self.entry(older, in: copy)
+        #expect(retried.seq == older.seq && retried.answeredAfterSeq == nil && retried.verdict == nil)
+        #expect(try await Self.entry(next, in: copy).seq == next.seq)
         await copy.close()
     }
 }
