@@ -82,7 +82,7 @@ extension Keychain {
         return Keychain(narrow: narrow)
     }
 
-    /// This keychain, under its own identity, running `inspect` before each query, which may throw.
+    /// This keychain, equal to it, running `inspect` before each query, which may throw.
     ///
     /// A keychain kept in memory narrows no query, so `inspect` would never run on it: it is refused rather than
     /// left unwatched.
