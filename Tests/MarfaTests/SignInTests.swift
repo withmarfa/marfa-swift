@@ -359,6 +359,33 @@ struct BrowserSignIn {
         }
     }
 
+    @Test(arguments: [
+        ("core.note:read user.recipe:write offline_access", [String]()),
+        ("core.note:read offline_access", ["user.recipe:write"]),
+        ("offline_access", ["core.note:read", "user.recipe:write"]),
+    ])
+    func anApprovalOfFewerScopesThanAskedListsTheOnesLeftOut(approved: String, leftOut: [String]) async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { request in
+            request.path == "/oauth/token" ? tokens("at-1", "rt-1", scope: approved) : .json(404, [:])
+        }
+        let asking = Authorization.Client(
+            name: client.name, redirect: client.redirect, scopes: ["core.note:read", "user.recipe:write"])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let authorization = try Authorization(
+                server: server.url, client: asking, keychain: keychain, service: service,
+                transport: server.transport())
+            let credential = try await authorization.signIn { url, _ in
+                let state = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                    .first { $0.name == "state" }?.value
+                return URL(string: "so.marfa.tests:/signed-in?code=the-code&state=\(state ?? "")")!
+            }
+            #expect(credential.scopes == approved.split(separator: " ").map(String.init))
+            #expect(credential.scopesLeftOut == leftOut)
+            #expect(try authorization.credential()?.scopesLeftOut == [])
+        }
+    }
+
     @Test func aSignInReusesTheKeptClientWhenItsGrantAndRedirectFitAndRegistersOneOfItsOwnWhenNot() async throws {
         let server = ScriptedAuthServer()
         let origin = server.origin
@@ -625,6 +652,18 @@ struct DeviceSignInPolling {
             let registered = try #require(server.requests(to: "/oauth/register").first).json
             #expect(registered["redirect_uris"] == nil)
             #expect(registered["grant_types"] as? [String] == [deviceCodeGrant, "refresh_token"])
+        }
+    }
+
+    @Test func anApprovalOfFewerScopesThanAskedListsTheOnesLeftOutOnTheDeviceGrantToo() async throws {
+        let server = deviceServer { _ in tokens("at-1", "rt-1", scope: "core.note:read offline_access") }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let authorization = try Authorization(
+                server: server.url,
+                client: Authorization.Client(name: "Device", scopes: ["core.note:read", "user.recipe:write"]),
+                keychain: keychain, service: service, transport: server.transport(clock: TestClock()))
+            let credential = try await authorization.startDeviceSignIn().credential()
+            #expect(credential.scopesLeftOut == ["user.recipe:write"])
         }
     }
 
