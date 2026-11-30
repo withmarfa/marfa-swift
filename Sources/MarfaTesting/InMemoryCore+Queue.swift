@@ -12,7 +12,9 @@ extension InMemoryCore {
     /// queue order, one drain at a time.
     ///
     /// A write behind one still unanswered waits, and one that depends on a
-    /// refused or dead write is refused without being offered.
+    /// refused or dead write is refused without being offered. As the core
+    /// does, a drain first puts every write it held, and every write blocked
+    /// `credentialRefused`, back to unanswered and not waiting.
     func drain(stop: Stop?) throws -> DrainReport {
         draining.lock()
         defer { draining.unlock() }
@@ -20,7 +22,8 @@ extension InMemoryCore {
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [],
             stopped: nil, unclaimedSources: [], retryAfterSeconds: nil)
         let pending = state.withLock { state in
-            state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
+            state.clearSelfClearing()
+            return state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
         }
         for id in pending {
             switch state.withLock({ $0.readiness(of: id) }) {
@@ -37,6 +40,7 @@ extension InMemoryCore {
                     report.verdicts.append(state.withLock { $0.answer(id, verdict) })
                     report.answered += 1
                 } else {
+                    state.withLock { $0.markInFlight(id) }
                     report.undelivered += 1
                 }
             }
@@ -140,7 +144,12 @@ extension InMemoryCore.State {
     func readiness(of id: String) -> Readiness {
         guard let index = at(id) else { return .waiting }
         let write = entries[index].write
-        if let ahead = write.follows, answered(of: ahead) == .some(.none) { return .waiting }
+        if let ahead = write.follows {
+            switch answered(of: ahead) {
+            case .some(.none), .some(.blocked(.credentialRefused, _)?): return .waiting
+            default: break
+            }
+        }
         for waited in write.dependsOn {
             switch answered(of: waited) {
             case .none, .some(.none), .some(.blocked?): return .waiting
@@ -160,6 +169,30 @@ extension InMemoryCore.State {
 
     mutating func setWaiting(_ id: String) {
         if let index = at(id) { entries[index].write.waiting = true }
+    }
+
+    /// Sent and not answered: in flight, which waits behind nothing.
+    mutating func markInFlight(_ id: String) {
+        guard let index = at(id) else { return }
+        entries[index].write.waiting = false
+        entries[index].sent = true
+    }
+
+    /// The core's `unblock_self_clearing`: what a drain held, and a write blocked `credentialRefused`, goes back to
+    /// unanswered before the drain starts.
+    mutating func clearSelfClearing() {
+        for index in entries.indices where entries[index].inQueue {
+            switch entries[index].write.verdict {
+            case nil:
+                entries[index].write.waiting = false
+            case .blocked(.credentialRefused, _)?:
+                entries[index].write.verdict = nil
+                entries[index].write.answeredAt = nil
+                entries[index].write.waiting = false
+            default:
+                break
+            }
+        }
     }
 
     /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
@@ -217,7 +250,8 @@ extension InMemoryCore.State {
         }
     }
 
-    /// The ids of the queued writes that are not yet answered and wait, through what they depend on, for `id`.
+    /// The ids of the queued writes never sent, with no verdict or blocked, that wait, through what they depend on,
+    /// for `id`.
     func unsentDependents(of id: String) -> [String] {
         var found: [String] = []
         var waited: Set<String> = [id]
@@ -225,9 +259,13 @@ extension InMemoryCore.State {
         while grown {
             grown = false
             for entry in entries
-            where entry.inQueue && entry.write.verdict == nil && !found.contains(entry.write.id)
+            where entry.inQueue && !entry.sent && !found.contains(entry.write.id)
                 && !waited.isDisjoint(with: entry.write.dependsOn)
             {
+                switch entry.write.verdict {
+                case nil, .blocked?: break
+                default: continue
+                }
                 found.append(entry.write.id)
                 waited.insert(entry.write.id)
                 grown = true
@@ -276,12 +314,24 @@ extension InMemoryCore.State {
         return true
     }
 
+    /// Whether `write` waits, itself or through writes refused unsent before it, for one a withdraw took out.
     private func waitsForWithdrawn(_ write: QueuedWrite) -> Bool {
-        entries.contains { $0.withdrawn && write.dependsOn.contains($0.write.id) }
+        var chain = write.dependsOn
+        var seen: Set<String> = []
+        while let id = chain.popLast() {
+            guard seen.insert(id).inserted else { continue }
+            if entries.contains(where: { $0.withdrawn && $0.write.id == id }) { return true }
+            guard let index = at(id), case .refused? = entries[index].write.verdict, !entries[index].sent else {
+                continue
+            }
+            chain.append(contentsOf: entries[index].write.dependsOn)
+        }
+        return false
     }
 
-    /// Clears answered writes, keeping those a waiting write needs, the ones
-    /// that are blocked or dead, and a refused write that carries content.
+    /// Clears answered writes, keeping those a waiting write needs, the ones that are blocked or dead, a refused write
+    /// that carries content, and one refused unsent while what it waits for is still queued, which a release could
+    /// send.
     mutating func forget(only ids: Set<String>?) -> UInt64 {
         var cleared: UInt64 = 0
         for index in entries.indices where entries[index].inQueue {
@@ -290,7 +340,9 @@ extension InMemoryCore.State {
             let clearable: Bool =
                 switch write.verdict {
                 case .accepted?, .merged?, .conflicted?: true
-                case .refused?: write.body.members.isEmpty
+                case .refused?:
+                    write.body.members.isEmpty
+                        && (entries[index].sent || write.dependsOn.contains { at($0) == nil })
                 case .blocked?, .dead?, nil: false
                 }
             if clearable, !isWaitedOn(write.id) {

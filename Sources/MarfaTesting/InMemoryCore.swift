@@ -37,7 +37,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// Taken out by a withdraw, so it no longer shows in the rows.
         var withdrawn = false
         var inQueue = true
-        /// Whether the server answered the write, as against the queue refusing it unsent.
+        /// Whether a drain sent the write: answered by the server or still in flight, as against the queue refusing
+        /// it unsent.
         var sent = false
 
         /// Whether the server took the write, as an accepted, merged or conflicted answer.

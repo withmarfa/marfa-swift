@@ -18,8 +18,9 @@ import Testing
 struct FakeHeldBehindCreate {
     /// The answers that leave a write blocked or dead, which `queue.withdraw` takes out of the queue.
     static let stuck: [Verdict] = [
-        .dead, .blocked(reason: .ancestorUnavailable), .blocked(reason: .conflictUnresolved),
-        .blocked(reason: .failingAlone), .blocked(reason: .instanceChanged), .blocked(reason: .recordUnread),
+        .dead, .blocked(reason: .keySpent), .blocked(reason: .ancestorUnavailable),
+        .blocked(reason: .conflictUnresolved), .blocked(reason: .failingAlone), .blocked(reason: .instanceChanged),
+        .blocked(reason: .recordUnread),
         .blocked(reason: .serverRestored),
     ]
 
@@ -267,6 +268,29 @@ struct FakeHeldBehindCreate {
         #expect(try await copy.queue.withdraw(create.id) == [create.id])
         let held = try await Self.entry(delete, in: copy)
         #expect(Self.refusedBecause(held) == "the create_edge it waits for was withdrawn")
+        await copy.close()
+    }
+
+    @Test func aWriteRefusedBehindOneRefusedForAWithdrawnCreateCannotBeReleased() async throws {
+        let fake = try await CopyKind.makeFake()
+        let copy = fake.copy
+        let other = try await ItemsOffline.note("other", in: copy)
+        _ = try await copy.queue.drain()
+        let create = try await Self.note(in: copy)
+        let edge = try await copy.edges.create(from: other, to: try #require(create.itemId), type: "about")
+        let delete = try await copy.edges.delete(try #require(edge.edgeId))
+        #expect(edge.dependsOn == [create.id] && delete.dependsOn == [edge.id])
+        Self.stick(create, with: .dead, in: fake)
+        _ = try await copy.queue.drain()
+        let refusedEdge = try await Self.entry(edge, in: copy)
+        #expect(Self.refusedBecause(refusedEdge) == "the create_item it waits for was dead")
+        let refusedDelete = try await Self.entry(delete, in: copy)
+        #expect(Self.refusedBecause(refusedDelete) == "the create_edge it waits for was refused")
+
+        #expect(try await copy.queue.withdraw(create.id) == [create.id])
+        #expect(try await copy.queue.release(edge.id) == false)
+        #expect(try await copy.queue.release(delete.id) == false, "released to wait on a create no longer queued")
+        #expect(try await Self.entry(delete, in: copy).verdict != nil)
         await copy.close()
     }
 
