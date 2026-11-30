@@ -1901,20 +1901,30 @@ struct TokenRenewal {
         #expect(waited < .seconds(4) + .milliseconds(500), "the retry was bounded by a third of a lifetime")
     }
 
-    /// The error clock starts late when the errors do, so a third of a lifetime from the first error would pass
-    /// the end of the wait; the wait ends at the give-up time with the error, not with `Held`.
+    /// When the errors start late, a third of a lifetime from the first would pass the end of the wait, so the
+    /// wait ends at the give-up time with the error, not with `Held`.
     @Test func aKeychainThatFailsToReadTheLeaseOnlyLateInTheWaitEndsItWithItsErrorAtTheGiveUpTime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
-        let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
+        let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(6))
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
         let held = try await background { try RenewalLease.take(place, transport) }
         defer { held.release() }
         let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
-        let started = ContinuousClock.now
-        let waiting = Task { try await background { try RenewalLease.take(other, transport) } }
-        // Two lifetimes is 6 s and a third of one is 1 s, so errors from 5.5 s on would run to 6.5 s unclamped.
-        try await Task.sleep(until: started + .milliseconds(5500), clock: .continuous)
+        let askedAt = Mutex<ContinuousClock.Instant?>(nil)
+        let waiting = Task {
+            try await background {
+                askedAt.withLock { $0 = .now }
+                return try RenewalLease.take(other, transport)
+            }
+        }
+        // Two lifetimes is 12 s and a third of one is 2 s, so the bound alone ends the wait in time only for
+        // errors that start before 10 s. Errors from 10.5 s on end it at 12 s with the error only if the clamp
+        // holds; without it the wait ends with `Held`. The start is measured from the waiter's own first step,
+        // so only a wake-up more than 1.5 s late misses the wait.
+        try await eventually("the wait began") { askedAt.withLock { $0 != nil } }
+        let started = try #require(askedAt.withLock { $0 })
+        try await Task.sleep(until: started + .milliseconds(10500), clock: .continuous)
         flaky.failReads()
         let outcome = await waiting.result
         let waited = ContinuousClock.now - started
@@ -1924,8 +1934,8 @@ struct TokenRenewal {
         }
         #expect((error as? Keychain.Failure)?.status == errSecInvalidRecord, "ended with the keychain's error")
         #expect(flaky.failedReads >= 1, "the keychain failed during the wait")
-        #expect(waited >= .seconds(6), "the wait ran to the give-up time")
-        #expect(waited < .seconds(6) + .milliseconds(900), "the error wait did not run past the give-up time")
+        #expect(waited >= .seconds(12), "the wait ran to the give-up time")
+        #expect(waited < .seconds(14), "the error wait did not run past the give-up time")
     }
 
     /// A read that works shows the keychain is answering, so errors that alternate with answers are not a run of
