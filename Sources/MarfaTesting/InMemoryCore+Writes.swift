@@ -593,7 +593,7 @@ extension InMemoryCore.State {
     /// A row or edge of a create stays at version 0 until the server takes the
     /// create, which makes version 1, and an edit the server takes, of a row or
     /// of an edge, moves it to the next version, while one that waits leaves it
-    /// where it was.
+    /// where it was. An edit of an item answered `conflicted` is laid on neither side.
     mutating func replay() {
         items = seedItems
         edges = seedEdges
@@ -603,6 +603,9 @@ extension InMemoryCore.State {
             if entry.withdrawn { continue }
             if case .refused? = entry.write.verdict { continue }
             let write = entry.write
+            // The server kept its own value where an edit collided and the core reads that row back, so a conflicted
+            // edit is not laid over it; the fake keeps no conflicted copy to show the values it set aside.
+            if case .conflicted? = write.verdict, write.kind == .updateItem { continue }
             let taken: Bool =
                 switch write.verdict {
                 case .accepted?, .merged?: true

@@ -110,6 +110,10 @@ import Synchronization
 ///   taken, as the real copy does, and it is refused unsent only where the
 ///   real copy refuses one: a delete of an item it holds at version 0 with no
 ///   create unanswered.
+/// - An edit of an item that the verdict chooser answers `conflicted` is not laid over the item: the core takes the
+///   server's row, which keeps its own value where the edit collided, and lays only the writes still waiting over it.
+///   The row stays at the version the server's answer left it, and the fake makes no conflicted copy to show the
+///   values set aside.
 /// - An extension write or delete takes a `readRevision` and drops it: the fake holds no extension namespace to
 ///   compare it to, so only the verdict chooser, which stands for the server, can block such a write as a conflict.
 ///   An empty `readRevision` throws `invalid`, as the core does.
