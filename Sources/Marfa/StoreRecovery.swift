@@ -58,32 +58,26 @@ public struct SetAside: Sendable, Hashable {
     /// That is every write it holds found, and every record that decides how a carried write is sent read. Where not, the store set aside may hold more, and every file the cache held stays until that store
     /// is removed or moved from where the set-aside put it.
     public var whole: Bool
-    /// The carried writes held blocked ``BlockedReason/instanceChanged``.
-    ///
-    /// The old store did not say which instance it was built from. Release one to send it to the instance the new store is hydrated from.
-    public var held: UInt64
     /// The carried writes held blocked ``BlockedReason/recordUnread``.
     ///
     /// A record that decides how each is sent could not be read. Release one to send it without that record.
     public var recordUnread: UInt64
 
     public init(
-        setAside: String, carried: UInt64, unread: UInt64, unreadIds: [String], whole: Bool, held: UInt64,
-        recordUnread: UInt64
+        setAside: String, carried: UInt64, unread: UInt64, unreadIds: [String], whole: Bool, recordUnread: UInt64
     ) {
         self.setAside = setAside
         self.carried = carried
         self.unread = unread
         self.unreadIds = unreadIds
         self.whole = whole
-        self.held = held
         self.recordUnread = recordUnread
     }
 
     init(_ core: MarfaCore.SetAside) {
         self.init(
             setAside: core.setAside, carried: core.carried, unread: core.unread, unreadIds: core.unreadIds,
-            whole: core.whole, held: core.held, recordUnread: core.recordUnread)
+            whole: core.whole, recordUnread: core.recordUnread)
     }
 }
 
@@ -123,8 +117,10 @@ extension WorkingCopy {
     /// damaged queue lets be read.
     ///
     /// The old store and its logs move to `<store>.damaged-<n>`, never deleted. The new store holds no copy:
-    /// hydrate it, then drain, to send what it carries. A carried write may be blocked
-    /// ``BlockedReason/instanceChanged`` or ``BlockedReason/recordUnread`` until released, which the result counts.
+    /// hydrate it, then drain, to send what it carries. Each carried write keeps the instance it was made for: a
+    /// hydration from that instance sends it, and one from another holds it ``BlockedReason/instanceChanged``, as for
+    /// any queued write. A carried write whose record of how it is sent could not be read is blocked
+    /// ``BlockedReason/recordUnread`` until released, which the result counts.
     /// Throws `invalid` for a store that opens as it is or a folder's store,
     /// ``MarfaError/wrongSchema(path:reason:unsent:message:)`` for a store another build made, and `readingHandle`
     /// while another process writes it. A set-aside that stopped part way is finished by calling again.

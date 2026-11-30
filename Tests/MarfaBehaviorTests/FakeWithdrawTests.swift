@@ -11,13 +11,14 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct FakeWithdraw {
     static let withdrawable: [Verdict] = [
-        .dead, .blocked(reason: .ancestorUnavailable), .blocked(reason: .conflictUnresolved),
-        .blocked(reason: .failingAlone), .blocked(reason: .instanceChanged), .blocked(reason: .recordUnread),
+        .dead, .blocked(reason: .keySpent), .blocked(reason: .ancestorUnavailable),
+        .blocked(reason: .conflictUnresolved), .blocked(reason: .failingAlone), .blocked(reason: .instanceChanged),
+        .blocked(reason: .recordUnread),
         .blocked(reason: .serverRestored),
     ]
 
     static let kept: [Verdict] = [
-        .blocked(reason: .credentialRefused), .blocked(reason: .keySpent), .refused(Refusal(reason: "no")), .accepted,
+        .blocked(reason: .credentialRefused), .refused(Refusal(reason: "no")), .accepted,
     ]
 
     static func answered(with verdict: Verdict) async throws -> (copy: WorkingCopy, write: QueuedWrite) {

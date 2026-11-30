@@ -37,6 +37,35 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// Taken out by a withdraw, so it no longer shows in the rows.
         var withdrawn = false
         var inQueue = true
+        /// What later accepted writes cover of this write while it is blocked or dead.
+        var covered = Covered()
+        /// Whether a drain sent the write: answered by the server or still in flight, as against the queue refusing
+        /// it unsent.
+        var sent = false
+        /// The properties this edit read, when it was based on the version the copy held.
+        ///
+        /// An edit read at an earlier version has none: its editor may not have seen the row.
+        var readProperties: JsonObject?
+        /// The creation time a sent create's answer must carry before a clear of its time can be sent.
+        var owedCreatedAt: String?
+        /// The creation time the answer carried, once that create was taken.
+        var receiptCreatedAt: String?
+
+        /// Whether the write has no answer, or is blocked or dead: laid over the rows the server holds.
+        var isWaiting: Bool {
+            switch write.verdict {
+            case nil, .blocked?, .dead?: true
+            default: false
+            }
+        }
+
+        /// Whether the server took the write, as an accepted, merged or conflicted answer.
+        var written: Bool {
+            switch write.verdict {
+            case .accepted?, .merged?, .conflicted?: true
+            default: false
+            }
+        }
     }
 
     struct State {
@@ -50,6 +79,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var edgeTypes: [String: EdgeType] = [:]
         var declared: [String: JsonObject] = [:]
         var entries: [Entry] = []
+        /// The highest queue number given here, which clearing a write does not give again.
+        var queueSeq: Int64 = 0
         /// Items made through the copy, which the core holds as pinned.
         var made: Set<String> = []
         /// A view's settings at each version the fake saw, which a stale change is judged against.
@@ -57,6 +88,11 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// What a view write answered under its idempotency key, so a retry gets the first answer.
         var viewAnswers: [String: ViewAnswer?] = [:]
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
+        /// The items the server holds whatever their create's verdict, as a withdraw's read finds them.
+        var landedCreates: Set<String> = []
+        /// The creation time a sent create's answer carries, so a clear of its time can be sent. `nil` where the test
+        /// has not scripted one.
+        var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
     }
 
     let state: Mutex<State>

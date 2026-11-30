@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import enum Marfa.ItemID
 import MarfaCore
 
 extension InMemoryCore {
@@ -11,34 +12,74 @@ extension InMemoryCore {
     /// queue order, one drain at a time.
     ///
     /// A write behind one still unanswered waits, and one that depends on a
-    /// refused or dead write is refused without being offered.
+    /// refused or dead write is refused without being offered. As the core
+    /// does, a drain first puts every write it held, and every write blocked
+    /// `credentialRefused`, back to unanswered and not waiting.
     func drain(stop: Stop?) throws -> DrainReport {
         draining.lock()
         defer { draining.unlock() }
         var report = DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [],
             stopped: nil, unclaimedSources: [], retryAfterSeconds: nil)
-        let pending = state.withLock { state in
-            state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
+        var pending = state.withLock { state in
+            state.clearSelfClearing()
+            return state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
         }
-        for id in pending {
-            switch state.withLock({ $0.readiness(of: id) }) {
-            case .waiting:
-                state.withLock { $0.setWaiting(id) }
-                report.held += 1
-            case .refused(let reason):
-                let refusal = Refusal(
-                    reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil, requestLimit: nil)
-                report.verdicts.append(state.withLock { $0.answer(id, .refused(refusal: refusal)) })
-                report.unsent += 1
-            case .ready(let write, let choose):
-                if let verdict = choose(write) {
-                    report.verdicts.append(state.withLock { $0.answer(id, verdict) })
-                    report.answered += 1
-                } else {
-                    report.undelivered += 1
+        var offered = Set(pending)
+        // A conflict the fake cannot place throws after answers already taken in this drain. Replay those before
+        // the error leaves, or the rows stay as the refused writes showed them.
+        do {
+            var index = 0
+            while index < pending.count {
+                let id = pending[index]
+                index += 1
+                let step = state.withLock { state -> State.Readiness in
+                    switch state.readiness(of: id) {
+                    case .ready(_, let choose):
+                        // The body is fixed before the chooser runs, as the core marks a write sent before the request.
+                        state.markInFlight(id)
+                        guard let at = state.at(id) else { return .waiting }
+                        return .ready(state.entries[at].write, choose)
+                    case let other: return other
+                    }
+                }
+                switch step {
+                case .waiting:
+                    state.withLock { $0.setWaiting(id) }
+                    report.held += 1
+                case .refused(let reason):
+                    let refusal = Refusal(
+                        reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil,
+                        requestLimit: nil)
+                    let answered = try state.withLock { try $0.answer(id, .refused(refusal: refusal), sent: false) }
+                    report.verdicts.append(answered)
+                    report.unsent += 1
+                case .ready(let write, let choose):
+                    if let verdict = choose(write) {
+                        let known = offered
+                        let answered = try state.withLock { state -> (DrainVerdict, [String]) in
+                            let answered = try state.answer(id, verdict)
+                            // A clear queued while the chooser ran is ahead of the follow this answer stored.
+                            let fresh = state.entries.compactMap { entry -> String? in
+                                let queued = entry.write.id
+                                guard entry.inQueue, entry.write.verdict == nil, !known.contains(queued) else {
+                                    return nil
+                                }
+                                return queued
+                            }
+                            return (answered, fresh)
+                        }
+                        report.verdicts.append(answered.0)
+                        report.answered += 1
+                        for queued in answered.1 where offered.insert(queued).inserted { pending.append(queued) }
+                    } else {
+                        report.undelivered += 1
+                    }
                 }
             }
+        } catch {
+            state.withLock { $0.replay() }
+            throw error
         }
         state.withLock { $0.replay() }
         return report
@@ -48,19 +89,25 @@ extension InMemoryCore {
         try state.withLock { state in
             guard let at = state.at(id) else { throw Refuse.write(id) }
             switch state.entries[at].write.verdict {
-            case .dead?, .blocked(.ancestorUnavailable, _)?, .blocked(.conflictUnresolved, _)?,
+            case .dead?, .blocked(.keySpent, _)?, .blocked(.ancestorUnavailable, _)?, .blocked(.conflictUnresolved, _)?,
                 .blocked(.failingAlone, _)?, .blocked(.instanceChanged, _)?, .blocked(.recordUnread, _)?,
                 .blocked(.serverRestored, _)?:
-                state.entries[at].inQueue = false
-                for other in state.entries.indices
-                where state.entries[other].inQueue && state.entries[other].write.verdict == nil
-                    && state.entries[other].write.dependsOn.contains(id)
+                let kind = state.entries[at].write.kind
+                if kind == .createItem, let item = state.entries[at].write.itemId,
+                    state.landedCreates.contains(item)
                 {
-                    let waited = state.entries[other].write.id
+                    _ = try state.answer(id, .accepted)
+                    state.entries[at].inQueue = false
+                    state.stopWaiting(on: id)
+                    state.replay()
+                    return [id]
+                }
+                state.entries[at].inQueue = false
+                for waited in state.unsentDependents(of: id) {
                     let refusal = Refusal(
-                        reason: "waited on \(id), which was withdrawn", code: nil, message: nil, fields: [],
+                        reason: "the \(kind.name) it waits for was withdrawn", code: nil, message: nil, fields: [],
                         trashed: false, grant: nil, requestLimit: nil)
-                    _ = state.answer(waited, .refused(refusal: refusal))
+                    _ = try state.answer(waited, .refused(refusal: refusal), sent: false)
                 }
                 state.entries[at].withdrawn = true
                 state.replay()
@@ -71,10 +118,35 @@ extension InMemoryCore {
         }
     }
 
+    func release(id: String) throws -> Bool {
+        try state.withLock { state in
+            guard let at = state.at(id) else { throw Refuse.write(id) }
+            let released = state.release(at)
+            if released { state.replay() }
+            return released
+        }
+    }
+
+    func releaseReason(reason: BlockedReason) throws -> UInt64 {
+        state.withLock { state in
+            var released: UInt64 = 0
+            for id in state.entries.filter(\.inQueue).map(\.write.id) {
+                guard let at = state.at(id), case .blocked(reason, _)? = state.entries[at].write.verdict else {
+                    continue
+                }
+                if state.release(at) { released += 1 }
+            }
+            if released > 0 { state.replay() }
+            return released
+        }
+    }
+
     func discard(id: String) throws -> Bool {
         try state.withLock { state in
             guard let at = state.at(id) else { throw Refuse.write(id) }
-            guard case .refused? = state.entries[at].write.verdict, !state.isWaitedOn(id) else { return false }
+            // A tag refused unsent does not hold its create. `isWaitedOn` counts that tag, which is what keeps an
+            // answered write from being forgotten while a release could still send the tag.
+            guard case .refused? = state.entries[at].write.verdict, !state.holdsForDiscard(id) else { return false }
             state.entries[at].inQueue = false
             return true
         }
@@ -119,7 +191,12 @@ extension InMemoryCore.State {
     func readiness(of id: String) -> Readiness {
         guard let index = at(id) else { return .waiting }
         let write = entries[index].write
-        if let ahead = write.follows, answered(of: ahead) == .some(.none) { return .waiting }
+        if let ahead = write.follows {
+            switch answered(of: ahead) {
+            case .some(.none), .some(.blocked(.credentialRefused, _)?): return .waiting
+            default: break
+            }
+        }
         for waited in write.dependsOn {
             switch answered(of: waited) {
             case .none, .some(.none), .some(.blocked?): return .waiting
@@ -141,19 +218,57 @@ extension InMemoryCore.State {
         if let index = at(id) { entries[index].write.waiting = true }
     }
 
-    mutating func answer(_ id: String, _ verdict: Verdict) -> DrainVerdict {
+    /// Sent and not answered: in flight, which waits behind nothing.
+    mutating func markInFlight(_ id: String) {
+        guard let index = at(id) else { return }
+        entries[index].write.waiting = false
+        entries[index].sent = true
+    }
+
+    /// The core's `unblock_self_clearing`: what a drain held, and a write blocked `credentialRefused`, goes back to
+    /// unanswered before the drain starts.
+    mutating func clearSelfClearing() {
+        for index in entries.indices where entries[index].inQueue {
+            switch entries[index].write.verdict {
+            case nil:
+                entries[index].write.waiting = false
+            case .blocked(.credentialRefused, _)?:
+                entries[index].write.verdict = nil
+                entries[index].write.answeredAt = nil
+                entries[index].write.answeredAfterSeq = nil
+                entries[index].write.waiting = false
+            default:
+                break
+            }
+        }
+    }
+
+    /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
+    /// lets a person release.
+    mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) throws -> DrainVerdict {
         guard let index = at(id) else {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
         }
+        try refuseEditFollowingCopy(at: index, verdict: verdict)
+        let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
+        entries[index].write.answeredAfterSeq = queueSeq
+        entries[index].sent = sent
+        if verdict == .accepted, !wasAccepted { learnCovered(by: index) }
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
-            case .accepted, .merged: rebaseDeletes(behind: write)
-            default: break
+            case .accepted, .merged:
+                rebaseBehindTakenCreate(write)
+                _ = queueOwedTimeClear(at: index)
+            case .blocked:
+                // A block is not an answer, so the clear stays until a later accept sends it.
+                break
+            default:
+                entries[index].owedCreatedAt = nil
             }
         }
         return DrainVerdict(
@@ -161,15 +276,47 @@ extension InMemoryCore.State {
             replayed: false)
     }
 
-    /// The core moves a delete queued at version 0 behind its own create to
-    /// version 1 when that create is taken, so the delete goes on the version
-    /// the create made.
-    private mutating func rebaseDeletes(behind create: QueuedWrite) {
+    /// Queues the clear a sent create still owes.
+    ///
+    /// It does so once the answer names a creation time different from the time the create sent. The same drain
+    /// offers the edit. Answers its id, or nil where none is owed.
+    private mutating func queueOwedTimeClear(at index: Int) -> String? {
+        guard let owed = entries[index].owedCreatedAt, let item = entries[index].write.itemId else { return nil }
+        let named = Properties.string(entries[index].write.body, "occurred_at")
+        entries[index].owedCreatedAt = nil
+        // The answer kept the time the create named, and named its own creation time. Equal times send no clear.
+        guard let named, named != owed else { return nil }
+        entries[index].receiptCreatedAt = owed
+        let body = JsonObject(members: [
+            JsonMember(key: "properties", value: .object(JsonObject(members: []))),
+            JsonMember(key: "version", value: .integer(1)),
+            JsonMember(key: "occurred_at", value: .string(owed)),
+        ])
+        return append(
+            .updateItem, item: item, baseVersion: 1, body: body, dependsOn: [],
+            effect: .edit(
+                properties: JsonObject(members: []), replacing: false, cleared: [], type: nil, tier: nil,
+                sourceId: nil, occurredAt: owed)
+        ).id
+    }
+
+    /// Moves a delete or an edit queued at version 0 behind its own create to version 1 when that create is taken.
+    ///
+    /// Version 1 is the one the create made, and version 0 is one no server mints. A read that finds the item past
+    /// that version is not a case this fake can script.
+    private mutating func rebaseBehindTakenCreate(_ create: QueuedWrite) {
         for at in entries.indices {
             let entry = entries[at].write
-            guard entries[at].inQueue, entry.verdict == nil, entry.kind == .deleteItem,
-                entry.itemId == create.itemId, entry.baseVersion == 0
+            guard entries[at].inQueue, !entries[at].sent, entry.itemId == create.itemId, entry.baseVersion == 0
             else { continue }
+            switch entry.verdict {
+            case nil, .blocked?: break
+            default: continue
+            }
+            switch entry.kind {
+            case .deleteItem, .updateItem: break
+            default: continue
+            }
             entries[at].write.baseVersion = 1
             for member in entries[at].write.body.members.indices
             where entries[at].write.body.members[member].key == "version" {
@@ -178,14 +325,207 @@ extension InMemoryCore.State {
         }
     }
 
-    func isWaitedOn(_ id: String) -> Bool {
-        entries.contains {
-            $0.inQueue && $0.write.verdict == nil && ($0.write.dependsOn.contains(id) || $0.write.follows == id)
+    /// Refuses a conflicted answer whose later unsent edit would continue onto the copy.
+    ///
+    /// `queue-and-verdicts/edit-follows-copy` sends that edit to the conflicted copy. The verdict names the copy
+    /// and the fields, not the strategy or the values, and the fake holds no copy, so it refuses rather than leave
+    /// the edit on the item.
+    private func refuseEditFollowingCopy(at index: Int, verdict: Verdict) throws {
+        guard case .conflicted(let sibling, let fields, _) = verdict, let sibling, !sibling.isEmpty,
+            entries[index].write.kind == .updateItem, let item = entries[index].write.itemId
+        else { return }
+        let kept = fields
+        guard !kept.isEmpty else { return }
+        for later in entries[(index + 1)...] {
+            guard later.inQueue, !later.sent, !later.withdrawn, later.write.kind == .updateItem,
+                later.write.itemId == item
+            else { continue }
+            switch later.write.verdict {
+            case nil, .blocked?: break
+            default: continue
+            }
+            if continuesOntoCopy(later, fields: kept, from: entries[index]) {
+                throw FakeCopyError.unsupported(
+                    call: "a conflicted edit a later edit continues (edit-follows-copy)")
+            }
         }
     }
 
-    /// Clears answered writes, keeping those a waiting write needs, the ones
-    /// that are blocked or dead, and a refused write that carries content.
+    /// Whether `later` changes only copied fields, each from the value the conflicted edit put there.
+    ///
+    /// A field carried at the bytes it was read at is unchanged. An edit with no recorded read never moves. The copy
+    /// holds no value of the type's link, so a change of that link from any value but none stays on the item.
+    private func continuesOntoCopy(_ later: InMemoryCore.Entry, fields: [String], from conflicted: InMemoryCore.Entry)
+        -> Bool
+    {
+        guard let read = later.readProperties else { return false }
+        let body = later.write.body
+        let allowed = ["version", "properties", "clear_properties"]
+        guard body.members.allSatisfy({ member in allowed.contains { $0.isBytes(member.key) } }) else { return false }
+        let link = later.write.itemId.flatMap { items[$0]?.type }.flatMap { resolvedItemTypes()[$0]?.linkField }
+        var changed = false
+        for key in Self.carried(body) {
+            guard let value = Self.sentValue(body, key) else { continue }
+            let was = Properties.value(read, key) ?? .null
+            if value.sameBytes(was) { continue }
+            let copied: JsonValue? =
+                if let link, key.isBytes(link), fields.contains(where: { $0.isBytes(key) }) {
+                    .null
+                } else if fields.contains(where: { $0.isBytes(key) }) {
+                    Self.sentValue(conflicted.write.body, key)
+                } else {
+                    nil
+                }
+            guard let copied, copied.sameBytes(was) else { return false }
+            changed = true
+        }
+        return changed
+    }
+
+    /// The properties an item edit's body carries: each one it sets, and each one it clears.
+    private static func carried(_ body: JsonObject) -> [String] {
+        var keys: [String] = []
+        if let properties = Properties.object(body, "properties") { keys += properties.members.map(\.key) }
+        keys += Properties.strings(body, "clear_properties")
+        return keys
+    }
+
+    /// What an item edit's body sends for `key`: its value, null where it clears the property, and nothing where it
+    /// leaves the property alone.
+    private static func sentValue(_ body: JsonObject, _ key: String) -> JsonValue? {
+        if let properties = Properties.object(body, "properties"), let value = Properties.value(properties, key) {
+            return value
+        }
+        if Properties.strings(body, "clear_properties").contains(where: { $0.isBytes(key) }) { return .null }
+        return nil
+    }
+
+    /// The core's `stop_waiting_on`: every queued write that depends on `id` no longer does.
+    mutating func stopWaiting(on id: String) {
+        for index in entries.indices where entries[index].inQueue {
+            entries[index].write.dependsOn.removeAll { $0 == id }
+        }
+    }
+
+    /// Whether discarding `id` would leave an unanswered or blocked write waiting on nothing.
+    ///
+    /// A write refused unsent does not count: the core's `held_for` keeps a discard from a write that can still be
+    /// sent, and a refused one cannot. An upload is the one sent write that still holds what waits on it.
+    func holdsForDiscard(_ id: String) -> Bool {
+        let upload = entries.contains { $0.write.id == id && $0.write.kind == .uploadBlob }
+        return entries.contains { entry in
+            guard entry.inQueue, entry.write.dependsOn.contains(id) else { return false }
+            switch entry.write.verdict {
+            case nil, .blocked?: return !entry.sent || upload
+            default: return false
+            }
+        }
+    }
+
+    /// Whether a write still needs `id`.
+    ///
+    /// One does that depends on it and is unanswered, blocked, dead or refused without being sent. A write that only
+    /// follows it does not wait for it.
+    func isWaitedOn(_ id: String) -> Bool {
+        entries.contains {
+            guard $0.inQueue, $0.write.dependsOn.contains(id) else { return false }
+            return switch $0.write.verdict {
+            case nil, .blocked?, .dead?: true
+            case .refused?: !$0.sent
+            case .accepted?, .merged?, .conflicted?: false
+            }
+        }
+    }
+
+    /// The ids of the queued writes never sent, with no verdict or blocked, that wait, through what they depend on,
+    /// for `id`.
+    func unsentDependents(of id: String) -> [String] {
+        var found: [String] = []
+        var waited: Set<String> = [id]
+        var grown = true
+        while grown {
+            grown = false
+            for entry in entries
+            where entry.inQueue && !entry.sent && !found.contains(entry.write.id)
+                && !waited.isDisjoint(with: entry.write.dependsOn)
+            {
+                switch entry.write.verdict {
+                case nil, .blocked?: break
+                default: continue
+                }
+                found.append(entry.write.id)
+                waited.insert(entry.write.id)
+                grown = true
+            }
+        }
+        return found
+    }
+
+    /// Puts a blocked, dead or unsent-refused write back to unanswered, as the core's release does.
+    ///
+    /// The unsent-refused writes that waited for it go back with it. Answers whether it released anything.
+    /// A write the server already received stays sent: the core's release does not clear that, and clearing it would
+    /// let a later edit rewrite the body that was sent.
+    ///
+    /// A write refused because what it waited for was withdrawn stays refused. A write blocked
+    /// `conflictUnresolved`, `ancestorUnavailable` or `keySpent` goes again under a fresh key.
+    mutating func release(_ index: Int) -> Bool {
+        switch entries[index].write.verdict {
+        case .blocked?, .dead?: break
+        case .refused? where !entries[index].sent: break
+        default: return false
+        }
+        if waitsForWithdrawn(entries[index].write) { return false }
+        var released = [entries[index].write.id]
+        var at = 0
+        while at < released.count {
+            let id = released[at]
+            at += 1
+            for other in entries.indices where entries[other].inQueue && entries[other].write.dependsOn.contains(id) {
+                guard case .refused? = entries[other].write.verdict, !entries[other].sent,
+                    !released.contains(entries[other].write.id), !waitsForWithdrawn(entries[other].write)
+                else { continue }
+                released.append(entries[other].write.id)
+            }
+        }
+        for id in released {
+            guard let released = self.at(id) else { continue }
+            switch entries[released].write.verdict {
+            case .blocked(.conflictUnresolved, _)?, .blocked(.ancestorUnavailable, _)?, .blocked(.keySpent, _)?:
+                entries[released].write.idempotencyKey = ItemID.make()
+                // A fresh key is a new write. The tags it read belonged to the key the server already answered.
+                if entries[released].write.kind == .replaceTags {
+                    entries[released].write.body.members.removeAll { $0.key.isBytes("read_tags") }
+                }
+            default: break
+            }
+            entries[released].write.verdict = nil
+            entries[released].covered = InMemoryCore.Covered()
+            entries[released].write.waiting = false
+            entries[released].write.answeredAt = nil
+            entries[released].write.answeredAfterSeq = nil
+        }
+        return true
+    }
+
+    /// Whether `write` waits, itself or through writes refused unsent before it, for one a withdraw took out.
+    private func waitsForWithdrawn(_ write: QueuedWrite) -> Bool {
+        var chain = write.dependsOn
+        var seen: Set<String> = []
+        while let id = chain.popLast() {
+            guard seen.insert(id).inserted else { continue }
+            if entries.contains(where: { $0.withdrawn && $0.write.id == id }) { return true }
+            guard let index = at(id), case .refused? = entries[index].write.verdict, !entries[index].sent else {
+                continue
+            }
+            chain.append(contentsOf: entries[index].write.dependsOn)
+        }
+        return false
+    }
+
+    /// Clears answered writes, keeping those a waiting write needs, the ones that are blocked or dead, a refused write
+    /// that carries content, and one refused unsent while what it waits for is still queued, which a release could
+    /// send.
     mutating func forget(only ids: Set<String>?) -> UInt64 {
         var cleared: UInt64 = 0
         for index in entries.indices where entries[index].inQueue {
@@ -194,7 +534,9 @@ extension InMemoryCore.State {
             let clearable: Bool =
                 switch write.verdict {
                 case .accepted?, .merged?, .conflicted?: true
-                case .refused?: write.body.members.isEmpty
+                case .refused?:
+                    write.body.members.isEmpty
+                        && (entries[index].sent || write.dependsOn.contains { at($0) == nil })
                 case .blocked?, .dead?, nil: false
                 }
             if clearable, !isWaitedOn(write.id) {

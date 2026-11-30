@@ -47,8 +47,8 @@ import Synchronization
 ///   grouping or searching that view throws ``FakeCopyError/unsupported(call:)``. A view's
 ///   `query.types` is not checked against the types the fake holds.
 /// - The queue: `queue.all()`, `queue.drain()`, `queue.withdraw(_:)`,
-///   `queue.discard(_:)`, `queue.forgetAnswered()`, with or without `ids`, and
-///   `queue.takeAnswered()`.
+///   `queue.release(_:)`, `queue.release(reason:)`, `queue.discard(_:)`,
+///   `queue.forgetAnswered()`, with or without `ids`, and `queue.takeAnswered()`.
 /// - `changes()`, which tells the app's own writes, and the changes ``send(_:)``
 ///   puts on it, and `updates()`, which tells `.local` and the updates ``sendUpdate(_:)`` scripts.
 ///
@@ -81,17 +81,48 @@ import Synchronization
 ///   at a time. A refused write puts back the row it changed, as the real copy
 ///   shows it after the server refused; a write that depends on a refused or
 ///   dead one is refused unsent, and one that depends on a blocked or
-///   unanswered one waits.
+///   unanswered one waits. A write to an item depends on the item's create
+///   until the server takes it, and a write to an edge on the edge's create and
+///   on the create of the item that showed the edge; a write behind a blocked
+///   or dead write that is no create depends on nothing and goes, though it
+///   follows that write. A write behind one with no verdict, or blocked
+///   `credentialRefused`, waits until that one is answered. A write a drain
+///   offered and left unanswered is in flight: no verdict, and not waiting. A
+///   drain first puts what it held, and a write blocked `credentialRefused`,
+///   back to unanswered. `queue.withdraw(_:)` refuses what waits for the write,
+///   unless it is the create of an item in ``landedCreates``, and
+///   `queue.release(_:)` sends a blocked, dead or unsent-refused write and the
+///   writes refused with it again, under a fresh key where the core spends
+///   one. A tag replacement released under that fresh key names no tags it read.
+///   The instance checks the core makes on a release are not made. The copy lays the writes still waiting
+///   (unanswered, blocked or dead) over what the answered ones made. Once a later write from the copy to the same
+///   item or edge is answered `accepted`, it stops laying a blocked or dead write's effect on the fields, tags or
+///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
+///   clearing answered writes leaves the cover as it is, and a release lays the whole write and sends its whole body
+///   again. A release leaves a write the server already received marked sent, so a later clear does not rewrite the
+///   body that was sent. The fake never fills ``QueuedWrite/answer``: it stays `nil`, since the core holds the server's body
+///   there, which the fake cannot match. Decide from ``QueuedWrite/verdict``.
+///   A clear of a create that has already been sent throws ``FakeCopyError/unsupported(call:)`` unless
+///   ``answeredCreatedAt`` names the creation time the answer will carry. The accepting drain then sends that time
+///   once, when it differs from the time the create named.
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
 ///   moves the row to the next version, as the real copy shows the answers. A
-///   write waiting behind another is answered on the version it was queued
-///   on, where the real copy sends it on the answer ahead of it. A transition
-///   and a tag leave the version where it was. A delete queued
-///   behind its own item's create is rebased to version 1 when that create is
-///   taken, as the real copy does, and it is refused unsent only where the
-///   real copy refuses one: a delete of an item it holds at version 0 with no
-///   create unanswered.
+///   delete or an edit queued at version 0 behind its own item's create is
+///   rebased to version 1 when that create is taken, which is the version the
+///   create made. A read that finds the item further on is not one the fake
+///   can script, and any other write waiting behind another is answered on
+///   the version it was queued on, where the real copy sends it on the answer
+///   ahead of it. A transition and a tag leave the version where it was. A
+///   delete is refused unsent only where the real copy refuses one: a delete
+///   of an item it holds at version 0 with no create unanswered.
+/// - An edit of an item that the verdict chooser answers `conflicted` lays the fields the verdict does not name and
+///   leaves the ones it does, which is where the core keeps the server's own value. The row stays at the version the
+///   server's answer left it, and the fake makes no conflicted copy to show the values set aside. A drain that would
+///   send a later unsent edit onto that copy throws ``FakeCopyError/unsupported(call:)``: the verdict names no
+///   strategy and no values the copy holds. A later edit stays on the item when it changes a field the verdict does
+///   not name, repeats a copied field unchanged, was read at an earlier version, or changes the type's link from a
+///   value.
 /// - An extension write or delete takes a `readRevision` and drops it: the fake holds no extension namespace to
 ///   compare it to, so only the verdict chooser, which stands for the server, can block such a write as a conflict.
 ///   An empty `readRevision` throws `invalid`, as the core does.
@@ -199,14 +230,48 @@ public final class FakeCopy: Sendable {
 
     /// Chooses the verdict of each write a drain offers.
     ///
-    /// Returning `nil` leaves the write unanswered, as when the server is lost.
-    /// The default accepts every write.
+    /// Returning `nil` leaves the write unanswered, as when the server is lost: in flight, with no verdict and not
+    /// waiting. The default accepts every write.
     ///
-    /// A write that depends on an unanswered or blocked write waits, and one that
-    /// depends on a refused or dead write is refused without being offered.
+    /// A write that depends on an unanswered or blocked write waits, and one that depends on a refused or dead write
+    /// is refused without being offered. A write behind one with no verdict, or blocked `credentialRefused`, waits
+    /// without being offered.
     public var verdict: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict? {
         get { chooser.verdict }
         set { chooser.verdict = newValue }
+    }
+
+    /// The creation time a sent create's answer carries, so a clear of that create's time can be sent.
+    ///
+    /// The core learns this time from the create's receipt. The fake has no receipt, so the closure names it for the
+    /// create it is given. Without a closure, or where it returns `nil`, clearing the time of a create that has
+    /// already been sent throws ``FakeCopyError/unsupported(call:)`` and leaves the time the create named. When it
+    /// returns a time, the accepting drain sends that time once if it differs from the one the create named.
+    ///
+    /// The closure is called on the copy's queue and must not call back into the copy.
+    public var answeredCreatedAt: (@Sendable (Marfa.QueuedWrite) -> String?)? {
+        get { chooser.answeredCreatedAt }
+        set {
+            chooser.answeredCreatedAt = newValue
+            let call: (@Sendable (MarfaCore.QueuedWrite) -> String?)?
+            if let named = newValue {
+                call = { @Sendable write in named(Marfa.QueuedWrite(write)) }
+            } else {
+                call = nil
+            }
+            core.state.withLock { $0.answeredCreatedAt = call }
+        }
+    }
+
+    /// The IDs of the items the server holds although their creates are blocked or dead.
+    ///
+    /// The read that `queue.withdraw(_:)` makes finds these items. Empty by default.
+    ///
+    /// Withdrawing the create shows the item at version 1. Queued writes lose their dependency on the create.
+    /// An unanswered edit or delete based on version 0 moves to version 1. A write already refused keeps its verdict.
+    public var landedCreates: Set<String> {
+        get { core.state.withLock { $0.landedCreates } }
+        set { core.state.withLock { $0.landedCreates = newValue } }
     }
 }
 
@@ -258,11 +323,21 @@ private final class Chooser: Sendable {
         var call: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict?
     }
 
+    private struct Receipt: Sendable {
+        var call: (@Sendable (Marfa.QueuedWrite) -> String?)?
+    }
+
     private let chosen = Mutex(Chosen { _ in .accepted })
+    private let receipt = Mutex(Receipt())
 
     var verdict: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict? {
         get { chosen.withLock { $0.call } }
         set { chosen.withLock { $0.call = newValue } }
+    }
+
+    var answeredCreatedAt: (@Sendable (Marfa.QueuedWrite) -> String?)? {
+        get { receipt.withLock { $0.call } }
+        set { receipt.withLock { $0.call = newValue } }
     }
 }
 

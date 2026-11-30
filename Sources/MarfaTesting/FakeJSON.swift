@@ -119,6 +119,33 @@ enum Properties {
         return served(JsonObject(members: members))
     }
 
+    /// What a whole-properties edit changed from `read`, laid over `row`.
+    ///
+    /// A value it changed, a property it read and left out removed, and every other property the row's own.
+    /// `skipping` names a property the edit no longer lays.
+    static func laid(
+        _ row: JsonObject, sent: JsonObject, read: JsonObject, skipping: (String) -> Bool
+    ) -> JsonObject {
+        var members = row.members
+        func at(_ key: String) -> Int? { members.firstIndex { $0.key.isBytes(key) } }
+        for was in read.members where !skipping(was.key) {
+            if let sentValue = value(sent, was.key) {
+                if sentValue == .null {
+                    if let index = at(was.key) { members.remove(at: index) }
+                } else if !sentValue.sameBytes(was.value) {
+                    let member = JsonMember(key: was.key, value: sentValue)
+                    if let index = at(was.key) { members[index] = member } else { members.append(member) }
+                }
+            } else if let index = at(was.key) {
+                members.remove(at: index)
+            }
+        }
+        for member in sent.members where member.value != .null && !skipping(member.key) {
+            if value(read, member.key) == nil, at(member.key) == nil { members.append(member) }
+        }
+        return served(JsonObject(members: members))
+    }
+
     static func value(_ object: JsonObject, _ key: String) -> JsonValue? {
         object.members.first { $0.key.isBytes(key) }?.value
     }
@@ -233,4 +260,25 @@ enum Minted {
 extension String {
     /// Equal as bytes, not as Unicode: `é` and `e` with a combining accent differ, as they do to the core.
     func isBytes(_ other: String) -> Bool { utf8.elementsEqual(other.utf8) }
+}
+
+extension JsonValue {
+    /// The same stored bytes: a string Swift calls equal can still differ in UTF-8.
+    func sameBytes(_ other: JsonValue) -> Bool {
+        switch (self, other) {
+        case (.null, .null): true
+        case (.bool(let left), .bool(let right)): left == right
+        case (.integer(let left), .integer(let right)): left == right
+        case (.number(let left), .number(let right)): left == right
+        case (.string(let left), .string(let right)): left.isBytes(right)
+        case (.array(let left), .array(let right)):
+            left.count == right.count && zip(left, right).allSatisfy { $0.sameBytes($1) }
+        case (.object(let left), .object(let right)):
+            left.members.count == right.members.count
+                && zip(left.members, right.members).allSatisfy {
+                    $0.key.isBytes($1.key) && $0.value.sameBytes($1.value)
+                }
+        default: false
+        }
+    }
 }
