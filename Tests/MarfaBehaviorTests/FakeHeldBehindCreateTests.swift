@@ -280,6 +280,28 @@ struct FakeHeldBehindCreate {
         await copy.close()
     }
 
+    @Test func withdrawingABlockedCreateTheServerHoldsKeepsTheItemsAndEdgesWaitingBehindIt() async throws {
+        let fake = try await CopyKind.makeFake()
+        let copy = fake.copy
+        let other = try await ItemsOffline.note("other", in: copy)
+        _ = try await copy.queue.drain()
+        let create = try await Self.note(in: copy)
+        let id = try #require(create.itemId)
+        Self.stick(create, with: .blocked(reason: .keySpent), in: fake)
+        _ = try await copy.queue.drain()
+        let second = try await Self.note(in: copy, edges: ["references": [id]])
+        let edge = try await copy.edges.create(from: id, to: other, type: "about")
+        #expect(second.dependsOn == [create.id] && edge.dependsOn == [create.id])
+        fake.landedCreates = [id]
+
+        #expect(try await copy.queue.withdraw(create.id) == [create.id])
+        let made = try #require(second.itemId)
+        #expect(try await copy.items.get(made) != nil)
+        #expect(try await copy.edges.from(made).map(\.toId) == [id])
+        #expect(try await copy.edges.from(id).map(\.id) == [try #require(edge.edgeId)])
+        await copy.close()
+    }
+
     @Test func withdrawingAStuckEdgeCreateRefusesTheEdgeWritesBehindIt() async throws {
         let fake = try await CopyKind.makeFake()
         let copy = fake.copy
