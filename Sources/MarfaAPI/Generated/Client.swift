@@ -1915,7 +1915,7 @@ public struct Client: ClientProtocol {
     }
     /// Get a connector's controls
     ///
-    /// Returns what the owner wants of a plugin's connector: whether it is paused, a run asked for, and how many rewrites and previews wait on it. Needs `connectors.manage`, or the connector's own key.
+    /// Returns the connector's controls and the sandbox status its assigned host last reported, even before registration. Needs `connectors.manage`, or the connector's own key.
     ///
     /// - Remark: HTTP `GET /plugins/{name}/connector`.
     /// - Remark: Generated from `#/paths//plugins/{name}/connector/get(getPluginConnector)`.
@@ -3953,6 +3953,99 @@ public struct Client: ClientProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .created(.init(
+                        headers: headers,
+                        body: body
+                    ))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Report connector sandbox status
+    ///
+    /// Reports whether your host started its assigned connector with the operating-system sandbox, even before registration. Read the current key ID and last accepted start sequence from `GET /connector-hosts/self`.
+    ///
+    /// - Remark: HTTP `PUT /connector-hosts/self/connectors/{plugin}/sandbox`.
+    /// - Remark: Generated from `#/paths//connector-hosts/self/connectors/{plugin}/sandbox/put(reportConnectorSandbox)`.
+    public func reportConnectorSandbox(_ input: Operations.ReportConnectorSandbox.Input) async throws -> Operations.ReportConnectorSandbox.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ReportConnectorSandbox.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/connector-hosts/self/connectors/{}/sandbox",
+                    parameters: [
+                        input.path.plugin
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .put
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Marfa-Instance-Id",
+                    value: input.headers.xMarfaInstanceId
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let headers: Operations.ReportConnectorSandbox.Output.Ok.Headers = .init(
+                        xMarfaContract: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Marfa-Contract",
+                            as: Components.Headers.XMarfaContract.self
+                        ),
+                        xRequestID: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Request-ID",
+                            as: Components.Headers.XRequestID.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ReportConnectorSandbox.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ConnectorHostSandbox.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(
                         headers: headers,
                         body: body
                     ))

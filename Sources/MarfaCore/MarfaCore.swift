@@ -1276,6 +1276,11 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func release(id: String) throws  -> Bool
     
     /**
+     * Releases the named write only while it is blocked for the given reason.
+     */
+    func releaseIfBlocked(id: String, reason: BlockedReason) throws  -> Bool
+    
+    /**
      * Releases every write blocked for one reason, and says how many.
      */
     func releaseReason(reason: BlockedReason) throws  -> UInt64
@@ -2331,6 +2336,19 @@ open func release(id: String)throws  -> Bool  {
     uniffi_marfa_core_ffi_fn_method_core_release(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(id),$0
+    )
+})
+}
+    
+    /**
+     * Releases the named write only while it is blocked for the given reason.
+     */
+open func releaseIfBlocked(id: String, reason: BlockedReason)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_release_if_blocked(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),
+        FfiConverterTypeBlockedReason_lower(reason),$0
     )
 })
 }
@@ -21865,6 +21883,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_release() != 36394) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_release_if_blocked() != 34584) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_release_reason() != 2563) {
