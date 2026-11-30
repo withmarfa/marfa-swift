@@ -804,6 +804,12 @@ public struct CatchUpReport: Sendable, Hashable {
     public var cursor: String
     /// The catch-up changed the type catalog the copy holds.
     public var catalogChanged: Bool
+    /// What the catch-up's fill of the tables the copy holds that were not whole did.
+    ///
+    /// A fill that cannot reach the server once the events have committed does not fail the catch-up: the call
+    /// answers success, ``TableFill/failure`` names why and ``TableFill/unfilled`` counts the tables left owed, which
+    /// the next catch-up or follow fills.
+    public var tables: TableFill
     /// The rows whose ``Item/readOnly`` the catch-up changed, which no event brought and `applied` does not count.
     ///
     /// A catch-up with `applied` of 0 can still have changed the copy through these, such as the first one after an
@@ -816,26 +822,28 @@ public struct CatchUpReport: Sendable, Hashable {
 
     public init(
         applied: UInt64, skipped: UInt64, cursor: String, catalogChanged: Bool = false, readOnlyHeld: UInt64 = 0,
-        changedTables: [ChangedTable] = []
+        tables: TableFill = TableFill(), changedTables: [ChangedTable] = []
     ) {
         self.applied = applied
         self.skipped = skipped
         self.cursor = cursor
         self.catalogChanged = catalogChanged
         self.readOnlyHeld = readOnlyHeld
+        self.tables = tables
         self.changedTables = changedTables
     }
 
     init(_ core: MarfaCore.CatchUpReport) {
         self.init(
             applied: core.applied, skipped: core.skipped, cursor: core.cursor, catalogChanged: core.catalogChanged,
-            readOnlyHeld: core.readOnlyHeld, changedTables: core.changedTables.map(ChangedTable.init))
+            readOnlyHeld: core.readOnlyHeld, tables: TableFill(core.tables),
+            changedTables: core.changedTables.map(ChangedTable.init))
     }
 
     var core: MarfaCore.CatchUpReport {
         MarfaCore.CatchUpReport(
             applied: applied, skipped: skipped, readOnlyHeld: readOnlyHeld, cursor: cursor,
-            catalogChanged: catalogChanged, changedTables: changedTables.map(\.core))
+            catalogChanged: catalogChanged, tables: tables.core, changedTables: changedTables.map(\.core))
     }
 }
 

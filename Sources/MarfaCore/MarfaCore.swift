@@ -1500,17 +1500,19 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func getItems(ids: [String], includeBin: Bool) throws  -> Listing
     
     /**
-     * Fills each table the copy holds that is not whole.
+     * Fills each table the copy holds that is not whole. Where another
+     * call holds the stream it never waits: it answers `nil` and leaves
+     * the tables owed.
      */
-    func fillTables(stop: Stop?) throws  -> TableFill
+    func fillTables(stop: Stop?) throws  -> TableFill?
     
     func heldTables() throws  -> HeldTables
     
     /**
      * Holds the table named `table` of every item of `type_id`, a pattern as
      * a hydration reads it, and fills it. Where another call holds the
-     * stream, or the copy is not hydrated, it leaves the table owed for
-     * the next follow, catch-up or table fill, and never waits.
+     * stream, or the copy is not hydrated, it leaves the table owed, as
+     * `fill_tables` does, and never waits.
      */
     func holdTable(typeId: String, table: String, stop: Stop?) throws  -> TableHold
     
@@ -2812,10 +2814,12 @@ open func getItems(ids: [String], includeBin: Bool)throws  -> Listing  {
 }
     
     /**
-     * Fills each table the copy holds that is not whole.
+     * Fills each table the copy holds that is not whole. Where another
+     * call holds the stream it never waits: it answers `nil` and leaves
+     * the tables owed.
      */
-open func fillTables(stop: Stop?)throws  -> TableFill  {
-    return try  FfiConverterTypeTableFill_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+open func fillTables(stop: Stop?)throws  -> TableFill?  {
+    return try  FfiConverterOptionTypeTableFill.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_fill_tables(
             self.uniffiCloneHandle(),
         FfiConverterOptionTypeStop.lower(stop),$0
@@ -2834,8 +2838,8 @@ open func heldTables()throws  -> HeldTables  {
     /**
      * Holds the table named `table` of every item of `type_id`, a pattern as
      * a hydration reads it, and fills it. Where another call holds the
-     * stream, or the copy is not hydrated, it leaves the table owed for
-     * the next follow, catch-up or table fill, and never waits.
+     * stream, or the copy is not hydrated, it leaves the table owed, as
+     * `fill_tables` does, and never waits.
      */
 open func holdTable(typeId: String, table: String, stop: Stop?)throws  -> TableHold  {
     return try  FfiConverterTypeTableHold_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -5151,6 +5155,12 @@ public struct CatchUpReport: Equatable, Hashable {
      */
     public var catalogChanged: Bool
     /**
+     * The fill of the tables the copy holds that were not whole. A fill that
+     * cannot reach the server after the events committed is named in its
+     * `failure`.
+     */
+    public var tables: TableFill
+    /**
      * Tables whose state or rows changed during catch-up, including fills.
      */
     public var changedTables: [ChangedTable]
@@ -5165,6 +5175,11 @@ public struct CatchUpReport: Equatable, Hashable {
          * The catch-up changed the catalog the copy holds.
          */catalogChanged: Bool, 
         /**
+         * The fill of the tables the copy holds that were not whole. A fill that
+         * cannot reach the server after the events committed is named in its
+         * `failure`.
+         */tables: TableFill, 
+        /**
          * Tables whose state or rows changed during catch-up, including fills.
          */changedTables: [ChangedTable]) {
         self.applied = applied
@@ -5172,6 +5187,7 @@ public struct CatchUpReport: Equatable, Hashable {
         self.readOnlyHeld = readOnlyHeld
         self.cursor = cursor
         self.catalogChanged = catalogChanged
+        self.tables = tables
         self.changedTables = changedTables
     }
 
@@ -5196,6 +5212,7 @@ public struct FfiConverterTypeCatchUpReport: FfiConverterRustBuffer {
                 readOnlyHeld: FfiConverterUInt64.read(from: &buf), 
                 cursor: FfiConverterString.read(from: &buf), 
                 catalogChanged: FfiConverterBool.read(from: &buf), 
+                tables: FfiConverterTypeTableFill.read(from: &buf), 
                 changedTables: FfiConverterSequenceTypeChangedTable.read(from: &buf)
         )
     }
@@ -5206,6 +5223,7 @@ public struct FfiConverterTypeCatchUpReport: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.readOnlyHeld, into: &buf)
         FfiConverterString.write(value.cursor, into: &buf)
         FfiConverterBool.write(value.catalogChanged, into: &buf)
+        FfiConverterTypeTableFill.write(value.tables, into: &buf)
         FfiConverterSequenceTypeChangedTable.write(value.changedTables, into: &buf)
     }
 }
@@ -12832,7 +12850,7 @@ public struct TableFill: Equatable, Hashable {
     public var pages: UInt64
     public var rows: UInt64
     /**
-     * Tables whose read failed, each left to the next pass.
+     * Tables whose fill failed, each left to the next pass.
      */
     public var failed: UInt64
     /**
@@ -12853,7 +12871,7 @@ public struct TableFill: Equatable, Hashable {
          * Tables left still to fill, the failed among them.
          */unfilled: UInt64, pages: UInt64, rows: UInt64, 
         /**
-         * Tables whose read failed, each left to the next pass.
+         * Tables whose fill failed, each left to the next pass.
          */failed: UInt64, 
         /**
          * The last of them, and why.
@@ -12926,8 +12944,9 @@ public struct TableHold: Equatable, Hashable {
     public var wasHeld: Bool
     /**
      * `None` where another call held the stream or the copy was not
-     * hydrated: the table is left owed for the next follow, catch-up or
-     * table fill.
+     * hydrated: the table is left owed, as `fill_tables` leaves it, for a
+     * follow or catch-up to fill. With none, and no later fill, it stays
+     * owed in the store.
      */
     public var fill: TableFill?
 
@@ -12936,8 +12955,9 @@ public struct TableHold: Equatable, Hashable {
     public init(type: String, table: String, wasHeld: Bool, 
         /**
          * `None` where another call held the stream or the copy was not
-         * hydrated: the table is left owed for the next follow, catch-up or
-         * table fill.
+         * hydrated: the table is left owed, as `fill_tables` leaves it, for a
+         * follow or catch-up to fill. With none, and no later fill, it stays
+         * owed in the store.
          */fill: TableFill?) {
         self.type = type
         self.table = table
@@ -21930,13 +21950,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_get_items() != 44104) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_fill_tables() != 56647) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_fill_tables() != 16191) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_held_tables() != 55657) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_hold_table() != 35718) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_hold_table() != 50198) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_let_go_table() != 28521) {
