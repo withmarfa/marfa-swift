@@ -78,6 +78,22 @@ struct StoreRecovery {
         try? FileManager.default.removeItem(atPath: result.setAside)
     }
 
+    @Test func aStoreThatCannotSayWhichInstanceItWasBuiltFromCarriesItsWritesWithoutHoldingThem() async throws {
+        let (store, _) = try await Self.storeWithUnsentWrites()
+        try Self.damage(store, table: "meta")
+
+        let result = try await WorkingCopy.setAsideDamaged(store: store)
+
+        #expect(result.carried == 2, "\(result)")
+        let reopened = try await WorkingCopy.open(store: store)
+        let carried = try await reopened.queue.all()
+        #expect(Set(carried.map(\.kind)) == [.addTag, .createItem])
+        #expect(carried.allSatisfy { $0.verdict == nil }, "a write made before any hydration was held: \(carried)")
+        await reopened.close()
+        try await WorkingCopy.remove(store: store, confirming: try await WorkingCopy.unsentWrites(in: store))
+        try? FileManager.default.removeItem(atPath: result.setAside)
+    }
+
     @Test func aWholeStorePassesTheCheckAndListsItsUnsentWritesWithoutChangingThem() async throws {
         let (store, id) = try await Self.storeWithUnsentWrites()
         try await WorkingCopy.check(store: store)
