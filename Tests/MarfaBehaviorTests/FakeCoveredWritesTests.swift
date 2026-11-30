@@ -151,6 +151,9 @@ struct FakeCoveredWrites {
         #expect(bodies.count == 2)
         #expect(bodies.last == edit.body, "the whole body goes again")
         #expect(try await setup.entry(edit).verdict == .accepted)
+        let taken = try await setup.shown(item)
+        #expect(taken.title == "C", "the later accepted write stays the shown title")
+        #expect(taken.body == "b", "the older write's body stays where the later write set none")
     }
 
     @Test(arguments: stuck)
