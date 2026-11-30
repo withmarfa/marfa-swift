@@ -18,6 +18,8 @@ struct SignInTransport: Sendable {
     /// How long a ``RenewalLease`` lasts unless its holder moves it on, after which another holder may take it.
     var leaseLifetime: Duration = .seconds(60)
     var leasePoll: Duration = .milliseconds(100)
+    /// The time a holder waiting for a ``RenewalLease`` measures its wait on, and sleeps by.
+    var leaseWait = LeaseWait()
     /// The clock a ``RenewalLease`` lapses on, in nanoseconds, which every process sharing the keychain must
     /// read alike.
     var leaseClock: @Sendable () -> UInt64 = RenewalLease.uptime

@@ -115,6 +115,12 @@ extension SignInTransport {
         changed.leaseLifetime = leaseLifetime
         return changed
     }
+
+    func with(leaseWait: LeaseWait) -> SignInTransport {
+        var changed = self
+        changed.leaseWait = leaseWait
+        return changed
+    }
 }
 
 extension KeptSignIn {
@@ -257,6 +263,7 @@ private final class FailsLabelCalls: KeychainBackend {
         var failingReads = 0
         var failingDeletions = 0
         var failingAdds = false
+        var failingRelabels = false
     }
 
     private let inner: any KeychainBackend
@@ -270,11 +277,14 @@ private final class FailsLabelCalls: KeychainBackend {
     func failDeletions(_ count: Int = .max) { state.withLock { $0.failingDeletions = count } }
     /// Fails every addition of an item until ``stop()``.
     func failAdds() { state.withLock { $0.failingAdds = true } }
+    /// Fails every relabeling of an item until ``stop()``.
+    func failRelabels() { state.withLock { $0.failingRelabels = true } }
     func stop() {
         state.withLock {
             $0.failingReads = 0
             $0.failingDeletions = 0
             $0.failingAdds = false
+            $0.failingRelabels = false
         }
     }
 
@@ -327,7 +337,8 @@ private final class FailsLabelCalls: KeychainBackend {
     }
 
     func relabel(from: String, to: String, service: String, account: String) throws -> Bool {
-        try inner.relabel(from: from, to: to, service: service, account: account)
+        if state.withLock({ $0.failingRelabels }) { throw Keychain.Failure(status: errSecInvalidRecord) }
+        return try inner.relabel(from: from, to: to, service: service, account: account)
     }
 }
 
@@ -1852,23 +1863,25 @@ struct TokenRenewal {
     /// A keychain that fails a read of the lease item for a moment proves nothing about who holds it.
     @Test func aKeychainErrorReadingTheHeldLeaseIsPolledAgain() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
-        let transport = ScriptedAuthServer().transport()
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
-        let held = try await background { try RenewalLease.take(place, transport) }
+        let held = try await background { try RenewalLease.take(place, ScriptedAuthServer().transport()) }
         defer { held.release() }
+        // The holder lets go after the first pause, as another process would, once a read has failed.
+        let waits = LeaseWaitClock { _ in held.release() }
+        let transport = ScriptedAuthServer().transport().with(leaseWait: waits.wait)
         flaky.failReads(1)
         let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
-        let waiting = Task { try await background { try RenewalLease.take(other, transport) } }
-        try await eventually("the wait meets the keychain error") { flaky.failedReads == 1 }
-        held.release()
-        let taken = try await waiting.value
+        let taken = try await background { try RenewalLease.take(other, transport) }
         taken.release()
+        #expect(flaky.failedReads == 1)
+        #expect(waits.sleeps == 1, "the failed read was followed by one more look, which found the lease free")
     }
 
     @Test func aKeychainErrorDeletingALapsedLeaseIsPolledAgain() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
-        let transport = ScriptedAuthServer().transport()
+        let waits = LeaseWaitClock()
+        let transport = ScriptedAuthServer().transport().with(leaseWait: waits.wait)
         let place = SignInPlace(
             keychain: Keychain(backend: flaky), service: service, account: "https://lease.example")
         let lapsed = "dead \(RenewalLease.bootSession) \(transport.leaseClock() - 1_000_000_000)"
@@ -1877,91 +1890,107 @@ struct TokenRenewal {
         let taken = try await background { try RenewalLease.take(place, transport) }
         taken.release()
         #expect(flaky.failedDeletions == 1)
+        #expect(waits.sleeps == 1)
     }
 
     /// Retrying without a bound would hold a locked keychain's caller for two lifetimes.
-    @Test func aKeychainThatKeepsFailingToReadTheLeaseEndsTheWaitWithItsErrorWithinAThirdOfALifetime() async throws {
+    @Test func aKeychainThatKeepsFailingToReadTheLeaseEndsTheWaitWithItsErrorAtAThirdOfALifetime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
+        let waits = LeaseWaitClock()
         let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(6))
+            .with(leaseWait: waits.wait)
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
         let held = try await background { try RenewalLease.take(place, transport) }
         defer { held.release() }
         flaky.failReads()
         let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
-        let started = ContinuousClock.now
         await #expect {
             try await background { try RenewalLease.take(other, transport) }
         } throws: { error in
             (error as? Keychain.Failure)?.status == errSecInvalidRecord
         }
-        let waited = ContinuousClock.now - started
-        #expect(flaky.failedReads > 1, "the read was tried again")
-        #expect(waited >= .seconds(1), "the error was not final at once")
-        #expect(waited < .seconds(4) + .milliseconds(500), "the retry was bounded by a third of a lifetime")
+        #expect(waits.sleeps > 0, "the read was tried again")
+        #expect(flaky.failedReads == waits.sleeps + 1, "every look failed, and the last ended the wait")
+        #expect(waits.elapsed >= .seconds(2), "the error was not final before a third of a lifetime")
+        #expect(waits.elapsed < .seconds(2) + transport.leasePoll, "the retry ended at a third of a lifetime")
     }
 
     /// When the errors start late, a third of a lifetime from the first would pass the end of the wait, so the
     /// wait ends at the give-up time with the error, not with `Held`.
     @Test func aKeychainThatFailsToReadTheLeaseOnlyLateInTheWaitEndsItWithItsErrorAtTheGiveUpTime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
+        // Two lifetimes is 12 s and a third of one is 2 s, so the bound alone ends the wait in time only for
+        // errors that start before 10 s. Errors from 10.5 s on end it at 12 s with the error only if the clamp
+        // holds; without it the wait ends with `Held`.
+        let waits = LeaseWaitClock { passed in
+            if passed >= .milliseconds(10500) { flaky.failReads() }
+        }
         let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(6))
+            .with(leaseWait: waits.wait)
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
         let held = try await background { try RenewalLease.take(place, transport) }
         defer { held.release() }
         let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
-        let askedAt = Mutex<ContinuousClock.Instant?>(nil)
-        let waiting = Task {
-            try await background {
-                askedAt.withLock { $0 = .now }
-                return try RenewalLease.take(other, transport)
-            }
-        }
-        // Two lifetimes is 12 s and a third of one is 2 s, so the bound alone ends the wait in time only for
-        // errors that start before 10 s. Errors from 10.5 s on end it at 12 s with the error only if the clamp
-        // holds; without it the wait ends with `Held`. The start is measured from the waiter's own first step,
-        // so only a wake-up more than 1.5 s late misses the wait.
-        try await eventually("the wait began") { askedAt.withLock { $0 != nil } }
-        let started = try #require(askedAt.withLock { $0 })
-        try await Task.sleep(until: started + .milliseconds(10500), clock: .continuous)
-        flaky.failReads()
-        let outcome = await waiting.result
-        let waited = ContinuousClock.now - started
-        guard case .failure(let error) = outcome else {
+        let error: any Error
+        do {
+            try await background { try RenewalLease.take(other, transport) }.release()
             Issue.record("the wait ended with a lease")
             return
+        } catch let caught {
+            error = caught
         }
         #expect((error as? Keychain.Failure)?.status == errSecInvalidRecord, "ended with the keychain's error")
         #expect(flaky.failedReads >= 1, "the keychain failed during the wait")
-        #expect(waited >= .seconds(12), "the wait ran to the give-up time")
-        #expect(waited < .seconds(14), "the error wait did not run past the give-up time")
+        #expect(waits.elapsed >= .seconds(12), "the wait ran to the give-up time")
+        #expect(waits.elapsed < .seconds(12) + transport.leasePoll, "the error wait did not run past it")
     }
 
     /// A read that works shows the keychain is answering, so errors that alternate with answers are not a run of
     /// errors in a row and never end the wait at a third of a lifetime.
     @Test func aKeychainThatFailsEveryOtherReadOfTheLeaseDoesNotEndTheWaitAtAThirdOfALifetime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
-        let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
-        let held = try await background { try RenewalLease.take(place, transport) }
+        let setup = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
+        let held = try await background { try RenewalLease.take(place, setup) }
         defer { held.release() }
-        let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
-        let waiting = Task { try await background { try RenewalLease.take(other, transport) } }
-        // A third of a lifetime is 1 s; errors with an answer between each run on past it.
-        let started = ContinuousClock.now
-        while ContinuousClock.now - started < .milliseconds(1800) {
-            let failed = flaky.failedReads
-            flaky.failReads(1)
-            try await eventually("a read fails") { flaky.failedReads == failed + 1 }
-            let reads = flaky.reads
-            try await eventually("a read after it works") { flaky.reads > reads }
+        // A third of a lifetime is 1 s. Every second look fails, and the holder lets go at 1.8 s, past it.
+        let waits = LeaseWaitClock { passed in
+            if passed >= .milliseconds(1800) {
+                held.release()
+            } else if Int(passed / setup.leasePoll) % 2 == 1 {
+                flaky.failReads(1)
+            }
         }
-        held.release()
-        let taken = try await waiting.value
+        let transport = setup.with(leaseWait: waits.wait)
+        let other = SignInPlace(keychain: place.keychain.another(), service: service, account: account)
+        let taken = try await background { try RenewalLease.take(other, transport) }
         taken.release()
         #expect(flaky.failedReads >= 4, "the errors were many")
+        #expect(waits.elapsed >= .milliseconds(1800), "the wait ran past a third of a lifetime")
+    }
+
+    /// A move of the lapse that fails proves nothing, so it is tried again, but not for longer than the
+    /// heartbeat waits between beats.
+    @Test func aKeychainThatKeepsFailingToMoveTheLapseOnEndsTheTriesWithItsErrorAtAThirdOfALifetime() async throws {
+        let flaky = FailsLabelCalls(MemoryKeychain())
+        let waits = LeaseWaitClock()
+        let transport = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(6))
+            .with(leaseWait: waits.wait)
+        let place = SignInPlace(
+            keychain: Keychain(backend: flaky), service: service, account: "https://lease.example")
+        let held = try await background { try RenewalLease.take(place, transport) }
+        defer { held.release() }
+        flaky.failRelabels()
+        #expect {
+            try held.whileHeld { true }
+        } throws: { error in
+            (error as? Keychain.Failure)?.status == errSecInvalidRecord
+        }
+        #expect(waits.elapsed >= .seconds(2), "the move was tried again until a third of a lifetime")
+        #expect(waits.elapsed < .seconds(2) + transport.leasePoll, "and no longer")
     }
 
     @Test func aKeychainErrorAddingTheLeaseItemIsFinalAndLetsTheNextHolderIn() async throws {

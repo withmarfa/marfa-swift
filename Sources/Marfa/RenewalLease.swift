@@ -2,6 +2,22 @@ import Darwin
 import Foundation
 import Synchronization
 
+/// How a holder waiting for a lease tells how long it has waited, and pauses between looks.
+///
+/// Tests replace it with a clock they move by hand, so a wait is measured in the time they give it and never in
+/// how fast a loaded machine runs.
+struct LeaseWait: Sendable {
+    /// Nanoseconds on a clock that only this holder's wait is measured on.
+    var now: @Sendable () -> UInt64 = RenewalLease.uptime
+    var sleep: @Sendable (Duration) -> Void = { Thread.sleep(forTimeInterval: $0.seconds) }
+
+    /// Nanoseconds left until `moment` on this clock, none once it has passed.
+    func remaining(until moment: UInt64) -> Int {
+        let current = now()
+        return moment > current ? Int(clamping: moment - current) : 0
+    }
+}
+
 /// One holder's turn to renew or write a sign-in, across this process and every process that shares the
 /// keychain, such as an app and its extensions.
 ///
@@ -34,6 +50,7 @@ final class RenewalLease: Sendable {
     private let lifetime: Duration
     private let clock: @Sendable () -> UInt64
     private let poll: Duration
+    private let wait: LeaseWait
     private let gate: DispatchSemaphore
     private let state: Mutex<State>
 
@@ -42,6 +59,7 @@ final class RenewalLease: Sendable {
         lifetime = transport.leaseLifetime
         clock = transport.leaseClock
         poll = transport.leasePoll
+        wait = transport.leaseWait
         self.gate = gate
         state = Mutex(State(label: label))
         let beat = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
@@ -60,14 +78,19 @@ final class RenewalLease: Sendable {
     /// thrown if the keychain still fails then. An error adding the item is final.
     ///
     /// Blocks the calling thread while it waits; never call it on the main thread.
+    ///
+    /// How long this caller waits is its own matter, not the lease's, so it is measured on the transport's
+    /// ``LeaseWait``, never on the clock leases lapse on.
     static func take(_ place: SignInPlace, _ transport: SignInTransport) throws -> RenewalLease {
         let lifetime = transport.leaseLifetime
-        // How long this caller waits is its own matter, not the lease's, so it is measured on Dispatch's clock.
-        let giveUp = DispatchTime.now() + (lifetime * 2).seconds
+        let wait = transport.leaseWait
+        let giveUp = wait.now() + nanoseconds(lifetime) * 2
         let gate = gate(for: place)
-        guard gate.wait(timeout: giveUp) == .success else { throw Held() }
+        guard gate.wait(timeout: .now() + .nanoseconds(wait.remaining(until: giveUp))) == .success else {
+            throw Held()
+        }
         do {
-            var failingSince: DispatchTime?
+            var failingSince: UInt64?
             while true {
                 let mine = label(lapsingAt: transport.leaseClock() + nanoseconds(lifetime))
                 if try place.keychain.add(label: mine, service: place.service, account: place.leaseAccount) {
@@ -78,12 +101,12 @@ final class RenewalLease: Sendable {
                     failingSince = nil
                     if free { continue }
                 } catch {
-                    let since = failingSince ?? .now()
+                    let since = failingSince ?? wait.now()
                     failingSince = since
-                    if DispatchTime.now() >= min(giveUp, since + (lifetime / 3).seconds) { throw error }
+                    if wait.now() >= min(giveUp, since + nanoseconds(lifetime) / 3) { throw error }
                 }
-                if DispatchTime.now() >= giveUp { throw Held() }
-                Thread.sleep(forTimeInterval: transport.leasePoll.seconds)
+                if wait.now() >= giveUp { throw Held() }
+                wait.sleep(transport.leasePoll)
             }
         } catch {
             gate.signal()
@@ -112,7 +135,7 @@ final class RenewalLease: Sendable {
     /// move is tried again, at least once and for as long as the heartbeat waits between beats, blocking the
     /// calling thread. Throws, writing nothing, if the keychain still fails then.
     func whileHeld<T>(_ work: () throws -> T) throws -> T? {
-        let giveUp = DispatchTime.now() + (lifetime / 3).seconds
+        let giveUp = wait.now() + Self.nanoseconds(lifetime) / 3
         var triedAgain = false
         while true {
             let attempt: Result<T?, any Error> = try state.withLock { state in
@@ -127,9 +150,9 @@ final class RenewalLease: Sendable {
             switch attempt {
             case .success(let done): return done
             case .failure(let error):
-                if triedAgain, DispatchTime.now() >= giveUp { throw error }
+                if triedAgain, wait.now() >= giveUp { throw error }
                 triedAgain = true
-                Thread.sleep(forTimeInterval: poll.seconds)
+                wait.sleep(poll)
             }
         }
     }
