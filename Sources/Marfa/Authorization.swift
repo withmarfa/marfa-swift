@@ -13,9 +13,11 @@ import Synchronization
 /// does not hold. So a sign-in after the server was reset, restored or replaced at the same address registers a new
 /// client and works as the first one did. Any other answer registers nothing and is thrown.
 ///
-/// A reused client can be approved for no more than the scopes it registered and the scopes the server offers
-/// every client. A scope outside both, such as a type the owner made or another app's namespace, is left out of a
-/// browser sign-in's approval and refused for a device sign-in as `invalid_scope`.
+/// A reused client can be approved for any scope the server grants, such as a type the owner made after the app
+/// registered, and the owner's approval adds it to the client's registration. The exception is another app's
+/// `app.<vendor>` namespace that the client did not register, which is left out of a browser sign-in's approval
+/// and refused for a device sign-in as `invalid_scope`. ``Credential/scopesLeftOut`` lists what an approval left
+/// out.
 ///
 /// Signing in again replaces the sign-in kept for the server. A sign-in on the kept client shares that sign-in's
 /// grant, so only the replaced access token is revoked, and a sign-in on the kept client that cannot be kept
@@ -223,9 +225,8 @@ public struct Authorization: Sendable {
     /// `invalid_client`, it registers a new client and asks once more.
     ///
     /// Throws ``SignInError/refused(code:message:)`` when the server refuses the request, registering nothing
-    /// after any other refusal of the kept client. The server refuses as `invalid_scope` a scope the kept client
-    /// cannot be approved for: one outside the scopes it registered and the scopes the server offers every client,
-    /// such as a type the owner made or another app's namespace. Throws ``SignInError/unavailable(message:)``
+    /// after any other refusal of the kept client. The server refuses as `invalid_scope` a scope it cannot grant,
+    /// and another app's namespace that the kept client did not register. Throws ``SignInError/unavailable(message:)``
     /// when the server cannot be reached, and ``SignInError/unreadable(message:)`` for an answer this package
     /// cannot use.
     public func startDeviceSignIn() async throws -> DeviceSignIn {
@@ -486,7 +487,10 @@ public struct Authorization: Sendable {
             // ignores the revocation of a rotated token and still confirms it.
             replacedGrantStands = !shared && (!ended || replaced.uncertain)
         }
-        return Credential(place: place, kept: kept, transport: transport, replacedGrantStands: replacedGrantStands)
+        let approved = Set(kept.scope?.split(separator: " ").map(String.init) ?? [])
+        return Credential(
+            place: place, kept: kept, transport: transport, replacedGrantStands: replacedGrantStands,
+            scopesLeftOut: client.scope.split(separator: " ").map(String.init).filter { !approved.contains($0) })
     }
 }
 
@@ -618,14 +622,25 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     /// its own, so it is `false` there. The new sign-in is kept either way. The replaced grant stands until the owner
     /// revokes it, so an app can tell the person to remove it from the server's connected apps.
     public let replacedGrantStands: Bool
+    /// The scopes the app asked for that the owner's approval left out, in the order the app named them.
+    ///
+    /// Filled only on a credential a sign-in returned, and empty when the approval holds every scope asked for.
+    /// The owner may approve fewer scopes, or choose types in place of all content, and the server leaves out a
+    /// scope it cannot grant, so an app can tell the person what it cannot do rather than fail later. A credential
+    /// read from the keychain has none.
+    public let scopesLeftOut: [String]
     let place: SignInPlace
     let transport: SignInTransport
 
-    init(place: SignInPlace, kept: KeptSignIn, transport: SignInTransport, replacedGrantStands: Bool = false) {
+    init(
+        place: SignInPlace, kept: KeptSignIn, transport: SignInTransport, replacedGrantStands: Bool = false,
+        scopesLeftOut: [String] = []
+    ) {
         server = URL(string: place.account) ?? URL(filePath: "/")
         scopes = (kept.scope ?? "").split(separator: " ").map(String.init)
         clientID = kept.clientId
         self.replacedGrantStands = replacedGrantStands
+        self.scopesLeftOut = scopesLeftOut
         self.place = place
         self.transport = transport
     }
