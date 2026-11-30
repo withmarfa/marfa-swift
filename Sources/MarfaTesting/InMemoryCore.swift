@@ -37,9 +37,19 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// Taken out by a withdraw, so it no longer shows in the rows.
         var withdrawn = false
         var inQueue = true
+        /// What later accepted writes cover of this write while it is blocked or dead.
+        var covered = Covered()
         /// Whether a drain sent the write: answered by the server or still in flight, as against the queue refusing
         /// it unsent.
         var sent = false
+
+        /// Whether the write has no answer, or is blocked or dead: laid over the rows the server holds.
+        var isWaiting: Bool {
+            switch write.verdict {
+            case nil, .blocked?, .dead?: true
+            default: false
+            }
+        }
 
         /// Whether the server took the write, as an accepted, merged or conflicted answer.
         var written: Bool {

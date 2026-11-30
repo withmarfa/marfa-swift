@@ -211,10 +211,12 @@ extension InMemoryCore.State {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
         }
+        let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
         entries[index].sent = sent
+        if verdict == .accepted, !wasAccepted { learnCovered(by: index) }
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
@@ -323,6 +325,7 @@ extension InMemoryCore.State {
             default: break
             }
             entries[released].write.verdict = nil
+            entries[released].covered = InMemoryCore.Covered()
             entries[released].write.waiting = false
             entries[released].write.answeredAt = nil
             entries[released].sent = false

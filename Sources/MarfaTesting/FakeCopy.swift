@@ -93,7 +93,13 @@ import Synchronization
 ///   unless it is the create of an item in ``landedCreates``, and
 ///   `queue.release(_:)` sends a blocked, dead or unsent-refused write and the
 ///   writes refused with it again, under a fresh key where the core spends
-///   one. The instance checks the core makes on a release are not made.
+///   one. The instance checks the core makes on a release are not made. The copy lays the writes still waiting
+///   (unanswered, blocked or dead) over what the answered ones made. Once a later write from the copy to the same
+///   item or edge is answered `accepted`, it stops laying a blocked or dead write's effect on the fields, tags or
+///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
+///   clearing answered writes leaves the cover as it is, and a release lays the whole write and sends its whole body
+///   again. The fake never fills ``QueuedWrite/answer``: it stays `nil`, since the core holds the server's body
+///   there, which the fake cannot match. Decide from ``QueuedWrite/verdict``.
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
 ///   moves the row to the next version, as the real copy shows the answers. A

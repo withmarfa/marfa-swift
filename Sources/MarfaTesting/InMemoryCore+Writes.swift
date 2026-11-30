@@ -543,6 +543,17 @@ extension InMemoryCore {
         }
     }
 
+    /// A tag change that leaves the tags `covered` names as the copy holds them.
+    static func applying(_ change: InMemoryCore.TagChange, to tags: [String], leaving covered: Covered) -> [String] {
+        switch change {
+        case .add(let tag), .remove(let tag):
+            return covered.covers(tag: tag) ? tags : applying(change, to: tags)
+        case .replace(let named):
+            let rest = applying(.replace(named.filter { !covered.covers(tag: $0) }), to: tags)
+            return rest + tags.filter { covered.covers(tag: $0) }
+        }
+    }
+
     /// The item with the title and body its type's hints name.
     static func derived(_ item: Item, types: [String: ItemType]) -> Item {
         let type = types[item.type]
@@ -576,7 +587,8 @@ extension InMemoryCore.State {
     }
 
     /// Works the rows out again: the seed, then every write that was not refused
-    /// or withdrawn, in queue order.
+    /// or withdrawn, in queue order, with the answered ones first and the ones still waiting, which the core lays over
+    /// what the server holds, after them.
     ///
     /// A row or edge of a create stays at version 0 until the server takes the
     /// create, which makes version 1, and an edit the server takes, of a row or
@@ -587,7 +599,7 @@ extension InMemoryCore.State {
         edges = seedEdges
         edgeOrder = seedEdgeOrder
         let types = resolvedItemTypes()
-        for entry in entries {
+        for entry in entries.filter({ !$0.isWaiting }) + entries.filter(\.isWaiting) {
             if entry.withdrawn { continue }
             if case .refused? = entry.write.verdict { continue }
             let write = entry.write
@@ -596,6 +608,8 @@ extension InMemoryCore.State {
                 case .accepted?, .merged?: true
                 default: false
                 }
+            let covered = entry.covered
+            if covered.whole { continue }
             switch entry.effect {
             case .none: break
             case .made(var row, let edges):
@@ -607,12 +621,17 @@ extension InMemoryCore.State {
                 }
             case .edit(let properties, let replacing, let cleared, let type, let tier, let sourceId, let occurredAt):
                 guard let id = write.itemId, var row = items[id] else { continue }
+                let held = row.properties
                 row.properties = Properties.merged(
-                    row.properties, with: properties, replacing: replacing, clearing: cleared)
-                if let type { row.type = type }
-                if let tier { row.tier = tier }
-                if let sourceId { row.sourceId = sourceId }
-                if let occurredAt { row.occurredAt = occurredAt }
+                    held, with: properties.without(covered), replacing: replacing,
+                    clearing: cleared.filter { !covered.covers(property: $0) })
+                if replacing {
+                    row.properties.members += held.members.filter { covered.covers(property: $0.key) }
+                }
+                if let type, !covered.fields.contains("type") { row.type = type }
+                if let tier, !covered.fields.contains("tier") { row.tier = tier }
+                if let sourceId, !covered.fields.contains("source_id") { row.sourceId = sourceId }
+                if let occurredAt, !covered.fields.contains("occurred_at") { row.occurredAt = occurredAt }
                 if taken { row.version += 1 }
                 items[id] = InMemoryCore.derived(row, types: types)
             case .state(let state, let at):
@@ -621,16 +640,17 @@ extension InMemoryCore.State {
                 items[id] = row
             case .tags(let change):
                 guard let id = write.itemId, var row = items[id] else { continue }
-                row.tags = InMemoryCore.applying(change, to: row.tags)
+                row.tags = InMemoryCore.applying(change, to: row.tags, leaving: covered)
                 items[id] = row
             case .madeEdge(var edge):
                 if taken { edge.version = 1 }
                 add(edge)
             case .editEdge(let properties, let from, let to):
                 guard let id = write.edgeId, var row = edges[id] else { continue }
-                row.properties = Properties.merged(row.properties, with: properties, replacing: false, dropping: false)
-                if let from { row.fromId = from }
-                if let to { row.toId = to }
+                row.properties = Properties.merged(
+                    row.properties, with: properties.without(covered), replacing: false, dropping: false)
+                if let from, !covered.fields.contains("from_id") { row.fromId = from }
+                if let to, !covered.fields.contains("to_id") { row.toId = to }
                 if taken { row.version += 1 }
                 edges[id] = row
             case .removedEdge:

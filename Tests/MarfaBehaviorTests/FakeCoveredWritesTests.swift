@@ -169,6 +169,25 @@ struct FakeCoveredWrites {
     }
 
     @Test(arguments: stuck)
+    func anAcceptedReplacementOfThePropertiesCoversEveryProperty(stuck: Verdict) async throws {
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let edit = try await setup.copy.items.update(item, Edit(properties: ["body": "b"], baseVersion: version))
+        setup.script.answer(edit, with: stuck)
+        try await setup.drain()
+        #expect(try await setup.shown(item).body == "b")
+
+        _ = try await setup.copy.items.update(
+            item, Edit(properties: ["title": "C", "body": "c"], replaceProperties: true, baseVersion: version))
+        try await setup.drain()
+
+        let held = try await setup.shown(item)
+        #expect(held.title == "C")
+        #expect(held.body == "c")
+    }
+
+    @Test(arguments: stuck)
     func anAcceptedTagCoversOnlyThatTagOfAReplacement(stuck: Verdict) async throws {
         let setup = try await Setup()
         let item = try await setup.note()
