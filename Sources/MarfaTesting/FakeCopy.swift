@@ -99,8 +99,12 @@ import Synchronization
 ///   item or edge is answered `accepted`, it stops laying a blocked or dead write's effect on the fields, tags or
 ///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
 ///   clearing answered writes leaves the cover as it is, and a release lays the whole write and sends its whole body
-///   again. The fake never fills ``QueuedWrite/answer``: it stays `nil`, since the core holds the server's body
+///   again. A release leaves a write the server already received marked sent, so a later clear does not rewrite the
+///   body that was sent. The fake never fills ``QueuedWrite/answer``: it stays `nil`, since the core holds the server's body
 ///   there, which the fake cannot match. Decide from ``QueuedWrite/verdict``.
+///   A clear of a create that has already been sent throws ``FakeCopyError/unsupported(call:)`` unless
+///   ``answeredCreatedAt`` names the creation time the answer will carry. The accepting drain then sends that time
+///   once, when it differs from the time the create named.
 /// - A row or edge it makes is at version 0 until a drain takes the create,
 ///   which gives it version 1, and an edit a drain takes, accepted or merged,
 ///   moves the row to the next version, as the real copy shows the answers. A
@@ -112,11 +116,13 @@ import Synchronization
 ///   ahead of it. A transition and a tag leave the version where it was. A
 ///   delete is refused unsent only where the real copy refuses one: a delete
 ///   of an item it holds at version 0 with no create unanswered.
-/// - An edit of an item that the verdict chooser answers `conflicted` is not laid over the item: the core takes the
-///   server's row, which keeps its own value where the edit collided, and lays only the writes still waiting over it.
-///   The row stays at the version the server's answer left it, and the fake makes no conflicted copy to show the
-///   values set aside. A drain that would send a later unsent edit onto that copy throws
-///   ``FakeCopyError/unsupported(call:)``: the verdict names no strategy and no values the copy holds.
+/// - An edit of an item that the verdict chooser answers `conflicted` lays the fields the verdict does not name and
+///   leaves the ones it does, which is where the core keeps the server's own value. The row stays at the version the
+///   server's answer left it, and the fake makes no conflicted copy to show the values set aside. A drain that would
+///   send a later unsent edit onto that copy throws ``FakeCopyError/unsupported(call:)``: the verdict names no
+///   strategy and no values the copy holds. A later edit stays on the item when it changes a field the verdict does
+///   not name, repeats a copied field unchanged, was read at an earlier version, or changes the type's link from a
+///   value.
 /// - An extension write or delete takes a `readRevision` and drops it: the fake holds no extension namespace to
 ///   compare it to, so only the verdict chooser, which stands for the server, can block such a write as a conflict.
 ///   An empty `readRevision` throws `invalid`, as the core does.
@@ -235,6 +241,28 @@ public final class FakeCopy: Sendable {
         set { chooser.verdict = newValue }
     }
 
+    /// The creation time a sent create's answer carries, so a clear of that create's time can be sent.
+    ///
+    /// The core learns this time from the create's receipt. The fake has no receipt, so the closure names it for the
+    /// create it is given. Without a closure, or where it returns `nil`, clearing the time of a create that has
+    /// already been sent throws ``FakeCopyError/unsupported(call:)`` and leaves the time the create named. When it
+    /// returns a time, the accepting drain sends that time once if it differs from the one the create named.
+    ///
+    /// The closure is called on the copy's queue and must not call back into the copy.
+    public var answeredCreatedAt: (@Sendable (Marfa.QueuedWrite) -> String?)? {
+        get { chooser.answeredCreatedAt }
+        set {
+            chooser.answeredCreatedAt = newValue
+            let call: (@Sendable (MarfaCore.QueuedWrite) -> String?)?
+            if let named = newValue {
+                call = { @Sendable write in named(Marfa.QueuedWrite(write)) }
+            } else {
+                call = nil
+            }
+            core.state.withLock { $0.answeredCreatedAt = call }
+        }
+    }
+
     /// The IDs of the items the server holds although their creates are blocked or dead.
     ///
     /// The read that `queue.withdraw(_:)` makes finds these items. Empty by default.
@@ -295,11 +323,21 @@ private final class Chooser: Sendable {
         var call: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict?
     }
 
+    private struct Receipt: Sendable {
+        var call: (@Sendable (Marfa.QueuedWrite) -> String?)?
+    }
+
     private let chosen = Mutex(Chosen { _ in .accepted })
+    private let receipt = Mutex(Receipt())
 
     var verdict: @Sendable (Marfa.QueuedWrite) -> Marfa.Verdict? {
         get { chosen.withLock { $0.call } }
         set { chosen.withLock { $0.call = newValue } }
+    }
+
+    var answeredCreatedAt: (@Sendable (Marfa.QueuedWrite) -> String?)? {
+        get { receipt.withLock { $0.call } }
+        set { receipt.withLock { $0.call = newValue } }
     }
 }
 

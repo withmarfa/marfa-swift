@@ -21,30 +21,55 @@ extension InMemoryCore {
         var report = DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [],
             stopped: nil, unclaimedSources: [], retryAfterSeconds: nil)
-        let pending = state.withLock { state in
+        var pending = state.withLock { state in
             state.clearSelfClearing()
             return state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
         }
-        for id in pending {
-            switch state.withLock({ $0.readiness(of: id) }) {
-            case .waiting:
-                state.withLock { $0.setWaiting(id) }
-                report.held += 1
-            case .refused(let reason):
-                let refusal = Refusal(
-                    reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil, requestLimit: nil)
-                let answered = try state.withLock { try $0.answer(id, .refused(refusal: refusal), sent: false) }
-                report.verdicts.append(answered)
-                report.unsent += 1
-            case .ready(let write, let choose):
-                if let verdict = choose(write) {
-                    report.verdicts.append(try state.withLock { try $0.answer(id, verdict) })
-                    report.answered += 1
-                } else {
-                    state.withLock { $0.markInFlight(id) }
-                    report.undelivered += 1
+        // A conflict the fake cannot place throws after answers already taken in this drain. Replay those before
+        // the error leaves, or the rows stay as the refused writes showed them.
+        do {
+            var index = 0
+            while index < pending.count {
+                let id = pending[index]
+                index += 1
+                let step = state.withLock { state -> State.Readiness in
+                    switch state.readiness(of: id) {
+                    case .ready(_, let choose):
+                        // The body is fixed before the chooser runs, as the core marks a write sent before the request.
+                        state.markInFlight(id)
+                        guard let at = state.at(id) else { return .waiting }
+                        return .ready(state.entries[at].write, choose)
+                    case let other: return other
+                    }
+                }
+                switch step {
+                case .waiting:
+                    state.withLock { $0.setWaiting(id) }
+                    report.held += 1
+                case .refused(let reason):
+                    let refusal = Refusal(
+                        reason: reason, code: nil, message: nil, fields: [], trashed: false, grant: nil,
+                        requestLimit: nil)
+                    let answered = try state.withLock { try $0.answer(id, .refused(refusal: refusal), sent: false) }
+                    report.verdicts.append(answered)
+                    report.unsent += 1
+                case .ready(let write, let choose):
+                    if let verdict = choose(write) {
+                        let answered = try state.withLock { state -> (DrainVerdict, String?) in
+                            let answered = try state.answer(id, verdict)
+                            return (answered, state.owedFollow)
+                        }
+                        report.verdicts.append(answered.0)
+                        report.answered += 1
+                        if let follow = answered.1 { pending.append(follow) }
+                    } else {
+                        report.undelivered += 1
+                    }
                 }
             }
+        } catch {
+            state.withLock { $0.replay() }
+            throw error
         }
         state.withLock { $0.replay() }
         return report
@@ -109,7 +134,9 @@ extension InMemoryCore {
     func discard(id: String) throws -> Bool {
         try state.withLock { state in
             guard let at = state.at(id) else { throw Refuse.write(id) }
-            guard case .refused? = state.entries[at].write.verdict, !state.isWaitedOn(id) else { return false }
+            // A tag refused unsent does not hold its create. `isWaitedOn` counts that tag, which is what keeps an
+            // answered write from being forgotten while a release could still send the tag.
+            guard case .refused? = state.entries[at].write.verdict, !state.holdsForDiscard(id) else { return false }
             state.entries[at].inQueue = false
             return true
         }
@@ -208,6 +235,7 @@ extension InMemoryCore.State {
     /// Records the server's answer, or with `sent` false the queue's own refusal, which the core
     /// lets a person release.
     mutating func answer(_ id: String, _ verdict: Verdict, sent: Bool = true) throws -> DrainVerdict {
+        owedFollow = nil
         guard let index = at(id) else {
             return DrainVerdict(
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
@@ -222,13 +250,40 @@ extension InMemoryCore.State {
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
-            case .accepted, .merged: rebaseBehindTakenCreate(write)
-            default: break
+            case .accepted, .merged:
+                rebaseBehindTakenCreate(write)
+                owedFollow = queueOwedTimeClear(at: index)
+            default:
+                entries[index].owedCreatedAt = nil
             }
         }
         return DrainVerdict(
             id: id, kind: write.kind, itemId: write.itemId, edgeId: write.edgeId, verdict: verdict, refusals: 0,
             replayed: false)
+    }
+
+    /// Queues the clear a sent create still owes.
+    ///
+    /// It does so once the answer names a creation time different from the time the create sent. The same drain
+    /// offers the edit. Answers its id, or nil where none is owed.
+    private mutating func queueOwedTimeClear(at index: Int) -> String? {
+        guard let owed = entries[index].owedCreatedAt, let item = entries[index].write.itemId else { return nil }
+        let named = Properties.string(entries[index].write.body, "occurred_at")
+        entries[index].owedCreatedAt = nil
+        // The answer kept the time the create named, and named its own creation time. Equal times send no clear.
+        guard let named, named != owed else { return nil }
+        entries[index].receiptCreatedAt = owed
+        let body = JsonObject(members: [
+            JsonMember(key: "properties", value: .object(JsonObject(members: []))),
+            JsonMember(key: "version", value: .integer(1)),
+            JsonMember(key: "occurred_at", value: .string(owed)),
+        ])
+        return append(
+            .updateItem, item: item, baseVersion: 1, body: body, dependsOn: [],
+            effect: .edit(
+                properties: JsonObject(members: []), replacing: false, cleared: [], type: nil, tier: nil,
+                sourceId: nil, occurredAt: owed)
+        ).id
     }
 
     /// Moves a delete or an edit queued at version 0 behind its own create to version 1 when that create is taken.
@@ -275,36 +330,81 @@ extension InMemoryCore.State {
             case nil, .blocked?: break
             default: continue
             }
-            if Self.continuesOntoCopy(later.write.body, fields: kept) {
+            if continuesOntoCopy(later, fields: kept, from: entries[index]) {
                 throw FakeCopyError.unsupported(
                     call: "a conflicted edit a later edit continues (edit-follows-copy)")
             }
         }
     }
 
-    /// Whether `body` is a properties-only edit, not exact and not a replacement, that changes only `fields`.
-    private static func continuesOntoCopy(_ body: JsonObject, fields: [String]) -> Bool {
+    /// Whether `later` changes only copied fields, each from the value the conflicted edit put there.
+    ///
+    /// A field carried at the value it was read at is unchanged. An edit with no recorded read never moves. The copy
+    /// holds no value of the type's link, so a change of that link from any value but none stays on the item.
+    private func continuesOntoCopy(_ later: InMemoryCore.Entry, fields: [String], from conflicted: InMemoryCore.Entry)
+        -> Bool
+    {
+        guard let read = later.readProperties else { return false }
+        let body = later.write.body
         let allowed = ["version", "properties", "clear_properties"]
         guard body.members.allSatisfy({ member in allowed.contains { $0.isBytes(member.key) } }) else { return false }
-        var changed: [String] = []
-        for member in body.members where member.key.isBytes("properties") {
-            guard case .object(let properties) = member.value else { return false }
-            changed += properties.members.map(\.key)
+        let link = later.write.itemId.flatMap { items[$0]?.type }.flatMap { resolvedItemTypes()[$0]?.linkField }
+        var changed = false
+        for key in Self.carried(body) {
+            guard let value = Self.sentValue(body, key) else { continue }
+            let was = Properties.value(read, key) ?? .null
+            if value == was { continue }
+            let copied: JsonValue? =
+                if let link, key.isBytes(link), fields.contains(where: { $0.isBytes(key) }) {
+                    .null
+                } else if fields.contains(where: { $0.isBytes(key) }) {
+                    Self.sentValue(conflicted.write.body, key)
+                } else {
+                    nil
+                }
+            guard let copied, copied == was else { return false }
+            changed = true
         }
-        for member in body.members where member.key.isBytes("clear_properties") {
-            guard case .array(let names) = member.value else { return false }
-            for name in names {
-                guard case .string(let key) = name else { return false }
-                changed.append(key)
-            }
+        return changed
+    }
+
+    /// The properties an item edit's body carries: each one it sets, and each one it clears.
+    private static func carried(_ body: JsonObject) -> [String] {
+        var keys: [String] = []
+        if let properties = Properties.object(body, "properties") { keys += properties.members.map(\.key) }
+        keys += Properties.strings(body, "clear_properties")
+        return keys
+    }
+
+    /// What an item edit's body sends for `key`: its value, null where it clears the property, and nothing where it
+    /// leaves the property alone.
+    private static func sentValue(_ body: JsonObject, _ key: String) -> JsonValue? {
+        if let properties = Properties.object(body, "properties"), let value = Properties.value(properties, key) {
+            return value
         }
-        return !changed.isEmpty && changed.allSatisfy { key in fields.contains { $0.isBytes(key) } }
+        if Properties.strings(body, "clear_properties").contains(where: { $0.isBytes(key) }) { return .null }
+        return nil
     }
 
     /// The core's `stop_waiting_on`: every queued write that depends on `id` no longer does.
     mutating func stopWaiting(on id: String) {
         for index in entries.indices where entries[index].inQueue {
             entries[index].write.dependsOn.removeAll { $0 == id }
+        }
+    }
+
+    /// Whether discarding `id` would leave an unanswered or blocked write waiting on nothing.
+    ///
+    /// A write refused unsent does not count: the core's `held_for` keeps a discard from a write that can still be
+    /// sent, and a refused one cannot. An upload is the one sent write that still holds what waits on it.
+    func holdsForDiscard(_ id: String) -> Bool {
+        let upload = entries.contains { $0.write.id == id && $0.write.kind == .uploadBlob }
+        return entries.contains { entry in
+            guard entry.inQueue, entry.write.dependsOn.contains(id) else { return false }
+            switch entry.write.verdict {
+            case nil, .blocked?: return !entry.sent || upload
+            default: return false
+            }
         }
     }
 
@@ -350,6 +450,8 @@ extension InMemoryCore.State {
     /// Puts a blocked, dead or unsent-refused write back to unanswered, as the core's release does.
     ///
     /// The unsent-refused writes that waited for it go back with it. Answers whether it released anything.
+    /// A write the server already received stays sent: the core's release does not clear that, and clearing it would
+    /// let a later edit rewrite the body that was sent.
     ///
     /// A write refused because what it waited for was withdrawn stays refused. A write blocked
     /// `conflictUnresolved`, `ancestorUnavailable` or `keySpent` goes again under a fresh key.
@@ -387,7 +489,6 @@ extension InMemoryCore.State {
             entries[released].covered = InMemoryCore.Covered()
             entries[released].write.waiting = false
             entries[released].write.answeredAt = nil
-            entries[released].sent = false
         }
         return true
     }

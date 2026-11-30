@@ -190,6 +190,28 @@ struct FakeCoveredWrites {
         #expect(held.body == "c")
     }
 
+    /// A dead whole-properties edit is laid against the row it read, so a field a later merged edit added stays.
+    @Test func aDeadReplacementKeepsAFieldALaterMergedEditAdded() async throws {
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let version = try #require(try await setup.copy.items.get(item)).version
+        let dead = try await setup.copy.items.update(
+            item, Edit(properties: ["title": "D", "body": "d"], replaceProperties: true, baseVersion: version))
+        setup.script.answer(dead, with: .dead)
+        try await setup.drain()
+
+        let next = try #require(try await setup.copy.items.get(item)).version
+        let merged = try await setup.copy.items.update(
+            item, Edit(properties: ["extra": "kept"], baseVersion: next))
+        setup.script.answer(merged, with: .merged(fields: ["extra"]))
+        try await setup.drain()
+
+        let held = try #require(try await setup.copy.items.get(item))
+        #expect(held.properties["extra"] == "kept")
+        #expect(held.properties["title"] == "D")
+        #expect(held.properties["body"] == "d")
+    }
+
     @Test(arguments: stuck)
     func anAcceptedTagCoversOnlyThatTagOfAReplacement(stuck: Verdict) async throws {
         let setup = try await Setup()

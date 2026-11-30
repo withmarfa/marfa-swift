@@ -42,6 +42,14 @@ final class InMemoryCore: CoreProtocol, Sendable {
         /// Whether a drain sent the write: answered by the server or still in flight, as against the queue refusing
         /// it unsent.
         var sent = false
+        /// The properties this edit read, when it was based on the version the copy held.
+        ///
+        /// An edit read at an earlier version has none: its editor may not have seen the row.
+        var readProperties: JsonObject?
+        /// The creation time a sent create's answer must carry before a clear of its time can be sent.
+        var owedCreatedAt: String?
+        /// The creation time the answer carried, once that create was taken.
+        var receiptCreatedAt: String?
 
         /// Whether the write has no answer, or is blocked or dead: laid over the rows the server holds.
         var isWaiting: Bool {
@@ -80,6 +88,11 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
         /// The items the server holds whatever their create's verdict, as a withdraw's read finds them.
         var landedCreates: Set<String> = []
+        /// The creation time a sent create's answer carries, so a clear of its time can be sent. `nil` where the test
+        /// has not scripted one.
+        var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
+        /// An edit queued while a create's answer was taken, which the same drain still has to offer.
+        var owedFollow: String?
     }
 
     let state: Mutex<State>

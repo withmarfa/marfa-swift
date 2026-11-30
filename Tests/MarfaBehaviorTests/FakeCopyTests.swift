@@ -1,6 +1,6 @@
 #if DEBUG
 import Foundation
-import Marfa
+@testable import Marfa
 import MarfaTesting
 import Observation
 import Synchronization
@@ -249,26 +249,161 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
+    /// The create stays as it was sent.
+    ///
+    /// Accepting it, once the answer names a different creation time, sends that time once.
     @Test func clearingTheOwnTimeOfASentCreateLeavesTheCreateAsSent() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
-        let named = "2026-01-02T03:04:05.000Z"
+        let named = "2020-01-01T00:00:00.000Z"
+        let receipt = "2026-01-01T00:00:00.000Z"
         fake.verdict = { $0.kind == .createItem ? nil : .accepted }
         let created = try await copy.items.create(
             Draft(type: "core.note", properties: ["body": "b"], occurredAt: named))
         let id = try #require(created.itemId)
-        let report = try await copy.queue.drain()
-        #expect(report.undelivered == 1)
-        let held = try #require(try await copy.items.get(id))
-
-        let write = try #require(
-            try await copy.items.update(id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true)))
-
-        #expect(write.body["occurred_at"] == nil)
+        let heldBack = try await copy.queue.drain()
+        #expect(heldBack.undelivered == 1)
         let sent = try #require(try await copy.queue.all().first { $0.kind == .createItem })
         #expect(sent.verdict == nil && sent.body["occurred_at"] == .string(named))
+        let held = try #require(try await copy.items.get(id))
+        #expect(held.occurredAt == held.createdAt && held.occurredAt == named)
+
+        fake.answeredCreatedAt = { _ in receipt }
+        let write = try await copy.items.update(
+            id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        #expect(write.body["occurred_at"] == nil)
+        let kept = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        #expect(kept.body["occurred_at"] == .string(named))
         let cleared = try #require(try await copy.items.get(id))
-        #expect(cleared.occurredAt == cleared.createdAt)
+        #expect(cleared.occurredAt == cleared.createdAt && cleared.occurredAt == named)
+
+        let sentTimes = Mutex<[String]>([])
+        fake.verdict = { write in
+            if write.kind == .updateItem, let time = write.body["occurred_at"]?.string {
+                sentTimes.withLock { $0.append(time) }
+            }
+            return .accepted
+        }
+        _ = try await copy.queue.drain()
+        #expect(sentTimes.withLock { $0 } == [receipt])
+        let taken = try #require(try await copy.items.get(id))
+        #expect(taken.occurredAt == receipt && taken.createdAt == receipt)
+        let create = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        #expect(create.body["occurred_at"] == .string(named))
+
+        sentTimes.withLock { $0 = [] }
+        _ = try await copy.queue.drain()
+        #expect(sentTimes.withLock { $0 }.isEmpty, "a second drain sends the clear no further time")
+        await copy.close()
+    }
+
+    /// With no receipt time to send, the clear is refused and the historical time stays, including once the create
+    /// is accepted.
+    @Test func clearingTheTimeOfASentCreateWithoutAReceiptTimeIsRefused() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2020-01-01T00:00:00.000Z"
+        let call = "items.update(clearOccurredAt:) of a sent create"
+        fake.verdict = { $0.kind == .createItem ? nil : .accepted }
+        let id = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"], occurredAt: named)).itemId
+        )
+        _ = try await copy.queue.drain()
+        let held = try #require(try await copy.items.get(id))
+
+        await #expect(throws: FakeCopyError.unsupported(call: call)) {
+            try await copy.items.update(id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        }
+        fake.answeredCreatedAt = { _ in nil }
+        await #expect(throws: FakeCopyError.unsupported(call: call)) {
+            try await copy.items.update(id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        }
+        #expect(try await copy.queue.all().allSatisfy { $0.kind != .updateItem })
+        #expect(try await copy.items.get(id)?.occurredAt == named)
+        #expect(try await copy.queue.all().first { $0.kind == .createItem }?.body["occurred_at"] == .string(named))
+
+        fake.verdict = { _ in .accepted }
+        _ = try await copy.queue.drain()
+        let taken = try #require(try await copy.items.get(id))
+        #expect(taken.occurredAt == named && taken.createdAt == named)
+        #expect(try await copy.queue.all().allSatisfy { $0.kind != .updateItem })
+        await copy.close()
+    }
+
+    /// The body is fixed when the drain marks the create sent, before the chooser runs, so a clear from another
+    /// task cannot change what that chooser was given.
+    @Test func aClearWhileTheChooserHoldsACreateLeavesTheBodyItWasGiven() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2020-01-01T00:00:00.000Z"
+        let handed = Mutex<JSONObject?>(nil)
+        let holding = Mutex(false)
+        let release = DispatchSemaphore(value: 0)
+        CoreQueue.blocking.allow(atLeast: 16)
+        fake.answeredCreatedAt = { _ in "2026-01-01T00:00:00.000Z" }
+        fake.verdict = { write in
+            guard write.kind == .createItem else { return .accepted }
+            handed.withLock { $0 = write.body }
+            holding.withLock { $0 = true }
+            release.wait()
+            return nil
+        }
+        let id = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"], occurredAt: named)).itemId
+        )
+        let draining = Task { try await copy.queue.drain() }
+        let outcome: Result<Void, any Error>
+        do {
+            try await eventually("the chooser holds the create") { holding.withLock { $0 } }
+            let held = try #require(try await copy.items.get(id))
+            let clear = try await copy.items.update(
+                id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+            let given = try #require(handed.withLock { $0 })
+            let queued = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+            #expect(clear.body["occurred_at"] == nil)
+            #expect(given["occurred_at"] == .string(named))
+            #expect(queued.body["occurred_at"] == given["occurred_at"])
+            release.signal()
+            _ = try await draining.value
+            let sent = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+            #expect(sent.body["occurred_at"] == .string(named))
+            outcome = .success(())
+        } catch {
+            release.signal()
+            _ = try? await draining.value
+            outcome = .failure(error)
+        }
+        await copy.close()
+        try outcome.get()
+    }
+
+    /// A release leaves a create the server already received marked sent, so clearing its time queues an edit and
+    /// does not rewrite the body that was sent.
+    @Test func releasingABlockedCreateKeepsTheBodyALaterClearDoesNotRewrite() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let named = "2020-01-01T00:00:00.000Z"
+        fake.verdict = { $0.kind == .createItem ? .blocked(reason: .failingAlone) : .accepted }
+        let created = try await copy.items.create(
+            Draft(type: "core.note", properties: ["body": "b"], occurredAt: named))
+        let id = try #require(created.itemId)
+        _ = try await copy.queue.drain()
+        #expect(try await copy.queue.release(created.id))
+        let released = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        #expect(released.verdict == nil && released.body["occurred_at"] == .string(named))
+
+        fake.answeredCreatedAt = { _ in "2026-01-01T00:00:00.000Z" }
+        let held = try #require(try await copy.items.get(id))
+        let clear = try await copy.items.update(
+            id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        #expect(clear.body["occurred_at"] == nil)
+        let again = try await copy.items.update(
+            id, Edit(properties: [:], baseVersion: held.version, clearOccurredAt: true))
+        #expect(again.body["occurred_at"] == nil)
+        let queued = try await copy.queue.all()
+        #expect(queued.first { $0.kind == .createItem }?.body["occurred_at"] == .string(named))
+        let edits = queued.filter { $0.kind == .updateItem }
+        #expect(edits.count == 2 && edits.allSatisfy { $0.body["occurred_at"] == nil })
         await copy.close()
     }
 
@@ -391,6 +526,27 @@ struct FakeCopyBehavior {
         #expect(try await copy.queue.discard(created.id) == true)
         #expect(try await copy.queue.all().isEmpty)
         #expect(fake.writes.count == 3)
+        await copy.close()
+    }
+
+    /// A tag the drain refused without sending does not keep its create from being discarded.
+    @Test func discardingARefusedCreateIgnoresATagThatWasRefusedUnsent() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        fake.verdict = { $0.kind == .createItem ? .refused(Refusal(reason: "forbidden")) : .accepted }
+        let created = try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"], tags: ["t"]))
+        _ = try await copy.queue.drain()
+        let tag = try #require(try await copy.queue.all().first { $0.kind == .addTag })
+        guard case .refused? = tag.verdict else {
+            Issue.record("the tag was \(String(describing: tag.verdict))")
+            await copy.close()
+            return
+        }
+
+        #expect(try await copy.queue.discard(created.id) == true)
+        #expect(try await copy.queue.all().map(\.id) == [tag.id])
+        #expect(try await copy.queue.discard(tag.id) == true)
+        #expect(try await copy.queue.all().isEmpty)
         await copy.close()
     }
 

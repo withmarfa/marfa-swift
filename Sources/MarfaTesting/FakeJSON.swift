@@ -119,6 +119,33 @@ enum Properties {
         return served(JsonObject(members: members))
     }
 
+    /// What a whole-properties edit changed from `read`, laid over `row`.
+    ///
+    /// A value it changed, a property it read and left out removed, and every other property the row's own.
+    /// `skipping` names a property the edit no longer lays.
+    static func laid(
+        _ row: JsonObject, sent: JsonObject, read: JsonObject, skipping: (String) -> Bool
+    ) -> JsonObject {
+        var members = row.members
+        func at(_ key: String) -> Int? { members.firstIndex { $0.key.isBytes(key) } }
+        for was in read.members where !skipping(was.key) {
+            if let sentValue = value(sent, was.key) {
+                if sentValue == .null {
+                    if let index = at(was.key) { members.remove(at: index) }
+                } else if sentValue != was.value {
+                    let member = JsonMember(key: was.key, value: sentValue)
+                    if let index = at(was.key) { members[index] = member } else { members.append(member) }
+                }
+            } else if let index = at(was.key) {
+                members.remove(at: index)
+            }
+        }
+        for member in sent.members where member.value != .null && !skipping(member.key) {
+            if value(read, member.key) == nil, at(member.key) == nil { members.append(member) }
+        }
+        return served(JsonObject(members: members))
+    }
+
     static func value(_ object: JsonObject, _ key: String) -> JsonValue? {
         object.members.first { $0.key.isBytes(key) }?.value
     }

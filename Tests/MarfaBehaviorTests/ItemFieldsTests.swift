@@ -102,6 +102,24 @@ struct ItemFieldsOffline {
         await copy.close()
     }
 
+    /// A later edit of the text leaves the time the person set on the create.
+    ///
+    /// The core drops that time only when the edit asks to clear it.
+    @Test(arguments: CopyKind.allCases)
+    func aBodyEditOfAnUnsentCreateKeepsTheTimeThePersonSet(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let named = "2026-01-02T03:04:05.000Z"
+        let held = try await Self.note(copy, "timed") { $0.occurredAt = named }
+        let before = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        _ = try await copy.items.update(held.id, Edit(properties: ["title": "Kept"], baseVersion: held.version))
+        let create = try #require(try await copy.queue.all().first { $0.kind == .createItem })
+        #expect(create.body["occurred_at"] == before.body["occurred_at"])
+        let shown = try #require(try await copy.items.get(held.id))
+        #expect(shown.occurredAt == held.occurredAt && shown.occurredAt == named)
+        #expect(shown.title == "Kept")
+        await copy.close()
+    }
+
     @Test(arguments: CopyKind.allCases)
     func aRefusedEditLeavesTheTimeOfAnUnsentCreateAlone(kind: CopyKind) async throws {
         let copy = try await kind.open(declaring: [
