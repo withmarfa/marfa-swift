@@ -58,7 +58,8 @@ public struct Tables: Sendable {
     /// held, once its hydration is complete and until the follow stops, so `nil` is the usual answer there. A `nil`
     /// answer says nothing about whether the tables are whole: each one that is not stays owed for the next follow,
     /// catch-up or fill, and the follow reports each table it fills as `.refreshed(.tables)` with the item's ID in
-    /// ``WorkingCopy/changes()``. To learn the result, read ``held()``, or call again once the holder has ended.
+    /// ``WorkingCopy/changes()``. To learn the result, read ``held()``, or call again once the call that held the
+    /// stream has ended.
     public func fill() async throws -> TableFill? {
         let fill = try await holder.runUntilCanceled { core, stop in
             try core.fillTables(stop: stop).map { TableFill($0) }
