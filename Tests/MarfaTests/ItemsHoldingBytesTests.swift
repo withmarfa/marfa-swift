@@ -78,8 +78,8 @@ private final class ChunkGate: Sendable {
         case 1: return Data("abc".utf8)
         case 2:
             second.continuation.finish()
-            // A synchronous read cannot await its own cancellation, and a cancel reaches it late when the
-            // caller's task has not yet taken up its handler.
+            // Waits to see its own cancel, not for the test: `cancel()` on the caller returns before the cancel
+            // gets here when the caller has not yet installed its handler.
             while !Task.isCancelled && !released.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.001) }
             return Data("xyz".utf8)
         case 3: return Data("no".utf8)
