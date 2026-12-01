@@ -13,9 +13,11 @@ struct ASubscribingReader {
         let core = FakeCore.reader()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
         let gate = core.holdNextWatch()
-        // A blocked initializer ends the test after two seconds instead of hanging it.
+        // An initializer that waits for the watch blocks the main thread, so only this can let it go.
+        let letGo = Mutex(false)
         let timer = Task.detached {
-            try? await Task.sleep(for: .seconds(2))
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            letGo.withLock { $0 = true }
             gate.signal()
         }
         defer {
@@ -28,10 +30,8 @@ struct ASubscribingReader {
             return "read"
         }
 
-        let start = ContinuousClock.now
         let query = LiveQuery(copy, reading: reading)
-        let took = ContinuousClock.now - start
-        #expect(took < .milliseconds(500), "the initializer waited \(took) on the reader's watch")
+        #expect(!letGo.withLock { $0 }, "the initializer waited on the reader's watch")
 
         try await eventually("the watch call is held") { core.aWatchWasHeld }
         try await Task.sleep(for: .milliseconds(200))

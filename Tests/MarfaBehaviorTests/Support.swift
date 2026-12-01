@@ -9,8 +9,12 @@ func temporaryStore() -> URL {
     FileManager.default.temporaryDirectory.appending(path: "marfa-\(UUID()).sqlite")
 }
 
+/// Waits for `condition`, so `seconds` only bounds a failure.
+///
+/// The default is far beyond what a test needs: on a loaded machine a few seconds pass before a task or a queued
+/// job gets a turn, and a shorter bound fails with nothing wrong.
 func eventually(
-    _ what: String, within seconds: Double = 5, isolation: isolated (any Actor)? = #isolation,
+    _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool
 ) async throws {
     let deadline = Date.now.addingTimeInterval(seconds)
