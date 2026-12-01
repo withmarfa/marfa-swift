@@ -264,6 +264,7 @@ private final class FailsLabelCalls: KeychainBackend {
         var failingDeletions = 0
         var failingAdds = false
         var failingRelabels = false
+        var failingPuts = false
     }
 
     private let inner: any KeychainBackend
@@ -277,6 +278,8 @@ private final class FailsLabelCalls: KeychainBackend {
     func failDeletions(_ count: Int = .max) { state.withLock { $0.failingDeletions = count } }
     /// Fails every addition of an item until ``stop()``.
     func failAdds() { state.withLock { $0.failingAdds = true } }
+    /// Fails every write of an item's data until ``stop()``.
+    func failPuts() { state.withLock { $0.failingPuts = true } }
     /// Fails every relabeling of an item until ``stop()``.
     func failRelabels() { state.withLock { $0.failingRelabels = true } }
     func stop() {
@@ -285,6 +288,7 @@ private final class FailsLabelCalls: KeychainBackend {
             $0.failingDeletions = 0
             $0.failingAdds = false
             $0.failingRelabels = false
+            $0.failingPuts = false
         }
     }
 
@@ -297,6 +301,7 @@ private final class FailsLabelCalls: KeychainBackend {
 
     func data(service: String, account: String) throws -> Data? { try inner.data(service: service, account: account) }
     func put(_ data: Data, service: String, account: String) throws {
+        if state.withLock({ $0.failingPuts }) { throw Keychain.Failure(status: errSecInvalidRecord) }
         try inner.put(data, service: service, account: account)
     }
     func delete(service: String, account: String) throws { try inner.delete(service: service, account: account) }
@@ -1681,7 +1686,10 @@ struct TokenRenewal {
                             Issue.record(
                                 "\(change): renewed \(String(describing: renewed)), \(String(describing: failure))")
                         }
-                        #expect(try place.read() == original, "\(change)")
+                        // The mark set before the lease was lost stays, since the renewal may write nothing more.
+                        var left = try #require(original)
+                        left.renewing = true
+                        #expect(try place.read() == left, "\(change)")
                     }
                     if change == "lease taken" {
                         #expect(try keychain.label(service: service, account: place.leaseAccount) == "taken")
@@ -4045,5 +4053,115 @@ struct ProvingASignOut {
 
             #expect(credential.replacedGrantStands)
         }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct SigningOutBesideOtherWork {
+    @Test func aSignInMadeWhileTheGrantIsBeingEndedRegistersAClientOfItsOwn() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" && request.form["grant_type"] == "refresh_token" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let signingOut = Task { try await authorization.signOut() }
+            try await eventually("the sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            let during = try await authorization.signIn(browser: approveAtOnce)
+            hold.release()
+            #expect(try await signingOut.value == .endedAtServer)
+
+            #expect(during.clientID == "client-2")
+            #expect(revocations(server).map { $0["client_id"] } == ["client-1"])
+            #expect(try authorization.place.client()?.clientId == "client-2")
+        }
+    }
+
+    @Test func cancelingASignOutEndsTheWaitAndTheServerIsStillAsked() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let signingOut = Task { try await authorization.signOut() }
+            try await eventually("the sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            signingOut.cancel()
+            #expect(try await signingOut.value == .notConfirmed)
+            hold.release()
+
+            try await eventually("the grant is ended and the client kept") {
+                (try? authorization.place.client()?.clientId) == "client-1" && revocations(server).count == 1
+            }
+        }
+    }
+
+    @Test func aServerThatDoesNotAnswerHoldsASignOutOnlyForTheRequestLimit() async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { _ in .silence }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            var transport = server.transport()
+            transport.requestLimit = .seconds(1)
+            let (authorization, _) = try signedIn(server, keychain, transport: transport)
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(try authorization.place.read() == nil)
+        }
+    }
+
+    @Test func aRenewalIsMarkedWhileItsRequestIsOutAndClearedOnceAnswered() async throws {
+        for refresh in [ScriptedAuthServer.Reply.json(503, [:]), tokens("at-2", "rt-2")] {
+            let hold = Hold()
+            let server = replacingServer(
+                refresh: refresh, holding: { request in request.path == "/oauth/token" ? hold : nil })
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                let (authorization, credential) = try signedIn(server, keychain, transport: server.transport())
+                let renewing = Task { try? await renew(credential, refused: "at-1") }
+                try await eventually("the renewal is asking the server") {
+                    server.requests(to: "/oauth/token").count == 1
+                }
+                #expect(try authorization.place.read()?.renewing == true)
+                hold.release()
+                _ = await renewing.value
+
+                #expect(try authorization.place.read()?.renewing == false)
+                #expect(try authorization.place.read()?.uncertain == false)
+            }
+        }
+    }
+
+    /// The app quit after the server rotated the token and before the keychain kept the new one: an exchange would
+    /// be a replay, which ends only that chain, where the revocation ends the grant.
+    @Test func aSignInLeftMarkedAsRenewingIsOnlyRevoked() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            var kept = try #require(try authorization.place.read())
+            kept.renewing = true
+            try authorization.place.keep(kept)
+
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(server.requests(to: "/oauth/token").isEmpty)
+            #expect(revocations(server).map { $0["token"] } == ["rt-1"])
+        }
+    }
+
+    @Test func aClientTheKeychainCannotKeepLeavesNoOlderOne() async throws {
+        let keychain = FailsLabelCalls(MemoryKeychain())
+        let place = SignInPlace(
+            keychain: Keychain(backend: keychain), service: service, account: "https://example.com")
+        var kept = KeptSignIn(
+            clientId: "client-1", grantTypes: ["refresh_token"], redirect: nil, accessToken: "at-1",
+            refreshToken: "rt-1", scope: nil, tokenEndpoint: "https://example.com/oauth/token",
+            revocationEndpoint: nil)
+        place.remember(KeptClient(kept))
+        kept.clientId = "client-2"
+        keychain.failPuts()
+        place.remember(KeptClient(kept))
+
+        #expect(try place.client() == nil)
     }
 }

@@ -272,21 +272,25 @@ public struct Authorization: Sendable {
 
     /// Ends the sign-in: deletes its tokens from the keychain, then ends the app's grant at the server.
     ///
-    /// The keychain no longer holds the tokens whatever the server answers. It keeps the client the app registered,
-    /// under the account `<origin> client`, so the next sign-in to the server asks to use it again and keeps its
-    /// `app.<vendor>` namespaces and the keys it minted.
+    /// The keychain no longer holds the tokens whatever the server answers. Once the server has been asked, it keeps
+    /// the client the app registered, under the account `<origin> client`, so the next sign-in to the server asks to
+    /// use it again and keeps its `app.<vendor>` namespaces and the keys it minted. A sign-in made before then
+    /// registers a client of its own, since ending this grant would end a sign-in on the same client too.
     ///
     /// The server answers the revocation of a refresh token it no longer holds as it does one that ends the grant,
     /// so the refresh token is first exchanged and the new one revoked. The outcome is
     /// ``SignOutOutcome/endedAtServer`` only when the server accepted both, or refused the app's client as one it
     /// does not hold, and ``SignOutOutcome/notConfirmed`` otherwise, such as for a refresh token that expired. A
-    /// sign-in marked uncertain (a renewal cut off with no answer, or answered with tokens that could not be read)
-    /// is revoked too, but is ``SignOutOutcome/notConfirmed`` whatever the server answers, because it may hold a
-    /// rotated grant that no refresh token kept here names.
+    /// sign-in whose last renewal got no answer, an answer that could not be read, or one never recorded, such as in
+    /// an app that quit while it renewed, is only revoked, and is ``SignOutOutcome/notConfirmed`` whatever the server
+    /// answers, because it may hold a rotated grant that no refresh token kept here names.
     ///
     /// A server whose token or revocation address moved is asked again at the address its metadata names now. A
     /// renewal of the sign-in under way, in this process or another, is waited for first, so the refresh token sent
-    /// is the newest one. Once the tokens are deleted, canceling the task does not stop the server being asked.
+    /// is the newest one.
+    ///
+    /// Once the tokens are deleted, canceling the task, or a server that takes more than a minute, ends the wait with
+    /// ``SignOutOutcome/notConfirmed``. The server is still asked, while the app runs.
     ///
     /// Throws ``SignInError/heldElsewhere``, changing nothing, when another process sharing the keychain holds the
     /// sign-in too long.
@@ -297,15 +301,43 @@ public struct Authorization: Sendable {
         let kept = try await background {
             try place.exclusively(transport) { () throws -> KeptSignIn? in
                 let kept = try place.read()
-                try place.drop()
+                // Until the grant is dealt with, no sign-in may ask for this client: ending the grant would end it.
+                if kept != nil { place.forgetClient() }
+                try place.delete()
                 return kept
             }
         }
         guard let kept else { return .nothingKept }
-        // The refresh token may be spent by the time a canceled task would revoke its successor.
         let authorization = self
-        let ended = await Task.detached { await authorization.endGrant(kept) }.value
-        return ended ? .endedAtServer : .notConfirmed
+        let answered = FirstAnswer<SignOutOutcome>()
+        // Not canceled with the caller: the refresh token may be spent before its successor is revoked.
+        Task.detached {
+            let ended = await authorization.endGrant(kept)
+            await authorization.rememberClient(of: kept)
+            answered.answer(ended ? .endedAtServer : .notConfirmed)
+        }
+        let limit = Task {
+            guard (try? await Task.sleep(for: transport.requestLimit)) != nil else { return }
+            answered.answer(.notConfirmed)
+        }
+        defer { limit.cancel() }
+        return await withTaskCancellationHandler {
+            await answered.value
+        } onCancel: {
+            answered.answer(.notConfirmed)
+        }
+    }
+
+    /// Keeps the client of a sign-in that was signed out, unless another sign-in has been kept since.
+    private func rememberClient(of kept: KeptSignIn) async {
+        let place = place
+        let transport = transport
+        // A keychain that cannot be had keeps no client, and the next sign-in registers one.
+        try? await background {
+            try place.exclusively(transport) {
+                if try place.read() == nil { place.remember(KeptClient(kept)) }
+            }
+        }
     }
 
     /// Ends the grant of a sign-in no longer kept, and answers whether the server's answers prove that it ended.
@@ -316,8 +348,8 @@ public struct Authorization: Sendable {
         var newest = kept
         var held = false
         // An exchange of a token that was rotated unseen would end only its chain, where its revocation ends the
-        // grant, so an uncertain sign-in is only revoked.
-        if !kept.uncertain, let refreshToken = kept.refreshToken,
+        // grant, so a sign-in that may have been rotated is only revoked.
+        if !kept.mayBeRotated, let refreshToken = kept.refreshToken,
             let answer = await post(
                 [("grant_type", "refresh_token"), ("refresh_token", refreshToken), ("client_id", kept.clientId)],
                 to: kept.tokenEndpoint, advertised: { $0.tokenEndpoint }),
@@ -328,7 +360,7 @@ public struct Authorization: Sendable {
             held = true
         }
         switch await revoke(newest) {
-        case .unknownClient: return !kept.uncertain
+        case .unknownClient: return !kept.mayBeRotated
         case .accepted: return held
         case .unconfirmed: return false
         }
@@ -667,9 +699,8 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     /// the kept one or comes after a sign-out, keeps the client while the server knows it, when it uses the same grant
     /// and, for a browser sign-in, the same redirect, so the ID stays the same. Otherwise it registers a new client,
     /// so the new credential's ID differs from the earlier one, and records made under the earlier sign-in still carry
-    /// the old ID. It is read when the credential is made, so a
-    /// credential held across another sign-in keeps the ID it was made with. It identifies the client and is not a
-    /// secret.
+    /// the old ID. It is read when the credential is made, so a credential held across another sign-in keeps the ID it
+    /// was made with. It identifies the client and is not a secret.
     public let clientID: String
     /// Whether the grant of the sign-in this one replaced still stands at the server.
     ///

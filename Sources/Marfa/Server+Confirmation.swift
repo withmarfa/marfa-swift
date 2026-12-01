@@ -64,7 +64,7 @@ extension Server {
 
     /// Has the owner confirm a recent sign-in now, through the sheet this server was set up with, and sends no call.
     ///
-    /// The new sign-in is kept, and calls through this server, and through any other use of the same sign-in, are
+    /// The new sign-in is kept, and calls through this server, or any other server made from the same credential, are
     /// sent with it. With `maxAgeSeconds` of `0`, the owner signs in again however recently they did. A larger value
     /// lets the server accept a browser sign-in that is no older than that without asking the owner. The server
     /// challenges a call once the sign-in is more than 900 seconds old, so leave time for the write: a value near 900

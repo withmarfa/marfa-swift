@@ -105,6 +105,14 @@ struct KeptSignIn: Codable, Sendable, Equatable {
     /// The server may then have rotated the grant to a refresh token this sign-in does not hold. A renewal that
     /// keeps usable tokens clears it.
     var uncertain = false
+    /// Whether a renewal's request is under way.
+    ///
+    /// Found set once the renewal's lease is free, the process ended, or the keychain refused the write, before the
+    /// answer was recorded, so the server may have rotated the grant.
+    var renewing = false
+
+    /// Whether the server may hold a refresh token newer than the one kept here.
+    var mayBeRotated: Bool { uncertain || renewing }
 
     enum CodingKeys: String, CodingKey {
         case clientId = "client_id"
@@ -116,11 +124,12 @@ struct KeptSignIn: Codable, Sendable, Equatable {
         case tokenEndpoint = "token_endpoint"
         case revocationEndpoint = "revocation_endpoint"
         case uncertain
+        case renewing
     }
 }
 
 extension KeptSignIn {
-    /// A sign-in kept before `uncertain` existed reads as certain.
+    /// A sign-in kept before `uncertain` or `renewing` existed reads as neither.
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         clientId = try values.decode(String.self, forKey: .clientId)
@@ -132,6 +141,7 @@ extension KeptSignIn {
         tokenEndpoint = try values.decode(String.self, forKey: .tokenEndpoint)
         revocationEndpoint = try values.decodeIfPresent(String.self, forKey: .revocationEndpoint)
         uncertain = try values.decodeIfPresent(Bool.self, forKey: .uncertain) ?? false
+        renewing = try values.decodeIfPresent(Bool.self, forKey: .renewing) ?? false
     }
 }
 
@@ -180,14 +190,29 @@ struct SignInPlace: Sendable, Hashable {
         try keychain.put(try JSONEncoder().encode(kept), service: service, account: account)
     }
 
-    /// Deletes the sign-in's tokens, keeping its client.
-    ///
-    /// A keychain that cannot keep the client still deletes the tokens: the next sign-in then registers a new one.
+    /// Deletes the sign-in's tokens, keeping its client for the next one.
     func drop() throws {
-        if let kept = try? read(), let data = try? JSONEncoder().encode(KeptClient(kept)) {
-            try? keychain.put(data, service: service, account: clientAccount)
-        }
+        if let kept = try? read() { remember(KeptClient(kept)) }
+        try delete()
+    }
+
+    func delete() throws {
         try keychain.delete(service: service, account: account)
+    }
+
+    /// Keeps `client` for the next sign-in.
+    ///
+    /// A keychain that refuses the write keeps no client rather than an older one, so the next sign-in registers one.
+    func remember(_ client: KeptClient) {
+        do {
+            try keychain.put(try JSONEncoder().encode(client), service: service, account: clientAccount)
+        } catch {
+            forgetClient()
+        }
+    }
+
+    func forgetClient() {
+        try? keychain.delete(service: service, account: clientAccount)
     }
 
     /// Runs `work` while holding the place's ``RenewalLease``, so no renewal or other sign-in write of this

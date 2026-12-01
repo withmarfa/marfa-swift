@@ -12,9 +12,10 @@ import Synchronization
 /// keeps the sign-in and is unavailable, so the refresh token is not spent. A refresh request that was sent and
 /// then ended with no answer, because it timed out, was canceled or the connection was lost, may have been
 /// answered by the server with a rotated refresh token that nothing here received. The kept sign-in is then
-/// marked ``KeptSignIn/uncertain``, under the lease, until a later renewal is answered, and
-/// ``Authorization/signOut()`` of an uncertain sign-in does not report the grant as ended, since the server may
-/// hold a grant this sign-in cannot name.
+/// marked ``KeptSignIn/uncertain``, under the lease, until a later renewal is answered. It is also marked
+/// ``KeptSignIn/renewing`` before the request is sent, and cleared once its answer is recorded, so a process that ends
+/// in between leaves the mark. ``Authorization/signOut()`` of a sign-in with either mark only revokes it and does not
+/// report the grant as ended, since the server may hold a grant this sign-in cannot name.
 ///
 /// A renewal answered with a new refresh token that the keychain cannot keep ends, and deletes the kept sign-in,
 /// whose refresh token the server has spent, so the app is signed out. It revokes only the new access token and
@@ -102,7 +103,10 @@ final class TokenRenewer: CredentialRenewer {
             lease.release()
             throw .Unavailable(message: "the app is being suspended, so the sign-in was not renewed")
         }
+        // Marked before the request goes, so that a process that ends before the answer is recorded leaves it so.
+        let marked = Self.mark(renewing: true, sent: sent, place: place, lease: lease)
         let finish: @Sendable (Result<String, RenewalError>) -> Void = { result in
+            if marked { Self.mark(renewing: false, sent: sent, place: place, lease: lease) }
             lease.release()
             settled.set(result)
             activity.end()
@@ -192,6 +196,23 @@ final class TokenRenewer: CredentialRenewer {
     private static func secondsLeft(until deadline: DispatchTime) -> TimeInterval {
         let now = DispatchTime.now().uptimeNanoseconds
         return deadline.uptimeNanoseconds > now ? Double(deadline.uptimeNanoseconds - now) / 1e9 : 0
+    }
+
+    /// Records whether a refresh request with `sent` is under way, and answers whether that changed the record.
+    ///
+    /// Written only while the lease is held and the kept refresh token is still `sent`. A keychain that refuses the
+    /// write leaves the sign-in as it was, since the renewal goes on either way.
+    @discardableResult
+    private static func mark(renewing: Bool, sent: String, place: SignInPlace, lease: RenewalLease) -> Bool {
+        let changed = try? lease.whileHeld {
+            guard var current = try place.read(), current.refreshToken == sent, current.renewing != renewing else {
+                return false
+            }
+            current.renewing = renewing
+            try place.keep(current)
+            return true
+        }
+        return changed == true
     }
 
     /// Records that a refresh request sent with `sent` ended with no answer, so the server may have rotated the
@@ -356,6 +377,7 @@ final class TokenRenewer: CredentialRenewer {
             renewed.refreshToken = token.refreshToken ?? current.refreshToken
             renewed.scope = token.scope ?? current.scope
             renewed.uncertain = false
+            renewed.renewing = false
             if let advertised {
                 renewed.tokenEndpoint = advertised.tokenEndpoint
                 renewed.revocationEndpoint = advertised.revocationEndpoint
