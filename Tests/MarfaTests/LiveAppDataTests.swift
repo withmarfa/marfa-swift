@@ -71,6 +71,51 @@ struct LiveAppData {
         _ = try await widening.signOut()
     }
 
+    @Test(.timeLimit(.minutes(5))) func anAppThatSignsOutAndInAgainKeepsItsVendorAndItsKeys() async throws {
+        let own = try await OwnServer.boot()
+        do {
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                try await Self.signOutAndBack(own, keychain)
+            }
+        } catch {
+            try await own.end()
+            throw error
+        }
+        try await own.end()
+    }
+
+    private static func signOutAndBack(_ own: OwnServer, _ keychain: Keychain) async throws {
+        let vendor = "app.swift\(UUID().uuidString.prefix(8).lowercased())"
+        let title = Components.Schemas.FieldDefinition(_type: .string)
+        let fields = Components.Schemas.TypeDefinitionInput.FieldsPayload(additionalProperties: ["title": title])
+        let authorization = try Authorization(
+            server: own.url,
+            client: Authorization.Client(
+                name: appName, redirect: URL(string: "com.withmarfa.marfa-swift.tests:/signed-in"),
+                scopes: ["content:write", "metadata.types:write"], permissions: [.keysMint]),
+            keychain: keychain, service: service)
+        let before = try await authorization.signIn(browser: LiveSignIn.browserApproval(on: own))
+        let app = Client(try Server(url: own.url, credential: before))
+        _ = try await app.register(itemType: .init(fields: fields, id: "\(vendor).note"))
+        let minted = try await app.createKey(
+            body: .json(
+                .init(
+                    label: "sign-out live tests", source: vendor, permissions: [],
+                    typePermissions: .init(additionalProperties: ["\(vendor).*": .write])))
+        ).created.body.json
+
+        #expect(try await authorization.signOut() == .endedAtServer)
+        let ended = try await Client(own.server).listAppGrants().ok.body.json.data.filter { $0.clientName == appName }
+        #expect(ended.allSatisfy { $0.status != "active" }, "\(ended)")
+
+        let after = try await authorization.signIn(browser: LiveSignIn.browserApproval(on: own))
+        #expect(after.clientID == before.clientID)
+        let again = Client(try Server(url: own.url, credential: after))
+        _ = try await again.register(itemType: .init(fields: fields, id: "\(vendor).task"))
+        _ = try await again.revokeKey(path: .init(id: minted.id)).ok
+        #expect(try await authorization.signOut() == .endedAtServer)
+    }
+
     private static func listDeleteAndDisconnect(_ own: OwnServer, _ keychain: Keychain) async throws {
         let authorization = try Authorization(
             server: own.url,

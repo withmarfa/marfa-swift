@@ -5,13 +5,15 @@ import Synchronization
 /// Signs an app in to one Marfa server, with the owner's approval, and keeps the sign-in in the keychain.
 ///
 /// The first sign-in registers the app with the server as a native client for the grant it uses, and keeps the
-/// registration with the tokens. A later sign-in to the same server reuses the kept registration when it uses the
-/// same grant and, for a browser sign-in, the same redirect. The owner's approval then widens or renews the grant
-/// that client holds, which keeps its ID and everything the app made under it, such as its webhooks and its
-/// `app.<vendor>` namespace. A browser sign-in first asks the server whether it still holds the kept client, and a
-/// device sign-in learns it from its first request, which the server refuses as `invalid_client` for a client it
-/// does not hold. So a sign-in after the server was reset, restored or replaced at the same address registers a new
-/// client and works as the first one did. Any other answer registers nothing and is thrown.
+/// registration with the tokens. When the sign-in is deleted, by ``signOut()`` or a renewal that ends it, the
+/// keychain keeps the client under the account `<origin> client`. A later sign-in to the same server reuses the
+/// kept registration when it uses the same grant and, for a browser sign-in, the same redirect. The owner's approval
+/// then widens or renews the grant that client holds, which keeps its ID and everything the app made under it, such
+/// as its keys, its webhooks and its `app.<vendor>` namespace. A browser sign-in first asks the server whether it
+/// still holds the kept client, and a device sign-in learns it from its first request, which the server refuses as
+/// `invalid_client` for a client it does not hold. So a sign-in after the server was reset, restored or replaced at
+/// the same address registers a new client and works as the first one did. Any other answer registers nothing and is
+/// thrown.
 ///
 /// What a reused client can be approved for depends on the server. A current server offers any scope it grants,
 /// such as a type the owner made after the app registered, and the owner's approval adds that scope to the client's
@@ -42,8 +44,9 @@ import Synchronization
 ///
 /// A renewal whose new tokens the keychain cannot keep ends the sign-in, so calls throw
 /// ``MarfaError/signedOut(origin:message:)``, but it leaves the app's grant, and everything made under it, standing at
-/// the server, since another sign-in on the app's client may share it. A later sign-in then registers a new client,
-/// which does not reach what the app made under the old one; the owner can remove the old grant.
+/// the server, since another sign-in on the app's client may share it. A later sign-in reuses the client where the
+/// keychain could keep it. Otherwise it registers a new client, which does not reach what the app made under the old
+/// one; the owner can remove the old grant.
 public struct Authorization: Sendable {
     /// How the app introduces itself to the server.
     public struct Client: Sendable, Hashable {
@@ -267,16 +270,23 @@ public struct Authorization: Sendable {
                 interval: .seconds(interval)))
     }
 
-    /// Ends the sign-in: deletes its tokens and registration from the keychain, then revokes the refresh
-    /// token at the server, which ends the app's grant there.
+    /// Ends the sign-in: deletes its tokens from the keychain, then ends the app's grant at the server.
     ///
-    /// The keychain no longer holds the sign-in whatever the answer is. A server whose revocation address moved
-    /// is asked again at the address its metadata names now, and one that holds no grant for the app's client
-    /// counts as having ended it. A renewal of the sign-in under way, in this process or another, is waited for
-    /// first, so the refresh token revoked is the newest one. A sign-in marked uncertain (a renewal cut off with
-    /// no answer, or answered with tokens that could not be read) is revoked too, but the outcome is
-    /// ``SignOutOutcome/notConfirmed`` whatever the server answers, because it may hold a rotated grant that no
-    /// refresh token kept here names.
+    /// The keychain no longer holds the tokens whatever the server answers. It keeps the client the app registered,
+    /// under the account `<origin> client`, so the next sign-in to the server asks to use it again and keeps its
+    /// `app.<vendor>` namespaces and the keys it minted.
+    ///
+    /// The server answers the revocation of a refresh token it no longer holds as it does one that ends the grant,
+    /// so the refresh token is first exchanged and the new one revoked. The outcome is
+    /// ``SignOutOutcome/endedAtServer`` only when the server accepted both, or refused the app's client as one it
+    /// does not hold, and ``SignOutOutcome/notConfirmed`` otherwise, such as for a refresh token that expired. A
+    /// sign-in marked uncertain (a renewal cut off with no answer, or answered with tokens that could not be read)
+    /// is revoked too, but is ``SignOutOutcome/notConfirmed`` whatever the server answers, because it may hold a
+    /// rotated grant that no refresh token kept here names.
+    ///
+    /// A server whose token or revocation address moved is asked again at the address its metadata names now. A
+    /// renewal of the sign-in under way, in this process or another, is waited for first, so the refresh token sent
+    /// is the newest one. Once the tokens are deleted, canceling the task does not stop the server being asked.
     ///
     /// Throws ``SignInError/heldElsewhere``, changing nothing, when another process sharing the keychain holds the
     /// sign-in too long.
@@ -292,54 +302,95 @@ public struct Authorization: Sendable {
             }
         }
         guard let kept else { return .nothingKept }
-        // The server answers 200 to a revoked refresh token it has already rotated, so where a renewal may have
-        // been answered with one that was lost, the answer proves nothing about the grant.
-        let confirmed = await revoke(kept)
-        return confirmed && !kept.uncertain ? .endedAtServer : .notConfirmed
+        // The refresh token may be spent by the time a canceled task would revoke its successor.
+        let authorization = self
+        let ended = await Task.detached { await authorization.endGrant(kept) }.value
+        return ended ? .endedAtServer : .notConfirmed
     }
 
-    /// Revokes the sign-in at the server, and answers whether the server confirmed that its grant ended.
+    /// Ends the grant of a sign-in no longer kept, and answers whether the server's answers prove that it ended.
+    ///
+    /// A refresh token the server answers with new tokens is one it still holds, so revoking its successor ends the
+    /// grant. Whatever the exchange answers, the newest token known is revoked.
+    private func endGrant(_ kept: KeptSignIn) async -> Bool {
+        var newest = kept
+        var held = false
+        // An exchange of a token that was rotated unseen would end only its chain, where its revocation ends the
+        // grant, so an uncertain sign-in is only revoked.
+        if !kept.uncertain, let refreshToken = kept.refreshToken,
+            let answer = await post(
+                [("grant_type", "refresh_token"), ("refresh_token", refreshToken), ("client_id", kept.clientId)],
+                to: kept.tokenEndpoint, advertised: { $0.tokenEndpoint }),
+            answer.status == 200, let renewed = try? TokenAnswer.read(answer)
+        {
+            newest.accessToken = renewed.accessToken
+            newest.refreshToken = renewed.refreshToken ?? refreshToken
+            held = true
+        }
+        switch await revoke(newest) {
+        case .unknownClient: return !kept.uncertain
+        case .accepted: return held
+        case .unconfirmed: return false
+        }
+    }
+
+    /// What the server's answer to a revocation proves.
+    private enum Revocation {
+        /// The server holds no client by this ID, so it holds no grant for it.
+        case unknownClient
+        /// The server answered `200` to a refresh token, which it does whether or not it still held it.
+        case accepted
+        case unconfirmed
+    }
+
+    /// Revokes the sign-in at the server.
     ///
     /// Revoking the refresh token ends the app's grant, with every token of its client, other sign-ins on the
     /// client included. With `endingGrant` off, or for a sign-in with no refresh token, only the access token
-    /// is revoked, and the grant stands. A server that refuses the client as unknown holds no grant for it, so
-    /// that counts as ended either way.
-    ///
-    /// A revocation address answered 404 or 410 with no OAuth error is read again from the server's metadata,
-    /// and asked once at the address it names now, when that differs.
-    private func revoke(_ kept: KeptSignIn, endingGrant: Bool = true) async -> Bool {
-        guard let stored = kept.revocationEndpoint else { return false }
+    /// is revoked, and the grant stands.
+    @discardableResult
+    private func revoke(_ kept: KeptSignIn, endingGrant: Bool = true) async -> Revocation {
+        guard let stored = kept.revocationEndpoint else { return .unconfirmed }
         let refreshToken = endingGrant ? kept.refreshToken : nil
         let (token, hint) = refreshToken.map { ($0, "refresh_token") } ?? (kept.accessToken, "access_token")
+        guard
+            let answer = await post(
+                [("token", token), ("token_type_hint", hint), ("client_id", kept.clientId)], to: stored,
+                advertised: { $0.revocationEndpoint })
+        else { return .unconfirmed }
+        if answer.oauthError == "invalid_client" { return .unknownClient }
+        return refreshToken != nil && answer.status == 200 ? .accepted : .unconfirmed
+    }
+
+    /// Posts `fields` to `stored`, and answers what the server answered, or `nil` when it could not be asked.
+    ///
+    /// An address answered 404 or 410 with no OAuth error is read again from the server's metadata, and asked once
+    /// at the address it names now, when that differs.
+    private func post(
+        _ fields: [(String, String)], to stored: String, advertised: (Discovery) -> String?
+    ) async -> Answer? {
         let transport = transport
         func ask(_ endpoint: String) async -> Answer? {
-            guard
-                let request = try? formRequest(
-                    endpoint, [("token", token), ("token_type_hint", hint), ("client_id", kept.clientId)])
-            else { return nil }
+            guard let request = try? formRequest(endpoint, fields) else { return nil }
             return try? await send(request, transport)
         }
-        guard var answer = await ask(stored) else { return false }
-        if (answer.status == 404 || answer.status == 410) && answer.oauthError == nil {
-            guard let advertised = try? await Discovery.read(place.account, transport),
-                let endpoint = advertised.revocationEndpoint, endpoint != stored,
-                let again = await ask(endpoint)
-            else { return false }
-            answer = again
-        }
-        if answer.oauthError == "invalid_client" { return true }
-        return refreshToken != nil && answer.status == 200
+        guard let answer = await ask(stored) else { return nil }
+        guard (answer.status == 404 || answer.status == 410) && answer.oauthError == nil else { return answer }
+        guard let discovery = try? await Discovery.read(place.account, transport),
+            let endpoint = advertised(discovery), endpoint != stored
+        else { return answer }
+        return await ask(endpoint)
     }
 
     /// The client registered for this server that may use `grant`.
     ///
-    /// The kept sign-in's client, when it holds `grant` and the redirect this sign-in returns to, so the owner's
-    /// approval widens or renews the grant that client holds and keeps everything made under it. A new one
-    /// otherwise. A browser sign-in that is not `confirming` first asks the server whether it still holds the
-    /// kept client, since a server reset, restored or replaced at the same address does not, and a browser
-    /// opened with a client the server does not hold leaves the person on an error page. A device sign-in learns
-    /// the same from its first request, which shows the person nothing, and registers then. A confirmation
-    /// follows the server's own challenge, so the server holds the client.
+    /// The client of the sign-in kept for the server, or, with none, of the last one dropped, when it holds `grant`
+    /// and the redirect this sign-in returns to, so the owner's approval widens or renews the grant that client holds
+    /// and keeps everything made under it. A new one otherwise. A browser sign-in that is not `confirming` first asks
+    /// the server whether it still holds the kept client, since a server reset, restored or replaced at the same
+    /// address does not, and a browser opened with a client the server does not hold leaves the person on an error
+    /// page. A device sign-in learns the same from its first request, which shows the person nothing, and registers
+    /// then. A confirmation follows the server's own challenge, so the server holds the client.
     ///
     /// Throws, opening nothing and registering nothing, when the check gets no answer, or one that says neither
     /// that the server holds the client nor that it does not.
@@ -348,7 +399,7 @@ public struct Authorization: Sendable {
     {
         let place = place
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
-        if let kept = try await background({ try place.read() }), kept.grantTypes.contains(grant),
+        if let kept = try await background({ try place.client() }), kept.grantTypes.contains(grant),
             kept.redirect == redirect
         {
             let reused = Registered(
@@ -387,8 +438,8 @@ public struct Authorization: Sendable {
 
     /// Registers the app as a native client that may use `grant`.
     ///
-    /// A registration nothing has approved can be removed by the server, so one is never kept apart from a
-    /// sign-in. Each registration names only the grant its flow uses, because the server tells the owner what
+    /// A registration nothing has approved can be removed by the server, so one is kept only once a sign-in on it
+    /// has been. Each registration names only the grant its flow uses, because the server tells the owner what
     /// kind of app it approved from the grants the app registered.
     private func register(_ discovery: Discovery, for grant: String) async throws -> Registered {
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
@@ -422,8 +473,8 @@ public struct Authorization: Sendable {
         let clientId: String
         let grantTypes: [String]
         let redirect: String?
-        /// Whether it is the kept sign-in's registration, whose grant the sign-in it replaces may hold, rather
-        /// than one registered for this sign-in alone.
+        /// Whether an earlier sign-in registered it, so another sign-in may share its grant, rather than one
+        /// registered for this sign-in alone.
         let reused: Bool
     }
 
@@ -477,17 +528,17 @@ public struct Authorization: Sendable {
             // on that client may be under way and about to keep it.
             // A canceled task cannot send, so the revocation runs in a task that is not canceled with it.
             let authorization = self
-            _ = await Task.detached { await authorization.revoke(kept, endingGrant: !registered.reused) }.value
+            await Task.detached { _ = await authorization.revoke(kept, endingGrant: !registered.reused) }.value
             throw error
         }
         var replacedGrantStands = false
         if let replaced {
             // Revoking the refresh token of a sign-in on the same client would end the new sign-in's grant too.
-            let shared = replaced.clientId == kept.clientId
-            let ended = await revoke(replaced, endingGrant: !shared)
-            // A replaced sign-in whose refresh request got no answer may have been rotated at the server, which
-            // ignores the revocation of a rotated token and still confirms it.
-            replacedGrantStands = !shared && (!ended || replaced.uncertain)
+            if replaced.clientId == kept.clientId {
+                await revoke(replaced, endingGrant: false)
+            } else {
+                replacedGrantStands = !(await endGrant(replaced))
+            }
         }
         let approved = Set(kept.scope?.split(separator: " ").map(String.init) ?? [])
         return Credential(
@@ -498,14 +549,17 @@ public struct Authorization: Sendable {
 
 /// What ``Authorization/signOut()`` found.
 public enum SignOutOutcome: Sendable, Hashable {
-    /// The server confirmed that the grant ended.
+    /// The server's answers prove that the grant ended.
     case endedAtServer
     /// The keychain held no sign-in, so nothing was revoked.
     ///
     /// A grant the app held may still stand at the server, such as when a renewal could not keep its tokens.
     case nothingKept
-    /// The sign-in is deleted here, but the server did not confirm that the grant ended, or a renewal that was
-    /// cut off with no answer may have left it holding a grant the revocation did not name.
+    /// The sign-in is deleted here, but nothing proves that the grant ended: the server could not be asked or no
+    /// longer holds the refresh token, such as one that expired, or a renewal that was cut off with no answer may
+    /// have left the server holding a grant the revocation did not name.
+    ///
+    /// The grant may still stand until the owner removes the app, so an app can tell the person to do that.
     case notConfirmed
 }
 
@@ -609,10 +663,11 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     /// The client ID the server registered for this sign-in, which the server reports as the maker of the records
     /// an app makes, such as a webhook's `maker.id`.
     ///
-    /// A renewal and a confirmation keep it. A sign-in that replaces a kept one keeps the client while the server
-    /// knows it, when the sign-in uses the same grant and, for a browser sign-in, the same redirect, so the ID stays
-    /// the same. Otherwise it registers a new client, so the new credential's ID differs from the one it replaced,
-    /// and records made under the old sign-in still carry the old ID. It is read when the credential is made, so a
+    /// A renewal and a confirmation keep it. A sign-in that follows another to the same server, whether it replaces
+    /// the kept one or comes after a sign-out, keeps the client while the server knows it, when it uses the same grant
+    /// and, for a browser sign-in, the same redirect, so the ID stays the same. Otherwise it registers a new client,
+    /// so the new credential's ID differs from the earlier one, and records made under the earlier sign-in still carry
+    /// the old ID. It is read when the credential is made, so a
     /// credential held across another sign-in keeps the ID it was made with. It identifies the client and is not a
     /// secret.
     public let clientID: String

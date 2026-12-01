@@ -22,9 +22,9 @@ import Synchronization
 /// app's client, and another sign-in on that client, such as an approval under way, may share it. So the grant, with everything the app made
 /// under it, such as its webhooks, stands at the server, and the new refresh token stays live there, held by
 /// nothing here, until it expires or the grant ends, as a replaced sign-in's does. A sign-out then finds nothing
-/// to revoke, and a later sign-in registers a new client, since the kept registration is gone. Where the keychain
-/// refuses the deletion too, the kept sign-in stays, and its spent refresh token is refused at the next renewal,
-/// which then ends it.
+/// to revoke, and a later sign-in reuses the client where the keychain could keep it. Where the keychain refuses the
+/// deletion too, the kept sign-in stays, and its spent refresh token is refused at the next renewal, which then ends
+/// it.
 final class TokenRenewer: CredentialRenewer {
     private let credential: Credential
 

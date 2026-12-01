@@ -135,6 +135,22 @@ extension KeptSignIn {
     }
 }
 
+/// The client a sign-in was made on, which outlives the sign-in.
+///
+/// The server holds an app's `app.<vendor>` namespaces and the keys it minted against this client, so the next sign-in
+/// asks to use it again.
+struct KeptClient: Codable, Sendable, Equatable {
+    var clientId: String
+    var grantTypes: [String]
+    var redirect: String?
+
+    init(_ kept: KeptSignIn) {
+        clientId = kept.clientId
+        grantTypes = kept.grantTypes
+        redirect = kept.redirect
+    }
+}
+
 /// Where one server's sign-in lives in the keychain.
 struct SignInPlace: Sendable, Hashable {
     let keychain: Keychain
@@ -145,6 +161,16 @@ struct SignInPlace: Sendable, Hashable {
     /// Another process renewing the same sign-in holds this item while it does.
     var leaseAccount: String { "\(account) renewing" }
 
+    /// The item that keeps the client once the sign-in is gone.
+    var clientAccount: String { "\(account) client" }
+
+    /// The client of the sign-in kept now, or, with none, of the last one dropped.
+    func client() throws -> KeptClient? {
+        if let kept = try read() { return KeptClient(kept) }
+        guard let data = try keychain.data(service: service, account: clientAccount) else { return nil }
+        return try? JSONDecoder().decode(KeptClient.self, from: data)
+    }
+
     func read() throws -> KeptSignIn? {
         guard let data = try keychain.data(service: service, account: account) else { return nil }
         return try? JSONDecoder().decode(KeptSignIn.self, from: data)
@@ -154,7 +180,13 @@ struct SignInPlace: Sendable, Hashable {
         try keychain.put(try JSONEncoder().encode(kept), service: service, account: account)
     }
 
+    /// Deletes the sign-in's tokens, keeping its client.
+    ///
+    /// A keychain that cannot keep the client still deletes the tokens: the next sign-in then registers a new one.
     func drop() throws {
+        if let kept = try? read(), let data = try? JSONEncoder().encode(KeptClient(kept)) {
+            try? keychain.put(data, service: service, account: clientAccount)
+        }
         try keychain.delete(service: service, account: account)
     }
 
