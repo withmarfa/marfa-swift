@@ -57,47 +57,34 @@ private func server(
     return (local, try Server(url: local.url, key: "mk_plain"))
 }
 
-private final class ChunkGate: @unchecked Sendable {
-    private let condition = NSCondition()
-    private var reads = 0
-    private var waiting = false
-    private var release = false
+/// Hands out three chunks, and holds the second read until the task reading it is canceled or ``release()``.
+private final class ChunkGate: Sendable {
+    private let reads = Mutex(0)
+    private let released = Mutex(false)
+    private let second = AsyncStream<Never>.makeStream()
 
-    func next() throws -> Data? {
-        condition.lock()
-        reads += 1
-        let read = reads
-        if read == 2 {
-            waiting = true
-            condition.broadcast()
-            while !release { condition.wait() }
+    /// Finishes when the second read begins.
+    var secondRead: AsyncStream<Never> { second.stream }
+    var readCount: Int { reads.withLock { $0 } }
+
+    func release() { released.withLock { $0 = true } }
+
+    func next() -> Data? {
+        let read = reads.withLock { reads in
+            reads += 1
+            return reads
         }
-        condition.unlock()
-        if read == 1 { return Data("abc".utf8) }
-        if read == 2 { return Data("xyz".utf8) }
-        return Data("no".utf8)
-    }
-
-    func waitUntilSecondRead() -> Bool {
-        condition.lock()
-        defer { condition.unlock() }
-        // A loaded runner can take seconds to start the task; the test's own time limit bounds a real hang.
-        let deadline = Date().addingTimeInterval(50)
-        while !waiting && Date() < deadline { condition.wait(until: deadline) }
-        return waiting
-    }
-
-    func unblock() {
-        condition.lock()
-        release = true
-        condition.broadcast()
-        condition.unlock()
-    }
-
-    var readCount: Int {
-        condition.lock()
-        defer { condition.unlock() }
-        return reads
+        switch read {
+        case 1: return Data("abc".utf8)
+        case 2:
+            second.continuation.finish()
+            // Waits to see its own cancel, not for the test: `cancel()` on the caller returns before the cancel
+            // gets here when the caller has not yet installed its handler.
+            while !Task.isCancelled && !released.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.001) }
+            return Data("xyz".utf8)
+        case 3: return Data("no".utf8)
+        default: return nil
+        }
     }
 }
 
@@ -139,17 +126,22 @@ struct ItemsHoldingBytes {
         #expect(streamed == abcHash)
     }
 
-    @Test(.timeLimit(.minutes(1))) func hashingStopsWhenTheTaskIsCanceled() async {
+    // On the main actor, so that canceling needs no thread of the pool, one of which the held read occupies.
+    @Test(.timeLimit(.minutes(1))) @MainActor func hashingStopsWhenTheTaskIsCanceled() async {
         let gate = ChunkGate()
         let task = Task {
             try await FileDigest.offMainActor {
-                try FileDigest.sha256(reading: { try gate.next() })
+                try FileDigest.sha256(reading: { gate.next() })
             }
         }
-        #expect(gate.waitUntilSecondRead())
+        for await _ in gate.secondRead {}
         task.cancel()
-        gate.unblock()
-        await #expect(throws: CancellationError.self) { try await task.value }
+        // The time limit cancels this test and not `task`: if the cancel never reaches the read, this ends it.
+        await withTaskCancellationHandler {
+            _ = await #expect(throws: CancellationError.self) { try await task.value }
+        } onCancel: {
+            gate.release()
+        }
         #expect(gate.readCount == 2)
     }
 
