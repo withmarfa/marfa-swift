@@ -391,7 +391,7 @@ public protocol APIProtocol: Sendable {
     func removePlugin(_ input: Operations.RemovePlugin.Input) async throws -> Operations.RemovePlugin.Output
     /// Get a connector's controls
     ///
-    /// Returns what the owner wants of a plugin's connector: whether it is paused, a run asked for, and how many rewrites and previews wait on it. Needs `connectors.manage`, or the connector's own key.
+    /// Returns the connector's controls and the sandbox status its assigned host last reported, even before registration. Needs `connectors.manage`, or the connector's own key.
     ///
     /// - Remark: HTTP `GET /plugins/{name}/connector`.
     /// - Remark: Generated from `#/paths//plugins/{name}/connector/get(getPluginConnector)`.
@@ -564,6 +564,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /connector-hosts/self/connectors/{plugin}/key`.
     /// - Remark: Generated from `#/paths//connector-hosts/self/connectors/{plugin}/key/post(createConnectorKey)`.
     func createConnectorKey(_ input: Operations.CreateConnectorKey.Input) async throws -> Operations.CreateConnectorKey.Output
+    /// Report connector sandbox status
+    ///
+    /// Reports whether your host started its assigned connector with the operating-system sandbox, even before registration. Read the current key ID and last accepted start sequence from `GET /connector-hosts/self`.
+    ///
+    /// - Remark: HTTP `PUT /connector-hosts/self/connectors/{plugin}/sandbox`.
+    /// - Remark: Generated from `#/paths//connector-hosts/self/connectors/{plugin}/sandbox/put(reportConnectorSandbox)`.
+    func reportConnectorSandbox(_ input: Operations.ReportConnectorSandbox.Input) async throws -> Operations.ReportConnectorSandbox.Output
     /// List types
     ///
     /// Returns every type on this instance: those Marfa ships and those registered through `POST /types`. Every credential reads the whole list, whatever its type map reaches.
@@ -2251,7 +2258,7 @@ extension APIProtocol {
     }
     /// Get a connector's controls
     ///
-    /// Returns what the owner wants of a plugin's connector: whether it is paused, a run asked for, and how many rewrites and previews wait on it. Needs `connectors.manage`, or the connector's own key.
+    /// Returns the connector's controls and the sandbox status its assigned host last reported, even before registration. Needs `connectors.manage`, or the connector's own key.
     ///
     /// - Remark: HTTP `GET /plugins/{name}/connector`.
     /// - Remark: Generated from `#/paths//plugins/{name}/connector/get(getPluginConnector)`.
@@ -2628,6 +2635,23 @@ extension APIProtocol {
         try await createConnectorKey(Operations.CreateConnectorKey.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Report connector sandbox status
+    ///
+    /// Reports whether your host started its assigned connector with the operating-system sandbox, even before registration. Read the current key ID and last accepted start sequence from `GET /connector-hosts/self`.
+    ///
+    /// - Remark: HTTP `PUT /connector-hosts/self/connectors/{plugin}/sandbox`.
+    /// - Remark: Generated from `#/paths//connector-hosts/self/connectors/{plugin}/sandbox/put(reportConnectorSandbox)`.
+    public func reportConnectorSandbox(
+        path: Operations.ReportConnectorSandbox.Input.Path,
+        headers: Operations.ReportConnectorSandbox.Input.Headers = .init(),
+        body: Operations.ReportConnectorSandbox.Input.Body
+    ) async throws -> Operations.ReportConnectorSandbox.Output {
+        try await reportConnectorSandbox(Operations.ReportConnectorSandbox.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List types

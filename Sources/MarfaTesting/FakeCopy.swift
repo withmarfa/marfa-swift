@@ -47,7 +47,7 @@ import Synchronization
 ///   grouping or searching that view throws ``FakeCopyError/unsupported(call:)``. A view's
 ///   `query.types` is not checked against the types the fake holds.
 /// - The queue: `queue.all()`, `queue.drain()`, `queue.withdraw(_:)`,
-///   `queue.release(_:)`, `queue.release(reason:)`, `queue.discard(_:)`,
+///   `queue.release(_:)`, `queue.release(_:ifBlockedFor:)`, `queue.release(reason:)`, `queue.discard(_:)`,
 ///   `queue.forgetAnswered()`, with or without `ids`, and `queue.takeAnswered()`.
 /// - `changes()`, which tells the app's own writes, and the changes ``send(_:)``
 ///   puts on it, and `updates()`, which tells `.local` and the updates ``sendUpdate(_:)`` scripts.

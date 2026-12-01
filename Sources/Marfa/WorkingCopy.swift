@@ -1197,6 +1197,14 @@ public struct Queue: Sendable {
         try await holder.run { core in try core.release(id: id) }
     }
 
+    /// Releases the write only if it is still blocked for the given reason.
+    ///
+    /// Returns `false` if the write is missing or its verdict does not match. A match follows the same key and batch
+    /// rules as ``release(_:)``.
+    public func release(_ id: String, ifBlockedFor reason: BlockedReason) async throws -> Bool {
+        try await holder.run { core in try core.releaseIfBlocked(id: id, reason: reason.core) }
+    }
+
     public func release(reason: BlockedReason) async throws -> UInt64 {
         try await holder.run { core in try core.releaseReason(reason: reason.core) }
     }

@@ -72,9 +72,10 @@ func thePinnedServerAnswersInTheseTypes() async throws {
     let connector = try decoder.decode(
         Components.Schemas.Connector.self,
         from: Data(
-            #"{"id":"c","key_id":"k","source":"s","name":"n","description":null,"registered_at":"now","updated_at":"now","last_heartbeat_at":null,"hold_expires_at":null,"last_run":null,"problems":{},"read_only_types":[]}"#
+            #"{"id":"c","key_id":"k","source":"s","name":"n","description":null,"registered_at":"now","updated_at":"now","last_heartbeat_at":null,"hold_expires_at":null,"host_sandbox":null,"last_run":null,"problems":{},"read_only_types":[]}"#
                 .utf8))
     #expect(connector.lastRun == .null)
+    #expect(connector.hostSandbox == .null)
     let run = try decoder.decode(
         Components.Schemas.MarfaNullableConnectorRun.self,
         from: Data(

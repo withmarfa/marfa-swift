@@ -13336,6 +13336,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/hold_expires_at`.
             public var holdExpiresAt: Swift.String?
+            /// The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Connector/host_sandbox`.
+            public var hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
             /// Creates a new `Connector`.
             ///
             /// - Parameters:
@@ -13351,6 +13355,7 @@ extension Components {
             ///   - lastRun: The connector's most recently reported run; `null` if it has reported none.
             ///   - problems: The source's current problems, by opaque key; `{}` if there are none.
             ///   - holdExpiresAt: When the hold on the connector lapses; `null` if no process holds it or its hold has lapsed.
+            ///   - hostSandbox: The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
             public init(
                 id: Swift.String,
                 keyId: Swift.String,
@@ -13363,7 +13368,8 @@ extension Components {
                 readOnlyTypes: [Swift.String],
                 lastRun: Components.Schemas.MarfaNullableConnectorRun,
                 problems: Components.Schemas.ConnectorProblems,
-                holdExpiresAt: Swift.String? = nil
+                holdExpiresAt: Swift.String? = nil,
+                hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
             ) {
                 self.id = id
                 self.keyId = keyId
@@ -13377,6 +13383,7 @@ extension Components {
                 self.lastRun = lastRun
                 self.problems = problems
                 self.holdExpiresAt = holdExpiresAt
+                self.hostSandbox = hostSandbox
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -13391,6 +13398,7 @@ extension Components {
                 case lastRun = "last_run"
                 case problems
                 case holdExpiresAt = "hold_expires_at"
+                case hostSandbox = "host_sandbox"
             }
         }
         /// A run a connector reported, with its outcome and times.
@@ -24682,33 +24690,33 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/linking/expires_at`.
                 public var expiresAt: Foundation.Date
-                /// `true` while another program holds the link's port on 127.0.0.1, where Marfa Cloud's connector reaches this instance. Present only then. Free the port, or unlink and link again for another.
+                /// Present and true when the server cannot open its private tunnel socket. Check the server log and the socket directory permissions.
                 ///
-                /// - Remark: Generated from `#/components/schemas/CloudLink/linking/port_taken`.
-                public var portTaken: Swift.Bool?
+                /// - Remark: Generated from `#/components/schemas/CloudLink/linking/socket_unavailable`.
+                public var socketUnavailable: Swift.Bool?
                 /// Creates a new `LinkingPayload`.
                 ///
                 /// - Parameters:
                 ///   - userCode: The code to enter on Marfa Cloud to approve the link.
                 ///   - approvalUrl: Where to approve the link on Marfa Cloud.
                 ///   - expiresAt: When the link stops waiting for approval, in UTC, timed on this instance's clock from when it started the link.
-                ///   - portTaken: `true` while another program holds the link's port on 127.0.0.1, where Marfa Cloud's connector reaches this instance. Present only then. Free the port, or unlink and link again for another.
+                ///   - socketUnavailable: Present and true when the server cannot open its private tunnel socket. Check the server log and the socket directory permissions.
                 public init(
                     userCode: Swift.String,
                     approvalUrl: Swift.String,
                     expiresAt: Foundation.Date,
-                    portTaken: Swift.Bool? = nil
+                    socketUnavailable: Swift.Bool? = nil
                 ) {
                     self.userCode = userCode
                     self.approvalUrl = approvalUrl
                     self.expiresAt = expiresAt
-                    self.portTaken = portTaken
+                    self.socketUnavailable = socketUnavailable
                 }
                 public enum CodingKeys: String, CodingKey {
                     case userCode = "user_code"
                     case approvalUrl = "approval_url"
                     case expiresAt = "expires_at"
-                    case portTaken = "port_taken"
+                    case socketUnavailable = "socket_unavailable"
                 }
                 public init(from decoder: any Swift.Decoder) throws {
                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -24724,15 +24732,15 @@ extension Components {
                         Foundation.Date.self,
                         forKey: .expiresAt
                     )
-                    self.portTaken = try container.decodeIfPresent(
+                    self.socketUnavailable = try container.decodeIfPresent(
                         Swift.Bool.self,
-                        forKey: .portTaken
+                        forKey: .socketUnavailable
                     )
                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                         "user_code",
                         "approval_url",
                         "expires_at",
-                        "port_taken"
+                        "socket_unavailable"
                     ])
                 }
             }
@@ -24756,7 +24764,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLink/connector`.
             public struct ConnectorPayload: Codable, Hashable, Sendable {
-                /// The connector's state: `stopped`, `starting`, `connected` (ready and carrying traffic), `reconnecting` (ended or no longer ready, being brought back) or `failed` (can't run; see `reason`).
+                /// A connected connector is ready to carry traffic. A reconnecting connector has lost a previous connection. When the connector fails, the server reports a reason and retries.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/state`.
                 @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -24766,21 +24774,22 @@ extension Components {
                     case reconnecting = "reconnecting"
                     case failed = "failed"
                 }
-                /// The connector's state: `stopped`, `starting`, `connected` (ready and carrying traffic), `reconnecting` (ended or no longer ready, being brought back) or `failed` (can't run; see `reason`).
+                /// A connected connector is ready to carry traffic. A reconnecting connector has lost a previous connection. When the connector fails, the server reports a reason and retries.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/state`.
                 public var state: Components.Schemas.CloudLink.ConnectorPayload.StatePayload
-                /// Why a `failed` connector can't run: `missing` (no connector file), `origin_unknown` (the link keeps no port for it; link again), `port_taken` (another program holds its port), `refused` (Marfa Cloud refuses its token) or `token` (no token file).
+                /// Why the connector failed. `never_connected` means at least three exits before readiness for this link since startup. Other reasons identify an unusable executable, an unconfirmed or unavailable socket, or a refused or unavailable token.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/reason`.
                 @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case missing = "missing"
-                    case originUnknown = "origin_unknown"
-                    case portTaken = "port_taken"
+                    case neverConnected = "never_connected"
+                    case originUnconfirmed = "origin_unconfirmed"
                     case refused = "refused"
+                    case socketUnavailable = "socket_unavailable"
                     case token = "token"
                 }
-                /// Why a `failed` connector can't run: `missing` (no connector file), `origin_unknown` (the link keeps no port for it; link again), `port_taken` (another program holds its port), `refused` (Marfa Cloud refuses its token) or `token` (no token file).
+                /// Why the connector failed. `never_connected` means at least three exits before readiness for this link since startup. Other reasons identify an unusable executable, an unconfirmed or unavailable socket, or a refused or unavailable token.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/reason`.
                 public var reason: Components.Schemas.CloudLink.ConnectorPayload.ReasonPayload?
@@ -24791,8 +24800,8 @@ extension Components {
                 /// Creates a new `ConnectorPayload`.
                 ///
                 /// - Parameters:
-                ///   - state: The connector's state: `stopped`, `starting`, `connected` (ready and carrying traffic), `reconnecting` (ended or no longer ready, being brought back) or `failed` (can't run; see `reason`).
-                ///   - reason: Why a `failed` connector can't run: `missing` (no connector file), `origin_unknown` (the link keeps no port for it; link again), `port_taken` (another program holds its port), `refused` (Marfa Cloud refuses its token) or `token` (no token file).
+                ///   - state: A connected connector is ready to carry traffic. A reconnecting connector has lost a previous connection. When the connector fails, the server reports a reason and retries.
+                ///   - reason: Why the connector failed. `never_connected` means at least three exits before readiness for this link since startup. Other reasons identify an unusable executable, an unconfirmed or unavailable socket, or a refused or unavailable token.
                 ///   - since: Since when the connector has been in this state, in UTC.
                 public init(
                     state: Components.Schemas.CloudLink.ConnectorPayload.StatePayload,
@@ -27779,7 +27788,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorHostRedeemed/host`.
             public var host: Components.Schemas.ConnectorHostRedeemed.HostPayload
-            /// The host's own key, which reaches only `GET /connector-hosts/self` and `POST /connector-hosts/self/connectors/{plugin}/key`. Marfa doesn't show it again.
+            /// The host's own key. Use it to read assigned connectors, mint their keys and report their sandbox status. Marfa doesn't show it again.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorHostRedeemed/key`.
             public var key: Swift.String
@@ -27791,7 +27800,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - host: The host the link was made for.
-            ///   - key: The host's own key, which reaches only `GET /connector-hosts/self` and `POST /connector-hosts/self/connectors/{plugin}/key`. Marfa doesn't show it again.
+            ///   - key: The host's own key. Use it to read assigned connectors, mint their keys and report their sandbox status. Marfa doesn't show it again.
             ///   - keyId: The ID of the host's key.
             public init(
                 host: Components.Schemas.ConnectorHostRedeemed.HostPayload,
@@ -27888,6 +27897,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/key_minted`.
                 public var keyMinted: Swift.Bool
+                /// The ID of the current live key the host minted for the connector, or `null` if there is none.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/key_id`.
+                public var keyId: Swift.String?
                 /// `true` if the owner paused the connector, so the host does not start it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/paused`.
@@ -27896,6 +27909,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/run_requested_at`.
                 public var runRequestedAt: Foundation.Date?
+                /// The highest start sequence accepted for this host credential and connector key, or 0 if there is no report or live key.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/sandbox_start_sequence`.
+                public var sandboxStartSequence: Swift.Int
                 /// Creates a new `ConnectorsPayloadPayload`.
                 ///
                 /// - Parameters:
@@ -27905,8 +27922,10 @@ extension Components {
                 ///   - connector: The connector section of the installed bundle.
                 ///   - registrationId: The ID of the registration the connector's current key made, or `null`.
                 ///   - keyMinted: `true` if the host minted a key for the connector that still stands.
+                ///   - keyId: The ID of the current live key the host minted for the connector, or `null` if there is none.
                 ///   - paused: `true` if the owner paused the connector, so the host does not start it.
                 ///   - runRequestedAt: When the owner asked the connector to run now, in UTC, or `null` if no run is waiting.
+                ///   - sandboxStartSequence: The highest start sequence accepted for this host credential and connector key, or 0 if there is no report or live key.
                 public init(
                     plugin: Swift.String,
                     version: Swift.String,
@@ -27914,8 +27933,10 @@ extension Components {
                     connector: Components.Schemas.ConnectorHostSelf.ConnectorsPayloadPayload.ConnectorPayload,
                     registrationId: Swift.String? = nil,
                     keyMinted: Swift.Bool,
+                    keyId: Swift.String? = nil,
                     paused: Swift.Bool,
-                    runRequestedAt: Foundation.Date? = nil
+                    runRequestedAt: Foundation.Date? = nil,
+                    sandboxStartSequence: Swift.Int
                 ) {
                     self.plugin = plugin
                     self.version = version
@@ -27923,8 +27944,10 @@ extension Components {
                     self.connector = connector
                     self.registrationId = registrationId
                     self.keyMinted = keyMinted
+                    self.keyId = keyId
                     self.paused = paused
                     self.runRequestedAt = runRequestedAt
+                    self.sandboxStartSequence = sandboxStartSequence
                 }
                 public enum CodingKeys: String, CodingKey {
                     case plugin
@@ -27933,8 +27956,10 @@ extension Components {
                     case connector
                     case registrationId = "registration_id"
                     case keyMinted = "key_minted"
+                    case keyId = "key_id"
                     case paused
                     case runRequestedAt = "run_requested_at"
+                    case sandboxStartSequence = "sandbox_start_sequence"
                 }
                 public init(from decoder: any Swift.Decoder) throws {
                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -27962,6 +27987,10 @@ extension Components {
                         Swift.Bool.self,
                         forKey: .keyMinted
                     )
+                    self.keyId = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .keyId
+                    )
                     self.paused = try container.decode(
                         Swift.Bool.self,
                         forKey: .paused
@@ -27970,6 +27999,10 @@ extension Components {
                         Foundation.Date.self,
                         forKey: .runRequestedAt
                     )
+                    self.sandboxStartSequence = try container.decode(
+                        Swift.Int.self,
+                        forKey: .sandboxStartSequence
+                    )
                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                         "plugin",
                         "version",
@@ -27977,8 +28010,10 @@ extension Components {
                         "connector",
                         "registration_id",
                         "key_minted",
+                        "key_id",
                         "paused",
-                        "run_requested_at"
+                        "run_requested_at",
+                        "sandbox_start_sequence"
                     ])
                 }
             }
@@ -28028,6 +28063,57 @@ extension Components {
                     "id",
                     "name",
                     "connectors"
+                ])
+            }
+        }
+        /// The operating-system sandbox status of the connector's most recently reported start.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConnectorHostSandbox`.
+        public struct ConnectorHostSandbox: Codable, Hashable, Sendable {
+            /// Whether the host started this connector with its operating-system sandbox.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorHostSandbox/mode`.
+            @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case on = "on"
+                case off = "off"
+            }
+            /// Whether the host started this connector with its operating-system sandbox.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorHostSandbox/mode`.
+            public var mode: Components.Schemas.ConnectorHostSandbox.ModePayload
+            /// The fallback warning when the host reports `off`, or `null` when it reports `on`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorHostSandbox/warning`.
+            public var warning: Swift.String?
+            /// Creates a new `ConnectorHostSandbox`.
+            ///
+            /// - Parameters:
+            ///   - mode: Whether the host started this connector with its operating-system sandbox.
+            ///   - warning: The fallback warning when the host reports `off`, or `null` when it reports `on`.
+            public init(
+                mode: Components.Schemas.ConnectorHostSandbox.ModePayload,
+                warning: Swift.String? = nil
+            ) {
+                self.mode = mode
+                self.warning = warning
+            }
+            public enum CodingKeys: String, CodingKey {
+                case mode
+                case warning
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.mode = try container.decode(
+                    Components.Schemas.ConnectorHostSandbox.ModePayload.self,
+                    forKey: .mode
+                )
+                self.warning = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .warning
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "mode",
+                    "warning"
                 ])
             }
         }
@@ -30613,7 +30699,7 @@ extension Components {
                 case error
             }
         }
-        /// What the owner wants of a plugin's connector, which the connector reads each run.
+        /// The controls a connector reads each run and the sandbox status its assigned host last reported.
         ///
         /// - Remark: Generated from `#/components/schemas/PluginConnectorControl`.
         public struct PluginConnectorControl: Codable, Hashable, Sendable {
@@ -30653,6 +30739,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/previews`.
             public var previews: Swift.Int
+            /// The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/host_sandbox`.
+            public var hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
             /// Creates a new `PluginConnectorControl`.
             ///
             /// - Parameters:
@@ -30665,6 +30755,7 @@ extension Components {
             ///   - mappingVersion: The version of the connector's mapping, `0` until one is saved.
             ///   - rewrites: How many rewrite requests wait on the connector.
             ///   - previews: How many mapping previews wait on the connector.
+            ///   - hostSandbox: The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
             public init(
                 plugin: Swift.String,
                 source: Swift.String,
@@ -30674,7 +30765,8 @@ extension Components {
                 runRequestedAt: Foundation.Date? = nil,
                 mappingVersion: Swift.Int,
                 rewrites: Swift.Int,
-                previews: Swift.Int
+                previews: Swift.Int,
+                hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
             ) {
                 self.plugin = plugin
                 self.source = source
@@ -30685,6 +30777,7 @@ extension Components {
                 self.mappingVersion = mappingVersion
                 self.rewrites = rewrites
                 self.previews = previews
+                self.hostSandbox = hostSandbox
             }
             public enum CodingKeys: String, CodingKey {
                 case plugin
@@ -30696,6 +30789,7 @@ extension Components {
                 case mappingVersion = "mapping_version"
                 case rewrites
                 case previews
+                case hostSandbox = "host_sandbox"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -30735,6 +30829,10 @@ extension Components {
                     Swift.Int.self,
                     forKey: .previews
                 )
+                self.hostSandbox = try container.decode(
+                    Components.Schemas.MarfaNullableConnectorHostSandbox.self,
+                    forKey: .hostSandbox
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "plugin",
                     "source",
@@ -30744,7 +30842,8 @@ extension Components {
                     "run_requested_at",
                     "mapping_version",
                     "rewrites",
-                    "previews"
+                    "previews",
+                    "host_sandbox"
                 ])
             }
         }
@@ -32268,6 +32367,8 @@ extension Components {
         public typealias MarfaNullableHousekeepingReport = MarfaNullable<Components.Schemas.HousekeepingReport>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableConnectorRun`.
         public typealias MarfaNullableConnectorRun = MarfaNullable<Components.Schemas.ConnectorRun>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableConnectorHostSandbox`.
+        public typealias MarfaNullableConnectorHostSandbox = MarfaNullable<Components.Schemas.ConnectorHostSandbox>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline8cd078ecde4bb386`.
         public typealias MarfaNullableMarfaInline8cd078ecde4bb386 = MarfaNullable<Components.Schemas.MarfaInline8cd078ecde4bb386>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInlinef5e21acab2df7137`.
