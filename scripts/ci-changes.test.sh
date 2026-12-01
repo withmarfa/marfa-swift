@@ -2,7 +2,8 @@
 # Pins scripts/ci-changes.sh: which changes run `Build + test`, that the job
 # reads the answer, and that only a readable diff can skip it: a pull
 # request's, or a push's after a commit with a green run. Also pins the last
-# job of ci.yml, `Full CI`, and that a draft starts no Mac job and passes.
+# job of ci.yml, `Full CI`, that a draft starts no Mac job and passes, and that
+# a run Dependabot starts skips every job.
 # The workflow expressions below are matched literally, not expanded.
 # shellcheck disable=SC2016
 set -euo pipefail
@@ -99,12 +100,30 @@ check "the Mac job runs every rule" "$(job_steps validate | grep -cF 'run: scrip
 # The last job, `Full CI`, is the required check. It waits for every job, is
 # named Draft CI for a draft so that `Full CI` stays expected, and fails only
 # when a job it waited for failed or was cancelled.
-check "the last job is named Full CI, or Draft CI for a draft" \
-  "$(grep -cF "name: \${{ github.event.pull_request.draft && 'Draft CI' || 'Full CI' }}" "${workflow}")" 1
+held="github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'"
+check "the last job is named Full CI, Draft CI for a draft, or Held CI for a held run" \
+  "$(grep -cF "name: \${{ ${held} && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}" "${workflow}")" 1
 jobs="$(sed -n '/^jobs:$/,$p' "${workflow}" | grep -E '^  [A-Za-z0-9_-]+:$' | tr -d ' :' | grep -vx gate | sort | tr '\n' ' ')"
 needs="$(sed -n '/^  gate:$/,$p' "${workflow}" | sed -n 's/^    needs: \[\(.*\)\]$/\1/p' | tr -d ',' | tr ' ' '\n' | sort | tr '\n' ' ')"
 check "Full CI waits for every other job" "${needs}" "${jobs}"
-check "Full CI runs after a failed job, and is skipped when the run is cancelled" "$(sed -n '/^  gate:$/,$p' "${workflow}" | grep -cF 'if: ${{ !cancelled() }}')" 1
+check "Full CI runs after a failed job, and is skipped when the run is cancelled or held" \
+  "$(sed -n '/^  gate:$/,$p' "${workflow}" | grep -cF "if: \${{ !cancelled() && !(${held}) }}")" 1
+
+# A run Dependabot starts skips every job of every workflow a pull request starts. The description check
+# already skips a bot's pull request.
+check "the workflows a pull request starts" \
+  "$(cd "${root}/.github/workflows" && grep -lE '^  pull_request:' ./*.yml | sed 's|^\./||' | sort | tr '\n' ' ')" \
+  "ci.yml codeql.yml pin-bump-release.yml pr-description.yml "
+for flow in ci codeql pin-bump-release; do
+  file="${root}/.github/workflows/${flow}.yml"
+  count="$(sed -n '/^jobs:$/,$p' "${file}" | grep -cE '^  [A-Za-z0-9_-]+:$')"
+  # A job's `if`, on its line or folded below it, ends before its next key.
+  guarded="$(sed -n '/^jobs:$/,$p' "${file}" | awk '
+    /^    if:/ { on = 1; print; next }
+    on && /^      / { print; next }
+    { on = 0 }' | grep -cF "!(${held})")"
+  check "every job of ${flow} is held for Dependabot" "${guarded}" "${count}"
+done
 check "Full CI reads the results of the jobs it needs" \
   "$(sed -n '/^  gate:$/,$p' "${workflow}" | grep -cF "RESULTS: \${{ join(needs.*.result, ' ') }}")" 1
 verdict="$(sed -n '/^  gate:$/,$p' "${workflow}" | awk '/^        run: \|$/ { on = 1; next } on { sub(/^          /, ""); print }')"

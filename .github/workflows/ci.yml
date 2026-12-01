@@ -1,5 +1,10 @@
 name: CI
 
+# A run that Dependabot starts is held: every job is skipped, no Mac included,
+# and the required `Full CI` stays expected, so nothing merges. To run it, start
+# a run yourself: `gh pr ready --undo <n> && gh pr ready <n>`, or push a commit
+# to the branch. Rerunning a held run leaves it held. Don't close and reopen the
+# pull request, because closing it makes Dependabot drop the update.
 on:
   # A draft runs only the quick checks, none of them on a Mac; marking it ready
   # for review runs the rest, and so does every push after that. `Full CI` is
@@ -29,6 +34,7 @@ jobs:
   # workflow, which the script asks the API for, hence `actions: read`.
   changes:
     name: Classify changes
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -53,6 +59,7 @@ jobs:
   # one rule that answers differently on Linux, which `Build + test` checks.
   lint:
     name: Lint Swift
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     container: swift:6.4.2-noble
     timeout-minutes: 10
@@ -67,6 +74,7 @@ jobs:
   # draft needs as much as a ready pull request.
   lint-workflows:
     name: Lint workflows
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -103,6 +111,7 @@ jobs:
     needs: [changes, lint]
     if: >-
       ${{ !cancelled() && !github.event.pull_request.draft
+      && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]')
       && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
       && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
     runs-on: xcode-27
@@ -336,11 +345,11 @@ jobs:
   # that marking it ready starts has finished every job. A skipped job keeps
   # its name unevaluated, so it can never report as `Full CI`: a run that is
   # cancelled skips this job, so a cancel can never leave `Full CI` green, and
-  # a failed job still runs it, and it fails.
+  # a failed job still runs it, and it fails. A held Dependabot run skips it too.
   gate:
-    name: ${{ github.event.pull_request.draft && 'Draft CI' || 'Full CI' }}
+    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
     needs: [changes, lint, lint-workflows, validate]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
