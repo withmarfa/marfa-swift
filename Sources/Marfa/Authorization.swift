@@ -277,9 +277,9 @@ public struct Authorization: Sendable {
     /// `app.<vendor>` namespaces and the keys it minted.
     ///
     /// Ending the grant would end a new sign-in on the same client too, so a sign-in started while the server is
-    /// still being asked registers a client of its own. Where the app quit before the server answered, the client is
-    /// used again after five minutes. A sign-in already under way on the client when this is called is ended with
-    /// the grant.
+    /// still being asked registers a client of its own. Where the app quit before the server answered, or another
+    /// process sharing the keychain signs out, the client is held back for five minutes. A sign-in already under way
+    /// on the client when this is called is ended with the grant.
     ///
     /// The server answers the revocation of a refresh token it no longer holds as it does one that ends the grant,
     /// so the refresh token is first exchanged and the new one revoked. The outcome is
@@ -302,12 +302,11 @@ public struct Authorization: Sendable {
     public func signOut() async throws -> SignOutOutcome {
         let place = place
         let transport = transport
-        // Past this, the requests that end the grant have all timed out.
-        let endingUntil = transport.now().addingTimeInterval((transport.requestLimit * 5).seconds)
+        let began = transport.now()
         let dropped = try await background {
             try place.exclusively(transport) { () throws -> (KeptSignIn, Data?)? in
                 let kept = try place.read()
-                let marked = kept.flatMap { place.remember(KeptClient($0, endingUntil: endingUntil)) }
+                let marked = kept.flatMap { place.remember(KeptClient($0, endingSince: began)) }
                 try place.delete()
                 return kept.map { ($0, marked) }
             }
@@ -315,10 +314,12 @@ public struct Authorization: Sendable {
         guard let (kept, marked) = dropped else { return .nothingKept }
         let authorization = self
         let answered = FirstAnswer<SignOutOutcome>()
+        EndingClients.shared.begin(kept.clientId, at: place)
         // Not canceled with the caller: the refresh token may be spent before its successor is revoked.
         Task.detached {
             let ended = await authorization.endGrant(kept)
             if let marked { await authorization.release(KeptClient(kept), marked: marked) }
+            EndingClients.shared.end(kept.clientId, at: place)
             answered.answer(ended ? .endedAtServer : .notConfirmed)
         }
         let limit = Task {
@@ -438,7 +439,8 @@ public struct Authorization: Sendable {
         let place = place
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
         let now = transport.now()
-        if let kept = try await background({ try place.client(at: now) }), kept.grantTypes.contains(grant),
+        let hold = transport.signOutHold
+        if let kept = try await background({ try place.client(at: now, hold: hold) }), kept.grantTypes.contains(grant),
             kept.redirect == redirect
         {
             let reused = Registered(

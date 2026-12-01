@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// What the HTTP calls of a sign-in and a renewal run on.
 ///
@@ -15,6 +16,9 @@ struct SignInTransport: Sendable {
     /// lease gives up after, so that a sign-out or a sign-in in this process waits for a renewal to finish, and
     /// it must be at least `timeLimit`, since a retry is sent only when `timeLimit` of it is left.
     var requestLimit: Duration = .seconds(60)
+    /// How long a client stays held back after a sign-out that this process cannot see finish, because the app quit
+    /// or another process sharing the keychain made it.
+    var signOutHold: Duration { requestLimit * 5 }
     /// How long a ``RenewalLease`` lasts unless its holder moves it on, after which another holder may take it.
     var leaseLifetime: Duration = .seconds(60)
     var leasePoll: Duration = .milliseconds(100)
@@ -153,16 +157,42 @@ struct KeptClient: Codable, Sendable, Equatable {
     var clientId: String
     var grantTypes: [String]
     var redirect: String?
-    /// Set while a sign-out may still be ending the client's grant, which would end a new sign-in on it too.
-    ///
-    /// No sign-in asks for the client before then. The time passes where the sign-out never finished.
-    var endingUntil: Date?
+    /// When a sign-out began that may still be ending the client's grant, which would end a new sign-in on it too.
+    var endingSince: Date?
 
-    init(_ kept: KeptSignIn, endingUntil: Date? = nil) {
+    init(_ kept: KeptSignIn, endingSince: Date? = nil) {
         clientId = kept.clientId
         grantTypes = kept.grantTypes
         redirect = kept.redirect
-        self.endingUntil = endingUntil
+        self.endingSince = endingSince
+    }
+}
+
+/// The clients whose grants a sign-out of this process is still ending, however long that takes.
+final class EndingClients: Sendable {
+    static let shared = EndingClients()
+
+    private struct Ending: Hashable {
+        let place: SignInPlace
+        let clientId: String
+    }
+
+    private let counts = Mutex<[Ending: Int]>([:])
+
+    func begin(_ clientId: String, at place: SignInPlace) {
+        counts.withLock { $0[Ending(place: place, clientId: clientId), default: 0] += 1 }
+    }
+
+    func end(_ clientId: String, at place: SignInPlace) {
+        let ending = Ending(place: place, clientId: clientId)
+        counts.withLock { counts in
+            let left = (counts[ending] ?? 1) - 1
+            counts[ending] = left > 0 ? left : nil
+        }
+    }
+
+    func holds(_ clientId: String, at place: SignInPlace) -> Bool {
+        counts.withLock { $0[Ending(place: place, clientId: clientId)] != nil }
     }
 }
 
@@ -179,14 +209,17 @@ struct SignInPlace: Sendable, Hashable {
     /// The item that keeps the client once the sign-in is gone.
     var clientAccount: String { "\(account) client" }
 
-    /// The client of the sign-in kept now, or, with none, of the last one dropped, unless a sign-out may still be
-    /// ending its grant at `now`.
-    func client(at now: Date) throws -> KeptClient? {
+    /// The client of the sign-in kept now, or, with none, of the last one dropped.
+    ///
+    /// A dropped one is held back while a sign-out of this process is ending its grant, and for `hold` from the
+    /// start of any other. A start that `now` is before counts for nothing, so a wrong clock holds none back long.
+    func client(at now: Date, hold: Duration) throws -> KeptClient? {
         if let kept = try read() { return KeptClient(kept) }
         guard let data = try clientData(), let client = try? JSONDecoder().decode(KeptClient.self, from: data) else {
             return nil
         }
-        if let until = client.endingUntil, now < until { return nil }
+        if EndingClients.shared.holds(client.clientId, at: self) { return nil }
+        if let since = client.endingSince, (0..<hold.seconds).contains(now.timeIntervalSince(since)) { return nil }
         return client
     }
 
