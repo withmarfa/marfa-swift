@@ -121,7 +121,7 @@ for flow in ci codeql pin-bump-release; do
   guarded="$(sed -n '/^jobs:$/,$p' "${file}" | awk '
     /^    if:/ { on = 1; print; next }
     on && /^      / { print; next }
-    { on = 0 }' | grep -cF "!(${held})")"
+    { on = 0 }' | grep -cF "!(${held})" || true)"
   check "every job of ${flow} is held for Dependabot" "${guarded}" "${count}"
 done
 check "Full CI reads the results of the jobs it needs" \
