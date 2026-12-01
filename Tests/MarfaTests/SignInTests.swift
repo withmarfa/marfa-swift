@@ -4075,7 +4075,43 @@ struct SigningOutBesideOtherWork {
 
             #expect(during.clientID == "client-2")
             #expect(revocations(server).map { $0["client_id"] } == ["client-1"])
-            #expect(try authorization.place.client()?.clientId == "client-2")
+            #expect(try authorization.place.client(at: .distantFuture)?.clientId == "client-2")
+        }
+    }
+
+    @Test func aSlowSignOutLeavesTheClientOfALaterOneAsItIs() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" && request.form["refresh_token"] == "rt-1" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let first = Task { try await authorization.signOut() }
+            try await eventually("the first sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            _ = try await authorization.signIn(browser: approveAtOnce)
+            #expect(try await authorization.signOut() == .endedAtServer)
+            hold.release()
+            _ = try await first.value
+
+            #expect(try authorization.place.client(at: .distantPast)?.clientId == "client-2")
+            #expect(try await authorization.signIn(browser: approveAtOnce).clientID == "client-2")
+        }
+    }
+
+    /// The app quit before the server answered: the mark the sign-out left is all that remains.
+    @Test func aClientLeftBeingSignedOutIsUsedAgainOnceItsTimePasses() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let kept = try #require(try authorization.place.read())
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            authorization.place.remember(KeptClient(kept, endingUntil: now.addingTimeInterval(300)))
+            try authorization.place.delete()
+
+            #expect(try authorization.place.client(at: now) == nil)
+            #expect(try authorization.place.client(at: now.addingTimeInterval(301))?.clientId == "client-1")
         }
     }
 
@@ -4095,7 +4131,8 @@ struct SigningOutBesideOtherWork {
             hold.release()
 
             try await eventually("the grant is ended and the client kept") {
-                (try? authorization.place.client()?.clientId) == "client-1" && revocations(server).count == 1
+                (try? authorization.place.client(at: .distantPast)?.clientId) == "client-1"
+                    && revocations(server).count == 1
             }
         }
     }
@@ -4162,6 +4199,6 @@ struct SigningOutBesideOtherWork {
         keychain.failPuts()
         place.remember(KeptClient(kept))
 
-        #expect(try place.client() == nil)
+        #expect(try place.clientData() == nil)
     }
 }
