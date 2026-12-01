@@ -94,7 +94,7 @@ private func rootServer(body: String?) throws -> (URL, Task<String, any Error>) 
 private func answerRoot(listener: Int32, body: String?) throws -> String {
     defer { close(listener) }
     var ready = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
-    // Both bounds only end a thread whose client never comes: a busy machine can take over 10 s to connect.
+    // Both bounds only end a thread whose client never connects or stalls: on a busy machine, connecting can pass 10 s.
     guard poll(&ready, 1, 30000) > 0 else { throw POSIXError(.ETIMEDOUT) }
     let connection = accept(listener, nil, nil)
     guard connection >= 0 else { throw socketError() }

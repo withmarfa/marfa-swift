@@ -32,6 +32,7 @@ struct ASubscribingReader {
 
         let query = LiveQuery(copy, reading: reading)
         #expect(!letGo.withLock { $0 }, "the initializer waited on the reader's watch")
+        timer.cancel()
 
         try await eventually("the watch call is held") { core.aWatchWasHeld }
         try await Task.sleep(for: .milliseconds(200))
@@ -53,7 +54,7 @@ struct ASubscribingReader {
         core.save()
         gate.signal()
         let changes = await heard.value
-        try await eventually("the save was told", within: 5) {
+        try await eventually("the save was told") {
             changes.saves.contains { $0.change.origin == .saved(dataVersion: 1) }
         }
         await copy.close()
