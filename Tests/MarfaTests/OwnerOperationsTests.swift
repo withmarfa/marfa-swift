@@ -424,3 +424,93 @@ struct OwnerOperationsTests {
         #expect(sent.json["addresses"] == nil)
     }
 }
+
+@Suite(.timeLimit(.minutes(1)))
+struct ConfirmingBeforeAWrite {
+    @Test func theOwnerSignsInAgainAndNoCallIsSent() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { $0.headers["Authorization"] == "Bearer at-2" ? tags : challenge }
+            let sheet = Sheet()
+            let server = try signedIn(scripted, keychain, sheet)
+            try await server.confirmSignIn()
+
+            #expect(sheet.count == 1 && sheet.maxAge() == "0")
+            #expect(try server.credential?.accessToken() == "at-2")
+            #expect(scripted.requests(to: "/tags").isEmpty)
+            _ = try await Client(server, through: nil, timeout: .seconds(30)).listTags()
+            #expect(scripted.requests(to: "/tags").map { $0.headers["Authorization"] } == ["Bearer at-2"])
+            #expect(sheet.count == 1)
+        }
+    }
+
+    @Test func theAgeAskedForIsTheOneSent() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { _ in tags }
+            let sheet = Sheet()
+            try await signedIn(scripted, keychain, sheet).confirmSignIn(maxAgeSeconds: 600)
+            #expect(sheet.maxAge() == "600")
+        }
+    }
+
+    /// Only a sign-in the owner was asked for just now stands in for a challenged call's own sheet.
+    @Test(arguments: [(UInt64(0), 1), (600, 2)])
+    func aCallChallengedMeanwhileGoesOnWithoutASheetOnlyAfterANewSignIn(maxAge: UInt64, sheets: Int) async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { _ in tags }
+            let sheet = Sheet()
+            let server = try signedIn(scripted, keychain, sheet)
+            let sent = server.confirmationMark()
+            try await server.confirmSignIn(maxAgeSeconds: maxAge)
+            _ = try await server.confirmedToken(
+                since: sent, challenge: .confirmationRequired(maxAgeSeconds: 900, message: "", server: nil))
+            #expect(sheet.count == sheets)
+        }
+    }
+
+    @Test func aClosedSheetIsCanceledAndTheSignInIsAsItWas() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { _ in tags }
+            let server = try signedIn(scripted, keychain, Sheet(), cancel: true)
+            let error = await failure { try await server.confirmSignIn() }
+            #expect(error?.code() == "canceled", "\(String(describing: error))")
+            #expect(try server.credential?.accessToken() == "at-1")
+        }
+    }
+
+    @Test func aKeyAndAServerNotSetUpToConfirmAreRefusedWithNoRequest() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { _ in tags }
+            let key = try Server(url: scripted.url, key: "marfa_k1_test").confirming(Sheet().approve())
+            let keyError = await failure { try await key.confirmSignIn() }
+            #expect(keyError?.fixedText.type == "app_sign_in_required", "\(String(describing: keyError))")
+            let plain = try signedIn(scripted, keychain, nil)
+            let plainError = await failure { try await plain.confirmSignIn() }
+            guard case .invalid? = plainError else {
+                Issue.record("expected invalid, got \(String(describing: plainError))")
+                return
+            }
+            #expect(scripted.requests.isEmpty)
+        }
+    }
+
+    @Test func aDeviceSignInHasNoBrowserToConfirmWith() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer()
+            marfa(scripted) { _ in tags }
+            let server = try signedIn(scripted, keychain, Sheet())
+            let authorization = try Authorization(
+                server: scripted.url, client: client, keychain: keychain, service: service,
+                transport: scripted.transport())
+            var kept = try #require(try authorization.place.read())
+            kept.redirect = nil
+            try authorization.place.keep(kept)
+            let error = await failure { try await server.confirmSignIn() }
+            #expect(error?.fixedText.type == "confirmation_required", "\(String(describing: error))")
+        }
+    }
+}

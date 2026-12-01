@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// What the HTTP calls of a sign-in and a renewal run on.
 ///
@@ -15,6 +16,9 @@ struct SignInTransport: Sendable {
     /// lease gives up after, so that a sign-out or a sign-in in this process waits for a renewal to finish, and
     /// it must be at least `timeLimit`, since a retry is sent only when `timeLimit` of it is left.
     var requestLimit: Duration = .seconds(60)
+    /// How long a client stays held back after a sign-out that this process cannot see finish, because the app quit
+    /// or another process sharing the keychain made it.
+    var signOutHold: Duration { requestLimit * 5 }
     /// How long a ``RenewalLease`` lasts unless its holder moves it on, after which another holder may take it.
     var leaseLifetime: Duration = .seconds(60)
     var leasePoll: Duration = .milliseconds(100)
@@ -105,6 +109,14 @@ struct KeptSignIn: Codable, Sendable, Equatable {
     /// The server may then have rotated the grant to a refresh token this sign-in does not hold. A renewal that
     /// keeps usable tokens clears it.
     var uncertain = false
+    /// Whether a renewal's request is under way.
+    ///
+    /// Set while no renewal holds the lease, it means a renewal's process ended, its lease was lost or the keychain
+    /// refused a write before the answer was recorded, so the server may have rotated the grant.
+    var renewing = false
+
+    /// Whether the server may hold a refresh token newer than the one kept here.
+    var mayBeRotated: Bool { uncertain || renewing }
 
     enum CodingKeys: String, CodingKey {
         case clientId = "client_id"
@@ -116,11 +128,12 @@ struct KeptSignIn: Codable, Sendable, Equatable {
         case tokenEndpoint = "token_endpoint"
         case revocationEndpoint = "revocation_endpoint"
         case uncertain
+        case renewing
     }
 }
 
 extension KeptSignIn {
-    /// A sign-in kept before `uncertain` existed reads as certain.
+    /// A sign-in kept before `uncertain` or `renewing` existed reads as neither.
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         clientId = try values.decode(String.self, forKey: .clientId)
@@ -132,6 +145,54 @@ extension KeptSignIn {
         tokenEndpoint = try values.decode(String.self, forKey: .tokenEndpoint)
         revocationEndpoint = try values.decodeIfPresent(String.self, forKey: .revocationEndpoint)
         uncertain = try values.decodeIfPresent(Bool.self, forKey: .uncertain) ?? false
+        renewing = try values.decodeIfPresent(Bool.self, forKey: .renewing) ?? false
+    }
+}
+
+/// The client a sign-in was made on, which outlives the sign-in.
+///
+/// The server holds an app's `app.<vendor>` namespaces and the keys it minted against this client, so the next sign-in
+/// asks to use it again.
+struct KeptClient: Codable, Sendable, Equatable {
+    var clientId: String
+    var grantTypes: [String]
+    var redirect: String?
+    /// When a sign-out began that may still be ending the client's grant, which would end a new sign-in on it too.
+    var endingSince: Date?
+
+    init(_ kept: KeptSignIn, endingSince: Date? = nil) {
+        clientId = kept.clientId
+        grantTypes = kept.grantTypes
+        redirect = kept.redirect
+        self.endingSince = endingSince
+    }
+}
+
+/// The clients whose grants a sign-out of this process is still ending, however long that takes.
+final class EndingClients: Sendable {
+    static let shared = EndingClients()
+
+    private struct Ending: Hashable {
+        let place: SignInPlace
+        let clientId: String
+    }
+
+    private let counts = Mutex<[Ending: Int]>([:])
+
+    func begin(_ clientId: String, at place: SignInPlace) {
+        counts.withLock { $0[Ending(place: place, clientId: clientId), default: 0] += 1 }
+    }
+
+    func end(_ clientId: String, at place: SignInPlace) {
+        let ending = Ending(place: place, clientId: clientId)
+        counts.withLock { counts in
+            let left = (counts[ending] ?? 1) - 1
+            counts[ending] = left > 0 ? left : nil
+        }
+    }
+
+    func holds(_ clientId: String, at place: SignInPlace) -> Bool {
+        counts.withLock { $0[Ending(place: place, clientId: clientId)] != nil }
     }
 }
 
@@ -145,6 +206,28 @@ struct SignInPlace: Sendable, Hashable {
     /// Another process renewing the same sign-in holds this item while it does.
     var leaseAccount: String { "\(account) renewing" }
 
+    /// The item that keeps the client once the sign-in is gone.
+    var clientAccount: String { "\(account) client" }
+
+    /// The client of the sign-in kept now, or, with none, of the last one dropped.
+    ///
+    /// A dropped one is held back while a sign-out of this process is ending its grant, and for `hold` from the
+    /// start of any other. A start that `now` is before counts for nothing, so a wrong clock holds none back long.
+    func client(at now: Date, hold: Duration) throws -> KeptClient? {
+        if let kept = try read() { return KeptClient(kept) }
+        guard let data = try clientData(), let client = try? JSONDecoder().decode(KeptClient.self, from: data) else {
+            return nil
+        }
+        if EndingClients.shared.holds(client.clientId, at: self) { return nil }
+        if let since = client.endingSince, (0..<hold.seconds).contains(now.timeIntervalSince(since)) { return nil }
+        return client
+    }
+
+    /// The client item as it is stored, by which a sign-out tells whether another has written it since.
+    func clientData() throws -> Data? {
+        try keychain.data(service: service, account: clientAccount)
+    }
+
     func read() throws -> KeptSignIn? {
         guard let data = try keychain.data(service: service, account: account) else { return nil }
         return try? JSONDecoder().decode(KeptSignIn.self, from: data)
@@ -154,8 +237,29 @@ struct SignInPlace: Sendable, Hashable {
         try keychain.put(try JSONEncoder().encode(kept), service: service, account: account)
     }
 
+    /// Deletes the sign-in's tokens, keeping its client for the next one.
     func drop() throws {
+        if let kept = try? read() { remember(KeptClient(kept)) }
+        try delete()
+    }
+
+    func delete() throws {
         try keychain.delete(service: service, account: account)
+    }
+
+    /// Keeps `client` for the next sign-in, and answers what it stored.
+    ///
+    /// A keychain that refuses the write keeps no client rather than an older one, so the next sign-in registers one.
+    @discardableResult
+    func remember(_ client: KeptClient) -> Data? {
+        do {
+            let data = try JSONEncoder().encode(client)
+            try keychain.put(data, service: service, account: clientAccount)
+            return data
+        } catch {
+            try? keychain.delete(service: service, account: clientAccount)
+            return nil
+        }
     }
 
     /// Runs `work` while holding the place's ``RenewalLease``, so no renewal or other sign-in write of this

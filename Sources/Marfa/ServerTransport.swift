@@ -304,7 +304,7 @@ extension Server {
 }
 
 /// The first of several answers to arrive, which a waiter takes whether it starts waiting before or after.
-private final class FirstAnswer<Value: Sendable>: Sendable {
+final class FirstAnswer<Value: Sendable>: Sendable {
     private enum State {
         case waiting
         case listening(CheckedContinuation<Value, Never>)

@@ -30,6 +30,9 @@ extension Server {
     /// Has no effect on a server made from a key, which has no sign-in to renew: the server refuses it these calls
     /// with ``MarfaError/appSignInRequired(message:server:)``. Nor does it help a sign-in made with the device grant,
     /// which has no browser to return to.
+    ///
+    /// Where a write rests on what the app read, call ``confirmSignIn(maxAgeSeconds:)`` first, then read, then write:
+    /// a call the server challenges here is sent again as it was, over any change made while the sheet showed.
     public func confirming(
         from anchor: @escaping @MainActor @Sendable () -> ASPresentationAnchor,
         prefersEphemeralWebBrowserSession: Bool = false
@@ -57,6 +60,44 @@ extension Server {
         var server = self
         server.confirmation = Confirmation(browser: browser)
         return server
+    }
+
+    /// Has the owner confirm a recent sign-in now, through the sheet this server was set up with, and sends no call.
+    ///
+    /// The new sign-in is kept, and calls through this server, or any other server made from the same credential, are
+    /// sent with it. With `maxAgeSeconds` of `0`, the owner signs in again however recently they did. A larger value
+    /// lets the server accept a browser sign-in that is no older than that without asking the owner. The server
+    /// challenges a call once the sign-in is more than 900 seconds old, so leave time for the write: a value near 900
+    /// can be challenged again at once.
+    ///
+    /// Only one sheet shows at a time, this call's and a challenged call's alike.
+    ///
+    /// Throws ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key,
+    /// ``MarfaError/invalid(message:)`` for a server not set up with ``confirming(from:prefersEphemeralWebBrowserSession:)``
+    /// or ``confirming(using:)``, ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` when the sign-in
+    /// cannot be confirmed here, such as a sign-in made with the device grant, ``MarfaError/canceled(message:)`` when
+    /// the owner closes the sheet, ``MarfaError/forbidden(code:message:server:)`` when they decline, and
+    /// ``MarfaError/signedOut(origin:message:)`` when the app is no longer signed in.
+    public func confirmSignIn(maxAgeSeconds: UInt64 = 0) async throws(MarfaError) {
+        guard let credential else {
+            throw .appSignInRequired(message: "An API key has no sign-in to confirm.", server: nil)
+        }
+        guard let confirmation else {
+            throw .invalid(message: "set the server up with confirming before asking the owner to confirm")
+        }
+        let challenge = MarfaError.confirmationRequired(
+            maxAgeSeconds: maxAgeSeconds, message: "the owner's sign-in could not be confirmed", server: nil)
+        let gate = ConfirmationGate.shared
+        await gate.enter()
+        do {
+            _ = try await Self.confirmed(
+                since: nil, maxAge: maxAgeSeconds, credential: credential, confirmation: confirmation,
+                challenge: challenge)
+            await gate.leave()
+        } catch {
+            await gate.leave()
+            throw error
+        }
     }
 
     /// How many confirmed sign-ins this server's credential has had in this process, read before a request is sent.
@@ -89,12 +130,14 @@ extension Server {
         }
     }
 
+    /// The access token of a confirmed sign-in: with `mark`, another call's made since it was read, and a new one
+    /// otherwise.
     private static func confirmed(
-        since mark: Int, maxAge: UInt64?, credential: Credential, confirmation: Confirmation, challenge: MarfaError
+        since mark: Int?, maxAge: UInt64?, credential: Credential, confirmation: Confirmation, challenge: MarfaError
     ) async throws(MarfaError) -> String {
         do {
             // A call that waited for the sheet sends again with what another call's confirmed sign-in kept.
-            if ConfirmedSignIns.shared.count(for: credential) > mark,
+            if let mark, ConfirmedSignIns.shared.count(for: credential) > mark,
                 let kept = try await background({ try credential.accessToken() })
             {
                 return kept
@@ -105,7 +148,9 @@ extension Server {
             guard let token = try await background({ try signedIn.accessToken() }) else {
                 throw SignInError.notSignedIn
             }
-            ConfirmedSignIns.shared.record(for: credential)
+            // A waiting call may go on with a sign-in asked for with no challenge only where the owner was asked just
+            // now.
+            if mark != nil || maxAge == 0 { ConfirmedSignIns.shared.record(for: credential) }
             return token
         } catch let error as MarfaError {
             throw error

@@ -54,6 +54,32 @@ struct LiveOwner {
         try await own.end()
     }
 
+    @Test(.timeLimit(.minutes(5))) func anOwnerConfirmsASignInBeforeAWriteAndTheCallUsesIt() async throws {
+        let own = try await OwnServer.boot()
+        do {
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                let authorization = try Self.authorization(own, keychain)
+                let credential = try await authorization.signIn(browser: LiveSignIn.browserApproval(on: own))
+                let before = try #require(try authorization.place.read())
+                let server = try Server(url: own.url, credential: credential)
+                    .confirming(LiveSignIn.browserApproval(on: own))
+                // The approval signs the owner in afresh, so a minute's age is met without asking twice.
+                try await server.confirmSignIn(maxAgeSeconds: 60)
+
+                let after = try #require(try authorization.place.read())
+                #expect(after.accessToken != before.accessToken)
+                #expect(after.clientId == before.clientId)
+                let changed = try await Client(server)
+                    .updateConfig(body: .json(.init(allowPrivateAddresses: .value(true)))).ok.body.json
+                #expect(changed.allowPrivateAddresses == true)
+            }
+        } catch {
+            try await own.end()
+            throw error
+        }
+        try await own.end()
+    }
+
     private static func changePassword(_ own: OwnServer) async throws {
         let original = try #require(own.owner?.password, "the server booted without an owner")
         let replaced = original + "-changed"

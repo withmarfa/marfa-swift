@@ -222,8 +222,9 @@ public final class WorkingCopy: Sendable {
     /// `edgeTypes` also holds each named edge type whole, whichever of its
     /// endpoints the item slice holds.
     ///
-    /// `["*"]` alone is every type but `system.*`, hydrated in one pass with no need to read the catalog and name
-    /// its types first. Beside `system.*` types it adds them, and beside any other type it throws `invalid`.
+    /// `["*"]` alone is every type but the hidden ones, `system.*` and `app.*`, hydrated in one pass with no need to
+    /// read the catalog and name its types first. Beside hidden types it adds them, and beside a visible type it
+    /// throws `invalid`.
     ///
     /// While the call runs, `status()` says how far it has got in `itemsListed` against `itemsExpected`, and a
     /// list or search answers the rows that have arrived, marked `.partial`, while a read of a view throws

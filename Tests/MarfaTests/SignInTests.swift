@@ -264,6 +264,7 @@ private final class FailsLabelCalls: KeychainBackend {
         var failingDeletions = 0
         var failingAdds = false
         var failingRelabels = false
+        var failingPuts = false
     }
 
     private let inner: any KeychainBackend
@@ -277,6 +278,8 @@ private final class FailsLabelCalls: KeychainBackend {
     func failDeletions(_ count: Int = .max) { state.withLock { $0.failingDeletions = count } }
     /// Fails every addition of an item until ``stop()``.
     func failAdds() { state.withLock { $0.failingAdds = true } }
+    /// Fails every write of an item's data until ``stop()``.
+    func failPuts() { state.withLock { $0.failingPuts = true } }
     /// Fails every relabeling of an item until ``stop()``.
     func failRelabels() { state.withLock { $0.failingRelabels = true } }
     func stop() {
@@ -285,6 +288,7 @@ private final class FailsLabelCalls: KeychainBackend {
             $0.failingDeletions = 0
             $0.failingAdds = false
             $0.failingRelabels = false
+            $0.failingPuts = false
         }
     }
 
@@ -297,6 +301,7 @@ private final class FailsLabelCalls: KeychainBackend {
 
     func data(service: String, account: String) throws -> Data? { try inner.data(service: service, account: account) }
     func put(_ data: Data, service: String, account: String) throws {
+        if state.withLock({ $0.failingPuts }) { throw Keychain.Failure(status: errSecInvalidRecord) }
         try inner.put(data, service: service, account: account)
     }
     func delete(service: String, account: String) throws { try inner.delete(service: service, account: account) }
@@ -1681,7 +1686,10 @@ struct TokenRenewal {
                             Issue.record(
                                 "\(change): renewed \(String(describing: renewed)), \(String(describing: failure))")
                         }
-                        #expect(try place.read() == original, "\(change)")
+                        // The mark set before the lease was lost stays, since the renewal may write nothing more.
+                        var left = try #require(original)
+                        left.renewing = true
+                        #expect(try place.read() == left, "\(change)")
                     }
                     if change == "lease taken" {
                         #expect(try keychain.label(service: service, account: place.leaseAccount) == "taken")
@@ -2118,10 +2126,12 @@ struct TokenRenewal {
 /// `revocation` answers.
 ///
 /// With `forgetting`, it is a server replaced at the same address: it knows only the clients registered with it
-/// since, and refuses any other client as the real one does. A request `holding` gives a hold for is answered,
+/// since, and refuses any other client as the real one does. `refresh` answers every refresh in place of new
+/// tokens. A request `holding` gives a hold for is answered,
 /// with what it issued already issued, only once the test lets the hold go.
 private func replacingServer(
     forgetting: Bool = false,
+    refresh: ScriptedAuthServer.Reply? = nil,
     revocation: @escaping @Sendable (ScriptedAuthServer.Request) -> ScriptedAuthServer.Reply = { _ in .json(200, [:]) },
     scope: @escaping @Sendable (Int) -> String = { _ in "core.note:read offline_access" },
     holding: @escaping @Sendable (ScriptedAuthServer.Request) -> Hold? = { _ in nil }
@@ -2134,6 +2144,9 @@ private func replacingServer(
         let asking = ["/oauth/token", "/oauth/device-authorization", "/oauth/revoke"].contains(request.path)
         if forgetting, asking, !serverKnows(request.form["client_id"] ?? "", issued: issued.withLock { $0.clients }) {
             return oauthError("invalid_client", status: request.path == "/oauth/device-authorization" ? 400 : 401)
+        }
+        if let refresh, request.path == "/oauth/token", request.form["grant_type"] == "refresh_token" {
+            return refresh
         }
         switch request.path {
         case "/.well-known/oauth-authorization-server": return discovery
@@ -2227,7 +2240,7 @@ struct SigningInAgain {
             #expect(!credential.replacedGrantStands)
             #expect(try authorization.place.read()?.clientId == "client-2")
             let revoked = server.requests(to: "/oauth/revoke").map(\.form)
-            #expect(revoked == [["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"]])
+            #expect(revoked == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1"]])
             #expect(keptWhenRevoked.withLock { $0 } == ["rt-2"])
         }
     }
@@ -2258,7 +2271,7 @@ struct SigningInAgain {
             #expect(credential.replacedGrantStands)
             #expect(try authorization.place.read()?.refreshToken == "rt-2")
             #expect(try authorization.credential()?.replacedGrantStands == false)
-            #expect(server.requests(to: "/oauth/revoke").map { $0.form["token"] } == ["rt-1"])
+            #expect(server.requests(to: "/oauth/revoke").map { $0.form["token"] } == ["rt-3"])
         }
     }
 
@@ -2318,8 +2331,9 @@ struct SigningInAgain {
             try authorization.place.keep(meanwhile)
             _ = try await started.credential()
 
+            #expect(server.requests(to: "/oauth/token").last?.form["refresh_token"] == "rt-9")
             let revoked = server.requests(to: "/oauth/revoke").map(\.form)
-            #expect(revoked == [["token": "rt-9", "token_type_hint": "refresh_token", "client_id": "client-9"]])
+            #expect(revoked == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-9"]])
         }
     }
 
@@ -2809,7 +2823,7 @@ struct SigningInAgainOnTheKeptClient {
             #expect(clientChecks(server).isEmpty)
             #expect(try authorization.place.read()?.clientId == "client-2")
             #expect(
-                revocations(server) == [["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"]])
+                revocations(server) == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1"]])
             #expect(!credential.replacedGrantStands)
         }
     }
@@ -2836,7 +2850,7 @@ struct SigningInAgainOnTheKeptClient {
             #expect(clientChecks(server).isEmpty)
             #expect(try kept.place.read()?.clientId == "client-2")
             #expect(
-                revocations(server) == [["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"]])
+                revocations(server) == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1"]])
             #expect(!credential.replacedGrantStands)
         }
     }
@@ -2911,7 +2925,7 @@ struct SigningInAgainOnTheKeptClient {
             #expect(try authorization.place.read() == keptByThem)
             #expect(
                 revocations(server) == [
-                    ["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"],
+                    ["token": "rt-4", "token_type_hint": "refresh_token", "client_id": "client-1"],
                     ["token": "at-2", "token_type_hint": "access_token", "client_id": "client-1"],
                 ])
             #expect(!revocations(server).contains { $0["client_id"] == "client-2" })
@@ -2941,7 +2955,7 @@ struct SigningInAgainOnTheKeptClient {
             #expect(kept.clientId == "client-1" && kept.refreshToken == "rt-2")
             // Only the other holder's sign-out revoked anything.
             #expect(
-                revocations(server) == [["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"]])
+                revocations(server) == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1"]])
         }
     }
 
@@ -3069,9 +3083,10 @@ struct SigningInAgainOnTheKeptClient {
             #expect(try await authorization.signOut() == .endedAtServer)
 
             #expect(try authorization.place.read() == nil)
+            #expect(server.requests(to: "/oauth/token").last?.form["refresh_token"] == "rt-2")
             #expect(
                 revocations(server).last == [
-                    "token": "rt-2", "token_type_hint": "refresh_token", "client_id": "client-1",
+                    "token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1",
                 ])
         }
     }
@@ -3092,13 +3107,15 @@ struct SigningOut {
 
     @Test func deletesTheSignInThenRevokesTheRefreshToken() async throws {
         let server = ScriptedAuthServer()
-        marfa(server) { _ in .json(200, [:]) }
+        marfa(server) { request in
+            request.path == "/oauth/token" ? tokens("at-2", "rt-2") : .json(200, [:])
+        }
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
             #expect(try await authorization.signOut() == .endedAtServer)
             #expect(try authorization.place.read() == nil)
             let revoked = try #require(server.requests(to: "/oauth/revoke").first).form
-            #expect(revoked == ["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"])
+            #expect(revoked == ["token": "rt-2", "token_type_hint": "refresh_token", "client_id": "client-1"])
         }
     }
 
@@ -3156,15 +3173,47 @@ struct SigningOut {
     @Test(arguments: [404, 410])
     func aRevocationEndpointTheServerNoLongerHasIsReadAgainAndRevokedOnceWhereItIsNow(status: Int) async throws {
         let server = ScriptedAuthServer()
-        marfa(server) { request in request.path == "/oauth/revoke" ? .json(200, [:]) : .json(status, [:]) }
+        marfa(server) { request in
+            switch request.path {
+            case "/oauth/token": tokens("at-2", "rt-2")
+            case "/oauth/revoke": .json(200, [:])
+            default: .json(status, [:])
+            }
+        }
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let authorization = try signedInAtEarlierEndpoint(server, keychain)
             #expect(try await authorization.signOut() == .endedAtServer)
-            let asked = ["/auth/oauth2/revoke", "/.well-known/oauth-authorization-server", "/oauth/revoke"]
+            let asked = [
+                "/oauth/token", "/auth/oauth2/revoke", "/.well-known/oauth-authorization-server", "/oauth/revoke",
+            ]
             #expect(server.requests.map(\.path) == asked)
             let sent = try #require(server.requests(to: "/oauth/revoke").first).form
-            #expect(sent == ["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"])
+            #expect(sent == ["token": "rt-2", "token_type_hint": "refresh_token", "client_id": "client-1"])
             #expect(try authorization.place.read() == nil)
+        }
+    }
+
+    @Test(arguments: [404, 410])
+    func aTokenEndpointTheServerNoLongerHasIsReadAgainAndTheTokenExchangedWhereItIsNow(status: Int) async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { request in
+            switch request.path {
+            case "/oauth/token": tokens("at-2", "rt-2")
+            case "/oauth/revoke": .json(200, [:])
+            default: .json(status, [:])
+            }
+        }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            var kept = try #require(try authorization.place.read())
+            kept.tokenEndpoint = "\(server.origin)/auth/oauth2/token"
+            try authorization.place.keep(kept)
+
+            #expect(try await authorization.signOut() == .endedAtServer)
+            let asked = [
+                "/auth/oauth2/token", "/.well-known/oauth-authorization-server", "/oauth/token", "/oauth/revoke",
+            ]
+            #expect(server.requests.map(\.path) == asked)
         }
     }
 
@@ -3186,7 +3235,11 @@ struct SigningOut {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
             #expect(try await authorization.signOut() == .notConfirmed)
-            #expect(server.requests.map(\.path) == ["/oauth/revoke", "/.well-known/oauth-authorization-server"])
+            #expect(
+                server.requests.map(\.path) == [
+                    "/oauth/token", "/.well-known/oauth-authorization-server", "/oauth/revoke",
+                    "/.well-known/oauth-authorization-server",
+                ])
         }
     }
 
@@ -3202,7 +3255,11 @@ struct SigningOut {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let authorization = try signedInAtEarlierEndpoint(server, keychain)
             #expect(try await authorization.signOut() == .notConfirmed)
-            #expect(server.requests.map(\.path) == ["/auth/oauth2/revoke", "/.well-known/oauth-authorization-server"])
+            #expect(
+                server.requests.map(\.path) == [
+                    "/oauth/token", "/.well-known/oauth-authorization-server", "/auth/oauth2/revoke",
+                    "/.well-known/oauth-authorization-server",
+                ])
             #expect(try authorization.place.read() == nil)
         }
     }
@@ -3213,7 +3270,7 @@ struct SigningOut {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
             #expect(try await authorization.signOut() == .notConfirmed)
-            #expect(server.requests.map(\.path) == ["/oauth/revoke"])
+            #expect(server.requests.map(\.path) == ["/oauth/token", "/oauth/revoke"])
         }
     }
 
@@ -3864,5 +3921,303 @@ struct CredentialClientID {
             #expect(try authorization.credential()?.clientID == "client-1")
             #expect(try #require(server.requests(to: "/oauth/token").first).form["client_id"] == "client-1")
         }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct SigningInAfterASignOut {
+    @Test func theNextBrowserSignInAsksForTheClientTheServerStillHolds() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, before) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .endedAtServer)
+            #expect(try authorization.credential() == nil)
+            let again = try await authorization.signIn(browser: approveAtOnce)
+
+            #expect(again.clientID == before.clientID)
+            #expect(clientChecks(server) == ["client-1"])
+            #expect(server.requests(to: "/oauth/register").isEmpty)
+        }
+    }
+
+    @Test func theNextDeviceSignInAsksWithTheClient() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let authorization = try Authorization(
+                server: server.url, client: deviceClient, keychain: keychain, service: service,
+                transport: server.transport())
+            let first = try await authorization.startDeviceSignIn().credential()
+            #expect(try await authorization.signOut() == .endedAtServer)
+            let again = try await authorization.startDeviceSignIn().credential()
+
+            #expect(again.clientID == first.clientID)
+            #expect(server.requests(to: "/oauth/register").count == 1)
+        }
+    }
+
+    @Test func aServerThatNoLongerHoldsTheClientRegistersAnother() async throws {
+        let server = replacingServer(forgetting: true)
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, before) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .endedAtServer)
+            let again = try await authorization.signIn(browser: approveWhereKnown(server))
+
+            #expect(before.clientID == "client-1")
+            #expect(again.clientID == "client-2")
+        }
+    }
+
+    @Test func aSignInARenewalEndedLeavesItsClientForTheNext() async throws {
+        let server = replacingServer(refresh: oauthError("invalid_grant"))
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, credential) = try signedIn(server, keychain, transport: server.transport())
+            await #expect(throws: RenewalError.self) { try await renew(credential, refused: "at-1") }
+            #expect(try authorization.credential() == nil)
+            let again = try await authorization.signIn(browser: approveAtOnce)
+
+            #expect(again.clientID == "client-1")
+            #expect(server.requests(to: "/oauth/register").isEmpty)
+        }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct ProvingASignOut {
+    /// A server answers the revocation of a refresh token it no longer holds `200`, as it does one that ends the
+    /// grant.
+    @Test func aRefreshTokenTheServerNoLongerHoldsIsNotReportedAsEndingTheGrant() async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { request in
+            request.path == "/oauth/token" ? oauthError("invalid_grant") : .json(200, [:])
+        }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(try authorization.place.read() == nil)
+            #expect(revocations(server).map { $0["token"] } == ["rt-1"])
+        }
+    }
+
+    @Test func aRefreshTokenTheServerStillHoldsIsExchangedAndItsSuccessorRevoked() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .endedAtServer)
+            let exchange = try #require(server.requests(to: "/oauth/token").first).form
+            #expect(exchange == ["grant_type": "refresh_token", "refresh_token": "rt-1", "client_id": "client-1"])
+            #expect(revocations(server).map { $0["token"] } == ["rt-2"])
+        }
+    }
+
+    @Test(arguments: [
+        ScriptedAuthServer.Reply.failure(.notConnectedToInternet), .json(503, [:]), .json(200, [:]),
+        oauthError("invalid_client", status: 401),
+    ])
+    func anExchangeThatProvesNothingStillRevokesTheTokenKept(exchange: ScriptedAuthServer.Reply) async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { request in request.path == "/oauth/token" ? exchange : .json(200, [:]) }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(revocations(server).map { $0["token"] } == ["rt-1"])
+        }
+    }
+
+    @Test func aServerThatNoLongerHoldsTheClientHoldsNoGrantForIt() async throws {
+        let server = replacingServer(forgetting: true)
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            #expect(try await authorization.signOut() == .endedAtServer)
+        }
+    }
+
+    @Test func anUncertainSignInIsOnlyRevoked() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            var kept = try #require(try authorization.place.read())
+            kept.uncertain = true
+            try authorization.place.keep(kept)
+
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(server.requests(to: "/oauth/token").isEmpty)
+            #expect(revocations(server).map { $0["token"] } == ["rt-1"])
+        }
+    }
+
+    @Test func aReplacedGrantWhoseRefreshTokenTheServerNoLongerHoldsIsReportedAsStanding() async throws {
+        let server = replacingServer(refresh: oauthError("invalid_grant"))
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let credential = try await authorization.startDeviceSignIn().credential()
+
+            #expect(credential.replacedGrantStands)
+        }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct SigningOutBesideOtherWork {
+    @Test func aSignInMadeWhileTheGrantIsBeingEndedRegistersAClientOfItsOwn() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" && request.form["grant_type"] == "refresh_token" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let signingOut = Task { try await authorization.signOut() }
+            try await eventually("the sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            let during = try await authorization.signIn(browser: approveAtOnce)
+            hold.release()
+            #expect(try await signingOut.value == .endedAtServer)
+
+            #expect(during.clientID == "client-2")
+            #expect(revocations(server).map { $0["client_id"] } == ["client-1"])
+            #expect(try authorization.place.client(at: Date(), hold: .zero)?.clientId == "client-2")
+        }
+    }
+
+    @Test func aSlowSignOutLeavesTheClientOfALaterOneAsItIs() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" && request.form["refresh_token"] == "rt-1" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let first = Task { try await authorization.signOut() }
+            try await eventually("the first sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            _ = try await authorization.signIn(browser: approveAtOnce)
+            #expect(try await authorization.signOut() == .endedAtServer)
+            hold.release()
+            _ = try await first.value
+
+            #expect(try authorization.place.client(at: Date(), hold: .zero)?.clientId == "client-2")
+            #expect(try await authorization.signIn(browser: approveAtOnce).clientID == "client-2")
+        }
+    }
+
+    /// The app quit before the server answered: the mark the sign-out left is all that remains.
+    @Test(arguments: [(-86_400.0, true), (-1.0, true), (0.0, false), (299.0, false), (300.0, true)])
+    func aClientLeftBeingSignedOutIsHeldBackOnlyForItsTime(after: Double, used: Bool) async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let kept = try #require(try authorization.place.read())
+            let began = Date(timeIntervalSince1970: 1_800_000_000)
+            authorization.place.remember(KeptClient(kept, endingSince: began))
+            try authorization.place.delete()
+
+            let client = try authorization.place.client(at: began.addingTimeInterval(after), hold: .seconds(300))
+            #expect((client?.clientId == "client-1") == used)
+        }
+    }
+
+    /// A request can outlast the time on the clock, such as across sleep.
+    @Test func aSignOutStillAskingHoldsItsClientBackHoweverLongItTakes() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in request.path == "/oauth/token" ? hold : nil })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let signingOut = Task { try await authorization.signOut() }
+            try await eventually("the sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            #expect(try authorization.place.client(at: .distantFuture, hold: .seconds(300)) == nil)
+            hold.release()
+            _ = try await signingOut.value
+
+            #expect(try authorization.place.client(at: .distantFuture, hold: .seconds(300))?.clientId == "client-1")
+        }
+    }
+
+    @Test func cancelingASignOutEndsTheWaitAndTheServerIsStillAsked() async throws {
+        let hold = Hold()
+        let server = replacingServer(holding: { request in
+            request.path == "/oauth/token" ? hold : nil
+        })
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            let signingOut = Task { try await authorization.signOut() }
+            try await eventually("the sign-out is asking the server") {
+                server.requests(to: "/oauth/token").count == 1
+            }
+            signingOut.cancel()
+            #expect(try await signingOut.value == .notConfirmed)
+            hold.release()
+
+            try await eventually("the grant is ended and the client kept") {
+                (try? authorization.place.client(at: Date(), hold: .zero)?.clientId) == "client-1"
+                    && revocations(server).count == 1
+            }
+        }
+    }
+
+    @Test func aServerThatDoesNotAnswerHoldsASignOutOnlyForTheRequestLimit() async throws {
+        let server = ScriptedAuthServer()
+        marfa(server) { _ in .silence }
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            var transport = server.transport()
+            transport.requestLimit = .seconds(1)
+            let (authorization, _) = try signedIn(server, keychain, transport: transport)
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(try authorization.place.read() == nil)
+        }
+    }
+
+    @Test func aRenewalIsMarkedWhileItsRequestIsOutAndClearedOnceAnswered() async throws {
+        for refresh in [ScriptedAuthServer.Reply.json(503, [:]), tokens("at-2", "rt-2")] {
+            let hold = Hold()
+            let server = replacingServer(
+                refresh: refresh, holding: { request in request.path == "/oauth/token" ? hold : nil })
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                let (authorization, credential) = try signedIn(server, keychain, transport: server.transport())
+                let renewing = Task { try? await renew(credential, refused: "at-1") }
+                try await eventually("the renewal is asking the server") {
+                    server.requests(to: "/oauth/token").count == 1
+                }
+                #expect(try authorization.place.read()?.renewing == true)
+                hold.release()
+                _ = await renewing.value
+
+                #expect(try authorization.place.read()?.renewing == false)
+                #expect(try authorization.place.read()?.uncertain == false)
+            }
+        }
+    }
+
+    /// The app quit after the server rotated the token and before the keychain kept the new one: an exchange would
+    /// be a replay, which ends only that chain, where the revocation ends the grant.
+    @Test func aSignInLeftMarkedAsRenewingIsOnlyRevoked() async throws {
+        let server = replacingServer()
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
+            var kept = try #require(try authorization.place.read())
+            kept.renewing = true
+            try authorization.place.keep(kept)
+
+            #expect(try await authorization.signOut() == .notConfirmed)
+            #expect(server.requests(to: "/oauth/token").isEmpty)
+            #expect(revocations(server).map { $0["token"] } == ["rt-1"])
+        }
+    }
+
+    @Test func aClientTheKeychainCannotKeepLeavesNoOlderOne() async throws {
+        let keychain = FailsLabelCalls(MemoryKeychain())
+        let place = SignInPlace(
+            keychain: Keychain(backend: keychain), service: service, account: "https://example.com")
+        var kept = KeptSignIn(
+            clientId: "client-1", grantTypes: ["refresh_token"], redirect: nil, accessToken: "at-1",
+            refreshToken: "rt-1", scope: nil, tokenEndpoint: "https://example.com/oauth/token",
+            revocationEndpoint: nil)
+        place.remember(KeptClient(kept))
+        kept.clientId = "client-2"
+        keychain.failPuts()
+        place.remember(KeptClient(kept))
+
+        #expect(try place.clientData() == nil)
     }
 }

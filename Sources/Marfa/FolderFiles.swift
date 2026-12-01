@@ -370,8 +370,10 @@ public struct StillHeldFile: Sendable, Hashable {
     }
 }
 
-private func folderPath(_ path: String) -> URL {
-    URL(filePath: path, directoryHint: .isDirectory)
+/// `URL(filePath:)` rewrites a precomposed name in decomposed form, and the core finds a folder by the exact bytes of
+/// its path, so a directory URL made from the core's path keeps them.
+func folderPath(_ path: String) -> URL {
+    path.withCString { URL(fileURLWithFileSystemRepresentation: $0, isDirectory: true, relativeTo: nil) }
 }
 
 /// A scripted value's path in the core's form, which has no trailing slash.
