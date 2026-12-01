@@ -40,6 +40,11 @@ func aScriptedDirectoryReachesTheCoreWithoutItsSlash(gone: String) {
     #expect(Array(scripted.core.dir.utf8) == Array(gone.utf8))
 }
 
+@Test(arguments: ["/Users/me/Caf\u{E9}", "/Users/me/Cafe\u{301}"])
+func aDirectoryTheCoreNamesKeepsItsBytes(dir: String) {
+    #expect(Array(folderPath(dir).path(percentEncoded: false).utf8) == Array((dir + "/").utf8))
+}
+
 @Test func aForgetCarriesEveryFolderAndHoldItReports() {
     let forgotten = Forgotten(
         MarfaCore.Forgotten(

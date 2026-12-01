@@ -258,6 +258,51 @@ extension LiveWorkingCopies {
             #expect(!status.paused.isPaused)
         }
 
+        /// The core finds a folder by the exact bytes of its path, which `URL(filePath:)` rewrites for a precomposed
+        /// name, so every call is made with a URL built from the path's bytes and with the one `list()` answers.
+        @Test(arguments: ["Caf\u{E9}", "Cafe\u{301}"])
+        func everyCallFindsAFolderByItsNameAsItIsSpelled(name: String) async throws {
+            let path = FolderFixture.directory().path(percentEncoded: false).dropLast() + "-\(name)"
+            let given = path.withCString {
+                URL(fileURLWithFileSystemRepresentation: $0, isDirectory: true, relativeTo: nil)
+            }
+            let spelled = Array((path + "/").utf8)
+            let id = try await FolderFixture.settings()
+            let added = try await folders.add(given, following: id)
+            #expect(Array(added.directory.path(percentEncoded: false).utf8) == spelled)
+            let listed = try #require(try await folders.list().first { $0.folderId == id }).directory
+            #expect(Array(listed.path(percentEncoded: false).utf8) == spelled)
+
+            // The first sync waits to be confirmed, and until one has run the folder holds no copy to read.
+            _ = try await folders.sync(given)
+            _ = try await folders.confirmFirstSync(in: given)
+            _ = try await FolderFixture.sync(given)
+
+            for directory in [given, listed] {
+                _ = try await folders.status(of: directory)
+                _ = try await folders.confirmFirstSync(in: directory)
+                _ = try await FolderFixture.sync(directory)
+                _ = try await folders.removeUnmatched(in: directory, paths: [])
+                _ = try await folders.keptFiles(in: directory)
+                _ = try await folders.discardKept(in: directory)
+                _ = try await folders.heldFiles(in: directory)
+                _ = try await folders.trashHeld(in: directory, paths: [])
+                _ = try await folders.keepHeld(in: directory, paths: [])
+                _ = try await folders.confirmRemoval(in: directory)
+                _ = try await folders.restoreRemoval(in: directory)
+                #expect(try await folders.pause(directory))
+                #expect(try await folders.resume(directory))
+                let watch = try await folders.watch(directory)
+                await watch.stop()
+                let remembered = try await folders.remembering(directory)
+                #expect(remembered.listed)
+                #expect(Array(remembered.directory.path(percentEncoded: false).utf8) == spelled)
+                #expect(try await folders.forget(remembered).listed)
+            }
+            _ = try await folders.remove(listed)
+            #expect(!(try await folders.list().contains { $0.folderId == id }))
+        }
+
         @Test func aSyncLeavesTheFilesItWroteInStepAndCountsTheirPlacements() async throws {
             let (folderId, tag) = try await FolderFixture.folder()
             let writer = try await Live.hydrated()

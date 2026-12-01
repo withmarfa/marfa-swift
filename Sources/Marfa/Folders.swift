@@ -26,6 +26,11 @@ import Synchronization
 /// `watch(_:)` throws `readingHandle` at once while another process holds the folder.
 /// `status(of:)` still answers beside a watch.
 /// Every call runs off the caller's thread.
+///
+/// A call sends the path of the `URL` it is given byte for byte, and a folder is found by exactly those bytes.
+/// `URL(filePath:)` rewrites a precomposed name, such as `Café`, in decomposed form, so make a URL from a path string
+/// with `URL(fileURLWithFileSystemRepresentation:isDirectory:relativeTo:)`. The URLs these calls answer keep their
+/// bytes.
 public struct Folders: FolderFileManaging {
     /// The server configuration for `add(_:following:)`, `sync(_:)`, `restoreRemoval(in:)`, `watch(_:)` and
     /// `keepHeld(in:paths:writeBack:)` with `writeBack: true`.
@@ -440,7 +445,7 @@ public enum FolderEvent: Sendable, Hashable {
     init(_ core: MarfaCore.FolderEvent) {
         switch core {
         case .watching(let dir, let storage):
-            self = .watching(URL(filePath: dir, directoryHint: .isDirectory), storage: storage.map(StorageCause.init))
+            self = .watching(folderPath(dir), storage: storage.map(StorageCause.init))
         case .watcherFailed(let message): self = .watcherFailed(message: message)
         case .retrying(let error, let waitMs): self = .retrying(MarfaError(error), after: .milliseconds(waitMs))
         case .unreachable(let reason): self = .unreachable(reason: reason)
@@ -478,7 +483,7 @@ public struct ListedFolder: Sendable, Hashable {
 
     init(_ core: MarfaCore.ListedFolder) {
         self.init(
-            directory: URL(filePath: core.dir, directoryHint: .isDirectory), folderId: core.folder,
+            directory: folderPath(core.dir), folderId: core.folder,
             syncPaused: core.paused, storeId: core.store)
     }
 }
@@ -505,7 +510,7 @@ public struct AddedFolder: Sendable, Hashable {
 
     init(_ core: MarfaCore.AddedFolder) {
         self.init(
-            directory: URL(filePath: core.dir, directoryHint: .isDirectory), folderId: core.folder,
+            directory: folderPath(core.dir), folderId: core.folder,
             storage: core.storage.map(StorageCause.init), gitTracked: core.gitTracked)
     }
 }
@@ -535,7 +540,7 @@ public struct FolderRemoval: Sendable, Hashable {
     public let files: [UnsentFile]
 
     init(_ core: MarfaCore.FolderRemoval) {
-        directory = URL(filePath: core.dir, directoryHint: .isDirectory)
+        directory = folderPath(core.dir)
         removed = core.removed
         reason = core.reason
         folderId = core.folder
