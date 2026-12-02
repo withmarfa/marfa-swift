@@ -178,12 +178,20 @@ struct ServerCallsTests {
     @Test func aServerThatNeverAnswersThrowsOnceTheTimeoutPasses() async throws {
         let local = try await LocalServer.start(contract: marfaContractVersion, holdsResponse: true)
         defer { local.stop() }
-        // The server holds its answer for good, so only the timeout can end the call: that it returns an error
-        // at all is the proof, and the suite's time limit catches a call that never does.
+        // The server holds its answer for good, so only a timeout can end the call, and the suite's time limit
+        // catches a call that never ends. The call's own timer and the session's request timeout both end it at
+        // the requested time and race, so no clock-free check here tells which one, or that the time was the
+        // requested one: `theRequestedTimeoutIsTheSessionsRequestTimeout` pins the session's, and the renewal test
+        // below pins the timer's.
         let error = await failure {
             try await Server(url: local.url, key: "mk_plain").snapshots(ofItem: "i1", timeout: .milliseconds(500))
         }
         #expect(error?.code() == "network", "\(String(describing: error))")
+    }
+
+    @Test func theRequestedTimeoutIsTheSessionsRequestTimeout() {
+        let connection = Connection(base: nil, timeout: .milliseconds(500))
+        #expect(connection.session.configuration.timeoutIntervalForRequest == 0.5)
     }
 
     @Test func theTimeoutCoversRenewingTheTokenAndSendingAgain() async throws {
@@ -204,7 +212,7 @@ struct ServerCallsTests {
                 Issue.record("expected network, got \(String(describing: error))")
                 return
             }
-            #expect(message.contains("did not answer within"), "\(message)")
+            #expect(message.contains("did not answer within \(Duration.seconds(1))"), "\(message)")
         }
     }
 

@@ -2517,6 +2517,7 @@ struct SigningInAgain {
         let server = replacingServer(forgetting: forgotten)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let transport = server.transport()
             let (authorization, _) = try signedIn(server, watched, transport: transport)
@@ -2565,6 +2566,7 @@ struct SigningInAgain {
         let server = replacingServer(forgetting: forgotten)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let (authorization, _) = try signedIn(server, watched, transport: server.transport())
             let before = try authorization.place.read()
@@ -2597,6 +2599,7 @@ struct SigningInAgain {
         let server = replacingServer()
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let (authorization, _) = try signedIn(server, watched, transport: server.transport())
             if !throughTheBrowser {

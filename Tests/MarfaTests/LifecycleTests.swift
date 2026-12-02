@@ -427,6 +427,7 @@ struct ALifecycle {
 
         let reached = Mutex(false)
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         copy.lifecycle.started.withLock {
             $0 = {
                 reached.withLock { $0 = true }
@@ -552,6 +553,7 @@ struct ALifecycle {
     @Test func aRunningHydrationTellsItsProgressAndAsksToReadTheRowsThatArrived() async throws {
         let core = FakeCore.writer()
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         core.state.withLock {
             $0.hydrateGate = gate
             $0.itemsExpected = 10
@@ -583,6 +585,7 @@ struct ALifecycle {
     @Test func aHydrationIsToldToReadEverythingOnceWhenNoRowArrivedWhileItRan() async throws {
         let core = FakeCore.writer()
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         core.state.withLock {
             $0.hydrateGate = gate
             $0.itemsExpected = 10

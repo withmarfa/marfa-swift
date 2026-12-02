@@ -131,6 +131,7 @@ struct Closing {
 
     @Test func aSecondCloseReturnsOnlyOnceTheCoreIsDropped() async throws {
         let probe = DropProbe()
+        defer { probe.gate.signal() }
         let copy = WorkingCopy(holder: CoreHolder(FakeCore.writer(probe: probe)), hasServer: false)
         let first = Task { await copy.close() }
         try await eventually("the drop began") { probe.hasStarted }
@@ -155,6 +156,7 @@ struct Closing {
         let holder = CoreHolder(core)
         let copy = WorkingCopy(holder: holder, hasServer: false)
         let gate = core.holdNextRead()
+        defer { gate.signal() }
         let running = Task { try await holder.run { try $0.dataVersion() } }
         try await eventually("the read is held") { core.aReadWasHeld }
         let closed = Mutex(false)
@@ -346,6 +348,7 @@ struct ChangingTheKey {
 
     @Test func aCallMadeWhileTheKeyChangesIsToldToAskAgain() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let copy = WorkingCopy(
             holder: CoreHolder(
                 FakeCore.writer(),
@@ -380,6 +383,7 @@ struct ChangingTheKey {
         let old = FakeCore.reader()
         let new = FakeCore.reader()
         let reopening = DropProbe()
+        defer { reopening.gate.signal() }
         let copy = WorkingCopy(
             holder: CoreHolder(
                 old,
@@ -422,6 +426,7 @@ struct ChangingTheKey {
 
     @Test func aCloseDuringAFailingReopenMakesUseThrowClosed() async throws {
         let reopening = DropProbe()
+        defer { reopening.gate.signal() }
         let copy = WorkingCopy(
             holder: CoreHolder(
                 FakeCore.writer(),

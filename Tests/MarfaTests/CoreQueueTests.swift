@@ -48,6 +48,7 @@ struct ACoreQueue {
         let queue = CoreQueue(limit: 3)
         let arrived = Mutex(0)
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         let jobs = Task {
             try await withThrowingTaskGroup(of: Void.self) { group in
                 for _ in 0..<3 {
@@ -69,6 +70,7 @@ struct ACoreQueue {
     @Test func startsTheHighestPriorityWaitingJobFirst() async throws {
         let queue = CoreQueue(limit: 1)
         let hold = DispatchSemaphore(value: 0)
+        defer { hold.signal() }
         let started = Mutex(false)
         let order = Mutex<[String]>([])
         let blocker = Task {
@@ -137,6 +139,7 @@ struct ACoreQueue {
     @Test func makingRoomStartsTheJobsThatWaitedAndNeverShrinksTheQueue() async throws {
         let queue = CoreQueue(limit: 1)
         let hold = DispatchSemaphore(value: 0)
+        defer { hold.signal() }
         let first = Task { try await queue.run { hold.wait() } }
         let second = Task { try await queue.run { 2 } }
         try await eventually("the second job waits") { queue.waitingCount == 1 }
@@ -151,6 +154,7 @@ struct ACoreQueue {
     @Test func aJobCanceledWhileItWaitsLeavesTheQueueAndThrowsCanceled() async throws {
         let queue = CoreQueue(limit: 1)
         let hold = DispatchSemaphore(value: 0)
+        defer { hold.signal() }
         let started = Mutex(false)
         let ran = Mutex(false)
         let blocker = Task {

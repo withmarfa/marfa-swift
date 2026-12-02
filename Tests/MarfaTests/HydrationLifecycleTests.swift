@@ -24,11 +24,18 @@ struct HydrationLifecycle {
         let gate = HydrationScript.Gate()
         defer { gate.release() }
         script.set("/items", [.page(["held"], next: "next"), .page(["arrived"]).waiting(on: gate)])
-        let filling = Task { try await copy.hydrate(types: ["*"], tier: .library) }
+        let filling = Task {
+            defer { gate.finishEntries() }
+            return try await copy.hydrate(types: ["*"], tier: .library)
+        }
         defer { filling.cancel() }
         // The server announces the request itself, so how long a busy machine takes to deliver it decides nothing.
+        // A fill that ends first closes the stream, and its own error is the one reported.
         for await _ in gate.entries { break }
-        try #require(gate.entered.withLock { $0 })
+        guard gate.entered.withLock({ $0 }) else {
+            _ = try await filling.value
+            throw Unfinished(what: "the fill ended before its second page was requested")
+        }
         #expect(try await copy.status().itemsListed == 1)
         #expect(try await copy.items.list().completeness == (refilling ? .stale : .partial))
         let queued = try await Self.queueEdits(copy)
@@ -309,6 +316,8 @@ private final class HydrationScript: Sendable {
         }
 
         func release() { ready.signal() }
+
+        func finishEntries() { entry.finish() }
 
         func wait() {
             entered.withLock { $0 = true }

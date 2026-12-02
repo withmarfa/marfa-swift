@@ -534,6 +534,7 @@ struct Changes {
         let core = FakeCore.reader()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
         let gate = core.holdNextWatch()
+        defer { gate.signal() }
         let listening = Task.detached { Heard(copy.changes()) }
         try await eventually("the watch call is held") { core.aWatchWasHeld }
         _ = try await bounded("the feed's count", within: 1) { copy.feed.count }
@@ -863,6 +864,7 @@ struct ARefill {
     @Test func aCatchUpMadeWhileARefillRunsWaitsForIt() async throws {
         let core = Self.stale()
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let copy = Self.copy(core)
         _ = Heard(copy.changes())
         await core.change(0, .watchFailed(reason: Self.agedOut, cursor: "3"))
@@ -880,6 +882,7 @@ struct ARefill {
     @Test func anAppHydrationAfterAKeyChangeIsMadeUnderTheNewKey() async throws {
         let core = Self.stale()
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let copy = Self.copy(core)
         let first = Task { try await copy.hydrate(types: ["core.note"], tier: .library) }
         try await eventually("the first hydration is running") { Self.gated(core) }
@@ -897,6 +900,7 @@ struct ARefill {
     @Test func anAppHydrationMadeWhileARefillRunsWaitsForItAndThenRuns() async throws {
         let core = Self.stale()
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let copy = Self.copy(core)
         let heard = Heard(copy.changes())
         await core.change(0, .watchFailed(reason: Self.agedOut, cursor: "3"))
@@ -916,6 +920,7 @@ struct ARefill {
     @Test func anAppHydrationOfTheSliceARefillJustFilledIsNotMadeAgain() async throws {
         let core = Self.stale()
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let copy = Self.copy(core)
         _ = Heard(copy.changes())
         await core.change(0, .watchFailed(reason: Self.agedOut, cursor: "3"))
@@ -932,6 +937,7 @@ struct ARefill {
     @Test func aRefillThatFindsTheAppsHydrationRunningWaitsAndFindsTheCopyWhole() async throws {
         let core = Self.stale()
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let copy = Self.copy(core)
         let heard = Heard(copy.changes())
         let app = Task { try await copy.hydrate(types: ["*"], tier: .all) }
@@ -996,6 +1002,7 @@ struct ARefill {
             $0.hydrateFailsFirst = 1
         }
         let gate = Self.gate(core)
+        defer { gate.signal() }
         let clock = ManualClock()
         let copy = Self.copy(core, clock: clock)
         let heard = Heard(copy.changes())

@@ -161,6 +161,7 @@ struct Counts {
     @Test(arguments: [50, 150])
     func noCountAnsweredUnderAKeyBeingReplacedIsReturned(asking: Int) async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let old = CountingCore(servedGate: gate)
         old.refuseCounts()
         let new = CountingCore()
@@ -188,6 +189,7 @@ struct Counts {
     /// `use` waits for the feed to let go of the store before the holder starts replacing the core.
     @Test func aCountAnsweredOnceUseBeganIsAskedAgainUnderTheNewKey() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let old = CountingCore(servedGate: gate)
         old.refuseCounts()
         let new = CountingCore()
@@ -221,6 +223,7 @@ struct Counts {
 
     @Test func aCountInFlightWhenTheReopenFailsThrowsClosed() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let old = CountingCore(servedGate: gate)
         old.refuseCounts()
         let copy = WorkingCopy(
@@ -246,6 +249,7 @@ struct Counts {
 
     @Test func aCountInFlightWhenTheCopyClosesThrowsClosed() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let core = CountingCore(servedGate: gate)
         core.refuseCounts()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -279,6 +283,7 @@ struct Counts {
 
     @Test func aCanceledCountAsksForNoFurtherBatch() async throws {
         let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
         let core = CountingCore(servedGate: gate)
         core.refuseCounts()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)

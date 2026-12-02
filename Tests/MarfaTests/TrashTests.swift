@@ -137,7 +137,9 @@ struct SeveralItemTrash {
 
     @Test func aWriteIsRefusedWhileATrashWhoseTakesWereCutIsOutAndAllowedAfterwards() async throws {
         let entered = DispatchSemaphore(value: 0)
+        defer { entered.signal() }
         let proceed = DispatchSemaphore(value: 0)
+        defer { proceed.signal() }
         let server = try await Self.server(cut: true) {
             entered.signal()
             proceed.wait()

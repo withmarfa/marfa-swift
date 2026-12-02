@@ -353,6 +353,7 @@ struct AnAppCallThatFails {
     @Test func aHydrationThatFailedBeforeTheFirstStatusReadLandedKeepsItsErrorAndDropsTheRetry() async throws {
         let core = FakeCore.writer()
         let status = DispatchSemaphore(value: 0)
+        defer { status.signal() }
         core.state.withLock {
             $0.hydration = .never
             $0.statusGate = status
@@ -378,6 +379,7 @@ struct AnAppCallThatFails {
     @Test func aHydrationThatCompletedBeforeTheFirstStatusReadLandedStaysFollowing() async throws {
         let core = FakeCore.writer()
         let status = DispatchSemaphore(value: 0)
+        defer { status.signal() }
         core.state.withLock {
             $0.hydration = .inProgress
             $0.hydrationCompletes = true
@@ -400,6 +402,7 @@ struct AnAppCallThatFails {
     @Test func aStatusReadTakenBeforeAHydrationAndAStopDoesNotStrandTheCopy() async throws {
         let core = FakeCore.writer()
         let status = DispatchSemaphore(value: 0)
+        defer { status.signal() }
         core.state.withLock {
             $0.hydration = .never
             $0.hydrationCompletes = true
@@ -436,7 +439,9 @@ struct AnAppCallThatFails {
         let clock = ManualClock()
         let (copy, updates) = try await followingCopy(core, clock)
         let app = DispatchSemaphore(value: 0)
+        defer { app.signal() }
         let pull = DispatchSemaphore(value: 0)
+        defer { pull.signal() }
         core.state.withLock { $0.catchUpScript = [(app, fault), (pull, nil)] }
 
         let calling = Task { try await copy.catchUp() }
@@ -518,7 +523,9 @@ struct AnAppCallThatFails {
         let clock = ManualClock()
         let (copy, updates) = try await followingCopy(core, clock)
         let app = DispatchSemaphore(value: 0)
+        defer { app.signal() }
         let pull = DispatchSemaphore(value: 0)
+        defer { pull.signal() }
         core.state.withLock { $0.catchUpScript = [(app, .Store(message: "old core")), (pull, nil)] }
 
         copy.lifecycle.keyWillChange()
@@ -546,6 +553,7 @@ struct AnAppCallThatFails {
         let (copy, updates) = try await followingCopy(core, ManualClock())
         let lifecycle = copy.lifecycle
         let first = DispatchSemaphore(value: 0)
+        defer { first.signal() }
         core.state.withLock { $0.catchUpScript = [(first, nil), (nil, .Store(message: "second"))] }
         let a = Task { try await copy.catchUp() }
         try await eventually("the first is in the core") { core.state.withLock { $0.catchUpScript.count == 1 } }
