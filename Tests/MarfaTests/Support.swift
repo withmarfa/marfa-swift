@@ -17,8 +17,7 @@ func temporaryStore() -> URL {
 /// wrong. A test that checks promptness sets a shorter `seconds` itself.
 ///
 /// A missed bound ends the test, never lets it go on: the lines after a wait read what the wait was for, and
-/// indexing a log that never filled crashed the whole process with `Index out of range`, taking every other test
-/// with it.
+/// indexing a log that never filled traps, which ends the whole test process.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool

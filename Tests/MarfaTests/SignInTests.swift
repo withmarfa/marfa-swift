@@ -2578,8 +2578,8 @@ struct SigningInAgain {
             try await eventually("the code is exchanged and the keychain read waits") {
                 server.requests(to: "/oauth/token").count == 1 && probe.holding
             }
-            // The read is held inside the sign-in's cancellation handler, which `cancel()` runs before it returns, so
-            // the cancel is recorded before the read is released, however busy the machine is.
+            // The read is held inside the write that the sign-in's cancellation handler covers, and `cancel()` runs
+            // that handler before it returns, so the cancel is recorded before the read is released.
             signingIn.cancel()
             probe.release()
             await #expect(throws: CancellationError.self) { try await signingIn.value }
@@ -2637,8 +2637,8 @@ struct SigningInAgain {
             try await eventually("the tokens are in hand and the keychain read waits") {
                 server.requests(to: "/oauth/token").count == 1 && probe.holding
             }
-            // The read is held inside the sign-in's cancellation handler, which `cancel()` runs before it returns, so
-            // the cancel is recorded before the read is released, however busy the machine is.
+            // The read is held inside the write that the sign-in's cancellation handler covers, and `cancel()` runs
+            // that handler before it returns, so the cancel is recorded before the read is released.
             signingIn.cancel()
             probe.release()
             await #expect(throws: CancellationError.self) { try await signingIn.value }
