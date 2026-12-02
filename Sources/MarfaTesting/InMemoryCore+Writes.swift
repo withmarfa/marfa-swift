@@ -610,6 +610,13 @@ extension InMemoryCore {
     }
 }
 
+extension JsonObject {
+    /// Whether an update's body asks to apply only on the version it names.
+    var isExact: Bool {
+        members.contains { $0.key == "version_match" && $0.value == .string("exact") }
+    }
+}
+
 extension InMemoryCore.State {
     /// Queues a write, behind the creates it cannot go without and the write
     /// ahead of it to the same row.
@@ -648,6 +655,7 @@ extension InMemoryCore.State {
         edges = seedEdges
         edgeOrder = seedEdgeOrder
         let types = resolvedItemTypes()
+        var ownEditWaits: Set<String> = []
         for entry in entries.filter({ !$0.isWaiting }) + entries.filter(\.isWaiting) {
             if entry.withdrawn { continue }
             if case .refused? = entry.write.verdict { continue }
@@ -659,6 +667,18 @@ extension InMemoryCore.State {
                 }
             let covered = entry.covered
             if covered.whole { continue }
+            if entry.isWaiting, let id = write.itemId {
+                // `queue-and-verdicts/laid-update-exact`: an exact update the server will refuse for the version it
+                // names shows nothing, unless this copy's own edit ahead of it may land on that version first.
+                if write.kind == .updateItem, write.body.isExact, !ownEditWaits.contains(id),
+                    let held = items[id], write.baseVersion != held.version
+                {
+                    continue
+                }
+                if write.verdict == nil, write.kind == .updateItem || write.kind == .createItem {
+                    ownEditWaits.insert(id)
+                }
+            }
             switch entry.effect {
             case .none: break
             case .made(var row, let edges):
