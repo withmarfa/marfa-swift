@@ -339,6 +339,7 @@ struct FakeCopyBehavior {
         let handed = Mutex<JSONObject?>(nil)
         let holding = Mutex(false)
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         CoreQueue.blocking.allow(atLeast: 16)
         fake.answeredCreatedAt = { _ in "2026-01-01T00:00:00.000Z" }
         fake.verdict = { write in
@@ -463,6 +464,7 @@ struct FakeCopyBehavior {
         let holding = Mutex(false)
         let offered = Mutex<[String]>([])
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         CoreQueue.blocking.allow(atLeast: 16)
         fake.answeredCreatedAt = { _ in receipt }
         fake.verdict = { write in
@@ -842,6 +844,7 @@ struct FakeCopyBehavior {
         _ = try await copy.tags.add("t", to: Self.note.id)
         let offered = Mutex(0)
         let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
         fake.verdict = { _ in
             let count = offered.withLock { count -> Int in
                 count += 1

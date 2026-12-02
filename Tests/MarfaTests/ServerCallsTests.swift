@@ -178,12 +178,20 @@ struct ServerCallsTests {
     @Test func aServerThatNeverAnswersThrowsOnceTheTimeoutPasses() async throws {
         let local = try await LocalServer.start(contract: marfaContractVersion, holdsResponse: true)
         defer { local.stop() }
-        let started = ContinuousClock.now
+        // The server holds its answer for good, so only a timeout can end the call, and the suite's time limit
+        // catches a call that never ends. The call's own timer and the session's request timeout both end it at
+        // the requested time and race, so no clock-free check here tells which one, or that the time was the
+        // requested one: `theRequestedTimeoutIsTheSessionsRequestTimeout` pins the session's, and the renewal test
+        // below pins the timer's.
         let error = await failure {
             try await Server(url: local.url, key: "mk_plain").snapshots(ofItem: "i1", timeout: .milliseconds(500))
         }
         #expect(error?.code() == "network", "\(String(describing: error))")
-        #expect(ContinuousClock.now - started < .seconds(10))
+    }
+
+    @Test func theRequestedTimeoutIsTheSessionsRequestTimeout() {
+        let connection = Connection(base: nil, timeout: .milliseconds(500))
+        #expect(connection.session.configuration.timeoutIntervalForRequest == 0.5)
     }
 
     @Test func theTimeoutCoversRenewingTheTokenAndSendingAgain() async throws {
@@ -197,10 +205,14 @@ struct ServerCallsTests {
                     : refused(401, "unauthorized")
             }
             let server = try signedIn(scripted, keychain)
-            let started = ContinuousClock.now
             let error = await failure { try await server.snapshots(ofItem: "i1", timeout: .seconds(1)) }
-            #expect(error?.code() == "network", "\(String(describing: error))")
-            #expect(ContinuousClock.now - started < .seconds(10), "a renewal that never ends does not hold the call")
+            // The renewal is held for good and no request is in flight to time out, so only the call's own timer
+            // can have ended it, and its message says so.
+            guard case .network(let message)? = error else {
+                Issue.record("expected network, got \(String(describing: error))")
+                return
+            }
+            #expect(message.contains("did not answer within \(Duration.seconds(1))"), "\(message)")
         }
     }
 

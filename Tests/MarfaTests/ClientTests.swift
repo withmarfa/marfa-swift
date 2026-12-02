@@ -95,12 +95,12 @@ struct ClientTests {
         }
     }
 
-    @Test func aCanceledCallThrowsCanceled() async {
+    @Test func aCanceledCallThrowsCanceled() async throws {
         let hold = Hold()
         let scripted = ScriptedAuthServer { _ in .held(hold, tags) }
         let api = client(scripted)
         let call = Task { await failure { try await api.listTags() } }
-        try? await eventually("the request is sent") { !scripted.requests.isEmpty }
+        try await eventually("the request is sent") { !scripted.requests.isEmpty }
         call.cancel()
         let error = await call.value
         hold.release()

@@ -74,10 +74,10 @@ struct UsingAServer {
         let copy = WorkingCopy(
             holder: CoreHolder(core, reopen: { _ in FakeCore.writer() }), hasServer: true)
         let gate = core.holdNextWatch()
+        defer { gate.signal() }
         let listening = Task.detached { Heard(copy.changes()) }
         try await eventually("the watch call is held") { core.aWatchWasHeld }
         let changing = Task { try await copy.use(.stub("new-key")) }
-        defer { gate.signal() }
         try await eventually("a call is refused while the watch is still shutting down", within: 5) {
             do {
                 _ = try await copy.status()

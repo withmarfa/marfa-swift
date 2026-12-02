@@ -160,6 +160,7 @@ struct ADrainUnderAnOldKey {
         let run = try await Self.following()
         refusal.script(run.old)
         let held = HeldReport(on: run.copy.lifecycle)
+        defer { held.release() }
         let draining = Task { try? await run.copy.queue.drain() }
         try await eventually("the old key's result is held") { held.isHeld }
 
@@ -180,7 +181,9 @@ struct ADrainUnderAnOldKey {
         let run = try await Self.following()
         refusal.script(run.old)
         let lease = HeldLease(on: run.copy.lifecycle)
+        defer { lease.release() }
         let held = HeldReport(on: run.copy.lifecycle)
+        defer { held.release() }
         let draining = Task { try? await run.copy.queue.drain() }
         try await eventually("the drain holds its lease") { lease.isHeld }
         let changing = Task { try await run.copy.use(.stub("new-key")) }
@@ -208,6 +211,7 @@ struct ADrainUnderAnOldKey {
 
         let home = URL(string: "http://127.0.0.1:1")!
         let signIns = GatedKeychain()
+        defer { signIns.release() }
         let credential = try Credential.keeping(
             accessToken: "at-1", refreshToken: nil, scopes: [], server: home, keychain: signIns.keychain,
             service: "com.example.tests", session: .shared)
@@ -242,6 +246,7 @@ struct ADrainUnderAnOldKey {
         try await eventually("a drain waits") { run.clock.waiting > 0 }
         DrainRefusal.reported.script(run.old)
         let held = HeldReport(on: run.copy.lifecycle)
+        defer { held.release() }
         run.clock.advance(by: .seconds(5))
         try await eventually("the old key's result is held") { held.isHeld }
 
@@ -266,6 +271,7 @@ struct ADrainUnderAnOldKey {
         let event = try #require(Self.staleEvents.first { $0.0 == name }).1
         let run = try await Self.following()
         let held = HeldReport(on: run.copy.lifecycle)
+        defer { held.release() }
         // The lifecycle's stream stops on the first result, so the next one waits behind it.
         await run.old.change(0, .queueDrained(report: report(), cursor: "2"))
         try await eventually("the stream is held") { held.isHeld }
@@ -327,6 +333,7 @@ struct ADrainUnderAnOldKey {
     func aResultFromTheStreamStillBeingDeliveredWhenTheKeyChangeEndsDoesNotRefuseTheNewKey(thrown: Bool) async throws {
         let run = try await Self.following()
         let held = HeldReport(on: run.copy.lifecycle)
+        defer { held.release() }
         await run.old.change(
             0,
             thrown

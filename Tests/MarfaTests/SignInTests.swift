@@ -2517,6 +2517,7 @@ struct SigningInAgain {
         let server = replacingServer(forgetting: forgotten)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let transport = server.transport()
             let (authorization, _) = try signedIn(server, watched, transport: transport)
@@ -2565,6 +2566,7 @@ struct SigningInAgain {
         let server = replacingServer(forgetting: forgotten)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let (authorization, _) = try signedIn(server, watched, transport: server.transport())
             let before = try authorization.place.read()
@@ -2578,9 +2580,9 @@ struct SigningInAgain {
             try await eventually("the code is exchanged and the keychain read waits") {
                 server.requests(to: "/oauth/token").count == 1 && probe.holding
             }
+            // The read is held inside the write that the sign-in's cancellation handler covers, and `cancel()` runs
+            // that handler before it returns, so the cancel is recorded before the read is released.
             signingIn.cancel()
-            // A cancel that lands during the read is still seen before the write.
-            try await Task.sleep(for: .milliseconds(100))
             probe.release()
             await #expect(throws: CancellationError.self) { try await signingIn.value }
 
@@ -2597,6 +2599,7 @@ struct SigningInAgain {
         let server = replacingServer()
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let probe = KeychainProbe()
+            defer { probe.release() }
             let watched = probe.on(keychain, account: server.origin)
             let (authorization, _) = try signedIn(server, watched, transport: server.transport())
             if !throughTheBrowser {
@@ -2637,8 +2640,9 @@ struct SigningInAgain {
             try await eventually("the tokens are in hand and the keychain read waits") {
                 server.requests(to: "/oauth/token").count == 1 && probe.holding
             }
+            // The read is held inside the write that the sign-in's cancellation handler covers, and `cancel()` runs
+            // that handler before it returns, so the cancel is recorded before the read is released.
             signingIn.cancel()
-            try await Task.sleep(for: .milliseconds(100))
             probe.release()
             await #expect(throws: CancellationError.self) { try await signingIn.value }
 
