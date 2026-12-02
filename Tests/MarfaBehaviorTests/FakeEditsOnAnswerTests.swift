@@ -138,6 +138,49 @@ struct FakeEditsOnAnswer {
         await setup.copy.close()
     }
 
+    /// The version a later edit is sent on when the edit ahead of it is answered `verdict`: the item is at version 2,
+    /// the edit ahead read version 1, and both carry `title`.
+    private func versionOfLaterEdit(behind verdict: Verdict) async throws -> [Int64?] {
+        let setup = try await Setup()
+        let dead = try await setup.edit(["title": "Z"])
+        setup.script.answer(dead, with: .dead)
+        _ = try await setup.copy.queue.drain()
+        _ = try await setup.edit(["body": "x"])
+        _ = try await setup.copy.queue.drain()
+        #expect(try await setup.held().version == 2)
+        let ahead = try await setup.copy.items.updateAsRead(
+            setup.item, Edit(properties: ["title": "Y"], baseVersion: 1))
+        let later = try await setup.edit(["title": "Q"])
+        #expect(ahead.baseVersion == 1 && later.baseVersion == 2)
+        setup.script.answer(ahead, with: verdict)
+
+        _ = try await setup.copy.queue.drain()
+
+        let versions = setup.script.versions(of: later)
+        await setup.copy.close()
+        return versions
+    }
+
+    @Test(arguments: [
+        Verdict.dead, .blocked(reason: .failingAlone), .blocked(reason: .keySpent),
+        .conflicted(siblingId: "copy", fields: ["body"]),
+    ])
+    func anEditSharingAPropertyWithTheEditAheadGoesBackToItsVersionWhenThatEditDoesNotLand(
+        verdict: Verdict
+    ) async throws {
+        #expect(try await versionOfLaterEdit(behind: verdict) == [1])
+    }
+
+    @Test
+    func anEditStaysOnItsVersionWhenTheEditAheadIsRefused() async throws {
+        #expect(try await versionOfLaterEdit(behind: .refused(Refusal(reason: "no", code: "no"))) == [2])
+    }
+
+    @Test
+    func anEditIsNotSentWhenTheEditAheadIsBlockedOnTheCredential() async throws {
+        #expect(try await versionOfLaterEdit(behind: .blocked(reason: .credentialRefused)).isEmpty)
+    }
+
     @Test
     func anEditAfterARefusedOneStaysOnItsVersionWhenTheAnswerChangedWhatItRead() async throws {
         let setup = try await Setup()

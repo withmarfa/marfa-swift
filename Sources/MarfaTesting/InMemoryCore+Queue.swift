@@ -379,17 +379,23 @@ extension InMemoryCore.State {
     /// where it was one version behind (`exact-update-behind-own`, `edit-not-on-unheld-answer`). Otherwise an edit
     /// that is not exact, shares a property with the edit ahead and was read after it goes back onto that edit's
     /// version (`back_to`), and any other stays. A delete goes on the answer's version where the item it read is the item
-    /// the answer holds (`delete-follows-answer`). A conflicted, refused, blocked or dead answer moves nothing.
+    /// the answer holds (`delete-follows-answer`). A conflicted, dead or blocked answer, but not one blocked
+    /// `credentialRefused`, moves an edit only back. A refused answer moves nothing.
     ///
     /// The core drops from a moved edit each property it carries at the value it read, and each cleared name it read
     /// no value for (`edit-drops-unchanged`), and moves a whole-properties edit onto the answer's. The fake holds
     /// no other device's write, so a case that rests on one, and an edit it would have to strip or send whole,
     /// throws instead.
     private func editsMoving(onto verdict: Verdict, of index: Int) throws -> Moves? {
+        // The core's `move_edits_back` runs after a dead answer and after a block that is not `credentialRefused`, and
+        // `move_edits_behind` after a conflicted one, with nothing landed. A refusal moves nothing.
+        let landed: Bool
         let merged: Bool
         switch verdict {
-        case .accepted: merged = false
-        case .merged: merged = true
+        case .accepted: (landed, merged) = (true, false)
+        case .merged: (landed, merged) = (true, true)
+        case .dead, .conflicted: (landed, merged) = (false, false)
+        case .blocked(let reason, _) where reason != .credentialRefused: (landed, merged) = (false, false)
         default: return nil
         }
         guard entries[index].write.kind == .updateItem, let item = entries[index].write.itemId else { return nil }
@@ -405,27 +411,34 @@ extension InMemoryCore.State {
             }
         }
         let later = behind(.updateItem)
-        let deletes = behind(.deleteItem)
+        let deletes = landed ? behind(.deleteItem) : []
         if later.isEmpty, deletes.isEmpty { return nil }
-        var trial = self
-        trial.entries[index].write.verdict = verdict
-        trial.entries[index].write.answer = nil
-        trial.replay()
-        guard case .object(let answer)? = trial.entries[index].write.answer,
-            case .object(let held)? = Properties.value(answer, "item"),
-            case .integer(let version)? = Properties.value(held, "version")
-        else { return nil }
+        var held = JsonObject(members: [])
+        var version: Int64 = 0
+        if landed {
+            var trial = self
+            trial.entries[index].write.verdict = verdict
+            trial.entries[index].write.answer = nil
+            trial.replay()
+            guard case .object(let answer)? = trial.entries[index].write.answer,
+                case .object(let row)? = Properties.value(answer, "item"),
+                case .integer(let made)? = Properties.value(row, "version")
+            else { return nil }
+            (held, version) = (row, made)
+        }
         var moves = Moves(edits: [], deletes: [], version: version)
         for at in later {
-            guard let base = entries[at].write.baseVersion, base < version else { continue }
+            guard let base = entries[at].write.baseVersion else { continue }
             let edit = entries[at]
             let call = "an edit of an item behind another edit of it"
-            if merged {
+            if merged, base < version {
                 throw FakeCopyError.unsupported(call: "\(call) answered merged (edit-not-on-unheld-answer)")
             }
             let exact = edit.write.body.isExact
             let to: Int64
-            if !exact || base == version - 1, Self.holds(edit, held) {
+            if landed, base == version, Self.holds(edit, held) {
+                continue
+            } else if landed, base < version, !exact || base == version - 1, Self.holds(edit, held) {
                 to = version
             } else if let ahead = entries[index].write.baseVersion, base > ahead, !exact,
                 !Self.carried(edit.write.body).filter({ name in
@@ -440,7 +453,7 @@ extension InMemoryCore.State {
                 throw FakeCopyError.unsupported(call: "\(call) that this fake cannot move")
             }
             let whole = replacing || edit.write.body.members.contains { $0.key == "properties_mode" }
-            if whole, to == version {
+            if whole, landed, to == version {
                 throw FakeCopyError.unsupported(
                     call: "\(call) that sends its properties whole (whole-moved-onto-answer)")
             }
