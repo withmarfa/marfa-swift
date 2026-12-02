@@ -125,10 +125,10 @@ import Synchronization
 ///   sends it. Where the real copy would change the edit on the way, or rests on another device's write, the drain
 ///   throws ``FakeCopyError/unsupported(call:)`` before it takes the answer, and leaves that write unsent: an edit
 ///   behind one answered `merged`, an edit that sends its properties whole, one that carries a property at the value
-///   it read, and one that clears a property it read no value for. An edit behind a refused answer, or one blocked
-///   `credentialRefused`, is sent on the version it was queued on. An edit behind a `conflicted`, dead or otherwise
-///   blocked answer goes back to the edit ahead's version where the two share a property and the edit is not exact
-///   (`back_to`), and stays otherwise. A conflicted answer that a later edit continues onto the copy also throws.
+///   it read, and one that clears a property it read no value for. An edit behind a `conflicted`, refused, dead or
+///   blocked answer goes back to the edit ahead's version where the two share a property, the edit is not exact and
+///   was read after it (`back_to`), and stays otherwise; behind one blocked `credentialRefused` it waits. A conflicted
+///   answer that a later edit continues onto the copy also throws.
 ///   A delete behind an edit is sent on the version the answer made where the
 ///   item the delete read is the item the answer holds, as the real copy sends it
 ///   (`queue-and-verdicts/delete-follows-answer`), and stays on its own version otherwise.

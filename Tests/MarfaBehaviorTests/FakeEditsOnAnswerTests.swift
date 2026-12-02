@@ -163,17 +163,12 @@ struct FakeEditsOnAnswer {
 
     @Test(arguments: [
         Verdict.dead, .blocked(reason: .failingAlone), .blocked(reason: .keySpent),
-        .conflicted(siblingId: "copy", fields: ["body"]),
+        .conflicted(siblingId: "copy", fields: ["body"]), .refused(Refusal(reason: "no", code: "no")),
     ])
     func anEditSharingAPropertyWithTheEditAheadGoesBackToItsVersionWhenThatEditDoesNotLand(
         verdict: Verdict
     ) async throws {
         #expect(try await versionOfLaterEdit(behind: verdict) == [1])
-    }
-
-    @Test
-    func anEditStaysOnItsVersionWhenTheEditAheadIsRefused() async throws {
-        #expect(try await versionOfLaterEdit(behind: .refused(Refusal(reason: "no", code: "no"))) == [2])
     }
 
     @Test

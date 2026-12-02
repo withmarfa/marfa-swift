@@ -379,22 +379,23 @@ extension InMemoryCore.State {
     /// where it was one version behind (`exact-update-behind-own`, `edit-not-on-unheld-answer`). Otherwise an edit
     /// that is not exact, shares a property with the edit ahead and was read after it goes back onto that edit's
     /// version (`back_to`), and any other stays. A delete goes on the answer's version where the item it read is the item
-    /// the answer holds (`delete-follows-answer`). A conflicted, dead or blocked answer, but not one blocked
-    /// `credentialRefused`, moves an edit only back. A refused answer moves nothing.
+    /// the answer holds (`delete-follows-answer`). A conflicted, refused, dead or blocked answer, but not one blocked
+    /// `credentialRefused`, moves an edit only back.
     ///
     /// The core drops from a moved edit each property it carries at the value it read, and each cleared name it read
     /// no value for (`edit-drops-unchanged`), and moves a whole-properties edit onto the answer's. The fake holds
     /// no other device's write, so a case that rests on one, and an edit it would have to strip or send whole,
     /// throws instead.
     private func editsMoving(onto verdict: Verdict, of index: Int) throws -> Moves? {
-        // The core's `move_edits_back` runs after a dead answer and after a block that is not `credentialRefused`, and
-        // `move_edits_behind` after a conflicted one, with nothing landed. A refusal moves nothing.
+        // The core's `move_edits_back` runs after a dead answer, after a block that is not `credentialRefused`, and
+        // after the read-back that follows a refusal; `move_edits_behind` runs after a conflicted answer, with nothing
+        // landed.
         let landed: Bool
         let merged: Bool
         switch verdict {
         case .accepted: (landed, merged) = (true, false)
         case .merged: (landed, merged) = (true, true)
-        case .dead, .conflicted: (landed, merged) = (false, false)
+        case .dead, .conflicted, .refused: (landed, merged) = (false, false)
         case .blocked(let reason, _) where reason != .credentialRefused: (landed, merged) = (false, false)
         default: return nil
         }
