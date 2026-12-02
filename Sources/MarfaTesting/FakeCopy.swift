@@ -95,7 +95,9 @@ import Synchronization
 ///   writes refused with it again, under a fresh key where the core spends
 ///   one. A tag replacement released under that fresh key names no tags it read.
 ///   The instance checks the core makes on a release are not made. The copy lays the writes still waiting
-///   (unanswered, blocked or dead) over what the answered ones made. Once a later write from the copy to the same
+///   (unanswered, blocked or dead) over what the answered ones made, except an update queued exact on a version the
+///   item is no longer at, which shows nothing unless an unanswered create or update of the item from the copy is
+///   ahead of it (`queue-and-verdicts/laid-update-exact`). Once a later write from the copy to the same
 ///   item or edge is answered `accepted`, it stops laying a blocked or dead write's effect on the fields, tags or
 ///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
 ///   clearing answered writes leaves the cover as it is, and a release lays the whole write and sends its whole body
@@ -104,7 +106,8 @@ import Synchronization
 ///   ``QueuedWrite/answer`` once the drain ends, shaped as the server's `ItemWithMetadata`: an `item` with its
 ///   `version`, the one the fake moved the row to, and the properties, state, tier and times the row holds then, and
 ///   `metadata` with its `tags` and no extension data. It holds no `web_url`, `app_url` or `last_activity_at`, which
-///   need a server. Any other write, and any other verdict, leaves it `nil`.
+///   need a server, and a merged answer holds no `conflict_resolution`. Any other write, and any other verdict,
+///   leaves it `nil`.
 ///   A clear of a create that has already been sent throws ``FakeCopyError/unsupported(call:)`` unless
 ///   ``answeredCreatedAt`` names the creation time the answer will carry. The accepting drain then sends that time
 ///   once, when it differs from the time the create named.
