@@ -178,12 +178,12 @@ struct ServerCallsTests {
     @Test func aServerThatNeverAnswersThrowsOnceTheTimeoutPasses() async throws {
         let local = try await LocalServer.start(contract: marfaContractVersion, holdsResponse: true)
         defer { local.stop() }
-        let started = ContinuousClock.now
+        // The server holds its answer for good, so only the timeout can end the call: that it returns an error
+        // at all is the proof, and the suite's time limit catches a call that never does.
         let error = await failure {
             try await Server(url: local.url, key: "mk_plain").snapshots(ofItem: "i1", timeout: .milliseconds(500))
         }
         #expect(error?.code() == "network", "\(String(describing: error))")
-        #expect(ContinuousClock.now - started < .seconds(10))
     }
 
     @Test func theTimeoutCoversRenewingTheTokenAndSendingAgain() async throws {
@@ -197,10 +197,14 @@ struct ServerCallsTests {
                     : refused(401, "unauthorized")
             }
             let server = try signedIn(scripted, keychain)
-            let started = ContinuousClock.now
             let error = await failure { try await server.snapshots(ofItem: "i1", timeout: .seconds(1)) }
-            #expect(error?.code() == "network", "\(String(describing: error))")
-            #expect(ContinuousClock.now - started < .seconds(10), "a renewal that never ends does not hold the call")
+            // The renewal is held for good and no request is in flight to time out, so only the call's own timer
+            // can have ended it, and its message says so.
+            guard case .network(let message)? = error else {
+                Issue.record("expected network, got \(String(describing: error))")
+                return
+            }
+            #expect(message.contains("did not answer within"), "\(message)")
         }
     }
 

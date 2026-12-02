@@ -15,6 +15,10 @@ func temporaryStore() -> URL {
 /// The default is far beyond what a test needs: with every test running at once, threads blocked on the store
 /// stall the whole process for ten seconds or more on a loaded machine, and a shorter bound fails with nothing
 /// wrong. A test that checks promptness sets a shorter `seconds` itself.
+///
+/// A missed bound ends the test, never lets it go on: the lines after a wait read what the wait was for, and
+/// indexing a log that never filled crashed the whole process with `Index out of range`, taking every other test
+/// with it.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool
@@ -22,11 +26,15 @@ func eventually(
     let deadline = Date.now.addingTimeInterval(seconds)
     while try await !condition() {
         guard Date.now < deadline else {
-            Issue.record("never: \(what)")
-            return
+            throw NeverHappened(what: what)
         }
         try await Task.sleep(for: .milliseconds(20))
     }
+}
+
+struct NeverHappened: Error, CustomStringConvertible {
+    let what: String
+    var description: String { "never: \(what)" }
 }
 
 struct Unfinished: Error, CustomStringConvertible {
