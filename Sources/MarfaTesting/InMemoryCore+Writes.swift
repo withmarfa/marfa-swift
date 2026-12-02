@@ -267,11 +267,14 @@ extension InMemoryCore {
             guard var held = state.items[id] else { throw Refuse.item(id) }
             let body = JsonObject(members: [JsonMember(key: "version", value: .integer(held.version))])
             let at = Minted.now()
+            let read = held
             held.move(to: .trashed, at: at)
             state.items[id] = held
-            return state.append(
+            let queued = state.append(
                 .deleteItem, item: id, baseVersion: held.version, body: body, dependsOn: state.pendingCreates(of: id),
                 effect: .state(.trashed, at: at))
+            if let at = state.at(queued.id) { state.entries[at].readItem = read }
+            return queued
         }
     }
 
@@ -610,6 +613,13 @@ extension InMemoryCore {
     }
 }
 
+extension JsonObject {
+    /// Whether an update's body asks to apply only on the version it names.
+    var isExact: Bool {
+        members.contains { $0.key == "version_match" && $0.value == .string("exact") }
+    }
+}
+
 extension InMemoryCore.State {
     /// Queues a write, behind the creates it cannot go without and the write
     /// ahead of it to the same row.
@@ -648,6 +658,8 @@ extension InMemoryCore.State {
         edges = seedEdges
         edgeOrder = seedEdgeOrder
         let types = resolvedItemTypes()
+        var ownEditWaits: Set<String> = []
+        var answers: [String: JsonValue] = [:]
         for entry in entries.filter({ !$0.isWaiting }) + entries.filter(\.isWaiting) {
             if entry.withdrawn { continue }
             if case .refused? = entry.write.verdict { continue }
@@ -659,12 +671,25 @@ extension InMemoryCore.State {
                 }
             let covered = entry.covered
             if covered.whole { continue }
+            if entry.isWaiting, let id = write.itemId {
+                // `queue-and-verdicts/laid-update-exact`: an exact update the server will refuse for the version it
+                // names shows nothing, unless this copy's own edit ahead of it may land on that version first.
+                if write.kind == .updateItem, write.body.isExact, !ownEditWaits.contains(id),
+                    let held = items[id], write.baseVersion != held.version
+                {
+                    continue
+                }
+                if write.verdict == nil, write.kind == .updateItem || write.kind == .createItem {
+                    ownEditWaits.insert(id)
+                }
+            }
             switch entry.effect {
             case .none: break
             case .made(var row, let edges):
                 if taken, let receipt = entry.receiptCreatedAt { row.createdAt = receipt }
                 if taken { row.version = 1 }
                 items[row.id] = row
+                if taken { answers[write.id] = Self.answerBody(of: row) }
                 for var edge in edges {
                     if taken { edge.version = 1 }
                     add(edge)
@@ -701,6 +726,7 @@ extension InMemoryCore.State {
                 if let occurredAt, fieldKept("occurred_at") { row.occurredAt = occurredAt }
                 if taken { row.version += 1 }
                 items[id] = InMemoryCore.derived(row, types: types)
+                if taken { answers[write.id] = Self.answerBody(of: row) }
             case .state(let state, let at):
                 guard let id = write.itemId, var row = items[id] else { continue }
                 row.move(to: state, at: at)
@@ -729,6 +755,40 @@ extension InMemoryCore.State {
         for (id, row) in items where declared[row.type] != nil {
             items[id] = InMemoryCore.derived(row, types: types)
         }
+        for index in entries.indices where entries[index].write.answer == nil {
+            entries[index].write.answer = answers[entries[index].write.id]
+        }
+    }
+
+    /// The answer the server gives an item create or update: the item and its metadata, as `ItemWithMetadata` has
+    /// them, at the version the fake moved the row to.
+    ///
+    /// The fake has no server address, no activity time and no extension data, so `web_url`, `app_url`,
+    /// `last_activity_at` and the metadata's extension data are not in it.
+    private static func answerBody(of row: Item) -> JsonValue {
+        func member(_ key: String, _ value: JsonValue) -> JsonMember { JsonMember(key: key, value: value) }
+        func text(_ value: String?) -> JsonValue { value.map(JsonValue.string) ?? .null }
+        var item = [
+            member("id", .string(row.id)), member("type", .string(row.type)),
+            member("properties", .object(row.properties)), member("state", .string(row.state.name)),
+            member("tier", .string((row.tier ?? .library).name)), member("version", .integer(row.version)),
+            member("schema_version", .integer(row.schemaVersion)), member("source", .string(row.source)),
+        ]
+        if let sourceId = row.sourceId { item.append(member("source_id", .string(sourceId))) }
+        item += [
+            member("read_only", .bool(row.readOnly)), member("occurred_at", .string(row.occurredAt)),
+            member("created_at", .string(row.createdAt)), member("updated_at", .string(row.updatedAt)),
+            member("trashed_at", text(row.trashedAt)), member("edges", .object(JsonObject(members: []))),
+        ]
+        let metadata = [
+            member("item_id", .string(row.id)), member("tags", .array(row.tags.map(JsonValue.string))),
+            member("extensions", .object(JsonObject(members: []))),
+        ]
+        return .object(
+            JsonObject(members: [
+                member("item", .object(JsonObject(members: item))),
+                member("metadata", .object(JsonObject(members: metadata))),
+            ]))
     }
 
     /// Takes the own time out of the create of an item and of every edit waiting behind it, so the server places the

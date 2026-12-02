@@ -21,6 +21,8 @@ extension InMemoryCore {
         var report = DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [],
             stopped: nil, unclaimedSources: [], retryAfterSeconds: nil)
+        // What a write's sent flag was before this drain offered it, so an answer the fake cannot give puts it back.
+        var priorSent = false
         var pending = state.withLock { state in
             state.clearSelfClearing()
             return state.entries.filter { $0.inQueue && $0.write.verdict == nil }.map(\.write.id)
@@ -37,6 +39,7 @@ extension InMemoryCore {
                     switch state.readiness(of: id) {
                     case .ready(_, let choose):
                         // The body is fixed before the chooser runs, as the core marks a write sent before the request.
+                        priorSent = state.at(id).map { state.entries[$0].sent } ?? false
                         state.markInFlight(id)
                         guard let at = state.at(id) else { return .waiting }
                         return .ready(state.entries[at].write, choose)
@@ -58,7 +61,14 @@ extension InMemoryCore {
                     if let verdict = choose(write) {
                         let known = offered
                         let answered = try state.withLock { state -> (DrainVerdict, [String]) in
-                            let answered = try state.answer(id, verdict)
+                            let answered: DrainVerdict
+                            do {
+                                answered = try state.answer(id, verdict)
+                            } catch {
+                                // An answer the fake cannot give leaves the write as the drain found it, unsent.
+                                if let at = state.at(id) { state.entries[at].sent = priorSent }
+                                throw error
+                            }
                             // A clear queued while the chooser ran is ahead of the follow this answer stored.
                             let fresh = state.entries.compactMap { entry -> String? in
                                 let queued = entry.write.id
@@ -180,6 +190,21 @@ extension InMemoryCore {
     }
 }
 
+extension WriteKind {
+    /// Whether a refusal of this kind would lose what a person wrote, as the core's `WriteKind::carries_content`
+    /// has it.
+    ///
+    /// Such a write leaves the queue only when discarded. A tag added or removed is not one, whatever its body names.
+    var carriesContent: Bool {
+        switch self {
+        case .createItem, .updateItem, .replaceTags, .writeExtension, .createEdge, .updateEdge, .writeRows: true
+        case .deleteItem, .restoreItem, .transitionItem, .deleteEdge, .addTag, .removeTag, .deleteExtension,
+            .uploadBlob, .undoRows:
+            false
+        }
+    }
+}
+
 extension InMemoryCore.State {
     enum Readiness {
         case waiting
@@ -261,13 +286,19 @@ extension InMemoryCore.State {
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
         }
         try refuseEditFollowingCopy(at: index, verdict: verdict)
+        let moved = try editsMoving(onto: verdict, of: index)
         let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
+        entries[index].write.answer = nil
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
         entries[index].write.answeredAfterSeq = queueSeq
         entries[index].sent = sent
         if verdict == .accepted, !wasAccepted { learnCovered(by: index) }
+        if let moved {
+            for (later, version) in moved.edits { rebase(later, to: version) }
+            for later in moved.deletes { rebase(later, to: moved.version) }
+        }
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
@@ -284,6 +315,15 @@ extension InMemoryCore.State {
         return DrainVerdict(
             id: id, kind: write.kind, itemId: write.itemId, edgeId: write.edgeId, verdict: verdict, refusals: 0,
             replayed: false)
+    }
+
+    /// Moves an unsent write to `version`: its base and the version its body names.
+    private mutating func rebase(_ at: Int, to version: Int64) {
+        entries[at].write.baseVersion = version
+        for member in entries[at].write.body.members.indices
+        where entries[at].write.body.members[member].key == "version" {
+            entries[at].write.body.members[member].value = .integer(version)
+        }
     }
 
     /// Queues the clear a sent create still owes.
@@ -327,12 +367,156 @@ extension InMemoryCore.State {
             case .deleteItem, .updateItem: break
             default: continue
             }
-            entries[at].write.baseVersion = 1
-            for member in entries[at].write.body.members.indices
-            where entries[at].write.body.members[member].key == "version" {
-                entries[at].write.body.members[member].value = .integer(1)
+            rebase(at, to: 1)
+        }
+    }
+
+    /// Where the later unsent edits and deletes of an item go once an earlier edit is answered, as the core's
+    /// `move_edits_behind` and `move_deletes_behind` send them.
+    ///
+    /// An edit based on an earlier version goes on the answer's version (`queue-and-verdicts/edit-on-answer`) only
+    /// where the answer still holds each value the edit read and did not send at that value, and an exact edit only
+    /// where it was one version behind (`exact-update-behind-own`, `edit-not-on-unheld-answer`). Otherwise an edit
+    /// that is not exact, shares a property with the edit ahead and was read after it goes back onto that edit's
+    /// version (`back_to`), and any other stays. A delete goes on the answer's version where the item it read is the item
+    /// the answer holds (`delete-follows-answer`). A conflicted, refused, dead or blocked answer, but not one blocked
+    /// `credentialRefused`, moves an edit only back.
+    ///
+    /// The core drops from a moved edit each property it carries at the value it read, and each cleared name it read
+    /// no value for (`edit-drops-unchanged`), and moves a whole-properties edit onto the answer's. The fake holds
+    /// no other device's write, so a case that rests on one, and an edit it would have to strip or send whole,
+    /// throws instead.
+    private func editsMoving(onto verdict: Verdict, of index: Int) throws -> Moves? {
+        // The core's `move_edits_back` runs after a dead answer, after a block that is not `credentialRefused`, and
+        // after the read-back that follows a refusal; `move_edits_behind` runs after a conflicted answer, with nothing
+        // landed.
+        let landed: Bool
+        let merged: Bool
+        switch verdict {
+        case .accepted: (landed, merged) = (true, false)
+        case .merged: (landed, merged) = (true, true)
+        case .dead, .conflicted, .refused: (landed, merged) = (false, false)
+        case .blocked(let reason, _) where reason != .credentialRefused: (landed, merged) = (false, false)
+        default: return nil
+        }
+        guard entries[index].write.kind == .updateItem, let item = entries[index].write.itemId else { return nil }
+        let behind = { (kind: WriteKind) -> [Int] in
+            entries.indices.filter { at in
+                guard at > index, entries[at].inQueue, !entries[at].sent, !entries[at].withdrawn,
+                    entries[at].write.kind == kind, entries[at].write.itemId == item
+                else { return false }
+                switch entries[at].write.verdict {
+                case nil, .blocked?: return true
+                default: return false
+                }
             }
         }
+        let later = behind(.updateItem)
+        let deletes = landed ? behind(.deleteItem) : []
+        if later.isEmpty, deletes.isEmpty { return nil }
+        var held = JsonObject(members: [])
+        var version: Int64 = 0
+        if landed {
+            var trial = self
+            trial.entries[index].write.verdict = verdict
+            trial.entries[index].write.answer = nil
+            trial.replay()
+            guard case .object(let answer)? = trial.entries[index].write.answer,
+                case .object(let row)? = Properties.value(answer, "item"),
+                case .integer(let made)? = Properties.value(row, "version")
+            else { return nil }
+            (held, version) = (row, made)
+        }
+        var moves = Moves(edits: [], deletes: [], version: version)
+        for at in later {
+            guard let base = entries[at].write.baseVersion else { continue }
+            let edit = entries[at]
+            let call = "an edit of an item behind another edit of it"
+            if merged, base < version {
+                throw FakeCopyError.unsupported(call: "\(call) answered merged (edit-not-on-unheld-answer)")
+            }
+            let exact = edit.write.body.isExact
+            let to: Int64
+            if landed, base == version, Self.holds(edit, held) {
+                continue
+            } else if landed, base < version, !exact || base == version - 1, Self.holds(edit, held) {
+                to = version
+            } else if let ahead = entries[index].write.baseVersion, base > ahead, !exact,
+                !Self.carried(edit.write.body).filter({ name in
+                    Self.carried(entries[index].write.body).contains { $0.isBytes(name) }
+                }).isEmpty
+            {
+                to = ahead
+            } else {
+                continue
+            }
+            guard case .edit(let properties, let replacing, _, _, _, _, _) = edit.effect else {
+                throw FakeCopyError.unsupported(call: "\(call) that this fake cannot move")
+            }
+            let whole = replacing || edit.write.body.members.contains { $0.key == "properties_mode" }
+            if whole, landed, to == version {
+                throw FakeCopyError.unsupported(
+                    call: "\(call) that sends its properties whole (whole-moved-onto-answer)")
+            }
+            if let read = edit.readProperties {
+                if !whole {
+                    for member in properties.members
+                    where Properties.value(read, member.key)?.sameBytes(member.value) == true {
+                        throw FakeCopyError.unsupported(
+                            call: "\(call) carrying a property at the value it read (edit-drops-unchanged)")
+                    }
+                }
+                for name in Properties.strings(edit.write.body, "clear_properties") {
+                    if case let was? = Properties.value(read, name), was != .null { continue }
+                    throw FakeCopyError.unsupported(
+                        call: "\(call) clearing a property it read no value for (edit-drops-unchanged)")
+                }
+            }
+            moves.edits.append((at, to))
+        }
+        for at in deletes {
+            guard let base = entries[at].write.baseVersion, base < version, let read = entries[at].readItem,
+                Self.same(read, as: held)
+            else { continue }
+            moves.deletes.append(at)
+        }
+        return moves.edits.isEmpty && moves.deletes.isEmpty ? nil : moves
+    }
+
+    struct Moves {
+        var edits: [(at: Int, to: Int64)]
+        var deletes: [Int]
+        var version: Int64
+    }
+
+    /// Whether the answer holds what `edit` read.
+    ///
+    /// As the core's `holds` does, it checks each value the edit read and did not send at that value. An edit with
+    /// no recorded read holds nothing.
+    private static func holds(_ edit: InMemoryCore.Entry, _ answered: JsonObject) -> Bool {
+        guard let read = edit.readProperties else { return false }
+        let now = Properties.object(answered, "properties") ?? JsonObject(members: [])
+        for member in read.members {
+            if let sent = sentValue(edit.write.body, member.key), sent.sameBytes(member.value) { continue }
+            if !(Properties.value(now, member.key) ?? .null).sameBytes(member.value) { return false }
+        }
+        return true
+    }
+
+    /// Whether the item a delete read is the item the answer holds: the fields the core's `move_deletes_behind`
+    /// compares.
+    private static func same(_ read: Item, as answered: JsonObject) -> Bool {
+        let now = Properties.object(answered, "properties") ?? JsonObject(members: [])
+        guard read.properties.members.count == now.members.count,
+            read.properties.members.allSatisfy({ Properties.value(now, $0.key)?.sameBytes($0.value) == true }),
+            Properties.string(answered, "type") == read.type,
+            Properties.string(answered, "tier") == (read.tier ?? .library).name,
+            Properties.string(answered, "source") == read.source,
+            Properties.string(answered, "source_id") == read.sourceId,
+            Properties.string(answered, "occurred_at") == read.occurredAt,
+            case .integer(read.schemaVersion)? = Properties.value(answered, "schema_version")
+        else { return false }
+        return true
     }
 
     /// Refuses a conflicted answer whose later unsent edit would continue onto the copy.
@@ -534,8 +718,8 @@ extension InMemoryCore.State {
     }
 
     /// Clears answered writes, keeping those a waiting write needs, the ones that are blocked or dead, a refused write
-    /// that carries content, and one refused unsent while what it waits for is still queued, which a release could
-    /// send.
+    /// of a kind that carries content, and one refused unsent while what it waits for is still queued, which a release
+    /// could send.
     mutating func forget(only ids: Set<String>?) -> UInt64 {
         var cleared: UInt64 = 0
         for index in entries.indices where entries[index].inQueue {
@@ -545,7 +729,7 @@ extension InMemoryCore.State {
                 switch write.verdict {
                 case .accepted?, .merged?, .conflicted?: true
                 case .refused?:
-                    write.body.members.isEmpty
+                    !write.kind.carriesContent
                         && (entries[index].sent || write.dependsOn.contains { at($0) == nil })
                 case .blocked?, .dead?, nil: false
                 }
