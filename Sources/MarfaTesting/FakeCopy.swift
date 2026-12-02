@@ -121,9 +121,9 @@ import Synchronization
 ///   version that edit's `accepted` answer moved the row to where the answer still holds each value the edit read
 ///   and did not send at that value (`queue-and-verdicts/edit-on-answer`), so two quick edits of one item are the
 ///   second on the version the first made. Any other such edit is sent on the version it was queued on, or on the
-///   edit ahead's version where it shares a property with it and was read after it, as the real copy sends it. Where
-///   the real copy would change the edit on the way, or rests on another device's write, the drain throws
-///   ``FakeCopyError/unsupported(call:)`` before it takes the answer, and leaves the queue as it found it: an edit
+///   edit ahead's version where it is not exact, shares a property with it and was read after it, as the real copy
+///   sends it. Where the real copy would change the edit on the way, or rests on another device's write, the drain
+///   throws ``FakeCopyError/unsupported(call:)`` before it takes the answer, and leaves that write unsent: an edit
 ///   behind one answered `merged`, an edit that sends its properties whole, one that carries a property at the value
 ///   it read, and one that clears a property it read no value for. An edit behind a `conflicted`, refused, blocked or
 ///   dead answer is sent on the version it was queued on, as the real copy sends it, except where it continues onto

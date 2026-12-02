@@ -7,13 +7,9 @@ import Testing
 /// What the copy shows of a waiting exact edit once the item has moved past the version the edit names, as the core
 /// does it (`queue-and-verdicts/laid-update-exact`).
 ///
-/// The server refuses an exact edit for a version other than the item's, so the copy shows none of it. A real copy has
-/// no server to answer a write, so only the fake can drain these.
-///
-/// The core shows the edit all the same where this copy's own unanswered create or edit is laid ahead of it. The fake
-/// cannot build that case: it refuses to queue an exact edit on a version other than the item's, so such an edit
-/// exists here only once it is dead and the item has moved on, and a write left unanswered ahead of it holds the item
-/// where it was. The exception is in the replay and has no test.
+/// The server refuses an exact edit for a version other than the item's, so the copy shows none of it, unless this
+/// copy's own unanswered create or edit is ahead of it and may still land on that version. A real copy has no server
+/// to answer a write, so only the fake can drain these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeLaidExact {
     /// Answers each write as scripted, and any other as accepted.
@@ -88,6 +84,23 @@ struct FakeLaidExact {
         try await setup.deadEdit("B", exact: false)
 
         try await setup.acceptedEdit()
+
+        #expect(try await setup.title() == "B")
+        await setup.copy.close()
+    }
+
+    @Test
+    func aDeadExactEditShowsAgainOnceADeadEditAheadOfItIsReleased() async throws {
+        let setup = try await Setup()
+        let ahead = try await setup.copy.items.update(
+            setup.item, Edit(properties: ["body": "b"], baseVersion: try await setup.version()))
+        setup.script.answer(ahead, with: .dead)
+        try await setup.deadEdit("B", exact: true)
+        try await setup.acceptedEdit(of: "other")
+        #expect(try await setup.title() == "A")
+
+        // Released, the edit ahead is unanswered again and may still land on the version the exact edit names.
+        #expect(try await setup.copy.queue.release(ahead.id))
 
         #expect(try await setup.title() == "B")
         await setup.copy.close()

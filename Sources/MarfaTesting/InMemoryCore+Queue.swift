@@ -377,8 +377,8 @@ extension InMemoryCore.State {
     /// An edit based on an earlier version goes on the answer's version (`queue-and-verdicts/edit-on-answer`) only
     /// where the answer still holds each value the edit read and did not send at that value, and an exact edit only
     /// where it was one version behind (`exact-update-behind-own`, `edit-not-on-unheld-answer`). Otherwise an edit
-    /// that shares a property with the edit ahead and was read after it goes back onto that edit's version
-    /// (`back_to`), and any other stays. A delete goes on the answer's version where the item it read is the item
+    /// that is not exact, shares a property with the edit ahead and was read after it goes back onto that edit's
+    /// version (`back_to`), and any other stays. A delete goes on the answer's version where the item it read is the item
     /// the answer holds (`delete-follows-answer`). A conflicted, refused, blocked or dead answer moves nothing.
     ///
     /// The core drops from a moved edit each property it carries at the value it read, and each cleared name it read
