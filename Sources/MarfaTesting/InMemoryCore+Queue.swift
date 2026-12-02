@@ -180,6 +180,20 @@ extension InMemoryCore {
     }
 }
 
+extension WriteKind {
+    /// Whether a refusal of this kind would lose what a person wrote, as the core's `WriteKind::carries_content` has it.
+    ///
+    /// Such a write leaves the queue only when discarded. A tag write is not one, whatever its body names.
+    var carriesContent: Bool {
+        switch self {
+        case .createItem, .updateItem, .replaceTags, .writeExtension, .createEdge, .updateEdge, .writeRows: true
+        case .deleteItem, .restoreItem, .transitionItem, .deleteEdge, .addTag, .removeTag, .deleteExtension,
+            .uploadBlob, .undoRows:
+            false
+        }
+    }
+}
+
 extension InMemoryCore.State {
     enum Readiness {
         case waiting
@@ -534,7 +548,7 @@ extension InMemoryCore.State {
     }
 
     /// Clears answered writes, keeping those a waiting write needs, the ones that are blocked or dead, a refused write
-    /// that carries content, and one refused unsent while what it waits for is still queued, which a release could
+    /// of a kind that carries content, and one refused unsent while what it waits for is still queued, which a release could
     /// send.
     mutating func forget(only ids: Set<String>?) -> UInt64 {
         var cleared: UInt64 = 0
@@ -545,7 +559,7 @@ extension InMemoryCore.State {
                 switch write.verdict {
                 case .accepted?, .merged?, .conflicted?: true
                 case .refused?:
-                    write.body.members.isEmpty
+                    !write.kind.carriesContent
                         && (entries[index].sent || write.dependsOn.contains { at($0) == nil })
                 case .blocked?, .dead?, nil: false
                 }
