@@ -277,6 +277,7 @@ extension InMemoryCore.State {
         try refuseEditFollowingCopy(at: index, verdict: verdict)
         let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
+        entries[index].write.answer = nil
         entries[index].write.waiting = false
         entries[index].write.answeredAt = Minted.now()
         entries[index].write.answeredAfterSeq = queueSeq

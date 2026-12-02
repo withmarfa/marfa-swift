@@ -100,8 +100,11 @@ import Synchronization
 ///   state that write set, and keeps laying the rest; `merged` covers nothing. The write keeps its verdict and body,
 ///   clearing answered writes leaves the cover as it is, and a release lays the whole write and sends its whole body
 ///   again. A release leaves a write the server already received marked sent, so a later clear does not rewrite the
-///   body that was sent. The fake never fills ``QueuedWrite/answer``: it stays `nil`, since the core holds the server's body
-///   there, which the fake cannot match. Decide from ``QueuedWrite/verdict``.
+///   body that was sent. An item create or update the chooser answers `accepted` or `merged` carries
+///   ``QueuedWrite/answer`` once the drain ends, shaped as the server's `ItemWithMetadata`: an `item` with its
+///   `version`, the one the fake moved the row to, and the properties, state, tier and times the row holds then, and
+///   `metadata` with its `tags` and no extension data. It holds no `web_url`, `app_url` or `last_activity_at`, which
+///   need a server. Any other write, and any other verdict, leaves it `nil`.
 ///   A clear of a create that has already been sent throws ``FakeCopyError/unsupported(call:)`` unless
 ///   ``answeredCreatedAt`` names the creation time the answer will carry. The accepting drain then sends that time
 ///   once, when it differs from the time the create named.
