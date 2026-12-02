@@ -275,6 +275,7 @@ extension InMemoryCore.State {
                 id: id, kind: .createItem, itemId: nil, edgeId: nil, verdict: verdict, refusals: 0, replayed: false)
         }
         try refuseEditFollowingCopy(at: index, verdict: verdict)
+        let moved = try editsMoving(onto: verdict, of: index)
         let wasAccepted = entries[index].write.verdict == .accepted
         entries[index].write.verdict = verdict
         entries[index].write.answer = nil
@@ -283,6 +284,15 @@ extension InMemoryCore.State {
         entries[index].write.answeredAfterSeq = queueSeq
         entries[index].sent = sent
         if verdict == .accepted, !wasAccepted { learnCovered(by: index) }
+        if let moved {
+            for later in moved.edits {
+                entries[later].write.baseVersion = moved.version
+                for member in entries[later].write.body.members.indices
+                where entries[later].write.body.members[member].key == "version" {
+                    entries[later].write.body.members[member].value = .integer(moved.version)
+                }
+            }
+        }
         let write = entries[index].write
         if write.kind == .createItem {
             switch verdict {
@@ -348,6 +358,70 @@ extension InMemoryCore.State {
                 entries[at].write.body.members[member].value = .integer(1)
             }
         }
+    }
+
+    /// The later unsent edits of an item that go on the version its earlier edit was answered with.
+    ///
+    /// `queue-and-verdicts/edit-on-answer` sends each one based on an earlier version on the version the answer
+    /// names, which here is the one the fake moves the row to. A conflicted, refused, blocked or dead answer moves
+    /// nothing, and the edit goes on its own version. The core also keeps an edit off that version where the answer
+    /// merged over another device's write (`edit-not-on-unheld-answer`), drops from it each property it carries at
+    /// the value it read (`edit-drops-unchanged`), and sends an exact edit only where it was one version behind
+    /// (`exact-update-behind-own`). The fake holds no other device's write, so a case that rests on one, and an edit
+    /// it would have to strip or send whole, throws instead.
+    private func editsMoving(onto verdict: Verdict, of index: Int) throws -> (version: Int64, edits: [Int])? {
+        let merged: Bool
+        switch verdict {
+        case .accepted: merged = false
+        case .merged: merged = true
+        default: return nil
+        }
+        guard entries[index].write.kind == .updateItem, let item = entries[index].write.itemId else { return nil }
+        let later = entries.indices.filter { at in
+            guard at > index, entries[at].inQueue, !entries[at].sent, !entries[at].withdrawn,
+                entries[at].write.kind == .updateItem, entries[at].write.itemId == item
+            else { return false }
+            switch entries[at].write.verdict {
+            case nil, .blocked?: return true
+            default: return false
+            }
+        }
+        if later.isEmpty { return nil }
+        var trial = self
+        trial.entries[index].write.verdict = verdict
+        trial.entries[index].write.answer = nil
+        trial.replay()
+        guard case .object(let answer)? = trial.entries[index].write.answer,
+            case .object(let held)? = Properties.value(answer, "item"),
+            case .integer(let version)? = Properties.value(held, "version")
+        else { return nil }
+        var moving: [Int] = []
+        for at in later where (entries[at].write.baseVersion ?? 0) < version {
+            let edit = entries[at]
+            let call = "an edit of an item behind another edit of it"
+            if merged {
+                throw FakeCopyError.unsupported(call: "\(call) answered merged (edit-not-on-unheld-answer)")
+            }
+            if edit.write.body.isExact, edit.write.baseVersion != version - 1 {
+                throw FakeCopyError.unsupported(
+                    call: "\(call) queued exact on an older version (exact-update-behind-own)")
+            }
+            guard case .edit(let properties, let replacing, _, _, _, _, _) = edit.effect, !replacing,
+                !edit.write.body.members.contains(where: { $0.key == "properties_mode" })
+            else {
+                throw FakeCopyError.unsupported(
+                    call: "\(call) that sends its properties whole (whole-moved-onto-answer)")
+            }
+            if let read = edit.readProperties {
+                for member in properties.members
+                where Properties.value(read, member.key)?.sameBytes(member.value) == true {
+                    throw FakeCopyError.unsupported(
+                        call: "\(call) carrying a property at the value it read (edit-drops-unchanged)")
+                }
+            }
+            moving.append(at)
+        }
+        return moving.isEmpty ? nil : (version, moving)
     }
 
     /// Refuses a conflicted answer whose later unsent edit would continue onto the copy.

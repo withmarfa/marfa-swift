@@ -114,9 +114,16 @@ import Synchronization
 ///   delete or an edit queued at version 0 behind its own item's create is
 ///   rebased to version 1 when that create is taken, which is the version the
 ///   create made. A read that finds the item further on is not one the fake
-///   can script, and any other write waiting behind another is answered on
-///   the version it was queued on, where the real copy sends it on the answer
-///   ahead of it. A transition and a tag leave the version where it was. A
+///   can script. An edit of an item waiting behind another edit of it is sent on the version that edit's `accepted`
+///   answer moved the row to, as the real copy sends it (`queue-and-verdicts/edit-on-answer`), so two quick edits
+///   of one item are the second on the version the first made. Where the real copy would not send it there, or
+///   would change it on the way, the drain throws ``FakeCopyError/unsupported(call:)`` instead: an edit behind one
+///   answered `merged`, an exact edit that was not one version behind, an edit that sends its properties whole, and one
+///   that carries a property at the value it read. An edit behind a
+///   `conflicted`, refused, blocked or dead answer is sent on the version it was queued on, as the real copy sends
+///   it, except where it continues onto a conflicted copy, which also throws. A delete behind an edit stays on the
+///   version it was queued on, where the real copy sends it on the answer (`queue-and-verdicts/delete-follows-answer`).
+///   A transition and a tag leave the version where it was. A
 ///   delete is refused unsent only where the real copy refuses one: a delete
 ///   of an item it holds at version 0 with no create unanswered.
 /// - An edit of an item that the verdict chooser answers `conflicted` lays the fields the verdict does not name and
