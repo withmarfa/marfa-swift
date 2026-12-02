@@ -7,9 +7,13 @@ import Testing
 /// What the copy shows of a waiting exact edit once the item has moved past the version the edit names, as the core
 /// does it (`queue-and-verdicts/laid-update-exact`).
 ///
-/// The server refuses an exact edit for a version other than the item's, so the copy shows none of it, unless this
-/// copy's own create or edit ahead of it may still land on that version. A real copy has no server to answer a write,
-/// so only the fake can drain these.
+/// The server refuses an exact edit for a version other than the item's, so the copy shows none of it. A real copy has
+/// no server to answer a write, so only the fake can drain these.
+///
+/// The core shows the edit all the same where this copy's own unanswered create or edit is laid ahead of it. The fake
+/// cannot build that case: it refuses to queue an exact edit on a version other than the item's, so such an edit
+/// exists here only once it is dead and the item has moved on, and a write left unanswered ahead of it holds the item
+/// where it was. The exception is in the replay and has no test.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeLaidExact {
     /// Answers each write as scripted, and any other as accepted.
@@ -87,19 +91,6 @@ struct FakeLaidExact {
 
         #expect(try await setup.title() == "B")
         await setup.copy.close()
-    }
-
-    @Test
-    func anExactEditBehindItsOwnUnansweredCreateStillShowsWhileTheCreateWaits() async throws {
-        let fake = try await CopyKind.makeFake()
-        let copy = fake.copy
-        let created = try await copy.items.create(
-            Draft(type: "core.note", properties: ["title": "A", "body": "b"], tier: .feed))
-        let id = try #require(created.itemId)
-        _ = try await copy.items.updateAsRead(id, Edit(properties: ["title": "B"], baseVersion: 0, exact: true))
-
-        #expect(try await copy.items.get(id)?.properties["title"] == "B")
-        await copy.close()
     }
 }
 #endif

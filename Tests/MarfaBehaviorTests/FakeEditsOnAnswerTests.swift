@@ -1,13 +1,14 @@
 #if DEBUG
 import Marfa
-import MarfaTesting
+@testable import MarfaTesting
 import Synchronization
 import Testing
 
 /// The version a waiting edit of an item is sent on, as the core does it (`queue-and-verdicts/edit-on-answer`).
 ///
 /// A real copy has no server to answer a write, so only the fake can drain these. Where the real copy would not send
-/// the edit on that version, or would change it on the way, the fake throws `unsupported` instead.
+/// the edit on that version, or would change it on the way, the fake throws `unsupported` instead, and the queue is
+/// left as the drain found it.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeEditsOnAnswer {
     /// Answers each write as scripted, and any other as accepted, and notes the version each edit was offered on.
@@ -39,10 +40,15 @@ struct FakeEditsOnAnswer {
             _ = try await fake.copy.queue.drain()
         }
 
-        func edit(_ properties: JSONObject, exact: Bool = false, replace: Bool = false) async throws -> QueuedWrite {
+        func edit(
+            _ properties: JSONObject, clearing: Set<String> = [], exact: Bool = false, replace: Bool = false
+        ) async throws -> QueuedWrite {
             let version = try #require(try await copy.items.get(item)).version
             return try await copy.items.update(
-                item, Edit(properties: properties, replaceProperties: replace, baseVersion: version, exact: exact))
+                item,
+                Edit(
+                    properties: properties, replaceProperties: replace, clearProperties: clearing,
+                    baseVersion: version, exact: exact))
         }
 
         func entry(_ write: QueuedWrite) async throws -> QueuedWrite {
@@ -117,6 +123,66 @@ struct FakeEditsOnAnswer {
     }
 
     @Test
+    func anEditThatReadAnEarlierValueStaysOnItsVersionWhileTheEditAheadIsOnTheLaterOne() async throws {
+        let setup = try await Setup()
+        _ = try await setup.edit(["body": "b"])
+        _ = try await setup.copy.queue.drain()
+        let ahead = try await setup.edit(["body": "c"])
+        let read = try await setup.copy.items.updateAsRead(
+            setup.item, Edit(properties: ["title": "X"], baseVersion: 1))
+        #expect(ahead.baseVersion == 2 && read.baseVersion == 1)
+
+        _ = try await setup.copy.queue.drain()
+
+        #expect(setup.script.versions(of: read) == [1])
+        await setup.copy.close()
+    }
+
+    @Test
+    func anEditAfterARefusedOneStaysOnItsVersionWhenTheAnswerChangedWhatItRead() async throws {
+        let setup = try await Setup()
+        _ = try await setup.edit(["title": "B"])
+        let second = try await setup.edit(["title": "C"])
+        let third = try await setup.edit(["title": "D"])
+        setup.script.answer(second, with: .refused(Refusal(reason: "no", code: "no")))
+
+        _ = try await setup.copy.queue.drain()
+
+        #expect(setup.script.versions(of: third) == [1])
+        await setup.copy.close()
+    }
+
+    @Test
+    func aDeleteBehindAnEditIsSentOnTheVersionTheEditMade() async throws {
+        let setup = try await Setup()
+        _ = try await setup.edit(["title": "B"])
+        let delete = try await setup.copy.items.delete(setup.item)
+        #expect(delete.baseVersion == 1)
+
+        let report = try await setup.copy.queue.drain()
+
+        #expect(report.verdicts.map(\.verdict) == [.accepted, .accepted])
+        #expect(setup.script.versions(of: delete) == [2])
+        #expect(try await setup.entry(delete).baseVersion == 2)
+        await setup.copy.close()
+    }
+
+    @Test
+    func aDeleteStaysOnItsVersionWhereTheAnswerDiffersFromTheItemItRead() async throws {
+        let setup = try await Setup()
+        let first = try await setup.edit(["title": "B"])
+        let delete = try await setup.copy.items.delete(setup.item)
+        // A second edit slipped in behind the delete would change the row the delete read; one ahead of it that is
+        // refused leaves the row as it was, so the answer to the first edit still matches.
+        setup.script.answer(first, with: .refused(Refusal(reason: "no", code: "no")))
+
+        _ = try await setup.copy.queue.drain()
+
+        #expect(setup.script.versions(of: delete) == [1])
+        await setup.copy.close()
+    }
+
+    @Test
     func anEditBehindAnEditAnsweredMergedThrowsUnsupportedBeforeTakingTheAnswer() async throws {
         let setup = try await Setup()
         let first = try await setup.edit(["title": "B"])
@@ -158,6 +224,35 @@ struct FakeEditsOnAnswer {
                 call: "an edit of an item behind another edit of it carrying a property at the value it read"
                     + " (edit-drops-unchanged)")
         ) { try await setup.copy.queue.drain() }
+        await setup.copy.close()
+    }
+
+    @Test
+    func anEditClearingAPropertyItReadNoValueForThrowsUnsupportedWhereItWouldMove() async throws {
+        let setup = try await Setup()
+        _ = try await setup.edit(["title": "B"])
+        _ = try await setup.edit(["body": "z"], clearing: ["nothere"])
+
+        await #expect(
+            throws: FakeCopyError.unsupported(
+                call: "an edit of an item behind another edit of it clearing a property it read no value for"
+                    + " (edit-drops-unchanged)")
+        ) { try await setup.copy.queue.drain() }
+        await setup.copy.close()
+    }
+
+    @Test
+    func aWriteTheFakeCannotAnswerIsLeftUnsentWithNoVerdict() async throws {
+        let setup = try await Setup()
+        let first = try await setup.edit(["title": "B"])
+        _ = try await setup.edit(["body": "z"], replace: true)
+        #expect(!setup.fake.sentWrites.contains(first.id))
+
+        await #expect(throws: FakeCopyError.self) { try await setup.copy.queue.drain() }
+
+        #expect(!setup.fake.sentWrites.contains(first.id))
+        let left = try await setup.entry(first)
+        #expect(left.verdict == nil && left.baseVersion == 1)
         await setup.copy.close()
     }
 }

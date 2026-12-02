@@ -117,15 +117,19 @@ import Synchronization
 ///   delete or an edit queued at version 0 behind its own item's create is
 ///   rebased to version 1 when that create is taken, which is the version the
 ///   create made. A read that finds the item further on is not one the fake
-///   can script. An edit of an item waiting behind another edit of it is sent on the version that edit's `accepted`
-///   answer moved the row to, as the real copy sends it (`queue-and-verdicts/edit-on-answer`), so two quick edits
-///   of one item are the second on the version the first made. Where the real copy would not send it there, or
-///   would change it on the way, the drain throws ``FakeCopyError/unsupported(call:)`` instead: an edit behind one
-///   answered `merged`, an exact edit that was not one version behind, an edit that sends its properties whole, and one
-///   that carries a property at the value it read. An edit behind a
-///   `conflicted`, refused, blocked or dead answer is sent on the version it was queued on, as the real copy sends
-///   it, except where it continues onto a conflicted copy, which also throws. A delete behind an edit stays on the
-///   version it was queued on, where the real copy sends it on the answer (`queue-and-verdicts/delete-follows-answer`).
+///   can script. An edit of an item waiting behind another edit of it, based on an earlier version, is sent on the
+///   version that edit's `accepted` answer moved the row to where the answer still holds each value the edit read
+///   and did not send at that value (`queue-and-verdicts/edit-on-answer`), so two quick edits of one item are the
+///   second on the version the first made. Any other such edit is sent on the version it was queued on, or on the
+///   edit ahead's version where it shares a property with it and was read after it, as the real copy sends it. Where
+///   the real copy would change the edit on the way, or rests on another device's write, the drain throws
+///   ``FakeCopyError/unsupported(call:)`` before it takes the answer, and leaves the queue as it found it: an edit
+///   behind one answered `merged`, an edit that sends its properties whole, one that carries a property at the value
+///   it read, and one that clears a property it read no value for. An edit behind a `conflicted`, refused, blocked or
+///   dead answer is sent on the version it was queued on, as the real copy sends it, except where it continues onto
+///   a conflicted copy, which also throws. A delete behind an edit is sent on the version the answer made where the
+///   item the delete read is the item the answer holds, as the real copy sends it
+///   (`queue-and-verdicts/delete-follows-answer`), and stays on its own version otherwise.
 ///   A transition and a tag leave the version where it was. A
 ///   delete is refused unsent only where the real copy refuses one: a delete
 ///   of an item it holds at version 0 with no create unanswered.
@@ -166,6 +170,9 @@ public final class FakeCopy: Sendable {
         copy = WorkingCopy(core: core)
         core.chooseVerdicts { [chooser] write in chooser.verdict(Marfa.QueuedWrite(write))?.core }
     }
+
+    /// The ids of the writes a drain sent and the fake has not put back, which the fake's own tests check.
+    var sentWrites: Set<String> { core.state.withLock { Set($0.entries.filter(\.sent).map(\.write.id)) } }
 
     private func script(_ change: (inout PublicAnswers) -> Void) {
         scripted.withLock { held in

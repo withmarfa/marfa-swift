@@ -46,6 +46,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         ///
         /// An edit read at an earlier version has none: its editor may not have seen the row.
         var readProperties: JsonObject?
+        /// The item a delete read: the row as the copy showed it when the delete was queued.
+        var readItem: Item?
         /// The creation time a sent create's answer must carry before a clear of its time can be sent.
         var owedCreatedAt: String?
         /// The creation time the answer carried, once that create was taken.

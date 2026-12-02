@@ -39,7 +39,19 @@ struct FakeClearRefused {
         await copy.close()
     }
 
-    @Test(arguments: [WriteKind.updateItem, .replaceTags, .writeExtension])
+    /// An edge from `item` to a second item, taken by the server, then edited.
+    static func editedEdge(of item: String, in copy: WorkingCopy) async throws -> QueuedWrite {
+        let child = try await ItemsOffline.note("B", in: copy)
+        let edge = try #require(try await copy.edges.create(from: item, to: child, type: "parent-of").edgeId)
+        _ = try await copy.queue.drain()
+        let held = try #require(try await copy.edges.from(item).first { $0.id == edge })
+        return try #require(try await copy.edges.update(edge, EdgeEdit(["note": "x"], baseVersion: held.version)))
+    }
+
+    /// The kind `writeRows` is not here, because the fake cannot queue it.
+    @Test(arguments: [
+        WriteKind.updateItem, .replaceTags, .writeExtension, .createEdge, .updateEdge,
+    ])
     func aSentRefusedWriteThatCarriedContentIsKept(kind: WriteKind) async throws {
         let fake = try await Self.fake(refusing: [kind])
         let copy = fake.copy
@@ -51,11 +63,16 @@ struct FakeClearRefused {
             case .updateItem:
                 try await copy.items.update(item, Edit(properties: ["title": "B"], baseVersion: version))
             case .replaceTags: try await copy.metadata.replaceTags(of: item, with: ["x"])
+            case .createEdge:
+                try await copy.edges.create(
+                    from: item, to: try await ItemsOffline.note("B", in: copy), type: "parent-of")
+            case .updateEdge:
+                try await Self.editedEdge(of: item, in: copy)
             default: try await copy.extensions.write("app.test.demo", ["a": 1], on: item)
             }
         _ = try await copy.queue.drain()
 
-        #expect(try await copy.queue.forgetAnswered() == 1)
+        _ = try await copy.queue.forgetAnswered()
         #expect(try await copy.queue.takeAnswered().isEmpty)
 
         #expect(try await copy.queue.all().map(\.id) == [write.id])

@@ -267,11 +267,14 @@ extension InMemoryCore {
             guard var held = state.items[id] else { throw Refuse.item(id) }
             let body = JsonObject(members: [JsonMember(key: "version", value: .integer(held.version))])
             let at = Minted.now()
+            let read = held
             held.move(to: .trashed, at: at)
             state.items[id] = held
-            return state.append(
+            let queued = state.append(
                 .deleteItem, item: id, baseVersion: held.version, body: body, dependsOn: state.pendingCreates(of: id),
                 effect: .state(.trashed, at: at))
+            if let at = state.at(queued.id) { state.entries[at].readItem = read }
+            return queued
         }
     }
 
