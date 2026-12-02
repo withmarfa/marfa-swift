@@ -26,7 +26,8 @@ struct HydrationLifecycle {
         script.set("/items", [.page(["held"], next: "next"), .page(["arrived"]).waiting(on: gate)])
         let filling = Task { try await copy.hydrate(types: ["*"], tier: .library) }
         defer { filling.cancel() }
-        try await eventually("the second page was requested", within: 10) { gate.entered.withLock { $0 } }
+        // The server announces the request itself, so how long a busy machine takes to deliver it decides nothing.
+        for await _ in gate.entries { break }
         try #require(gate.entered.withLock { $0 })
         #expect(try await copy.status().itemsListed == 1)
         #expect(try await copy.items.list().completeness == (refilling ? .stale : .partial))
@@ -298,12 +299,20 @@ private final class HydrationScript: Sendable {
 
     final class Gate: Sendable {
         let entered = Mutex(false)
+        /// Yields once when a request reaches the gate; iterating it ends on a cancel.
+        let entries: AsyncStream<Void>
+        private let entry: AsyncStream<Void>.Continuation
         private let ready = DispatchSemaphore(value: 0)
+
+        init() {
+            (entries, entry) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+        }
 
         func release() { ready.signal() }
 
         func wait() {
             entered.withLock { $0 = true }
+            entry.yield()
             if ready.wait(timeout: .now() + 30) == .timedOut {
                 Issue.record("the test did not release the hydration page")
             }
