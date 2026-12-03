@@ -3,15 +3,9 @@ import Foundation
 import enum Marfa.ItemID
 import MarfaCore
 
-/// The refusals the core makes before it queues a write.
-///
-/// They cover the inputs the fake can judge as the core does. An input it cannot judge throws
-/// `FakeCopyError.unsupported` instead of being answered differently.
 enum Checks {
-    /// The server's `MAX_TAGS_PER_ITEM`.
     static let tagsPerItem = 100
 
-    /// The tags a write carries that the core refuses: every problem, joined as the core joins them.
     static func tags(_ tags: [String]) throws {
         var problems: [String] = tags.count > tagsPerItem ? ["tags: Maximum \(tagsPerItem) tags per item"] : []
         for (position, tag) in tags.enumerated() {
@@ -34,8 +28,6 @@ enum Checks {
         if !problems.isEmpty { throw Refuse.validation("validation_error", problems.joined(separator: "; ")) }
     }
 
-    /// A tag write that leaves an item more tags than the bound, refused only where it holds
-    /// more than it did, so a row restored over the bound can still shed them.
     static func tagCount(before: Int, after: Int) throws {
         if after > tagsPerItem && after > before {
             throw Refuse.validation(
@@ -43,12 +35,10 @@ enum Checks {
         }
     }
 
-    /// A character JavaScript's `trim` strips.
     private static func isSpace(_ scalar: Unicode.Scalar) -> Bool {
         (scalar.properties.isWhitespace && scalar != "\u{85}") || scalar == "\u{FEFF}"
     }
 
-    /// A type the core writes only through its own operation.
     static func writable(_ type: String) throws {
         guard type.hasPrefix("system.") else { return }
         var message = "\(type) is written only through its own operation, never as an item"
@@ -60,11 +50,6 @@ enum Checks {
             code: "type_not_permitted", message: "forbidden (type_not_permitted): \(message)", server: nil)
     }
 
-    /// The kind of each value against the field its type declares.
-    ///
-    /// A string field, an enum field that lists its values and a status field are judged with the core's message;
-    /// a value the fake cannot judge as the core does, and a body that links, throw `unsupported`. A status
-    /// word is judged apart, by ``statusWord(_:of:)``, since the core judges it only where a write changes it.
     static func properties(_ properties: JsonObject, of type: ItemType, call: String) throws {
         for member in properties.members {
             guard let field = type.fields.first(where: { $0.name.isBytes(member.key) }) else { continue }
@@ -91,9 +76,6 @@ enum Checks {
         }
     }
 
-    /// An enum value against the values its field lists, as the core judges it.
-    ///
-    /// A list the fake cannot quote as the core does, and an enum that lists none, throw `unsupported`.
     private static func enumValue(_ value: JsonValue, of field: TypeField, call: String) throws {
         if let message = try enumMessage(value, definition: field.definition, call: call) {
             throw Refuse.validation("invalid_properties", "\(field.name): \(message)")
@@ -116,14 +98,8 @@ enum Checks {
         return "Must be one of \(values.map { "\"\($0)\"" }.joined(separator: ", "))"
     }
 
-    /// The most items a list holds when its field names no `maxItems`.
     private static let itemsPerList = 10_000
 
-    /// A list against the field that declares it.
-    ///
-    /// Entries are judged only for a list of objects whose members are strings, enums, booleans, integers,
-    /// numbers, emails, dates or datetimes with no constraint beyond the core's defaults; any other
-    /// list kind, member kind or constraint throws `unsupported`.
     private static func list(_ value: JsonValue, of field: TypeField, call: String) throws {
         guard case .array(let entries) = value else {
             throw Refuse.validation("invalid_properties", "\(field.name): Expected array")
@@ -144,7 +120,6 @@ enum Checks {
         }
     }
 
-    /// Why one entry is not one the members allow, in the order the core finds it.
     private static func entryMessage(_ entry: JsonValue, declared: JsonObject, call: String) throws -> String? {
         guard case .object(let held) = entry else { return "Expected object" }
         if held.members.isEmpty { return "Must have at least one member" }
@@ -205,14 +180,10 @@ enum Checks {
         }
     }
 
-    /// A character JSON writes as it is.
     private static func quotedAsIs(_ scalar: Unicode.Scalar) -> Bool {
         scalar.value >= 0x20 && scalar != "\"" && scalar != "\\" && scalar.value != 0x7F
     }
 
-    /// The words a status field lists, each with its group, in order.
-    ///
-    /// A list the fake cannot read throws `unsupported`.
     static func words(of field: TypeField, call: String) throws -> [(word: String, group: String)] {
         guard let listed = Properties.value(field.definition, "status_values"), case .array(let entries) = listed
         else { throw FakeCopyError.unsupported(call: "\(call) with a status field that lists no words") }
@@ -228,10 +199,6 @@ enum Checks {
         return words
     }
 
-    /// The word a write sets in the status field of `type`, refused where the type does not declare it.
-    ///
-    /// `written` is the properties the write changes: the core judges a stored word only where a write changes it
-    /// or moves the item, so a word the type no longer declares stands through an edit that leaves it alone.
     static func statusWord(_ written: JsonObject, of type: ItemType, call: String) throws {
         guard let field = type.fields.first(where: { $0.fieldType == "status" }),
             let value = Properties.value(written, field.name), value != .null
@@ -243,8 +210,6 @@ enum Checks {
             "\(field.name): Must be a status word the type declares: \(words.map(\.word).joined(separator: ", "))")
     }
 
-    /// A string that links to another item, or embeds a file, in any property of any
-    /// type: the core would queue an edge for it, which the fake does not.
     static func links(_ properties: JsonObject, call: String) throws {
         func holds(_ value: JsonValue) -> Bool {
             switch value {
@@ -261,7 +226,6 @@ enum Checks {
 
     private static let plain: Set<String> = ["type", "label", "description", "required", "searchable"]
 
-    /// What a field of a kind may hold besides what every field does, which the fake judges.
     private static let extra: [String: Set<String>] = [
         "status": ["status_values"], "enum": ["enum_values"], "array": ["items_type", "items_fields"],
     ]
@@ -275,8 +239,6 @@ enum Checks {
         }
     }
 
-    /// What a create names beyond its properties, judged as the core judges it before it queues anything: the
-    /// edges it draws, as pairs of edge type and targets in the order the core sends them.
     static func createFields(_ draft: Draft) throws -> [(type: String, targets: [String])] {
         if draft.state == .revoked {
             throw Refuse.validation(
@@ -316,9 +278,6 @@ enum Checks {
         return named.filter { !$0.value.isEmpty }.map { (type: $0.key, targets: $0.value) }
     }
 
-    /// A time as the core holds it: UTC, to the millisecond, ending in `Z`.
-    ///
-    /// Only the forms checked against the core are accepted.
     static func occurred(_ text: String) throws -> String {
         let form =
             /(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?(Z|[+-]\d{2}:\d{2})/

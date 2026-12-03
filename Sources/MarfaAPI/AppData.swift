@@ -4,51 +4,46 @@ import MarfaTypes
 
 /// The owner's agreement to delete an app's data for good.
 ///
-/// Deleting an app's data purges its items and types rather than moving them to the trash, so only a backup or an
-/// export taken before brings them back. Tell the owner that, and pass ``ownerConfirmed`` only once they agree.
+/// The deletion purges items and types instead of trashing them, so only a backup or export brings them back.
 public enum PermanentDeletion: Sendable, Hashable {
-    /// The owner was told the deletion cannot be undone except from a backup, and agreed to it.
+    /// The owner was told it cannot be undone, and agreed.
     case ownerConfirmed
 }
 
 /// What happens to an app's data when the app is disconnected.
 public enum AppDataOnDisconnect: Sendable, Hashable {
-    /// The app's items and types stay, and its `app.<vendor>` namespaces stay with it.
+    /// The app's items and types stay.
     case keep
-    /// The items and types of every `app.<vendor>` namespace the app holds are deleted for good in the same write
-    /// that disconnects it.
+    /// The items and types of every `app.<vendor>` namespace the app holds are deleted in the same write.
     case remove(PermanentDeletion)
 }
 
-/// How a deletion of an `app.<vendor>` namespace's data ended, as the server answered it.
+/// How a deletion of an `app.<vendor>` namespace's data ended.
 public struct AppDataRemoval: Sendable {
-    /// The namespace, as `app.<vendor>`.
     public let vendor: String
-    /// How many items the server answered as deleted, over every call it answered.
+    /// How many items the server answered as deleted, over every call.
     public let removedItems: Int
-    /// How many types the server answered as deleted, over every call it answered.
+    /// How many types the server answered as deleted, over every call.
     public let removedTypes: Int
-    /// How many items of the namespace the last answer said are left.
+    /// How many items the last answer said are left.
     public let remainingItems: Int
     /// Why the deletion stopped while items were left, or `nil` where it did not stop early.
     ///
-    /// The call that failed may still have deleted a page at the server, so ``removedItems`` and ``removedTypes`` are
-    /// a lower bound and ``remainingItems`` may be more than is left. Listing the namespace's data shows what is left.
+    /// The failed call may still have deleted a page, so ``removedItems`` and ``removedTypes`` are lower bounds and
+    /// ``remainingItems`` may be too high.
     public let stoppedBy: MarfaError?
 
-    /// Whether the server answered that nothing of the namespace is left.
     public var isComplete: Bool { stoppedBy == nil && remainingItems == 0 }
 }
 
 extension Client {
-    /// A page of what an app keeps under the namespace `vendor`: each type registered under it, or held by an item,
-    /// with its items counted by state, and a page of its items in every state, the trash included, oldest first.
+    /// A page of what an app keeps under the namespace `vendor` (`app.<vendor>`): its types with item counts by
+    /// state, and its items in every state, the trash included, oldest first.
     ///
-    /// `vendor` is the namespace as `app.<vendor>`. Send the page's `nextCursor` as `cursor` for the next page; it is
-    /// `nil` on the last. Needs `grants.manage`, or the owner's browser session. An app's own sign-in reads only the
-    /// namespaces its app holds. Throws ``MarfaError/notFound(code:message:server:)`` for a namespace no app or owner
-    /// holds, and ``MarfaError/validation(code:message:details:server:)`` for a name that is not an `app.<vendor>`
-    /// namespace.
+    /// Send the page's `nextCursor` as `cursor` for the next page. Needs `grants.manage`, or the owner's browser
+    /// session; an app's own sign-in reads only its own namespaces. Throws ``MarfaError/notFound(code:message:server:)``
+    /// for a namespace no app or owner holds, and ``MarfaError/validation(code:message:details:server:)`` for a name
+    /// that is not an `app.<vendor>` namespace.
     public func appData(
         vendor: String, limit: Int? = nil, cursor: String? = nil
     ) async throws(MarfaError) -> Components.Schemas.AppVendorDataPage {
@@ -60,18 +55,12 @@ extension Client {
 
     /// Deletes for good every item and type under the namespace `vendor`, in every state, the trash included.
     ///
-    /// Only a backup or an export taken before brings the data back, so `confirmation` stands for the owner's
-    /// agreement after being told that. The namespace stays with the app or the owner that holds it, and items
-    /// outside it stay; an edge from one of them to a deleted item goes.
-    ///
-    /// The server deletes up to 1,000 items a call, and the types in the call that leaves none, so this sends the
-    /// call again until the server answers that nothing is left, or answers that it deleted nothing while items are
-    /// left, which stops the deletion with ``AppDataRemoval/stoppedBy`` set. Throws when the first call fails, such as
+    /// Items outside the namespace stay; an edge from one of them to a deleted item goes. The server deletes up to
+    /// 1,000 items a call, so this repeats until nothing is left. Throws when the first call fails, such as
     /// ``MarfaError/forbidden(code:message:server:)`` naming `items.purge`, `grants.manage` or `schema.write` as the
     /// `required_scope`, or `type_in_use` while a folder, view, webhook or table column outside the namespace names
-    /// one of its types. A failure after a call the server answered, cancellation included, is not thrown: it comes
-    /// back as ``AppDataRemoval/stoppedBy`` with what the server answered so far, so check
-    /// ``AppDataRemoval/isComplete``.
+    /// one of its types. A later failure, cancellation included, is not thrown: check ``AppDataRemoval/isComplete``
+    /// and ``AppDataRemoval/stoppedBy``.
     ///
     /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
     /// instance now answers at this address.
@@ -107,7 +96,6 @@ extension Client {
                     stoppedBy: nil)
             }
             if page.removedItems == 0 {
-                // Another call would be answered the same way, so the loop would never end.
                 return AppDataRemoval(
                     vendor: vendor, removedItems: removedItems, removedTypes: removedTypes,
                     remainingItems: page.remainingItems,
@@ -119,11 +107,10 @@ extension Client {
 
     /// Disconnects the app whose grant is `id`: its tokens and consent end.
     ///
-    /// `revokingKeys` also revokes every key the app made, and every key those keys made, but an owner's key; without
-    /// it they keep working. `data` says whether the app's data goes in the same write, which needs `items.purge`. The
-    /// server refuses that removal with ``MarfaError/validation(code:message:details:server:)`` coded
-    /// `bulk_cap_exceeded` while the app holds more than 1,000 items, and disconnects nothing; delete each of the
-    /// grant's `vendors` with ``removeAppData(vendor:_:expecting:)`` first. Needs `grants.manage`.
+    /// `revokingKeys` also revokes every key the app made, and every key those keys made, but an owner's key.
+    /// Removing `data` needs `items.purge`; the server refuses it with ``MarfaError/validation(code:message:details:server:)``
+    /// coded `bulk_cap_exceeded` while the app holds more than 1,000 items, and disconnects nothing, so delete each
+    /// of the grant's `vendors` with ``removeAppData(vendor:_:expecting:)`` first. Needs `grants.manage`.
     public func disconnect(
         grant id: String, revokingKeys: Bool = false, data: AppDataOnDisconnect = .keep
     ) async throws(MarfaError) {
@@ -137,8 +124,7 @@ extension Client {
 
     /// Ends the sign-in `id` at once, even when it is this client's own.
     ///
-    /// For an app, `revokingKeys` also revokes every key it made but an owner's key, and `data` says whether its data
-    /// goes in the same write, as ``disconnect(grant:revokingKeys:data:)`` says. The server refuses
+    /// `revokingKeys` and `data` are as for ``disconnect(grant:revokingKeys:data:)``. The server refuses
     /// ``AppDataOnDisconnect/remove(_:)`` for a sign-in that is a browser or a key, and ends nothing. Needs
     /// `sign_ins.manage`. `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)``
     /// when another instance now answers at this address.

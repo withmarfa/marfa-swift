@@ -3,7 +3,6 @@ import HTTPTypes
 import Marfa
 @_spi(Generated) import OpenAPIRuntime
 
-/// Sends what the generated client asks for, and throws every failure as a ``MarfaError``.
 struct Sender: Sendable {
     private let universal: UniversalClient
     private let origin: String

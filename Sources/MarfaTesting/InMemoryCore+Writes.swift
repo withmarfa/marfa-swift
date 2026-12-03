@@ -119,13 +119,9 @@ extension InMemoryCore {
             if let retype, types[retype] == nil {
                 throw Refuse.unknownType("\(retype) is not a type this copy holds, so \(id) cannot move to it")
             }
-            // Version 0 is how this copy shows its own create until the server takes it, so an editor can still hold
-            // the item as read there. Once the create is taken the edit goes on the version it made; until then it
-            // stays on 0 and waits behind it. A create that was refused or withdrawn made nothing.
             let ownCreate = asRead && edit.baseVersion == 0 && held.version > 0
             let base: Int64 = ownCreate && state.tookOwnCreate(of: id) ? 1 : edit.baseVersion
             let behindOwnCreate = ownCreate && base == 0 && !state.pendingCreates(of: id).isEmpty
-            // The copy already holds a later version, so the server would refuse an exact edit for it.
             if edit.exact && base < held.version && !behindOwnCreate {
                 throw Refuse.validation(
                     "version_conflict", "\(id) is at version \(held.version) in this working copy, not \(base)",
@@ -138,7 +134,6 @@ extension InMemoryCore {
                 )
             }
             if let type = edit.type { try Self.refuseRetypeBreakingEdges(of: id, to: type, in: state) }
-            // Judged on any version: whatever the server holds by then, the field ends up empty.
             if let target = types[edit.type ?? held.type] {
                 let required = cleared.filter { name in
                     target.fields.contains { $0.required && $0.name.isBytes(name) }
@@ -162,9 +157,6 @@ extension InMemoryCore {
                 body.members.append(.init(key: "retype", value: .bool(true)))
             }
             if let tier { body.members.append(.init(key: "tier", value: .string(tier.name))) }
-            // The server holds no empty time: an item with none of its own takes its creation time. A clear drops
-            // the time from an unsent create, and from the edits behind it. A create already sent keeps the time it
-            // named (`device/edit-occurred-at-clear-sent`); the clear is sent once the answer names a creation time.
             let waiting = state.entries.indices.filter { at in
                 let entry = state.entries[at]
                 guard entry.inQueue, entry.write.kind == .createItem, entry.write.itemId == id else { return false }
@@ -189,18 +181,13 @@ extension InMemoryCore {
             if let target {
                 try Checks.properties(edit.properties, of: target, call: "items.update")
             }
-            // An edit based on an earlier version did not read the copy's row,
-            // so it cannot know which properties it clears: it merges.
             let replacing = edit.replaceProperties && base == held.version
             let before = held.properties
-            // Recorded only where the edit is based on the held version. A whole-properties edit also reads every
-            // property it leaves out, which is what a later replay lays it against.
             let read =
                 base == held.version
                 ? Self.readOf(before, edit: edit.properties, replacing: edit.replaceProperties, cleared: cleared) : nil
             held.properties = Properties.merged(
                 held.properties, with: edit.properties, replacing: replacing, clearing: cleared)
-            // A status word is judged where the edit changes it, and a move changes every property.
             let written = retype == nil ? Self.changed(edit.properties, from: before) : held.properties
             if let target { try Checks.statusWord(written, of: target, call: "items.update") }
             if let type = types[retype ?? held.type], base == held.version {
@@ -212,7 +199,6 @@ extension InMemoryCore {
             var shownTime = named
             if edit.clearOccurredAt { shownTime = unsentCreate == nil ? held.createdAt : nil }
             if let shownTime { held.occurredAt = shownTime }
-            // A new time is the person's last word, so a clear the create's answer would have sent is no longer owed.
             if edit.occurredAt != nil {
                 for at in state.entries.indices {
                     guard state.entries[at].inQueue, state.entries[at].write.kind == .createItem,
@@ -222,7 +208,6 @@ extension InMemoryCore {
                 }
             }
             if sentCreate, let only {
-                // Asked before any of this edit is stored: a missing time refuses the clear and leaves the row.
                 guard let time = state.answeredCreatedAt?(state.entries[only].write) else {
                     throw FakeCopyError.unsupported(call: "items.update(clearOccurredAt:) of a sent create")
                 }
@@ -246,7 +231,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The id the core gives the edge it shows from a create that waits, which the same create always shows again.
     static func projectedEdgeID(_ from: String, _ edgeType: String, _ to: String) -> String {
         var hash = SHA256()
         for part in [from, edgeType, to] {
@@ -278,8 +262,6 @@ extension InMemoryCore {
         }
     }
 
-    /// An item the copy does not hold is restored by id: queued, and shown
-    /// nowhere until the server answers.
     func restoreItem(id: String) throws -> QueuedWrite {
         state.withLock { state in
             guard var held = state.items[id] else {
@@ -342,7 +324,6 @@ extension InMemoryCore {
         }
     }
 
-    /// `body` answers the write's payload from the tags the copy held before the change.
     private func tagged(
         _ id: String, _ kind: WriteKind, tag: String?, _ change: InMemoryCore.TagChange,
         body: ([String]) -> JsonObject
@@ -360,8 +341,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The fake holds no extension namespace, so it cannot tell a revision stale: like the core, it keeps the
-    /// write whole and leaves the answer to the verdict chooser, which stands for the server.
     func writeExtension(id: String, namespace: String, body: JsonObject, readRevision: String?) throws -> QueuedWrite {
         try Self.refuseEmpty(namespace, readRevision)
         try Properties.cross(body)
@@ -480,13 +459,10 @@ extension InMemoryCore {
 
     // MARK: Shared
 
-    /// The properties of `written` whose value differs from the one `held` has under the same name.
     private static func changed(_ written: JsonObject, from held: JsonObject) -> JsonObject {
         JsonObject(members: written.members.filter { Properties.value(held, $0.key) != $0.value })
     }
 
-    /// The names an edit clears, once each in the order given, refused as the core refuses them: an empty name, and
-    /// one the same edit also sets.
     private static func cleared(_ names: [String], setting properties: JsonObject) throws -> [String] {
         var problems: [String] = []
         if names.contains(where: \.isEmpty) { problems.append("clear_properties: A property name must not be empty") }
@@ -506,8 +482,6 @@ extension InMemoryCore {
         }
     }
 
-    /// A null on a field the type declares and does not require is dropped,
-    /// and one on any other property is kept.
     private static func droppingOptionalNulls(_ properties: JsonObject, of type: ItemType) -> JsonObject {
         JsonObject(
             members: properties.members.filter { member in
@@ -519,10 +493,6 @@ extension InMemoryCore {
             })
     }
 
-    /// A create's properties as the server holds them: a null on a field the
-    /// type declares and does not require is dropped, and the fields the type
-    /// declares come first, its ancestors' before its own, then the rest as
-    /// given.
     private static func inAnswerOrder(
         _ properties: JsonObject, of type: ItemType, in types: [String: ItemType]
     ) -> JsonObject {
@@ -561,7 +531,6 @@ extension InMemoryCore {
         return item
     }
 
-    /// A tag change, with tags told apart by their bytes and kept in the order they were added, as the core does.
     static func applying(_ change: InMemoryCore.TagChange, to tags: [String]) -> [String] {
         func unique(_ tags: [String]) -> [String] {
             var seen = Set<[UInt8]>()
@@ -574,7 +543,6 @@ extension InMemoryCore {
         }
     }
 
-    /// A tag change that leaves the tags `covered` names as the copy holds them.
     static func applying(_ change: InMemoryCore.TagChange, to tags: [String], leaving covered: Covered) -> [String] {
         switch change {
         case .add(let tag), .remove(let tag):
@@ -585,10 +553,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The properties an edit read on the held row.
-    ///
-    /// That is the ones it sets, every held one when it replaces them, and the ones it clears. A null is a property
-    /// the row did not hold.
     static func readOf(_ held: JsonObject, edit: JsonObject, replacing: Bool, cleared: [String]) -> JsonObject {
         var keys: [String] = []
         func add(_ key: String) {
@@ -603,7 +567,6 @@ extension InMemoryCore {
             members: keys.map { key in JsonMember(key: key, value: Properties.value(held, key) ?? .null) })
     }
 
-    /// The item with the title and body its type's hints name.
     static func derived(_ item: Item, types: [String: ItemType]) -> Item {
         let type = types[item.type]
         var item = item
@@ -614,15 +577,12 @@ extension InMemoryCore {
 }
 
 extension JsonObject {
-    /// Whether an update's body asks to apply only on the version it names.
     var isExact: Bool {
         members.contains { $0.key == "version_match" && $0.value == .string("exact") }
     }
 }
 
 extension InMemoryCore.State {
-    /// Queues a write, behind the creates it cannot go without and the write
-    /// ahead of it to the same row.
     @discardableResult
     mutating func append(
         _ kind: WriteKind, item: String, target: String? = nil, edge: String? = nil, namespace: String? = nil,
@@ -644,15 +604,6 @@ extension InMemoryCore.State {
         return write
     }
 
-    /// Works the rows out again: the seed, then every write that was not refused
-    /// or withdrawn, in queue order, with the answered ones first and the ones still waiting, which the core lays over
-    /// what the server holds, after them.
-    ///
-    /// A row or edge of a create stays at version 0 until the server takes the
-    /// create, which makes version 1, and an edit the server takes, of a row or
-    /// of an edge, moves it to the next version, while one that waits leaves it
-    /// where it was. An edit answered `conflicted` lays the fields the verdict does not name and leaves the ones it
-    /// does.
     mutating func replay() {
         items = seedItems
         edges = seedEdges
@@ -672,8 +623,6 @@ extension InMemoryCore.State {
             let covered = entry.covered
             if covered.whole { continue }
             if entry.isWaiting, let id = write.itemId {
-                // `queue-and-verdicts/laid-update-exact`: an exact update the server will refuse for the version it
-                // names shows nothing, unless this copy's own edit ahead of it may land on that version first.
                 if write.kind == .updateItem, write.body.isExact, !ownEditWaits.contains(id),
                     let held = items[id], write.baseVersion != held.version
                 {
@@ -696,8 +645,6 @@ extension InMemoryCore.State {
                 }
             case .edit(let properties, let replacing, let cleared, let type, let tier, let sourceId, let occurredAt):
                 guard let id = write.itemId, var row = items[id] else { continue }
-                // The verdict names each field where the server kept its own value. The fake holds no server row, so
-                // those fields stay as they were and the edit's other fields are laid.
                 let collided: [String] =
                     if case .conflicted(_, let fields, _)? = write.verdict { fields } else { [] }
                 let skip = { (name: String) in
@@ -760,11 +707,6 @@ extension InMemoryCore.State {
         }
     }
 
-    /// The answer the server gives an item create or update: the item and its metadata, as `ItemWithMetadata` has
-    /// them, at the version the fake moved the row to.
-    ///
-    /// The fake has no server address, no activity time and no extension data, so `web_url`, `app_url`,
-    /// `last_activity_at` and the metadata's extension data are not in it.
     private static func answerBody(of row: Item) -> JsonValue {
         func member(_ key: String, _ value: JsonValue) -> JsonMember { JsonMember(key: key, value: value) }
         func text(_ value: String?) -> JsonValue { value.map(JsonValue.string) ?? .null }
@@ -791,8 +733,6 @@ extension InMemoryCore.State {
             ]))
     }
 
-    /// Takes the own time out of the create of an item and of every edit waiting behind it, so the server places the
-    /// item at its creation time, and shows the create as queued.
     mutating func dropUnsentTime(of id: String) {
         for at in entries.indices {
             guard entries[at].inQueue, !entries[at].sent, entries[at].write.verdict == nil,
@@ -820,9 +760,6 @@ extension InMemoryCore.State {
         }
     }
 
-    /// Whether the server answered this copy's own create of `id` accepted or merged.
-    ///
-    /// The answer stays in the entries after the queue forgets it, as the core keeps the version the create made.
     func tookOwnCreate(of id: String) -> Bool {
         entries.contains { entry in
             guard !entry.withdrawn, entry.write.kind == .createItem, entry.write.itemId == id,
@@ -835,9 +772,6 @@ extension InMemoryCore.State {
         }
     }
 
-    /// The creates of these items that the server has not taken: unanswered, blocked or dead.
-    ///
-    /// A write sent past one is refused, so it waits behind it.
     func pendingCreates(of ids: String...) -> [String] {
         pendingCreates(of: ids)
     }
@@ -858,8 +792,6 @@ extension InMemoryCore.State {
         return found
     }
 
-    /// The creates the server has not taken that an edge write waits for: the edge's own create, and the create
-    /// of an item whose draft showed the edge.
     func pendingCreate(ofEdge id: String) -> [String] {
         entries.filter { entry in
             guard entry.inQueue else { return false }
@@ -897,7 +829,6 @@ extension ItemState {
 }
 
 extension WriteKind {
-    /// The name the core gives a kind in what it says of a write.
     var name: String {
         switch self {
         case .createItem: "create_item"
@@ -921,8 +852,6 @@ extension WriteKind {
 }
 
 extension MarfaCore.Item {
-    /// Moves the row to `state` made at `at`, as the core records it: a move into the bin takes `at` as the time it
-    /// went there, a move out clears it, and a row already in the bin keeps the time it holds.
     mutating func move(to target: ItemState, at: String) {
         if target == .trashed {
             if state != .trashed { trashedAt = at }

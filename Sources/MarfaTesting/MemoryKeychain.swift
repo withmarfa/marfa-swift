@@ -4,14 +4,9 @@ import Marfa
 import Security
 import Synchronization
 
-/// A ``Keychain`` that keeps its items in memory for the life of the object, so a test never reads or writes a
-/// system keychain and never raises a dialog.
+/// A ``Keychain`` that keeps its items in memory, so a test never touches a system keychain or raises a dialog.
 ///
-/// ``keychain`` runs ``KeychainKeyStore``, ``Authorization`` and ``Credential`` through the same code a real
-/// keychain does. ``failReads(with:)`` and ``failWrites(with:)`` make it refuse, which is how a test drives an app's
-/// handling of a locked keychain or one that refuses a write.
-///
-/// Each one is a place of its own, as ``Keychain`` treats a test's keychain.
+/// Each instance is a place of its own.
 public final class MemoryKeychain: Sendable {
     private let items: Items
 
@@ -25,30 +20,21 @@ public final class MemoryKeychain: Sendable {
     }
 
     /// Makes every read throw ``Keychain/Failure`` with `status`, until ``succeed()``.
-    ///
-    /// A read is a key read, a check for a held item, or a check of a label.
     public func failReads(with status: OSStatus) {
         items.state.withLock { $0.readFailure = status }
     }
 
     /// Makes every write throw ``Keychain/Failure`` with `status`, until ``succeed()``.
-    ///
-    /// A write is a save, an add, a delete or a change of a label.
     public func failWrites(with status: OSStatus) {
         items.state.withLock { $0.writeFailure = status }
     }
 
     /// How many reads it was asked for, refused ones included.
-    ///
-    /// Compare it before and after a call to show the call read nothing: a refused read the call set aside leaves
-    /// no other trace.
     public var reads: Int {
         items.state.withLock { $0.reads }
     }
 
     /// Stops failing reads and writes.
-    ///
-    /// What was kept is as it was.
     public func succeed() {
         items.state.withLock {
             $0.readFailure = nil
@@ -56,19 +42,11 @@ public final class MemoryKeychain: Sendable {
         }
     }
 
-    /// The credential of a sign-in kept in this keychain under `service`, as an approval would have kept it,
-    /// with no browser and no server.
+    /// Keeps a sign-in under `service`, as an approval would, with no browser and no server, and returns its credential.
     ///
-    /// It is the sign-in ``Authorization/credential()`` reads, so ``Server/init(url:credential:)`` opens on it and
-    /// ``Credential/grants(_:)`` reads `scopes`. A credential has no expiry of its own: the server refuses an access
-    /// token, and the credential renews it with its refresh token. These are the two ends a test can drive:
-    ///
-    /// - With no `refreshToken`, a refused access token ends the sign-in as it does for a real one that holds none:
-    ///   the renewal drops it and calls throw ``MarfaError/signedOut(origin:message:)``.
-    /// - With a `refreshToken`, a renewal reaches no server, which a stand-in has none of, so it fails as one that
-    ///   cannot be reached does: ``MarfaError/network(message:)``, with the sign-in kept.
-    ///
-    /// The credential's ``Credential/clientID`` is `clientID`, so a test can match it to a scripted record's maker.
+    /// A renewal reaches no server. With no `refreshToken`, a refused access token ends the sign-in and calls throw
+    /// ``MarfaError/signedOut(origin:message:)``. With one, the renewal throws ``MarfaError/network(message:)`` and
+    /// keeps the sign-in.
     ///
     /// Throws ``SignInError/notAServer`` for an address that is not an `http` or `https` address with a host and no
     /// user or password, and a ``Keychain/Failure`` when the keychain refuses a read or write.
@@ -173,7 +151,6 @@ public final class MemoryKeychain: Sendable {
         }
     }
 
-    /// Answers every request with a refusal to connect, so a renewal in a test reaches no network.
     private final class Unreachable: URLProtocol {
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

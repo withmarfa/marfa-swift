@@ -35,7 +35,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The fake has no server, as a real copy opened without one has none.
     func serverCatalog(stop: Stop?) throws -> ServerCatalog {
         throw Refuse.noServer
     }
@@ -67,8 +66,6 @@ extension InMemoryCore {
 }
 
 extension InMemoryCore.State {
-    /// The types the copy was given, and the ones the app declared, which take
-    /// the place of a given type of the same id.
     func resolvedItemTypes() -> [String: ItemType] {
         var types = givenItemTypes
         for id in declared.keys {
@@ -78,7 +75,6 @@ extension InMemoryCore.State {
     }
 }
 
-/// The rules for the types an app declares, as the core holds them to.
 enum Declaring {
     private static let shippedRoots = ["core", "system", "marfa"]
 
@@ -97,7 +93,6 @@ enum Declaring {
         + "underscores, at most 128 characters, with exactly three under `app.`, two or more under `common.`, and "
         + "none under a root Marfa reserves for permissions or scopes or under `space`"
 
-    /// A type identifier, or a namespace under `.*`.
     static func isTypePattern(_ name: String) -> Bool {
         func segment(_ part: Substring) -> Bool {
             guard let first = part.first, first.isASCII, first.isLowercase else { return false }
@@ -119,12 +114,10 @@ enum Declaring {
         }
     }
 
-    /// A concrete type identifier: no wildcard.
     static func isTypeIdentifier(_ name: String) -> Bool {
         !name.hasSuffix(".*") && isTypePattern(name)
     }
 
-    /// An app's device declares only `app.*`.
     static func requireAppType(_ id: String) throws {
         guard id.hasPrefix("app.") else {
             throw Refuse.invalid(
@@ -133,8 +126,6 @@ enum Declaring {
         }
     }
 
-    /// A declaration as the core keeps it: the empty `fields` and the
-    /// `version` a registration needs filled in where the app left them out.
     static func declaration(_ definition: JsonObject, known: Set<String>) throws -> (String, JsonObject) {
         guard let id = Properties.string(definition, "id") else {
             throw Refuse.invalid("a type to declare names its id")
@@ -191,9 +182,6 @@ enum Declaring {
         return (id, row)
     }
 
-    /// The first fault in a type's description, guidance and nested descriptions.
-    ///
-    /// Limits count Unicode code points.
     private static func textIssue(_ definition: JsonObject, id: String) -> String? {
         func tooLong(_ value: JsonValue?, _ limit: Int, _ path: String) -> String? {
             guard case .string(let text)? = value, text.unicodeScalars.count > limit else { return nil }
@@ -236,8 +224,6 @@ enum Declaring {
         return nil
     }
 
-    /// The definition with every label filled, as `GET /types/{id}` answers it: a field, or a member of its entries,
-    /// that names none takes the one its name makes.
     private static func labeled(_ definition: JsonObject, name: String) -> JsonObject {
         func filled(_ object: JsonObject, _ name: String) -> JsonObject {
             guard Properties.string(object, "label") == nil else { return object }
@@ -259,10 +245,6 @@ enum Declaring {
         return definition
     }
 
-    /// A declared type with the fields it inherits, as `GET /types/{id}` would answer it.
-    ///
-    /// Each display hint is the nearest one a type in its chain sets. The fake holds no owner's icon: that choice
-    /// lives on a server.
     static func resolve(
         _ id: String, declared: [String: JsonObject], given: [String: ItemType], depth: Int = 0
     ) -> ItemType? {

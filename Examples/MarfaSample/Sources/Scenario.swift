@@ -1,10 +1,7 @@
 import Foundation
 import Marfa
 
-/// One phase per launch.
-///
-/// CI stops the server between `hydrate` and `write` and starts it again for
-/// `drain`.
+// One phase per launch. CI stops the server between `hydrate` and `write` and starts it again for `drain`.
 enum Scenario {
     static func run(_ phase: String, configuration: Configuration) async -> Bool {
         var passed = true
@@ -16,7 +13,6 @@ enum Scenario {
         }
         do {
             let copy = try await WorkingCopy.open(store: configuration.store, server: configuration.server)
-            // Never called after the phases' writes, hydrations and drains: it follows by itself.
             let live = await following(copy)
             switch phase {
             case "hydrate":
@@ -27,7 +23,6 @@ enum Scenario {
                 let sent = try await copy.queue.drain()
                 print("sent online: \(sent.verdicts.map { describe($0.verdict) })")
                 expect(sent.verdicts.map(\.verdict) == [.accepted], "the note sent online was not accepted")
-                // So the queue the write phase reads holds only what it queues.
                 _ = try await copy.queue.forgetAnswered()
                 try await checkLive(live, in: copy, expect)
 
@@ -49,8 +44,6 @@ enum Scenario {
                 let file = FileManager.default.temporaryDirectory.appending(path: "sample-attachment.txt")
                 try Data("attached offline\n".utf8).write(to: file)
                 _ = try await copy.items.attach(to: firstId, file: file)
-                // The first edit does not move the held version while it is
-                // unanswered, so both are based on the same one.
                 let notes = try await copy.items.list(ListFilters(types: ["core.note"], tier: .feed))
                 guard let kept = notes.first(where: { $0.title == "Sample kept" }) else {
                     expect(false, "the note sent online is not held")
@@ -136,8 +129,6 @@ enum Scenario {
         LiveQuery(copy, reading: .list(ListFilters(types: ["core.note"], tier: .feed)))
     }
 
-    /// The query shows what the copy holds, after writes, hydrations, drains and
-    /// catch-ups the phase made with no call to the query.
     static func checkLive(
         _ live: LiveQuery<Rows<Item>>, in copy: WorkingCopy, _ expect: (Bool, String) -> Void
     ) async throws {

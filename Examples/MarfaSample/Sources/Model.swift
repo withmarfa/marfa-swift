@@ -35,8 +35,6 @@ final class Model {
             : .search(searchText, filters: SearchFilters(types: ["core.note"]))
     }
 
-    /// What the bottom of the window says: what keeps the copy from its server, a failure the queries met, else the
-    /// last thing done.
     var status: String {
         switch notes?.connection {
         case .offline(let error):

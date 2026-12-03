@@ -2,8 +2,6 @@
 import Foundation
 import MarfaCore
 
-/// The calls the fake does not serve. Each throws, so a test that reaches one
-/// fails plainly instead of getting an empty answer.
 extension InMemoryCore {
     private func unsupported<T>(_ call: String) throws -> T {
         throw FakeCopyError.unsupported(call: call)
@@ -93,9 +91,6 @@ extension InMemoryCore {
         try unsupported("pin")
     }
 
-    /// Refuses as a real copy with no server does: a count of IDs outside 1 to 20, then `noServer`.
-    ///
-    /// A preview needs the server's reading, so the fake never answers one.
     func previewTrash(ids: [String]) throws -> TrashPreview {
         let distinct = Set(ids).count
         guard (1...20).contains(distinct) else {

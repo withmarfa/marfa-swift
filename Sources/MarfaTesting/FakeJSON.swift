@@ -3,24 +3,13 @@ import Foundation
 import enum Marfa.ItemID
 import MarfaCore
 
-/// What the core does to a property value, done the same way: the binding's
-/// refusals, the form the server answers in, and the limit on a write's depth.
 enum Properties {
-    /// The deepest nesting the core reads, counting a write's own levels.
     static let depthLimit = 64
 
-    /// The refusals the binding makes before the core sees a value: a number
-    /// that is not finite, a key that repeats, and nesting past the limit.
     static func cross(_ object: JsonObject) throws {
         try cross(.object(object), depth: 0)
     }
 
-    /// The core's refusal of the first whole number, in document order and at
-    /// any depth, that Marfa would serve back with other digits.
-    ///
-    /// A number with
-    /// a fraction or an exponent names a float and is never judged. Each write
-    /// calls it where the core does, after the refusals that come first there.
     static func keptAsWritten(_ object: JsonObject) throws {
         try keptAsWritten(.object(object), path: [])
     }
@@ -68,7 +57,6 @@ enum Properties {
         guard depth < depthLimit else { throw Refuse.invalid("JSON nested deeper than \(depthLimit)") }
     }
 
-    /// Refuses a write whose body nests deeper than the server reads.
     static func refuseTooDeep(_ body: JsonObject) throws {
         guard depth(.object(body)) <= depthLimit else {
             throw Refuse.invalid(
@@ -84,7 +72,6 @@ enum Properties {
         }
     }
 
-    /// Properties as the copy answers them: a whole number is an integer, and the keys stay in the order given.
     static func served(_ object: JsonObject) -> JsonObject {
         JsonObject(members: object.members.map { JsonMember(key: $0.key, value: whole($0.value)) })
     }
@@ -100,8 +87,6 @@ enum Properties {
         }
     }
 
-    /// An edit's properties laid over the held ones: a null names a property
-    /// the server drops, so it changes nothing.
     static func merged(
         _ held: JsonObject, with edit: JsonObject, replacing: Bool, clearing cleared: [String] = [],
         dropping: Bool = true
@@ -119,10 +104,6 @@ enum Properties {
         return served(JsonObject(members: members))
     }
 
-    /// What a whole-properties edit changed from `read`, laid over `row`.
-    ///
-    /// A value it changed, a property it read and left out removed, and every other property the row's own.
-    /// `skipping` names a property the edit no longer lays.
     static func laid(
         _ row: JsonObject, sent: JsonObject, read: JsonObject, skipping: (String) -> Bool
     ) -> JsonObject {
@@ -168,25 +149,18 @@ enum Properties {
     }
 }
 
-/// Marfa holds a number as a 64-bit float and serves it as JavaScript prints
-/// it: the shortest digits that name the float.
 enum Integers {
-    /// Fewest digits a whole number can have and still be beyond a float's
-    /// exact range, 2^53.
     private static let minimumDigits = 16
 
-    /// Whether the number is served back with the digits it was written with.
     static func kept(_ number: Int64) -> Bool {
         let digits = number.magnitude.description
         return digits.count < minimumDigits || served(number) == String(number)
     }
 
-    /// The digits JavaScript prints for the float the number rounds to.
     static func served(_ number: Int64) -> String? {
         let float = Double(number)
         guard float.isFinite else { return nil }
-        // Swift prints the shortest digits that name the float, as JavaScript
-        // does, but writes a large one with an exponent.
+        // Swift prints the shortest digits that name the float, as JavaScript does, but writes a large one with an exponent.
         let text = float.magnitude.description
         let (mantissa, exponent): (Substring, Int) =
             if let mark = text.firstIndex(where: { $0 == "e" || $0 == "E" }) {
@@ -206,7 +180,6 @@ enum Integers {
     }
 }
 
-/// The errors the core raises, with the messages it gives them.
 enum Refuse {
     static func invalid(_ message: String) -> MarfaCore.MarfaError {
         .Invalid(message: message)
@@ -220,12 +193,10 @@ enum Refuse {
         .Validation(code: code, message: "validation (\(code)): \(message)", details: details, server: nil)
     }
 
-    /// A refusal's `details`, with its members in the order given, as the core writes them.
     static func details(_ members: KeyValuePairs<String, JsonValue>) -> JsonValue {
         .object(JsonObject(members: members.map { JsonMember(key: $0.key, value: $0.value) }))
     }
 
-    /// The core's refusal of a concrete type in a list or search that its catalog does not hold.
     static func unknownTypeInQuery(_ name: String) -> MarfaCore.MarfaError {
         .UnknownType(message: "Unknown type: \(name)", server: nil)
     }
@@ -249,7 +220,6 @@ enum Refuse {
     }
 }
 
-/// Times in the form the core makes them.
 enum Minted {
     static func now() -> String {
         Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
@@ -258,12 +228,11 @@ enum Minted {
 #endif
 
 extension String {
-    /// Equal as bytes, not as Unicode: `é` and `e` with a combining accent differ, as they do to the core.
+    // Compares bytes, not Unicode: `é` and `e` with a combining accent differ, as they do to the core.
     func isBytes(_ other: String) -> Bool { utf8.elementsEqual(other.utf8) }
 }
 
 extension JsonValue {
-    /// The same stored bytes: a string Swift calls equal can still differ in UTF-8.
     func sameBytes(_ other: JsonValue) -> Bool {
         switch (self, other) {
         case (.null, .null): true

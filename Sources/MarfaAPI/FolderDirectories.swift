@@ -1,7 +1,7 @@
 import Marfa
 import MarfaTypes
 
-/// Reads the immediate subdirectories of a path from the placements visible to the caller.
+/// Reads one level of a folder's directories.
 public protocol FolderDirectoryReading: Sendable {
     func folderDirectories(_ id: String, under: String?) async throws -> Components.Schemas.FolderDirectories
 }

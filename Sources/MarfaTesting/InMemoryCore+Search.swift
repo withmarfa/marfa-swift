@@ -3,14 +3,6 @@ import Foundation
 import MarfaCore
 import SQLite3
 
-/// Search over the fake's rows, answered by the engine the real core's index is: SQLite's FTS5 with the
-/// `porter unicode61` tokenizer, the columns and the ranking (`bm25` with a title word counting three times,
-/// ties by item ID) and the excerpt (`snippet`, 32 words) the core uses.
-///
-/// Matching, stemming, ranking and excerpts are therefore not reimplemented here. Each search builds a
-/// throwaway in-memory index of the rows the copy holds outside the bin, which costs one pass over the
-/// rows, and discards it. What this file does write is the part the core writes in Rust: which text of a
-/// row goes into which column, how a query becomes an FTS5 expression, and how an excerpt becomes HTML.
 extension InMemoryCore {
     func search(query: String, filters: SearchFilters, limit: UInt32) throws -> Found {
         if filters.filter != nil { throw FakeCopyError.unsupported(call: "search(filter:)") }
@@ -47,8 +39,6 @@ extension InMemoryCore {
     private static let markOpen = "\u{E000}"
     private static let markClose = "\u{E001}"
 
-    /// The rows of `allowed` that match, ranked among every row the index holds, as the core ranks them: the
-    /// index is the whole copy outside the bin, and only then is it narrowed.
     private static func found(
         _ query: String, among allowed: Set<String>, limit: UInt32, in state: State, types: [String: ItemType]
     ) throws -> Found {
@@ -65,9 +55,6 @@ extension InMemoryCore {
             }, completeness: .complete)
     }
 
-    /// The six columns of the core's index for a row: the four core properties where they hold a string and the
-    /// type does not mark them `searchable: false`, the type's other searchable string properties in name order
-    /// joined by a space, and the tags in byte order joined by a space.
     private static func columns(of item: Item, type: ItemType?) -> [String] {
         func string(_ name: String) -> String? {
             if case .string(let text)? = Properties.value(item.properties, name) { text } else { nil }
@@ -94,9 +81,6 @@ extension InMemoryCore {
 
     // MARK: Query
 
-    /// A query wholly inside double quotes is one phrase; otherwise each whitespace-separated word is quoted so
-    /// nothing a person types is FTS5 syntax, and the last word also matches as a prefix. `nil` for a query with
-    /// no word.
     private static func expression(of query: String) -> String? {
         let scalars = Array(query.unicodeScalars)
         var start = 0
@@ -122,16 +106,11 @@ extension InMemoryCore {
         }.joined(separator: " ")
     }
 
-    /// JavaScript's whitespace, as the server trims and splits: Unicode white space but not U+0085, and a
-    /// byte-order mark.
+    // JavaScript's whitespace, as the server trims: Unicode white space but not U+0085, plus the byte-order mark.
     private static func isQuerySpace(_ scalar: Unicode.Scalar) -> Bool {
         (scalar.properties.isWhitespace && scalar.value != 0x85) || scalar.value == 0xFEFF
     }
 
-    /// The excerpt FTS5 cut, as HTML.
-    ///
-    /// The only markup is `<mark>` around matches. The text may hold the marker
-    /// characters itself, so each opens only a closed mark and closes only an open one.
     private static func html(_ excerpt: String) -> String {
         var html = ""
         var open = false
@@ -156,7 +135,6 @@ extension InMemoryCore {
     }
 }
 
-/// An in-memory SQLite database holding one FTS5 table laid out as the core's `items_fts`.
 private final class FullTextIndex {
     private var database: OpaquePointer?
 

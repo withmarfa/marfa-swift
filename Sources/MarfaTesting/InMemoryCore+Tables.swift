@@ -1,8 +1,6 @@
 #if DEBUG
 import MarfaCore
 
-/// The fake holds no table: it has no server to fill one from, so it answers what a copy that holds none answers,
-/// and every call that needs a table's rows or its type's declaration throws `FakeCopyError.unsupported`.
 extension InMemoryCore {
     private func unsupported<T>(_ call: String) throws -> T {
         throw FakeCopyError.unsupported(call: call)
@@ -58,7 +56,6 @@ extension InMemoryCore {
         return try unsupported("tables.undo")
     }
 
-    /// An item the copy does not hold is refused as the core refuses it, before the table is looked at.
     private func requireItem(_ id: String) throws {
         guard state.withLock({ $0.items[id] != nil }) else { throw Refuse.item(id) }
     }

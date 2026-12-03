@@ -2,16 +2,10 @@
 import MarfaCore
 
 extension InMemoryCore {
-    /// What later accepted writes cover of a blocked or dead write, which the copy stops laying over the rows.
-    ///
-    /// The write keeps its verdict and body. A release clears this, so it lays the whole write again.
     struct Covered {
-        /// Every effect is covered.
         var whole = false
-        /// The properties covered, and whether a later write replaced them all.
         var properties: [String] = []
         var allProperties = false
-        /// The other fields covered, as the body names them.
         var fields: Set<String> = []
         var tags: [String] = []
 
@@ -21,7 +15,6 @@ extension InMemoryCore {
 
         func covers(tag: String) -> Bool { tags.contains { $0.isBytes(tag) } }
 
-        /// Takes in what `later`, accepted after `earlier`, covers of it.
         mutating func learn(from later: Entry, over earlier: Entry) {
             let (accepted, stuck) = (later.write, earlier.write)
             if stuck.kind.isTagChange, accepted.kind.isTagChange, stuck.itemId != nil, stuck.itemId == accepted.itemId {
@@ -61,7 +54,6 @@ extension InMemoryCore {
 }
 
 extension InMemoryCore.State {
-    /// Tells each blocked or dead write ahead of the write at `index`, which the server just accepted, what it covers.
     mutating func learnCovered(by index: Int) {
         for at in entries.indices[..<index] where entries[at].inQueue && !entries[at].withdrawn {
             switch entries[at].write.verdict {
@@ -73,7 +65,6 @@ extension InMemoryCore.State {
 }
 
 extension JsonObject {
-    /// The members that `covered` leaves laid.
     func without(_ covered: InMemoryCore.Covered) -> JsonObject {
         JsonObject(members: members.filter { !covered.covers(property: $0.key) })
     }

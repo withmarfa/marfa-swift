@@ -1,8 +1,6 @@
 // Copied by generator/generate.mjs; edit the template in generator/.
 
-/// An explicit JSON null.
-///
-/// Unlike an absent Swift optional, this value writes an explicit null.
+/// An explicit JSON null, which an absent Swift optional does not write.
 public enum MarfaNullValue: Codable, Hashable, Sendable {
     case null
 

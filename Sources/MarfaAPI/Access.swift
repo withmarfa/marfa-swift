@@ -4,11 +4,8 @@ import Marfa
 import MarfaTypes
 import OpenAPIRuntime
 
-/// Sends the server's credential with each request, and reads every answer that is not a success as the
-/// working copy reads it.
 struct Access: ClientMiddleware {
     let server: Server
-    /// Held so the session lives as long as the client.
     let connection: Connection
 
     func intercept(
@@ -21,7 +18,7 @@ struct Access: ClientMiddleware {
         let write = request.method != .get && request.method != .head
         let sent = try await send(request, body, baseURL, token, next)
         if let refused = await refusal(sent, origin: origin, write: write) {
-            // A body that can be read once has gone with the refused request.
+            // A body that can be read once has gone with the refused request, so it cannot be resent.
             let again: String?
             switch refused {
             case .unauthorized:
@@ -61,7 +58,6 @@ struct Access: ClientMiddleware {
     }
 }
 
-/// The error an answer stands for, or `nil` for a success from a server speaking this build's contract.
 func refusal(_ answer: (HTTPResponse, HTTPBody?), origin: String, write: Bool) async -> MarfaError? {
     let (response, body) = answer
     return await Marfa.refusal(
@@ -74,7 +70,6 @@ func refusal(_ answer: (HTTPResponse, HTTPBody?), origin: String, write: Bool) a
     ) { await read(body) }
 }
 
-/// Up to the first 64 KiB of a refusal's body as text; a body that fails part way is read as far as it got.
 private func read(_ body: HTTPBody?) async -> String {
     guard let body else { return "" }
     let limit = 64 * 1024
@@ -92,7 +87,6 @@ private let contractHeader = headerName(ContractHeader.name)
 private let xErrorCode = headerName("X-Error-Code")
 private let requestIdHeader = headerName("X-Request-ID")
 
-/// A header name written in this file, which is always a valid one.
 private func headerName(_ name: String) -> HTTPField.Name {
     guard let field = HTTPField.Name(name) else { preconditionFailure("\(name) is not a header name") }
     return field
