@@ -2,20 +2,17 @@ import Foundation
 
 /// Where an app keeps the key for each Marfa server between launches.
 ///
-/// A store answers two different things that an app must not confuse. ``key(for:)`` returns `nil` when it holds no
-/// key for the address, which asks the person to connect, and throws when it holds one it cannot read, which
-/// asks nothing of them: a locked keychain or a refused prompt is not a lost key, and an app that treated it as one
-/// would ask for a key the person still has.
-///
-/// A store keeps one key for each server, and one server can be written several ways: addresses that differ only
-/// in the case of the scheme or host, in naming the scheme's default port, or in a trailing `/`, are one server,
-/// as ``account(for:)`` writes it. A user or password in an address is never part of the account: a key is
-/// never kept under a password.
+/// A store keeps one key for each server, as ``account(for:)`` writes the address: addresses that differ only in the
+/// case of the scheme or host, in naming the scheme's default port, or in a trailing `/` are one server, and a user or
+/// password is never part of the account.
 public protocol KeyStore: Sendable {
     /// Keeps `key` for the server at `address`, replacing the one kept.
     func save(_ key: String, for address: URL) throws
 
-    /// The key kept for `address`; `nil` where none is kept, and a throw where one is kept and cannot be read.
+    /// The key kept for `address`, or `nil` where none is kept.
+    ///
+    /// It throws where one is kept and cannot be read, such as for a locked keychain or a refused prompt. That is not a
+    /// lost key, so an app must not ask the person to connect again.
     func key(for address: URL) throws -> String?
 
     /// Forgets the key kept for `address`. Where none is kept, nothing happens.
@@ -47,18 +44,14 @@ extension KeyStore {
 /// The keys of an app, as generic passwords in a ``Keychain``, one account for each server, named by
 /// ``KeyStore/account(for:)``.
 public struct KeychainKeyStore: KeyStore {
-    /// The service the keys are kept under: the app's bundle identifier followed by `.marfa-key`.
+    /// The service the keys are kept under: the app's bundle identifier followed by `.marfa-key`, so a build with its
+    /// own, such as a Debug build, never reads or replaces the installed app's keys.
     ///
-    /// Naming it for the bundle identifier means a build with its own, such as a Debug build, never reads or
-    /// replaces the keys of the installed app. A process with no bundle identifier uses `so.marfa.swift.`
-    /// followed by its process name, so no program shares an app's keys.
+    /// A process with no bundle identifier uses `so.marfa.swift.` followed by its process name.
     public static var defaultService: String {
         service(bundleIdentifier: Bundle.main.bundleIdentifier, processName: ProcessInfo.processInfo.processName)
     }
 
-    /// The keychain service for `bundleIdentifier`, or for `processName` when the process has none.
-    ///
-    /// An empty bundle identifier counts as none.
     static func service(bundleIdentifier: String?, processName: String) -> String {
         let identity: String
         if let bundleIdentifier, !bundleIdentifier.isEmpty {
@@ -72,7 +65,6 @@ public struct KeychainKeyStore: KeyStore {
     public let service: String
     private let keychain: Keychain
 
-    /// A store in `keychain`, under `service`.
     public init(keychain: Keychain = .system, service: String = KeychainKeyStore.defaultService) {
         self.keychain = keychain
         self.service = service

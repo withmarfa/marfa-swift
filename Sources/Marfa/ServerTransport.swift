@@ -2,7 +2,6 @@ import Foundation
 internal import MarfaTypes
 import Synchronization
 
-/// The session a client's requests go through, closed when the last client using it is released.
 package final class Connection: Sendable {
     package let session: URLSession
 
@@ -19,7 +18,7 @@ package final class Connection: Sendable {
     }
 }
 
-/// A followed redirect could carry the credential to another host, so the redirect itself is the answer.
+// A followed redirect could carry the credential to another host, so the redirect itself is the answer.
 private final class RefusesRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -29,11 +28,6 @@ private final class RefusesRedirects: NSObject, URLSessionTaskDelegate, Sendable
     }
 }
 
-/// The error an answer stands for, or `nil` for a success from a server speaking this build's contract.
-///
-/// `body` is read only for an answer that is not a success. `declaredCode` is the `X-Error-Code` header, which names
-/// a server's own refusal of the contract without the body being read. `challenge` is the `WWW-Authenticate` header,
-/// which names how recently the owner must have signed in. `requestId` is the `X-Request-ID` header.
 package func refusal(
     status: UInt16, contract served: String?, declaredCode: String? = nil, location: String?, retryAfter: String?,
     challenge: String? = nil, requestId: String?, origin: String, write: Bool, body: () async -> String
@@ -98,15 +92,12 @@ package func refusal(
     }
 }
 
-/// The `max_age` a `WWW-Authenticate: Bearer error="insufficient_user_authentication", max_age="300"` challenge names.
 func maxAge(_ challenge: String?) -> UInt64? {
     guard let challenge, let found = challenge.range(of: "max_age=") else { return nil }
     let digits = challenge[found.upperBound...].drop { $0 == "\"" }.prefix { $0.isASCII && $0.isNumber }
     return UInt64(digits)
 }
 
-/// A refusal's `{"error": {...}}` body, where it has one: the `code`, the `message` and the `details`, which say what
-/// the message alone cannot, such as which settings still name a type.
 private struct RefusalBody {
     let code: String
     let message: String
@@ -129,7 +120,6 @@ private struct RefusalBody {
     }
 }
 
-/// The ``MarfaError`` a failure to send stands for, or `nil` for one that is not about the connection.
 package func connectionFailure(_ error: any Error, origin: String) -> MarfaError? {
     if let error = error as? MarfaError { return error }
     if error is CancellationError { return .canceled(message: "the request to \(origin) was canceled") }
@@ -144,14 +134,8 @@ package func connectionFailure(_ error: any Error, origin: String) -> MarfaError
 }
 
 extension Server {
-    /// Sends one request to the server and answers the body of a success, as the generated client does: the key, or
-    /// the sign-in's access token, is sent as a bearer token; a refused access token is renewed once and the request
-    /// sent again; a redirect is never followed; and every failure throws a ``MarfaError``.
-    ///
-    /// `timeout` limits each try of the call, renewal and second request included: once it passes, the call throws
-    /// ``MarfaError/network(message:)`` and the request is canceled. A renewal already under way finishes on its own,
-    /// so the token it keeps is never lost. When the server asks the owner to confirm it is them, the owner's time at
-    /// the sheet counts toward no limit, and the call sent again gets the whole limit.
+    // `timeout` limits each try of the call, renewal and second request included. A renewal already under way
+    // finishes on its own, so the token it keeps is never lost.
     package func send(
         _ method: String, _ path: String, query: [URLQueryItem] = [], headers: [String: String] = [:],
         body: Data? = nil, timeout: Duration, openWhenSignedOut: Bool = false,
@@ -279,13 +263,11 @@ extension Server {
         ) { String(decoding: data.prefix(64 * 1024), as: UTF8.self) }
     }
 
-    /// A path segment as a request carries it: an identifier is one segment, so a `/` in it is escaped too.
     static func segment(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: segmentCharacters) ?? value
     }
 
-    /// A query name or value as a request carries it. `URLQueryItem` leaves `+` as it is, which a server reads as a
-    /// space, so this escapes it with the separators.
+    // `URLQueryItem` leaves `+` as it is, which a server reads as a space, so this escapes it with the separators.
     static func queryPart(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: queryCharacters) ?? value
     }
@@ -303,7 +285,6 @@ extension Server {
     }()
 }
 
-/// The first of several answers to arrive, which a waiter takes whether it starts waiting before or after.
 final class FirstAnswer<Value: Sendable>: Sendable {
     private enum State {
         case waiting
@@ -346,17 +327,11 @@ final class FirstAnswer<Value: Sendable>: Sendable {
     }
 }
 
-/// Where a request learns which contract this build was made for.
-///
-/// Every request carries it but a read of the server's root or of `/health`, so a build made for another contract
-/// can still learn which one a server speaks. A server refuses any other request that names a different contract
-/// before it acts.
+// Every request carries it but a read of the server's root or of `/health`, so a build made for another contract can
+// still learn which one a server speaks.
 package enum ContractHeader {
     package static let name = "X-Marfa-Contract"
 
-    /// The value to send with a request, or `nil` for one that sends none.
-    ///
-    /// `path` is the request's path under the server's own address, with or without its query.
     package static func value(method: String, path: String) -> String? {
         let path = path.prefix { $0 != "?" }
         if method == "GET", path.isEmpty || path == "/" || path == "/health" { return nil }

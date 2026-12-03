@@ -4,8 +4,6 @@ import Security
 /// Keys and sign-ins kept as generic passwords, under a service and account the app chooses.
 public struct Keychain: Sendable, Hashable {
     /// A Security framework call that did not succeed.
-    ///
-    /// Its text is the framework's message for the status, or the status number where the framework has none.
     public struct Failure: Error, Hashable, LocalizedError, CustomStringConvertible {
         public let status: OSStatus
 
@@ -34,10 +32,9 @@ public struct Keychain: Sendable, Hashable {
         dataProtection = true
     }
 
-    /// Two keychains are equal when they name the same place; each one a test makes is a place of its own.
     let identity: String
 
-    /// Whether items go to the data protection keychain, which honors an item's accessibility.
+    // Whether items go to the data protection keychain, which honors an item's accessibility.
     private(set) var dataProtection: Bool = {
         #if os(macOS)
         false
@@ -46,10 +43,8 @@ public struct Keychain: Sendable, Hashable {
         #endif
     }()
 
-    /// Where the items live in place of the Security framework, for a keychain a test makes.
     let backend: (any KeychainBackend)?
 
-    /// Narrows a query, or a new item, to another keychain.
     let narrow: @Sendable (_ query: inout [CFString: Any], _ forNewItem: Bool) throws -> Void
 
     init(
@@ -61,7 +56,6 @@ public struct Keychain: Sendable, Hashable {
         backend = nil
     }
 
-    /// A keychain whose items `backend` keeps, so no Security call is made.
     package init(identity: String = UUID().uuidString, backend: any KeychainBackend) {
         self.identity = identity
         self.backend = backend
@@ -105,9 +99,7 @@ public struct Keychain: Sendable, Hashable {
         return found as? Data
     }
 
-    /// Replaces the item's data, or adds the item.
-    ///
-    /// A new item is readable after the device's first unlock, so a renewal can run in the background.
+    // A new item is readable after the device's first unlock, so a renewal can run in the background.
     func put(_ data: Data, service: String, account: String) throws {
         if let backend { return try backend.put(data, service: service, account: account) }
         let status = SecItemUpdate(
@@ -124,10 +116,6 @@ public struct Keychain: Sendable, Hashable {
         }
     }
 
-    /// Adds an item labeled `label` only where none is kept under `service` and `account`.
-    ///
-    /// The keychain refuses a second item with the same service and account, whichever process adds it.
-    /// Answers whether this call added it.
     func add(label: String, service: String, account: String) throws -> Bool {
         if let backend { return try backend.add(label: label, service: service, account: account) }
         var item = Self.item(service: service, account: account)
@@ -141,15 +129,12 @@ public struct Keychain: Sendable, Hashable {
         return true
     }
 
-    /// The label of the item kept under `service` and `account`, or `nil` where there is none.
     func label(service: String, account: String) throws -> String? {
         if let backend { return try backend.label(service: service, account: account) }
         guard let found = try attributes(service: service, account: account) else { return nil }
         return found[kSecAttrLabel as String] as? String ?? ""
     }
 
-    /// Deletes the item only while it still carries `label`, so it never deletes one another process put
-    /// there since.
     func delete(label: String, service: String, account: String) throws {
         if let backend { return try backend.delete(label: label, service: service, account: account) }
         var query = try searching(service: service, account: account)
@@ -158,9 +143,6 @@ public struct Keychain: Sendable, Hashable {
         if status != errSecItemNotFound { try Self.check(status) }
     }
 
-    /// Changes the item's label from `from` to `to`, only while it still carries `from`.
-    ///
-    /// Answers whether it did: `false` when the item is gone or carries another label.
     func relabel(from: String, to: String, service: String, account: String) throws -> Bool {
         if let backend { return try backend.relabel(from: from, to: to, service: service, account: account) }
         var query = try searching(service: service, account: account)
@@ -199,13 +181,10 @@ public struct Keychain: Sendable, Hashable {
     }
 }
 
-/// What a ``Keychain`` keeps its items in when it is not the Security framework: the operations the package
-/// makes of the framework, which a test stands in for.
 package protocol KeychainBackend: Sendable {
     func data(service: String, account: String) throws -> Data?
     func put(_ data: Data, service: String, account: String) throws
     func delete(service: String, account: String) throws
-    /// With no `account`, whether any account holds an item under `service`.
     func holds(service: String, account: String?) throws -> Bool
     func add(label: String, service: String, account: String) throws -> Bool
     func label(service: String, account: String) throws -> String?
