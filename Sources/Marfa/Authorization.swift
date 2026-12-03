@@ -300,7 +300,8 @@ public struct Authorization: Sendable {
     private func endGrant(_ kept: KeptSignIn) async -> Bool {
         var newest = kept
         var held = false
-        // An exchange of a token rotated unseen would end only its own chain, where revoking it ends the grant.
+        // Revoking a refresh token the server no longer holds answers as one that ends the grant, so exchange it first
+        // and revoke its successor. An exchange of a token rotated unseen would end only its own chain.
         if !kept.mayBeRotated, let refreshToken = kept.refreshToken,
             let answer = await post(
                 [("grant_type", "refresh_token"), ("refresh_token", refreshToken), ("client_id", kept.clientId)],

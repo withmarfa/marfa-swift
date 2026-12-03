@@ -43,6 +43,7 @@ struct SignInTransport: Sendable {
     }
 }
 
+// A followed redirect would send the sign-in's tokens or code to another address, so the redirect itself is the answer.
 private final class RefusedRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     static let shared = RefusedRedirects()
 
@@ -68,6 +69,7 @@ package func origin(of url: URL) -> String? {
     }
 }
 
+// One keychain item holds all of it, so a reader never sees a token beside another sign-in's client.
 struct KeptSignIn: Codable, Sendable, Equatable {
     var clientId: String
     var grantTypes: [String]

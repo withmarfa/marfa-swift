@@ -138,7 +138,8 @@ extension Server {
     ///
     /// `icon` is an Iconify ID, `<set>:<name>`, from a set Marfa pins: `lucide:book-open`, or `simple-icons:github` for
     /// a brand mark. The server refuses any other with ``MarfaError/validation(code:message:details:server:)`` and the
-    /// code `invalid_schema`. Needs `schema.write` and write on the type.
+    /// code `invalid_schema`. Needs `schema.write` and write on the type. A working copy that follows the server takes
+    /// the change when its stream next reopens, which the core bounds at two minutes.
     @discardableResult
     public func setTypeIcon(
         _ icon: String?, ofType id: String, expecting instanceID: String? = nil,

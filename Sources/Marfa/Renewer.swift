@@ -145,7 +145,8 @@ final class TokenRenewer: CredentialRenewer {
             }
         }
         // The requests run on after this gives up, holding the lease, so a late answer is still kept and no other
-        // renewal sends the same refresh token meanwhile.
+        // renewal sends the same refresh token meanwhile. The transport's request limit bounds that, so the lease is
+        // let go well within what a waiter for it gives up after.
         guard let result = settled.wait(transport.timeLimit) else {
             throw .Unavailable(message: "the server did not answer the renewal in time")
         }

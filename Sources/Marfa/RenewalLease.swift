@@ -60,6 +60,9 @@ final class RenewalLease: Sendable {
     // A keychain error while looking at the lease item proves nothing about who holds it, so the look is retried until
     // a third of a lifetime of errors in a row or the wait ends. An error adding the item is final.
     //
+    // How long this caller waits is its own matter, measured on the transport's `LeaseWait`, never on the clock leases
+    // lapse on.
+    //
     // Blocks the calling thread while it waits; never call it on the main thread.
     static func take(_ place: SignInPlace, _ transport: SignInTransport) throws -> RenewalLease {
         let lifetime = transport.leaseLifetime
@@ -105,7 +108,8 @@ final class RenewalLease: Sendable {
 
     // A lease that lapsed but that no other holder took is still this holder's. A keychain error while moving the
     // lapse on proves nothing about who holds it, so the move is retried, since the caller may hold an answer the
-    // server spent a refresh token on.
+    // server spent a refresh token on. Another holder cannot take the lease while `work` runs, since a full lifetime
+    // is left and the heartbeat waits.
     func whileHeld<T>(_ work: () throws -> T) throws -> T? {
         let giveUp = wait.now() + Self.nanoseconds(lifetime) / 3
         var triedAgain = false

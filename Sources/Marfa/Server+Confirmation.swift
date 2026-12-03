@@ -13,8 +13,8 @@ extension Server {
     /// Restoring a backup, moving the sign-in address and turning on `allow_private_addresses` need a sign-in from the
     /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470),
     /// the system's web authentication session shows over `anchor` with the `max_age` the server names, the new sign-in
-    /// is kept, and the call is sent once more with it. Only one sheet shows at a time, and a call that waited sends
-    /// again with the sign-in the first one made.
+    /// is kept, and the call is sent once more with it, with its whole `timeout` again. Only one sheet shows at a time,
+    /// and a call that waited sends again with the sign-in the first one made.
     ///
     /// A second challenge for the same call throws ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``,
     /// as does a sign-in on another client kept for the server while the sheet shows, which sends nothing again:
