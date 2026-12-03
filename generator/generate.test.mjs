@@ -622,7 +622,6 @@ test("the committed client makes what the rule keeps from the pinned document", 
     ...readFileSync(join(root, file), "utf8").matchAll(/- Remark: Generated from `#\/paths\/[^`]*\((\w+)\)`/g),
   ].map((match) => match[1]);
   const client = new Set(generated("Sources/MarfaAPI/Generated/Client.swift"));
-  // The wire types describe every operation, so each absence below is the client's own.
   const wire = new Set(generated("Sources/MarfaTypes/Types.swift"));
   const owner = [
     "getUpdate", "startUpdate", "replaceOwnerPassword", "confirmClock", "checkAddressChange", "listSettings", "getConfig",

@@ -33,7 +33,6 @@ built="${src}/core/bindings/swift/MarfaCore"
 mkdir -p "${root}/Frameworks"
 rm -rf "${root}/Frameworks/MarfaCoreFFI.xcframework"
 cp -R "${built}/MarfaCoreFFI.xcframework" "${root}/Frameworks/"
-# Emptied first, so only what the pinned commit generates is left.
 rm -rf "${root}/Sources/MarfaCore"
 cp -R "${built}/Sources/MarfaCore" "${root}/Sources/MarfaCore"
 

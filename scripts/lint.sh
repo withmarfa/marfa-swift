@@ -4,10 +4,8 @@
 #   scripts/lint.sh              # every rule, with the Mac's swift-format
 #   scripts/lint.sh --portable   # every rule that answers the same on Linux
 #
-# `BeginDocumentationCommentWithOneLineSummary` splits a comment into sentences, and swift-format does
-# that differently on Linux: the Linux toolchain of the same release flags 16 comments the Mac's does
-# not. So the Linux job in `ci.yml`, which fails a pull request in seconds without a Mac, runs
-# `--portable`, and the Mac job runs every rule. Run it without a flag before a push.
+# `BeginDocumentationCommentWithOneLineSummary` splits sentences differently in swift-format on Linux,
+# so the Linux job runs `--portable` and the Mac job every rule. Run it without a flag before a push.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

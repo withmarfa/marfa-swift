@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/release-archive.sh on hand-written tag lists and a hand-made archive.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +16,7 @@ check() {
   fi
 }
 
-run() { # prints the output and the exit status of the script
+run() {
   local out status=0
   out="$("$@" 2>&1)" || status=$?
   echo "${out}|${status}"

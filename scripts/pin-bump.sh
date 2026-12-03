@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
-# The decision of .github/workflows/pin-bump.yml, kept here so a test can pin it.
+# The decision of .github/workflows/pin-bump.yml.
 #
 #   scripts/pin-bump.sh decide <current-pin> <release-commit> <open-bumps>
 #   scripts/pin-bump.sh peel <tag> < `git ls-remote` output
 #
-# <release-commit> is the commit that the tag of marfa's newest published release
-# (not a draft, not a prerelease) points at. A published release has already passed
-# marfa's release workflow, so the decision checks nothing else about it.
-# <open-bumps> is how many open pull requests change `core.pin`.
-# `decide` prints `bump`, or `skip: <reason>` where the pin stays as it is.
-#
-# `peel` reads the `git ls-remote` lines for `refs/tags/<tag>` and `refs/tags/<tag>^{}` and
-# prints the commit the tag points at: the peeled line when the tag is annotated, the tag's
-# own line when it is a lightweight tag.
+# <release-commit> is the commit of the tag of marfa's newest published release; <open-bumps> is how
+# many open pull requests change `core.pin`. `decide` prints `bump` or `skip: <reason>`.
+# `peel` prints the commit a tag points at, the peeled line when the tag is annotated.
 set -euo pipefail
 
 sha='^[0-9a-f]{40}$'

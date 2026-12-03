@@ -7,7 +7,6 @@
 #   scripts/release.sh consumer <dependency>      # builds and runs an app on the package, without Rust
 #
 # Each acts on the repository in the current directory.
-# `scripts/release.test.sh` pins all but `consumer`.
 set -euo pipefail
 
 version() {

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/release.sh: the next version from the tags, the manifest a
-# release tags, and the one a dry run builds on.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

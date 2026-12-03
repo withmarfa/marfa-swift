@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Lists the login keychain's generic passwords under one service: account,
-# creation and modification time. Attributes only, never a secret, so it
-# never prompts.
+# Lists the login keychain's generic passwords under one service: account, creation and modification
+# time. Attributes only, never a secret, so it never prompts.
 #
-# Parsing no generic password at all fails: a login keychain always holds
-# some, so none means the dump's format moved, and an empty listing would
-# compare equal to anything.
+# Parsing no generic password at all fails: none means the dump's format moved, and an empty listing
+# would compare equal to anything.
 set -euo pipefail
 
 service="${1:?usage: login-keychain.sh SERVICE}"

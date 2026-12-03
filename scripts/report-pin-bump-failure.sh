@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
-# Reports a pin bump that failed, which means the package no longer builds against marfa's
-# newest release. The `report-failure` job of .github/workflows/pin-bump.yml runs this.
+# Reports a pin bump that failed: opens one issue titled "Nightly failed: <workflow>" or comments on
+# the open one.
 #
-# One issue stays open, titled "Nightly failed: <workflow>", the title withmarfa/marfa's scheduled
-# workflows use. The first failure opens it and each failure after that comments on it, so a
-# pin that stays broken for a week is one issue and not seven.
-#
-# Every `gh` call must succeed: a report that cannot be made fails the job, which shows in the run,
-# instead of passing with nothing reported. Only the compiler lines are best effort.
+# Every `gh` call must succeed, so a report that cannot be made fails the job. Only the compiler
+# lines are best effort.
 #
 #   GH_TOKEN, GITHUB_REPOSITORY, GITHUB_WORKFLOW, GITHUB_RUN_ID and GITHUB_SHA come from the run.
 #   MARFA_RELEASE is the marfa release that the bump built against, as `<tag> (<commit>)`.
@@ -30,8 +26,7 @@ if [[ -z "${failed}" ]]; then
   failed="- None ended as failed. A job may have been cancelled or timed out."
 fi
 
-# The first compiler errors, without the runner's timestamps and color codes. The log may not be
-# readable yet while the run is going, and the report is worth making without it.
+# The log may not be readable yet while the run is going.
 errors=$(
   { gh run view "${run_id}" --repo "${repo}" --log-failed 2>/dev/null || true; } |
     cut -f3- | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g; s/^[0-9TZ:.-]+ //' |
@@ -41,7 +36,7 @@ if [[ -z "${errors}" ]]; then
   errors="No compiler error was found in the log."
 fi
 
-# The search matches words, not the whole title, so only an exact title counts.
+# The search matches words, not the whole title.
 open=$(
   gh issue list --repo "${repo}" --state open --limit 100 \
     --search "\"${title}\" in:title" --json number,title |

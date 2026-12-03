@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/check-vendor.sh on throwaway repositories.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,14 +20,12 @@ check() {
   fi
 }
 
-# fresh <name>: an empty repository with an empty allowlist in ${dir}/<name>
 fresh() {
   mkdir -p "${dir}/$1"
   git -C "${dir}/$1" init -q
   : >"${dir}/$1.allow"
 }
 
-# verdict <name>: the exit status and the paths the check names
 verdict() {
   local out status=0
   out="$(VENDOR_ALLOWLIST="${dir}/$1.allow" "${check_vendor}" "${dir}/$1" 2>&1 >/dev/null | grep -E '^(vendor|stale allowlist entry):' | tr '\n' ';')" || true

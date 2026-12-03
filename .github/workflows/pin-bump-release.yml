@@ -1,8 +1,6 @@
 name: Release a pin bump
 
-# Releases a bump when it merges, including one that failed its checks and was
-# fixed by hand. A pull request from another branch that moves the pin starts
-# no release.
+# Releases a bump when it merges, including one fixed by hand; another branch that moves the pin starts none.
 on:
   pull_request:
     types: [closed]

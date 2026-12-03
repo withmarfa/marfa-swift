@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# Fails when shipped code names the analytics vendor or carries its project key,
-# in a file's path or its text. A vendor SDK in Package.swift, Package.resolved
-# or a project file is found the same way, by its name.
+# Fails when shipped code names the analytics vendor or carries its project key, in a path or in text.
 #
 #   scripts/check-vendor.sh [directory]   # a Git checkout; the default is this one
 #
-# Documentation and instructions for agents are not shipped code. The
-# exceptions are the exact paths in scripts/vendor-allowlist.txt
-# (VENDOR_ALLOWLIST names another), each with its reason; a listed path that no
-# longer exists fails, so the list cannot go stale.
+# Exceptions are the exact paths in scripts/vendor-allowlist.txt (VENDOR_ALLOWLIST names another).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -32,7 +27,6 @@ is_allowed() {
   return 1
 }
 
-# Whether a path is documentation or instructions, which are not shipped code.
 documentation() {
   case "$1" in
     *.md | LICENSE | .claude/* | .codex/* | .githooks/* | .github/ISSUE_TEMPLATE/*) return 0 ;;
@@ -40,9 +34,7 @@ documentation() {
   esac
 }
 
-# The files whose path or text holds the vendor, NUL-separated: the path of any
-# file that is in the tree and not ignored, and, through Git's own search, the
-# text of each text file, and a symlink's target, which Git's search does not read.
+# Git's search does not read a symlink's target, so the loop below does.
 vendor_paths() {
   git -C "${root}" ls-files -z --cached --others --exclude-standard | { grep -ziE -- "${pattern}" || true; }
   git -C "${root}" grep -I -l -i -z -E --untracked -e "${pattern}" || true

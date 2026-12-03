@@ -1,23 +1,16 @@
 name: CI
 
-# A run that Dependabot starts is held: every job is skipped, no Mac included,
-# and the required `Full CI` stays expected, so nothing merges. To run it, start
-# a run yourself: `gh pr ready --undo <n> && gh pr ready <n>`, or push a commit
-# to the branch. Rerunning a held run leaves it held. Don't close and reopen the
-# pull request, because closing it makes Dependabot drop the update.
+# A run that Dependabot starts is held: every job is skipped and the required `Full CI` stays expected.
+# To run it, `gh pr ready --undo <n> && gh pr ready <n>`, or push a commit. Rerunning a held run leaves
+# it held, and closing and reopening the pull request makes Dependabot drop the update.
 on:
-  # A draft runs only the quick checks, none of them on a Mac; marking it ready
-  # for review runs the rest, and so does every push after that. `Full CI` is
-  # the required check.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
-# A draft and a ready pull request have groups of their own. A draft pushed and
-# marked ready a moment later starts two runs, and in one group the later
-# queued cancels the other, which can leave `Full CI` unreported. A push to
-# `main` gets a group of its own, so a later push never cancels its verdict.
+# A draft and a ready pull request have groups of their own, since in one group the later run cancels the
+# other and can leave `Full CI` unreported. A push to `main` has its own, so a later push never cancels it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'draft' || 'ready') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -26,12 +19,8 @@ permissions:
   contents: read
 
 jobs:
-  # `Build + test` runs only when `scripts/ci-changes.sh` says the change can
-  # affect it, on a pull request and on a push to main alike. A skipped job
-  # satisfies a required check, where a workflow filtered out by `paths` would
-  # leave it pending. A draft never runs it.
-  # A push is classified only when the commit before it had a green run of this
-  # workflow, which the script asks the API for, hence `actions: read`.
+  # A skipped job satisfies a required check, where a workflow filtered out by `paths` would leave it
+  # pending. `actions: read` is for the script's lookup of the previous push run.
   changes:
     name: Classify changes
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
@@ -53,10 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/ci-changes.sh
 
-  # Format lint without a Mac, so a mistake in formatting costs seconds and no
-  # macOS runner, and a pull request that fails it never starts `Build + test`.
-  # The image is the Swift release Xcode 27 ships. `--portable` leaves out the
-  # one rule that answers differently on Linux, which `Build + test` checks.
+  # The image is the Swift release Xcode 27 ships.
   lint:
     name: Lint Swift
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
@@ -69,9 +55,7 @@ jobs:
           persist-credentials: false
       - run: scripts/lint.sh --portable
 
-  # On every change, since `Build + test` skips one only to `.github/`, and
-  # `release.yml` runs only from main. It also runs the vendor check, which a
-  # draft needs as much as a ready pull request.
+  # On every change, drafts included: `release.yml` runs only from main.
   lint-workflows:
     name: Lint workflows
     if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
@@ -103,9 +87,7 @@ jobs:
           scripts/release-archive.test.sh
           scripts/check-vendor.test.sh
 
-  # Not on a draft, and on a pull request not until `Lint Swift` has passed. A
-  # push to `main` runs it whatever the lint said, so its verdict is the whole
-  # of what is wrong; `Full CI` fails on the lint alone.
+  # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong.
   validate:
     name: Build + test
     needs: [changes, lint]
@@ -125,7 +107,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Never a beta beside it.
+      # Never a beta Xcode beside it.
       - name: Select Xcode
         run: |
           if [[ ! -d /Applications/Xcode.app ]]; then
@@ -134,7 +116,6 @@ jobs:
           fi
           echo "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer" >> "$GITHUB_ENV"
 
-      # Every rule, on the Mac's swift-format; `Lint Swift` ran the rest.
       - name: Lint
         run: scripts/lint.sh
 
@@ -164,17 +145,12 @@ jobs:
       - name: Install sample project generator
         run: brew install xcodegen
 
-      # Emptied first, so a committed file the pin does not generate shows as
-      # deleted whatever comes next.
+      # Emptied first, so a committed file the pin does not generate shows as deleted.
       - name: Empty what the core generates
         run: rm -rf Sources/MarfaCore Sources/MarfaTypes Sources/MarfaAPI/Generated
 
-      # What core.sh makes depends only on the pin, the script and the
-      # generator, so a change that leaves them alone reuses what it made
-      # last time and builds no Rust. A run on `main` saves it, which every
-      # pull request can read, so the first pull request after a bump merges
-      # hits it. The caches here are all small: a cargo
-      # build folder is 1.7 GB, and two of them evicted these.
+      # core.sh's output depends only on the pin, the script and the generator. Only a run on `main` saves
+      # it, and no cargo build folder is cached: two of them (1.7 GB each) evicted these entries.
       - name: Restore what the pin generates
         id: core
         uses: actions/cache@v6
@@ -202,7 +178,6 @@ jobs:
         with:
           path: ${{ github.workspace }}/.build/generator-build
           key: generator-${{ runner.os }}-${{ hashFiles('generator/Package.resolved') }}
-      # The generator is a Node script.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -210,9 +185,6 @@ jobs:
         if: ${{ steps.core.outputs.cache-hit != 'true' }}
         run: scripts/core.sh
 
-      # The live tests boot the server marfa released at the pin and the folder tests use the command line it released,
-      # so what they run against is what ships. The archive is checked against the release's checksums before it is
-      # unpacked.
       - name: Fetch the release at the pin
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,10 +236,8 @@ jobs:
           service="$(sed -n 's/^ *let service = "\(.*\)"$/\1/p' Tests/MarfaTests/CredentialTests.swift)"
           [[ "${service}" =~ ^[a-z.-]+$ ]] || { echo "::error::CredentialTests.swift names no one service"; exit 1; }
           scripts/login-keychain.sh "${service}" >"${RUNNER_TEMP}/login-keychain-before"
-          # A test that fails is run once more. `swift test` exits 1 when any repetition failed, even if the
-          # test passed on the next, so the verdict comes from the event stream (`scripts/test-verdict.sh`):
-          # a test that passed on its second try is flaky and does not fail the run, and a warning and the
-          # summary name it; one that failed both times fails it. The keychain is compared either way.
+          # `swift test` exits 1 when any repetition failed, so `scripts/test-verdict.sh` decides from the
+          # event stream. The keychain is compared either way.
           swift test --repeat-until pass --maximum-repetitions 2 --event-stream-output-path "${RUNNER_TEMP}/swift-test-events.jsonl" 2>&1 | tee "${RUNNER_TEMP}/swift-test.log" || true
           tested=0
           verdict="$(scripts/test-verdict.sh "${RUNNER_TEMP}/swift-test-events.jsonl")" || tested=$?
@@ -325,7 +295,6 @@ jobs:
           phase drain
           phase catch-up
 
-      # Only a failed run keeps them, for three days.
       - name: Keep the logs of a failed run
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
@@ -339,13 +308,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  # The one required check, since a skipped job passes a required check and a
-  # draft skips most of `Build + test`. On a draft this job is `Draft CI`, so
-  # the required `Full CI` stays expected, and blocks a merge, until the run
-  # that marking it ready starts has finished every job. A skipped job keeps
-  # its name unevaluated, so it can never report as `Full CI`: a run that is
-  # cancelled skips this job, so a cancel can never leave `Full CI` green, and
-  # a failed job still runs it, and it fails. A held Dependabot run skips it too.
+  # On a draft this job is `Draft CI`, so the required `Full CI` stays expected until the run that
+  # marking it ready starts has finished. A skipped job never reports its name, so a cancelled run
+  # cannot leave `Full CI` green.
   gate:
     name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}
     needs: [changes, lint, lint-workflows, validate]

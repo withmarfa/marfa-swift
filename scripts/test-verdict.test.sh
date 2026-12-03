@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/test-verdict.sh on hand-written event streams.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +16,7 @@ check() {
   fi
 }
 
-event() { # kind test iteration [known]
+event() {
   local issue=''
   [[ "$1" == issueRecorded ]] && issue=",\"issue\":{\"isFailure\":true,\"isKnown\":${4:-false}}"
   local id=''
@@ -25,7 +24,7 @@ event() { # kind test iteration [known]
   echo "{\"kind\":\"event\",\"payload\":{\"kind\":\"$1\",\"iteration\":$3${id}${issue}}}"
 }
 
-run() { # prints the output and the exit status of the verdict on stdin's stream
+run() {
   local out status=0
   out="$("${verdict}" "$1")" || status=$?
   echo "${out}|${status}"
@@ -45,7 +44,6 @@ check "a passing run is clean" "$(run "${dir}/pass")" "|0"
 } >"${dir}/flaky"
 check "a test that failed then passed is flaky and does not fail the run" "$(run "${dir}/flaky")" "flaky M.S/a()|0"
 
-# A test that takes no arguments has no test case events, only its own.
 {
   event runStarted '' 1
   event testStarted "$a" 1; event issueRecorded "$a" 1; event testEnded "$a" 1
