@@ -241,6 +241,7 @@ struct Changes {
             core.state.withLock { $0.caughtUp.applied = 2 }
             _ = try await bounded("the catch-up") { try await copy.catchUp() }
             try await eventually("the hydration and the catch-up that applied events were told") {
+                // A reader's stream is also told the save it is given as it takes its place.
                 heard.all.filter { $0.origin != .saved(dataVersion: 0) } == [
                     refreshed(.hydrated), refreshed(.caughtUp),
                 ]
@@ -399,6 +400,7 @@ struct Changes {
                 refreshed(.drained),
                 Marfa.Change(origin: .queueDrained(told), itemId: nil, edgeId: nil),
             ])
+        // The witness: a drain that answered nothing tells only its report.
         let idle = MarfaCore.DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [], stopped: nil,
             unclaimedSources: [], retryAfterSeconds: nil)
@@ -620,6 +622,7 @@ struct ARefill {
         WorkingCopy(holder: CoreHolder(core), hasServer: true, refillPace: pace, refillClock: .init(clock))
     }
 
+    // A wait can end without the clock moving, so wait for a held wait or `done`, never for a count of waits.
     static func letWaitsPass(on clock: ManualClock, until done: @autoclosure () -> Bool) async throws {
         while !done() {
             try await eventually("a wait is held, or it is done") { clock.waiting > 0 || done() }
@@ -728,6 +731,7 @@ struct ARefill {
         let heard = Heard(copy.changes())
         await core.change(0, .watchFailed(reason: Self.agedOut, cursor: "3"))
         try await eventually("the first refill was told") { heard.all.count == 1 }
+        // The refill tells the streams before it notes when the fill ended.
         try await eventually("the first refill ended") { !copy.feed.isRefilling }
         clock.advance(by: Self.pace.settle)
         core.state.withLock { $0.hydration = .stale }

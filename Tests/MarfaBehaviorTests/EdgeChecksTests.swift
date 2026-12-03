@@ -304,6 +304,7 @@ struct EdgeChecksOffline {
             queued: copy)
         #expect(closing.0 == Self.cycle)
         #expect(closing.1 == 0)
+        // A move is refused for cardinality before any constraint is read; both copies keep that order.
         let outer = try await Self.item("core.collection", in: copy)
         let inner = try await Self.item("core.collection", in: copy)
         let note = try await Self.item("core.note", in: copy)

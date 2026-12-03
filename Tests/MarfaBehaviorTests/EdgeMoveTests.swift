@@ -103,6 +103,7 @@ struct EdgeMoveOffline {
         #expect(write == nil)
         #expect(try await tree.copy.queue.all() == before)
         #expect(try await tree.copy.edges.to(tree.child).first == held)
+        // The witness: the same edit with a property is queued and told.
         let named = try #require(
             try await tree.copy.edges.update(tree.edge, EdgeEdit(["note": "n"], baseVersion: held.version, move: move)))
         try await eventually("the edit that changed something was told") { !heard.locals.isEmpty }

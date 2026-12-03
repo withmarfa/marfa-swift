@@ -41,6 +41,7 @@ struct TableHolds {
         let heard = Heard(copy.changes())
         let tables = Marfa.Change(origin: .refreshed(.tables), itemId: nil, edgeId: nil)
 
+        // The witness: a new choice is told.
         core.answer(wasHeld: false, fill: nil)
         _ = try await copy.tables.hold("steps", ofType: "t")
         try await eventually("a new choice is told") { heard.all == [tables] }
@@ -91,6 +92,7 @@ struct TableHolds {
         core.answerFill(nil)
         #expect(try await copy.tables.fill() == nil)
 
+        // The witness: the same call, with a fill that read rows, is told, and is the first thing any stream heard.
         core.answerFill(fill(rows: 3))
         #expect(try await copy.tables.fill()?.rows == 3)
 

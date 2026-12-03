@@ -92,6 +92,7 @@ struct Closing {
         #expect(await heard.next() == nil, "a stream from a closed copy was left open")
     }
 
+    // The close starts once any call has completed, so both outcomes happen on every run.
     @Test func aCallRacingCloseCompletesOrThrowsClosed() async throws {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -245,6 +246,7 @@ struct ChangingTheKey {
 
         let after = Array(server.log.all.dropFirst(before))
         #expect(after.allSatisfy { !$0.contains("old-key") }, "\(after)")
+        // The catch-up reads the server's root with no key first, to learn its release.
         let keyed = after.filter { $0.lowercased().contains("\r\nauthorization:") }
         #expect(!keyed.isEmpty, "\(after)")
         #expect(keyed.allSatisfy { $0.contains("new-key") }, "\(after)")

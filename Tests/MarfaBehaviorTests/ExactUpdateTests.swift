@@ -74,6 +74,7 @@ struct ExactUpdates {
         #expect(try await copy.queue.all() == before)
         #expect(try await copy.items.get(id)?.title == "A")
 
+        // The witness: the same edit, not exact, is queued and merged.
         let merged = try await copy.items.updateAsRead(id, Edit(properties: ["title": "B"], baseVersion: 3))
         #expect(merged.baseVersion == 3 && merged.body["version_match"] == nil)
         #expect(try await copy.items.get(id)?.title == "B")

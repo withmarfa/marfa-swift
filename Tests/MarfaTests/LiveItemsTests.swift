@@ -146,6 +146,7 @@ extension LiveWorkingCopies {
             let id = try #require(
                 try await copy.items.create(Draft(type: type, properties: sent, tier: .library)).itemId)
             let order = ["zeta", "alpha", "mid", "extra", "10", "2"]
+            // The witness: the order sent is neither this one nor alphabetical.
             #expect(sent.keys != order)
             #expect(try await copy.items.get(id)?.properties.keys == order)
             _ = try await copy.queue.drain()
@@ -187,6 +188,7 @@ extension LiveWorkingCopies {
 
             _ = try await copy.items.update(
                 id, Edit(properties: ["title": "a task"], baseVersion: now.version, type: "core.task", tier: .feed))
+            // A retype changes the reach, so the read after the answer expires the copy: the write is answered, then the app hydrates.
             await #expect {
                 _ = try await copy.queue.drain()
             } throws: { error in

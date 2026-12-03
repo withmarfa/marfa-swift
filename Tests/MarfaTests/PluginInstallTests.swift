@@ -58,6 +58,7 @@ private func failure(_ call: () async throws -> some Any) async -> MarfaError? {
 
 @Suite(.timeLimit(.minutes(1)))
 struct PluginInstallTests {
+    // Spacing and a key order a decoder would not give back, so only the bytes themselves match.
     private static let bytes = Data(
         "{ \"version\" :\t\"1.2.0\",\n\n   \"format\": 1,  \"name\": \"reading\", \"marfa\": \"0.0.90\" }\n".utf8)
 
@@ -122,6 +123,7 @@ struct PluginInstallTests {
                 Issue.record("\(String(describing: error))")
                 return
             }
+            // The witness: another 409 is no such refusal.
             scripted.answer { _ in refused(409, "plugin_version_older") }
             let older = await failure { try await server.install(pluginBundle: Self.bytes) }
             #expect(older != nil && older?.pluginInstallRefusal == nil)

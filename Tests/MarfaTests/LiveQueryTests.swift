@@ -485,6 +485,7 @@ struct LiveQueries {
 
         try await bounded("close") { await copy.close() }
         try await eventually("the close is shown") { query.connection == .closed }
+        // Left alone, the end stays what the close made it.
         try await Task.sleep(for: .milliseconds(100))
         #expect(query.connection == .closed, "a close after a failure was shown as the failure: \(query.connection)")
     }
@@ -581,6 +582,7 @@ struct LiveQueries {
         let equalReads = notified.withLock { $0 }
         #expect(equalReads == 0, "an equal read told an observer")
 
+        // The witness: a different answer does.
         query.reading = Reading(placeholder: "none") { _ in "other" }
         try await eventually("a different answer was read") { query.value == "other" }
         let differentReads = notified.withLock { $0 }

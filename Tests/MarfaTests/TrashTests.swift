@@ -84,6 +84,7 @@ struct SeveralItemTrash {
         let report = try await copy.items.trash(preview)
         let sent = try #require(server.log.all.last { $0.hasPrefix("POST /items/trash ") })
         #expect(sent.contains(Self.digest) && sent.contains(#""ids":["a","z"]"#), "\(sent)")
+        // This server keeps no event log, so the copy cannot catch up: the trash still happened.
         #expect(!report.settled)
         #expect(report.behind?.isEmpty == false)
         try await eventually("the app is told rows changed") {

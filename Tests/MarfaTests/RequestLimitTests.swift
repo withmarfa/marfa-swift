@@ -133,6 +133,7 @@ struct RemovalAfterAnswers {
         } throws: { Self.isUnsentDiffers($0, holding: 0) }
         #expect(FileManager.default.fileExists(atPath: store.path))
 
+        // The witness: what the store holds now, read again, is removed.
         try await WorkingCopy.remove(store: store, confirming: try await WorkingCopy.unsentWrites(in: store))
         #expect(!FileManager.default.fileExists(atPath: store.path))
     }

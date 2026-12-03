@@ -142,6 +142,7 @@ import Testing
     }
 }
 
+// As the real core does, it refuses the reads of a view's items, groups and search hits unless the copy is whole.
 final class FillingCore: Core, @unchecked Sendable {
     let completeness: MarfaCore.Completeness
 
@@ -331,6 +332,7 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(2)))
     struct LiveViews {
+        // Tasks a view lists by a tag of their own, so other suites' tasks never show in it.
         struct Board {
             let copy: WorkingCopy
             let tag: String

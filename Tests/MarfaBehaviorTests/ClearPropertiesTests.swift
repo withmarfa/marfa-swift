@@ -112,6 +112,7 @@ struct ClearProperties {
         #expect(try await copy.items.get(id) == before)
         #expect(try await copy.queue.all().count == 1)
 
+        // The witness: an optional field clears.
         _ = try await copy.items.update(id, Edit(clearProperties: ["notes"], baseVersion: version))
         #expect(try #require(try await copy.items.get(id)).properties["notes"] == nil)
         await copy.close()

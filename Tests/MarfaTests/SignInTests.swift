@@ -412,6 +412,7 @@ struct BrowserSignIn {
             let registered = try #require(server.requests(to: "/oauth/register").first).json
             #expect(registered["application_type"] as? String == "native")
             #expect(registered["token_endpoint_auth_method"] as? String == "none")
+            // marfa lists a client that holds the device grant as a command-line tool.
             #expect(registered["grant_types"] as? [String] == ["authorization_code", "refresh_token"])
             #expect(registered["response_types"] as? [String] == ["code"])
             #expect(registered["redirect_uris"] as? [String] == ["so.marfa.tests:/signed-in"])
@@ -1391,6 +1392,7 @@ struct TokenRenewal {
             }
         }
         try await eventually("the renewal asks the server") { server.requests(to: "/oauth/token").count == 1 }
+        // The token endpoint answers after half the limit, and the metadata read that follows never does.
         try await Task.sleep(for: .seconds(3))
         let released = ContinuousClock.now
         first.release()
@@ -1401,6 +1403,7 @@ struct TokenRenewal {
             guard case RenewalError.Unavailable = error else { return false }
             return true
         }
+        // The metadata read is cut off at the whole renewal's limit, 3 seconds on, not its own, 6 seconds on.
         #expect(answered - released < .milliseconds(4500))
         #expect(try keychain.label(service: service, account: authorization.place.leaseAccount) == nil)
     }
@@ -1483,6 +1486,7 @@ struct TokenRenewal {
             try await eventually("the metadata is asked for") {
                 server.requests(to: "/.well-known/oauth-authorization-server").count == 1
             }
+            // Less than one request's time is left when the metadata arrives, so the retry cannot finish.
             try await Task.sleep(for: .milliseconds(1500))
             metadata.release()
             await #expect {
@@ -1702,6 +1706,7 @@ struct TokenRenewal {
             var transport = server.transport()
             transport.leaseLifetime = .milliseconds(300)
             let (place, credential) = try faultyRenewal(server, keychain, transport, fault)
+            // While the request is out, only the heartbeat moves the lease, and its next move fails once.
             marfa(server) { _ in
                 fault.fail(1)
                 return .held(answer, tokens("at-2", "rt-2"))
@@ -1718,6 +1723,7 @@ struct TokenRenewal {
         let server = ScriptedAuthServer()
         let fault = KeychainFault()
         try await inIsolatedKeychainAsync { keychain, _ async throws in
+            // No heartbeat falls due before the answer: the renewal's own move of the lapse meets the error.
             let (place, credential) = try faultyRenewal(server, keychain, server.transport(), fault)
             marfa(server) { _ in
                 fault.fail(1)
@@ -1742,6 +1748,7 @@ struct TokenRenewal {
                 fault.fail()
                 return .held(answer, tokens("at-2", "rt-2"))
             }
+            // Every move of the lapse fails while the request is out, until the lease lapses; the server has spent rt-1 by then.
             let renewed = Task { try await renew(credential, refused: "at-1") }
             try await eventually("two heartbeats meet keychain errors", within: 30) { fault.failed >= 2 }
             leases.advance(transport.leaseLifetime * 2)
@@ -1817,6 +1824,7 @@ struct TokenRenewal {
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
         let held = try await background { try RenewalLease.take(place, ScriptedAuthServer().transport()) }
         defer { held.release() }
+        // The holder lets go after the first pause, as another process would, once a read has failed.
         let waits = LeaseWaitClock { _ in held.release() }
         let transport = ScriptedAuthServer().transport().with(leaseWait: waits.wait)
         flaky.failReads(1)
@@ -1900,6 +1908,7 @@ struct TokenRenewal {
         let setup = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
         let held = try await background { try RenewalLease.take(place, setup) }
         defer { held.release() }
+        // A third of a lifetime is 1 s. Every second look fails, and the holder lets go at 1.8 s, past it.
         let waits = LeaseWaitClock { passed in
             if passed >= .milliseconds(1800) {
                 held.release()
@@ -2016,6 +2025,7 @@ struct TokenRenewal {
             #expect(try held.whileHeld { true } == true)
             held.release()
 
+            // Lapsed on the shared clock; written before a restart; further ahead than any lease lasts; unreadable.
             for left in [
                 "dead \(boot) \(leases.now - 1_000_000_000)",
                 "before-restart 00000000-0000-0000-0000-000000000000 \(leases.now + 600_000_000_000)",
@@ -2035,6 +2045,7 @@ struct TokenRenewal {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let transport = SignInTransport.standard
             let place = SignInPlace(keychain: keychain, service: service, account: "https://lease.example")
+            // The clock the lease's heartbeat runs on, which stops while the device sleeps, as the heartbeat does.
             let before = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             let lease = try await background { try RenewalLease.take(place, transport) }
             defer { lease.release() }
@@ -3205,6 +3216,7 @@ struct SigningOut {
             try await eventually("the renewal asks the server") { server.requests(to: "/oauth/token").count == 1 }
 
             let signingOut = Task { try await authorization.signOut() }
+            // The sign-out waits for the renewal, which holds the lease, so it has revoked nothing yet.
             try await Task.sleep(for: .milliseconds(300))
             #expect(server.requests(to: "/oauth/revoke").isEmpty)
             answer.release()
@@ -3228,6 +3240,7 @@ struct SigningOut {
             let held = try await heldElsewhere(authorization.place, transport)
             defer { held.release() }
             let renewing = Task { try await renew(credential, refused: "at-1") }
+            // A renewal in this process holds the gate, waiting for the lease the other process holds.
             try await Task.sleep(for: .milliseconds(200))
             await #expect(throws: SignInError.heldElsewhere) { try await authorization.signOut() }
             _ = try? await renewing.value

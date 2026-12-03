@@ -8,6 +8,7 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(3)))
     struct LiveFolderForget {
+        // Every other folder listed or remembered also withholds a delete, so the scenario runs in a process of its own.
         @Test func aDeleteHeldForAGoneFolderIsShownReleasedByForgettingItAndDecidedAgain() async {
             await #expect(processExitsWith: .success) {
                 try await forgettingAGoneFolder()

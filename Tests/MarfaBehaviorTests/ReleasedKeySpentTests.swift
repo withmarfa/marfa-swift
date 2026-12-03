@@ -97,6 +97,7 @@ struct ReleasedKeySpent {
         _ = try await copy.queue.drain()
         #expect(try await Self.entry(first, in: copy).verdict == .blocked(reason: .credentialRefused))
 
+        // The next drain retries a credential refusal and the server now reports a spent key.
         fake.verdict = { _ in .blocked(reason: .keySpent) }
         _ = try await copy.queue.drain()
         let held = try await copy.queue.all()

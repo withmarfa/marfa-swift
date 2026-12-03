@@ -192,6 +192,7 @@ struct AnAppCallThatFails {
         if case .offline? = connection { true } else { false }
     }
 
+    // The `count`th wait of a retry; a hydration's half-second progress reads sit between them.
     private static func retryWait(_ clock: ManualClock, _ count: Int) async throws -> Duration {
         try await eventually("a retry was waited for") {
             clock.requested.filter { $0 >= .seconds(1) }.count > count && clock.waiting > 0

@@ -201,6 +201,7 @@ struct LiveRestart {
             #expect(partial.undelivered == 1, "the app's drain left \(partial.undelivered) undelivered")
             #expect(try await Self.read(own, note).status == 200)
 
+            // The witness: nothing else sends the upload; the server was never lost, so no stream was told.
             try await Task.sleep(for: .seconds(1))
             #expect(Self.told(heard, where: Self.drained) == 0, "a drain ran before the recovery")
             #expect(Self.told(heard, where: Self.unreachable) == 0)
@@ -260,6 +261,7 @@ struct LiveRestart {
             let refused = try #require(origins.firstIndex { if case .stopped = $0 { true } else { false } })
             #expect(back < refused, "the refusal was told before the server was: \(origins)")
 
+            // A stream added now is told the refusal and not an outage the server has since ended.
             let late = Heard(copy.changes())
             try await eventually("the late stream was told", within: 10) { !late.all.isEmpty }
             try await Task.sleep(for: .milliseconds(300))
@@ -302,6 +304,7 @@ struct LiveRestart {
             #expect(away.verdicts.isEmpty)
 
             try await own.start()
+            // The retype expires the copy once answered, so the drain may end there with every write answered.
             do {
                 _ = try await copy.queue.drain()
             } catch MarfaError.copyExpired(reason: "reach_changed", _, _) {

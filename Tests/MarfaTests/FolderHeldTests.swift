@@ -29,6 +29,7 @@ extension LiveWorkingCopies {
                 try FileManager.default.removeItem(at: first.appending(path: "\(name).md"))
             }
             _ = try await FolderFixture.sync(first)
+            // The rename grace is five seconds of the clock: a file missing for less is not decided yet.
             try await Task.sleep(for: .seconds(6))
             _ = try await FolderFixture.sync(first)
             return (first, second, items)

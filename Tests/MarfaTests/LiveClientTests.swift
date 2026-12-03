@@ -230,6 +230,7 @@ extension LiveWorkingCopies {
                 named.contains { $0.object?["kind"]?.string == "view" && $0.object?["id"]?.string == view },
                 "\(String(describing: refused?.server?.details))")
 
+            // The witness: a type no setting names is deleted.
             try await api.delete(itemType: to, revision: nil)
 
             try await Live.deleteView(view)

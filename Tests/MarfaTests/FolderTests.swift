@@ -39,6 +39,7 @@ enum FolderFixture {
         ProcessInfo.processInfo.environment["MARFA_CLI"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
     }
 
+    // `folders remove` takes a path through a symbolic link only where it is the listed one, and `/var` links to `/private/var`.
     static func directory() -> URL {
         let temporary = FileManager.default.temporaryDirectory.path(percentEncoded: false)
         let resolved = realpath(temporary, nil).map { pointer in
@@ -155,6 +156,7 @@ func addingAFolderAgainstAServerOutOfReachThrowsAndLeavesNoFile() async throws {
     } throws: { error in
         if case .network = error as? MarfaError { true } else { false }
     }
+    // The directory did not exist before the add, so a refused add leaves nothing of it.
     let left = FolderFixture.files(in: directory)
     #expect(
         !FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)),
@@ -237,6 +239,7 @@ extension LiveWorkingCopies {
             #expect(!status.paused.isPaused)
         }
 
+        // The core finds a folder by the exact bytes of its path, which `URL(filePath:)` rewrites for a precomposed name.
         @Test(arguments: ["Caf\u{E9}", "Cafe\u{301}"])
         func everyCallFindsAFolderByItsNameAsItIsSpelled(name: String) async throws {
             let path = FolderFixture.directory().path(percentEncoded: false).dropLast() + "-\(name)"
@@ -347,6 +350,7 @@ extension LiveWorkingCopies {
             let held = try #require(synced.pass.flagged.first { $0.item == secret }, "\(synced.pass.flagged)")
             #expect(held.flag == "outside" && held.path == "id_rsa.md", "\(held)")
             #expect(!held.reason.isEmpty)
+            // The witness: the item beside it was written, and is not named as held back.
             #expect(FileManager.default.fileExists(atPath: directory.appending(path: "Ordinary.md").path()))
             #expect(!synced.pass.flagged.contains { $0.item == ordinary }, "\(synced.pass.flagged)")
             #expect(!FileManager.default.fileExists(atPath: directory.appending(path: held.path).path()))
@@ -418,6 +422,7 @@ extension LiveWorkingCopies {
             }
 
             _ = try await folders.sync(directory)
+            // The witness: the store is there before the folder is removed.
             #expect(FolderFixture.files(in: directory).contains(".marfa/core.sqlite"))
             let removal = try await folders.remove(directory)
             #expect(removal.removed && removal.reason == nil && removal.folderId != nil)
@@ -429,6 +434,7 @@ extension LiveWorkingCopies {
 
         @Test func aFolderWhoseDirectoryIsGoneIsTakenOffTheRegistry() async throws {
             let directory = try await FolderFixture.synced()
+            // The witness: it is listed before the directory goes.
             #expect(FolderFixture.listed(directory, in: try await folders.list()))
             try FileManager.default.removeItem(at: directory)
             await #expect(throws: MarfaError.self) { try await folders.status(of: directory) }
@@ -695,6 +701,7 @@ extension LiveWorkingCopies {
             let iterating = Task {
                 for try await _ in watch {}
             }
+            // The witness: the folder is held while the watch runs, and a watch does not ask for it.
             await #expect(throws: MarfaError.self) { try await folders.watch(directory) }
             iterating.cancel()
             try await eventually("a watch after the cancel", within: 20) {

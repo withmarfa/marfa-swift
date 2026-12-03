@@ -201,6 +201,7 @@ struct ServerCallsTests {
             }
             let server = try signedIn(scripted, keychain)
             let error = await failure { try await server.snapshots(ofItem: "i1", timeout: .seconds(1)) }
+            // The renewal is held for good with no request in flight, so only the call's own timer can have ended it.
             guard case .network(let message)? = error else {
                 Issue.record("expected network, got \(String(describing: error))")
                 return
@@ -370,6 +371,7 @@ struct ServerCallsTests {
 
     @Test func healthWithATokenTheServerNoLongerAcceptsIsTheOpenFieldsAndRenewsNothing() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
+            // The server reads an expired or unknown token on /health as no token: 200 with only the open fields.
             let scripted = ScriptedAuthServer { _ in reply(Self.openHealth) }
             let health = try await signedIn(scripted, keychain).health()
             let request = try #require(scripted.requests(to: "/health").first)
@@ -388,6 +390,7 @@ struct ServerCallsTests {
             let (server, authorization) = try signedInWithAuthorization(scripted, keychain)
             try authorization.place.drop()
 
+            // The witness: a call that needs the sign-in is still refused as signed out.
             let other = await failure { try await server.snapshots(ofItem: "i1") }
             guard case .signedOut? = other else {
                 Issue.record("expected signed out, got \(String(describing: other))")
@@ -436,6 +439,7 @@ struct ServerCallsTests {
             }
             #expect(status == 503 && code == "unavailable")
 
+            // A 503 from something in front of the server names no contract, whatever its body says.
             let proxy = ScriptedAuthServer { _ in .raw(503, Data(Self.openHealth.utf8)) }
             let second = await failure { try await signedIn(proxy, keychain).health() }
             guard case .unnamed(let proxied, _, _)? = second else {

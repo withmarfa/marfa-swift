@@ -201,6 +201,7 @@ struct FakeEditsOnAnswer {
         let setup = try await Setup()
         let first = try await setup.edit(["title": "B"])
         let delete = try await setup.copy.items.delete(setup.item)
+        // An edit slipped in behind the delete would change the row it read; a refused one ahead leaves it as it was.
         setup.script.answer(first, with: .refused(Refusal(reason: "no", code: "no")))
 
         _ = try await setup.copy.queue.drain()

@@ -83,6 +83,7 @@ struct FakeClearRefused {
         let tag = try #require(queued.first { $0.kind == .addTag })
         #expect(tag.verdict != nil && tag.dependsOn == [create.id])
 
+        // The create is still queued, so a release could send the tag.
         #expect(try await copy.queue.forgetAnswered() == 0)
         #expect(try await copy.queue.all().count == 2)
 

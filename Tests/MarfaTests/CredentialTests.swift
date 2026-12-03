@@ -59,6 +59,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct KeychainKeys {
+    // CI reads this line to compare the login keychain under this service before and after the suite.
     let service = "com.withmarfa.marfa-swift.tests"
     let account = "https://\(UUID().uuidString.lowercased()).invalid"
 

@@ -90,6 +90,7 @@ struct FakeLaidExact {
         try await setup.acceptedEdit(of: "other")
         #expect(try await setup.title() == "A")
 
+        // Released, the edit ahead is unanswered again and may still land on the version the exact edit names.
         #expect(try await setup.copy.queue.release(ahead.id))
 
         #expect(try await setup.title() == "B")

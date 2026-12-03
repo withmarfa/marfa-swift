@@ -107,6 +107,7 @@ final class TestClock: Sendable {
     }
 }
 
+// Stands still until the test moves it, so a lapse never depends on how fast a loaded machine runs the heartbeat.
 final class LeaseClock: Sendable {
     private let moment = Mutex(RenewalLease.uptime())
 

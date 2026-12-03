@@ -289,6 +289,7 @@ extension LiveWorkingCopies {
             }
             #expect(inUse.bytes == Data(firstText.utf8), "the file was trimmed while its call was still running")
 
+            // The witness: the same trim takes the file once nothing holds it.
             _ = try await fresh.blobs.trim()
             #expect(!FileManager.default.fileExists(atPath: inUse.url.path))
         }
@@ -437,6 +438,7 @@ extension LiveWorkingCopies {
                 return
             }
             await elsewhere.close()
+            // The witness: before a catch-up brings the copy, neither end answers.
             #expect(try await copy.items.conflictedCopies(of: id).isEmpty)
             _ = try await copy.catchUp()
             await copy.close()
@@ -486,6 +488,7 @@ extension LiveWorkingCopies {
 
         @Test func writesUnderARefusedKeyAreBlockedAndReleased() async throws {
             let store = Live.store()
+            // Gone before the store opens again, so the second open is the writer.
             let id = try await { () async throws -> String in
                 let copy = try await Live.hydrated(store)
                 let note = try await copy.items.create(Live.note("keyed"))
@@ -692,6 +695,7 @@ extension LiveWorkingCopies {
                 try await Task.sleep(for: .milliseconds(700))
             }
             try await Task.sleep(for: .seconds(1))
+            // The first save told is the one a stream is given as it takes its place in the watch.
             let saves = Array(heard.saves.dropFirst())
             #expect(saves.count == 3, "\(heard.all)")
             for (madeAt, told) in zip(made, saves) {

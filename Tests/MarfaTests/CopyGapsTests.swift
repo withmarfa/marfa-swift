@@ -201,6 +201,7 @@ struct ReplacedRefusedCopy {
             _ = try await WorkingCopy.open(store: store)
         } throws: { Self.isWrongSchema($0, unsent: 0) }
 
+        // Without the other writer, the same call replaces it, so the refusal above came from the lock.
         let copy = try await WorkingCopy.open(store: store, ifRefused: .replace)
         #expect(try await copy.blobs.isHeld(hash))
         await copy.close()

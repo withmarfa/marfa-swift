@@ -114,6 +114,7 @@ struct WebSessionTests {
 
     @Test func cancellingTheTaskCancelsTheSessionAndTheSignInIsCanceled() async throws {
         let task = Task { @MainActor in try await present(.canceled, anchor()) }
+        // The session answers only once it is canceled, so the task is waiting on it.
         try await Task.sleep(for: .milliseconds(200))
         task.cancel()
         await #expect {
@@ -137,6 +138,7 @@ struct WebSessionTests {
             guard case SignInError.canceled = error else { return false }
             return true
         }
+        // A completion handler that comes after the answer is given finds it taken, and does not resume again.
         try await Task.sleep(for: .milliseconds(500))
     }
 

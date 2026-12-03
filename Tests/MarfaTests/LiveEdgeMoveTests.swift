@@ -20,6 +20,7 @@ extension LiveWorkingCopies {
             return (parent, other, child, edge)
         }
 
+        // A source move changes the reach, so the read after its answer expires the copy: the write is answered, then the app hydrates.
         static func drainAfterASourceMove(_ copy: WorkingCopy) async throws {
             await #expect {
                 _ = try await copy.queue.drain()

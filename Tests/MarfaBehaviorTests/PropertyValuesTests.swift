@@ -236,6 +236,7 @@ struct PropertyValuesOffline {
             }
         }
         #expect(try await copy.queue.all().count == queued)
+        // The witness: whole numbers that are served back as written, at the edge of the rule.
         let kept: JSONObject = [
             "safe": .integer(9_007_199_254_740_991), "sixteen": .integer(9_007_199_254_740_992),
             "exact": .integer(1_152_921_504_606_847_000), "float": .number(9_007_199_254_740_992.0),
@@ -314,6 +315,7 @@ struct PropertyValuesOffline {
         } throws: { error in
             if case MarfaError.validation("edge_cycle", _, _, _) = error { true } else { false }
         }
+        // With nothing before it to fail, the same write is refused for the number.
         let unobstructed: [@Sendable () async throws -> Void] = [
             { _ = try await copy.edges.update(edgeId, EdgeEdit(beyond, baseVersion: 0)) },
             { _ = try await copy.items.create(Draft(type: "app.test.entry", properties: beyond, tags: ["t"])) },

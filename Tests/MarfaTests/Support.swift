@@ -316,6 +316,7 @@ final class FakeCore: Core, @unchecked Sendable {
         -> MarfaCore.HydrateReport
     {
         let held = try state.withLock { state -> DispatchSemaphore? in
+            // The core holds one hydration at a time (`claim_stream(Mover::Hydration)`).
             guard !state.hydrating else {
                 throw MarfaCore.MarfaError.Invalid(
                     message: "this working copy is already hydrating, catching up or following")
@@ -436,6 +437,7 @@ final class FakeCore: Core, @unchecked Sendable {
             throw MarfaCore.CatchUpError.Failed(error: failure, catalogChanged: false)
         }
         return try state.withLock { state in
+            // The core's catch-up claims the stream a hydration holds (`claim_stream(Mover::CatchUp)`).
             guard !state.hydrating else {
                 throw MarfaCore.CatchUpError.Failed(
                     error: .Invalid(message: "this working copy is already hydrating, catching up or following"),
@@ -636,6 +638,7 @@ struct LocalServer: Sendable {
         return (200, "application/json", #"{"data":[],"next_cursor":null}"#)
     }
 
+    // `headers` go with a read only: a write's answer carries no proof of reach.
     static func start(
         contract: Int,
         headers: String = "x-marfa-reach: \(LocalServer.reach)\r\ncache-control: no-store\r\n",
@@ -905,6 +908,7 @@ final class OwnServer: Sendable {
             }
         }
         try process.run()
+        // Read off the concurrency pool: a boot can take a while.
         let printed = await withCheckedContinuation { (continuation: CheckedContinuation<Data, Never>) in
             DispatchQueue.global().async {
                 continuation.resume(returning: output.fileHandleForReading.readDataToEndOfFile())

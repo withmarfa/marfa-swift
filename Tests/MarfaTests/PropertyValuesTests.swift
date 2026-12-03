@@ -88,6 +88,7 @@ struct PropertyValues {
         let file = FileManager.default.temporaryDirectory.appending(path: "clip-\(UUID()).mov")
         try Data("bytes".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
+        // The witness: the same embed into a readable host queues a write of its body.
         _ = try await copy.items.embed(file: file, in: sound)
         #expect(try await copy.queue.all().contains { $0.kind == .updateItem })
         await copy.close()
@@ -98,6 +99,7 @@ struct PropertyValues {
             _ = try await reopened.items.embed(file: file, in: host)
             Issue.record("the embed was written over a body that could not be read")
         } catch {
+            // Refused before or after the file was attached; either way no write of the body is queued.
         }
         #expect(try await reopened.queue.all().filter { $0.kind == .updateItem }.count == 1)
         await reopened.close()

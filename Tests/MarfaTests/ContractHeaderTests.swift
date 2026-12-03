@@ -115,6 +115,7 @@ struct ServerTransportContractHeader {
             _ = try await server.send("GET", path, timeout: .seconds(30))
             let sent = try #require(scripted.requests.first { $0.path == path })
             #expect(sent.headers["X-Marfa-Contract"] == nil)
+            // The witness: any other path, through the same code, does send it.
             _ = try await server.send("GET", "/x", timeout: .seconds(30))
             let other = try #require(scripted.requests(to: "/x").first)
             #expect(other.headers["X-Marfa-Contract"] == contract)

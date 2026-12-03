@@ -199,6 +199,7 @@ struct Counts {
         try await eventually("the feed is letting go of the store") { old.watchesStopped == 1 }
         gate.signal()
         try await eventually("the server answered") { old.servedAnswers == 1 }
+        // The old answer must not be returned while the key change waits on the feed.
         try await Task.sleep(for: .milliseconds(300))
         #expect(!finished.withLock { $0 })
         old.endWatches()
@@ -264,6 +265,7 @@ struct Counts {
 
     @Test func aCountOfNoIdsChecksTheCopyFirst() async throws {
         let copy = WorkingCopy(holder: CoreHolder(CountingCore()), hasServer: false)
+        // The witness: an open copy answers no ids with no counts.
         #expect(try await copy.counts(of: [], counted).isEmpty)
         await copy.close()
         await #expect(throws: Marfa.MarfaError.closed(message: CoreHolder.closedMessage)) {
@@ -284,6 +286,7 @@ struct Counts {
         gate.signal()
         await #expect(throws: Marfa.MarfaError.self) { try await counting.value }
         #expect(core.served.count == 1)
+        // The witness: uncanceled, every batch is asked.
         let open = Task { try await copy.counts(of: ids, counted) }
         for _ in 0..<3 { gate.signal() }
         #expect(try await open.value.count == 250 && core.served.count == 4)
@@ -370,6 +373,7 @@ struct Counts {
                 }
             }
         }
+        // The witness: whole answers of each kind are accepted.
         for (counted, answer) in [(link, "[\(a),\(b)]"), (rows, #"[{"id":"a","total":1},{"id":"b","total":2}]"#)] {
             let server = try await serverAnswering(#"{"counts":\#(answer)}"#)
             defer { server.stop() }
