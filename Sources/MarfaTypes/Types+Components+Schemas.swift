@@ -30542,7 +30542,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/fields`.
             public var fields: Components.Schemas.ConnectorMappingKind.FieldsPayload?
-            /// Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
+            /// Where the service's tags land: `marfa` (the default) as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type that `fields` does not fill. Only on a kind that declares `tags`; refused on any other.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags`.
             @frozen public enum TagsPayload: Codable, Hashable, Sendable {
@@ -30611,11 +30611,11 @@ extension Components {
                     }
                 }
             }
-            /// Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
+            /// Where the service's tags land: `marfa` (the default) as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type that `fields` does not fill. Only on a kind that declares `tags`; refused on any other.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags`.
             public var tags: Components.Schemas.ConnectorMappingKind.TagsPayload?
-            /// `true` if the service's favorite becomes Marfa's `favorite` tag. Present only on a kind whose plugin declares `favorite`, and a save to any other kind is refused.
+            /// `true` (the default) if the service's favorite becomes Marfa's `favorite` tag. Only on a kind that declares `favorite`; refused on any other.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/favorite`.
             public var favorite: Swift.Bool?
@@ -30627,8 +30627,8 @@ extension Components {
             ///   - tier: The tier a new item of the kind takes.
             ///   - statusOverrides: A status word of the kind's own type mapped to one of the target type.
             ///   - fields: Each field of the target type, by name, and where its value comes from.
-            ///   - tags: Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
-            ///   - favorite: `true` if the service's favorite becomes Marfa's `favorite` tag. Present only on a kind whose plugin declares `favorite`, and a save to any other kind is refused.
+            ///   - tags: Where the service's tags land: `marfa` (the default) as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type that `fields` does not fill. Only on a kind that declares `tags`; refused on any other.
+            ///   - favorite: `true` (the default) if the service's favorite becomes Marfa's `favorite` tag. Only on a kind that declares `favorite`; refused on any other.
             public init(
                 enabled: Swift.Bool? = nil,
                 targetType: Swift.String? = nil,
