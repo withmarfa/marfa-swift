@@ -8961,7 +8961,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ListedType/value2/provenance`.
                 public var provenance: Components.Schemas.TypeProvenance
-                /// The fields this type declares in another shape than a type above it. Present only while there are some, and it clears once the type declares the shape above. Items of the type stay readable.
+                /// The fields this type declares in another shape than a type above it, and each second thumbnail under another name. Present only while there are some, and it clears once the type declares the shape above. Items of the type stay readable.
                 ///
                 /// - Remark: Generated from `#/components/schemas/ListedType/value2/conflicts`.
                 public var conflicts: [Components.Schemas.TypeConflict]?
@@ -8981,7 +8981,7 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - provenance: The type's recorded origin and creator.
-                ///   - conflicts: The fields this type declares in another shape than a type above it. Present only while there are some, and it clears once the type declares the shape above. Items of the type stay readable.
+                ///   - conflicts: The fields this type declares in another shape than a type above it, and each second thumbnail under another name. Present only while there are some, and it clears once the type declares the shape above. Items of the type stay readable.
                 ///   - ownRoles: The structural roles the type declares itself, without those it only inherits. Empty if it declares none.
                 ///   - revision: The type's `revision`, as `GET /types/{id}` answers it. Left out when the type's parent chain does not resolve.
                 ///   - creatable: `true` if a person can create items of the type: `false` for a `system.*` or `app.*` type, and for a type connectors hold read only. It says what to offer in a New menu: it restricts no write, and says nothing of what your permissions let you write.
@@ -9616,7 +9616,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeConflict/field`.
             public var field: Swift.String
-            /// The first part of the field's shape that differs, such as `type`.
+            /// The first part of the field's shape that differs, such as `type`, or `thumbnail` for a second thumbnail.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeConflict/attribute`.
             public var attribute: Swift.String
@@ -9636,7 +9636,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - field: The name of the field the type declares.
-            ///   - attribute: The first part of the field's shape that differs, such as `type`.
+            ///   - attribute: The first part of the field's shape that differs, such as `type`, or `thumbnail` for a second thumbnail.
             ///   - inheritedFrom: The ID of the type above this one that declares the field.
             ///   - inherited: What the types above give the field, such as `type "string"`.
             ///   - declared: What this type declares, such as `type "number"`.
@@ -27493,7 +27493,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/direction`.
             public var direction: Components.Schemas.PluginConnectorKind.DirectionPayload
-            /// How the owner's mapping starts for this kind, until they change it. It may set only `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save of the mapping would take.
+            /// How the owner's mapping starts for this kind. It may set only `enabled`, `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save would take. `enabled` `false` ships the kind turned off until the owner turns it on.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/default_mapping`.
             public struct DefaultMappingPayload: Codable, Hashable, Sendable {
@@ -27513,33 +27513,49 @@ extension Components {
                     try encoder.encodeAdditionalProperties(additionalProperties)
                 }
             }
-            /// How the owner's mapping starts for this kind, until they change it. It may set only `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save of the mapping would take.
+            /// How the owner's mapping starts for this kind. It may set only `enabled`, `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save would take. `enabled` `false` ships the kind turned off until the owner turns it on.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/default_mapping`.
             public var defaultMapping: Components.Schemas.PluginConnectorKind.DefaultMappingPayload?
+            /// `true` if the kind brings the tags a person sets on their own things, so the owner's mapping chooses where they land. Leave it out for `false`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/tags`.
+            public var tags: Swift.Bool?
+            /// `true` if the kind brings the person's own favorite flag, so the owner's mapping chooses whether it becomes Marfa's `favorite` tag. Leave it out for `false`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/favorite`.
+            public var favorite: Swift.Bool?
             /// Creates a new `PluginConnectorKind`.
             ///
             /// - Parameters:
             ///   - name: The kind's name, unique within the connector: lowercase letters, digits and underscores.
             ///   - _type: The ID of the type the connector writes this kind as, one of the bundle's own types.
             ///   - direction: Which way the kind moves: `in` from the service into Marfa, `out` from Marfa to the service, or `both`.
-            ///   - defaultMapping: How the owner's mapping starts for this kind, until they change it. It may set only `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save of the mapping would take.
+            ///   - defaultMapping: How the owner's mapping starts for this kind. It may set only `enabled`, `tier`, `status_overrides` and `fields`, on the kind's own type, and holds what a save would take. `enabled` `false` ships the kind turned off until the owner turns it on.
+            ///   - tags: `true` if the kind brings the tags a person sets on their own things, so the owner's mapping chooses where they land. Leave it out for `false`.
+            ///   - favorite: `true` if the kind brings the person's own favorite flag, so the owner's mapping chooses whether it becomes Marfa's `favorite` tag. Leave it out for `false`.
             public init(
                 name: Swift.String,
                 _type: Swift.String,
                 direction: Components.Schemas.PluginConnectorKind.DirectionPayload,
-                defaultMapping: Components.Schemas.PluginConnectorKind.DefaultMappingPayload? = nil
+                defaultMapping: Components.Schemas.PluginConnectorKind.DefaultMappingPayload? = nil,
+                tags: Swift.Bool? = nil,
+                favorite: Swift.Bool? = nil
             ) {
                 self.name = name
                 self._type = _type
                 self.direction = direction
                 self.defaultMapping = defaultMapping
+                self.tags = tags
+                self.favorite = favorite
             }
             public enum CodingKeys: String, CodingKey {
                 case name
                 case _type = "type"
                 case direction
                 case defaultMapping = "default_mapping"
+                case tags
+                case favorite
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -27559,11 +27575,21 @@ extension Components {
                     Components.Schemas.PluginConnectorKind.DefaultMappingPayload.self,
                     forKey: .defaultMapping
                 )
+                self.tags = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .tags
+                )
+                self.favorite = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .favorite
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "name",
                     "type",
                     "direction",
-                    "default_mapping"
+                    "default_mapping",
+                    "tags",
+                    "favorite"
                 ])
             }
         }
@@ -30445,11 +30471,11 @@ extension Components {
                 }
             }
         }
-        /// What one kind of the connector brings. An answer holds every member; a member a save leaves out takes its default, except when `target_type` is not the kind's own type: `fields` left out are the fields both types declare, each `{ "from": <field> }`, and `status_overrides` left out are none.
+        /// What one kind of the connector brings. An answer holds every member; a member a save leaves out takes its default, except when `target_type` is not the kind's own type: `fields` left out are the fields both types declare, each `{ "from": <field> }`, and `status_overrides` left out are none. Choosing another place for tags or turning a choice off never removes a tag already on an item.
         ///
         /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind`.
         public struct ConnectorMappingKind: Codable, Hashable, Sendable {
-            /// Whether the kind comes in.
+            /// Whether the kind comes in. Until a mapping is saved, it is the plugin's default for the kind, and `true` where the plugin gives none.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/enabled`.
             public var enabled: Swift.Bool?
@@ -30516,26 +30542,109 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/fields`.
             public var fields: Components.Schemas.ConnectorMappingKind.FieldsPayload?
+            /// Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags`.
+            @frozen public enum TagsPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case1`.
+                @frozen public enum Case1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case marfa = "marfa"
+                    case none = "none"
+                }
+                /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case1`.
+                case case1(Components.Schemas.ConnectorMappingKind.TagsPayload.Case1Payload)
+                /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case2`.
+                public struct Case2Payload: Codable, Hashable, Sendable {
+                    /// A field of the target type that holds a list of text.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case2/field`.
+                    public var field: Swift.String
+                    /// Creates a new `Case2Payload`.
+                    ///
+                    /// - Parameters:
+                    ///   - field: A field of the target type that holds a list of text.
+                    public init(field: Swift.String) {
+                        self.field = field
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case field
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.field = try container.decode(
+                            Swift.String.self,
+                            forKey: .field
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "field"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case2`.
+                case case2(Components.Schemas.ConnectorMappingKind.TagsPayload.Case2Payload)
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self = .case1(try decoder.decodeFromSingleValueContainer())
+                        return
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self = .case2(try .init(from: decoder))
+                        return
+                    } catch {
+                        errors.append(error)
+                    }
+                    throw Swift.DecodingError.failedToDecodeOneOfSchema(
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    switch self {
+                    case let .case1(value):
+                        try encoder.encodeToSingleValueContainer(value)
+                    case let .case2(value):
+                        try value.encode(to: encoder)
+                    }
+                }
+            }
+            /// Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags`.
+            public var tags: Components.Schemas.ConnectorMappingKind.TagsPayload?
+            /// `true` if the service's favorite becomes Marfa's `favorite` tag. Present only on a kind whose plugin declares `favorite`, and a save to any other kind is refused.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/favorite`.
+            public var favorite: Swift.Bool?
             /// Creates a new `ConnectorMappingKind`.
             ///
             /// - Parameters:
-            ///   - enabled: Whether the kind comes in.
+            ///   - enabled: Whether the kind comes in. Until a mapping is saved, it is the plugin's default for the kind, and `true` where the plugin gives none.
             ///   - targetType: The type the kind lands as.
             ///   - tier: The tier a new item of the kind takes.
             ///   - statusOverrides: A status word of the kind's own type mapped to one of the target type.
             ///   - fields: Each field of the target type, by name, and where its value comes from.
+            ///   - tags: Where the service's tags land: `marfa` as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type, which `fields` must not fill. Only on a kind that declares `tags`; a save to any other kind is refused.
+            ///   - favorite: `true` if the service's favorite becomes Marfa's `favorite` tag. Present only on a kind whose plugin declares `favorite`, and a save to any other kind is refused.
             public init(
                 enabled: Swift.Bool? = nil,
                 targetType: Swift.String? = nil,
                 tier: Components.Schemas.ConnectorMappingKind.TierPayload? = nil,
                 statusOverrides: Components.Schemas.ConnectorMappingKind.StatusOverridesPayload? = nil,
-                fields: Components.Schemas.ConnectorMappingKind.FieldsPayload? = nil
+                fields: Components.Schemas.ConnectorMappingKind.FieldsPayload? = nil,
+                tags: Components.Schemas.ConnectorMappingKind.TagsPayload? = nil,
+                favorite: Swift.Bool? = nil
             ) {
                 self.enabled = enabled
                 self.targetType = targetType
                 self.tier = tier
                 self.statusOverrides = statusOverrides
                 self.fields = fields
+                self.tags = tags
+                self.favorite = favorite
             }
             public enum CodingKeys: String, CodingKey {
                 case enabled
@@ -30543,6 +30652,8 @@ extension Components {
                 case tier
                 case statusOverrides = "status_overrides"
                 case fields
+                case tags
+                case favorite
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -30566,12 +30677,22 @@ extension Components {
                     Components.Schemas.ConnectorMappingKind.FieldsPayload.self,
                     forKey: .fields
                 )
+                self.tags = try container.decodeIfPresent(
+                    Components.Schemas.ConnectorMappingKind.TagsPayload.self,
+                    forKey: .tags
+                )
+                self.favorite = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .favorite
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "enabled",
                     "target_type",
                     "tier",
                     "status_overrides",
-                    "fields"
+                    "fields",
+                    "tags",
+                    "favorite"
                 ])
             }
         }
@@ -31911,6 +32032,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorPreviewResult/title`.
             public var title: Swift.String?
+            /// The tags the item would land with. Present only if the connector sent them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorPreviewResult/tags`.
+            public var tags: [Swift.String]?
             /// The ID of the item the connector rendered, or `null` if it rendered from its service. Present only if the connector sent it.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorPreviewResult/source_item`.
@@ -31921,22 +32046,26 @@ extension Components {
             ///   - _type: The type the item would land as: the `target_type` of the preview's `mapping`, or of its kind in the mapping in force.
             ///   - properties: The fields the item would land with, by the target type's field names.
             ///   - title: The title the item would show. Present only if the connector sent one.
+            ///   - tags: The tags the item would land with. Present only if the connector sent them.
             ///   - sourceItem: The ID of the item the connector rendered, or `null` if it rendered from its service. Present only if the connector sent it.
             public init(
                 _type: Swift.String,
                 properties: Components.Schemas.ConnectorPreviewResult.PropertiesPayload,
                 title: Swift.String? = nil,
+                tags: [Swift.String]? = nil,
                 sourceItem: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil
             ) {
                 self._type = _type
                 self.properties = properties
                 self.title = title
+                self.tags = tags
                 self.sourceItem = sourceItem
             }
             public enum CodingKeys: String, CodingKey {
                 case _type = "type"
                 case properties
                 case title
+                case tags
                 case sourceItem = "source_item"
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -31953,6 +32082,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .title
                 )
+                self.tags = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .tags
+                )
                 self.sourceItem = try container.decodeIfPresent(
                     Components.Schemas.MarfaNullableMarfaInline00404e686415370f.self,
                     forKey: .sourceItem
@@ -31961,6 +32094,7 @@ extension Components {
                     "type",
                     "properties",
                     "title",
+                    "tags",
                     "source_item"
                 ])
             }

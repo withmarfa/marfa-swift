@@ -589,9 +589,8 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 /**
- * Where a blob's bytes are held. No trim in this process takes them while
- * this is held, so a caller that waits for it on another thread holds it
- * until it has opened the path.
+ * Where a blob's bytes are held.
+ * No trim in this process takes them while this is held, so a caller that waits for it on another thread holds it until it has opened the path.
  */
 public protocol BlobPathProtocol: AnyObject, Sendable {
     
@@ -599,9 +598,8 @@ public protocol BlobPathProtocol: AnyObject, Sendable {
     
 }
 /**
- * Where a blob's bytes are held. No trim in this process takes them while
- * this is held, so a caller that waits for it on another thread holds it
- * until it has opened the path.
+ * Where a blob's bytes are held.
+ * No trim in this process takes them while this is held, so a caller that waits for it on another thread holds it until it has opened the path.
  */
 open class BlobPath: BlobPathProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -715,9 +713,7 @@ public func FfiConverterTypeBlobPath_lower(_ value: BlobPath) -> UInt64 {
 
 
 /**
- * What an app hands `follow` or `watch`: told of each change as it lands, on a
- * thread of the core's, and once when the stream ends, with the error that
- * ended it or none where it was stopped.
+ * What an app hands `follow` or `watch`: told of each change as it lands, on a thread of the core's, and once when the stream ends, with the error that ended it or none where it was stopped.
  */
 public protocol ChangeListener: AnyObject, Sendable {
     
@@ -727,9 +723,7 @@ public protocol ChangeListener: AnyObject, Sendable {
     
 }
 /**
- * What an app hands `follow` or `watch`: told of each change as it lands, on a
- * thread of the core's, and once when the stream ends, with the error that
- * ended it or none where it was stopped.
+ * What an app hands `follow` or `watch`: told of each change as it lands, on a thread of the core's, and once when the stream ends, with the error that ended it or none where it was stopped.
  */
 open class ChangeListenerImpl: ChangeListener, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -952,14 +946,13 @@ public func FfiConverterTypeChangeListener_lower(_ value: ChangeListener) -> UIn
 
 
 /**
- * A local copy of a slice of one server. Every method blocks; call from off
- * the main thread.
+ * A local copy of a slice of one server.
+ * Every method blocks; call from off the main thread.
  */
 public protocol CoreProtocol: AnyObject, Sendable {
     
     /**
-     * Adds a file as an item of its own, attached to nothing: its upload and
-     * a file item naming the bytes, and a write for each tag.
+     * Adds a file as an item of its own, attached to nothing: its upload and a file item naming the bytes, and a write for each tag.
      */
     func addFile(path: String, attachment: Attachment, tags: [String]) throws  -> Added
     
@@ -969,24 +962,19 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func addTag(id: String, tag: String) throws  -> QueuedWrite
     
     /**
-     * Attaches a file to an item: its upload, a file item naming the bytes,
-     * and an `attached-to` edge, three queued writes.
+     * Attaches a file to an item: its upload, a file item naming the bytes, and an `attached-to` edge, three queued writes.
      */
     func attach(id: String, path: String, attachment: Attachment) throws  -> Attached
     
     /**
-     * A page of the server's bin, newest binned first, read online and held
-     * nowhere in the copy. Offline it throws `Network`, and `NoServer` for a copy with
-     * none.
+     * A page of the server's bin, newest binned first, read online and held nowhere in the copy.
+     * Offline it throws `Network`, and `NoServer` for a copy with none.
      */
     func bin(type: String?, cursor: String?, limit: UInt32) throws  -> BinPage
     
     /**
-     * Where a blob's bytes are held, fetching them first where this store
-     * does not hold them yet. Refused `BytesAbsent` where they can be
-     * neither read nor fetched. No trim in this process takes the bytes
-     * until the answer is released; after that a trim may, so open the path
-     * before releasing it.
+     * Where a blob's bytes are held, fetching them first where this store does not hold them yet.
+     * Refused `BytesAbsent` where they can be neither read nor fetched. No trim in this process takes the bytes until the answer is released; after that a trim may, so open the path before releasing it.
      */
     func blob(hash: String) throws  -> BlobPath
     
@@ -996,32 +984,27 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func blobHeld(hash: String) throws  -> Bool
     
     /**
-     * Each link and each embed of a file in an item's body, with the item it
-     * names or why it names none yet, from the copy alone. An item the copy
-     * does not hold throws `NotFound`.
+     * Each link and each embed of a file in an item's body, with the item it names or why it names none yet, from the copy alone.
+     * An item the copy does not hold throws `NotFound`.
      */
     func bodyLinks(id: String) throws  -> BodyLinks
     
     func catchUp(stop: Stop?) throws  -> CatchUpReport
     
     /**
-     * Throws the error `create_edge` would throw for `draft` now, and
-     * queues nothing. Returning is not the server's verdict, which a queued
-     * edge still meets.
+     * Throws the error `create_edge` would throw for `draft` now, and queues nothing.
+     * Returning is not the server's verdict, which a queued edge still meets.
      */
     func checkEdge(draft: EdgeDraft) throws 
     
     /**
-     * Throws the error `update_edge` would throw for a move of edge `id`'s
-     * end now, whatever version the edit would carry, and queues nothing. A
-     * move onto the end the edge holds already changes nothing and returns.
-     * Returning is not the server's verdict, which a queued move still meets.
+     * Throws the error `update_edge` would throw for a move of edge `id`'s end now, whatever version the edit would carry, and queues nothing.
+     * A move onto the end the edge holds already changes nothing and returns. Returning is not the server's verdict, which a queued move still meets.
      */
     func checkEdgeMove(id: String, moves: EdgeMove) throws 
     
     /**
-     * The held conflicted copies made from `id` that are outside the bin,
-     * oldest link first.
+     * The held conflicted copies made from `id` that are outside the bin, oldest link first.
      */
     func conflictedCopiesOf(id: String) throws  -> [Item]
     
@@ -1041,27 +1024,20 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func dataVersion() throws  -> Int64
     
     /**
-     * Declares the types this app saves, each an object with its `id`, its
-     * `fields` and whatever else a type carries. A copy that has never
-     * reached a server checks what it queues against them and the types
-     * Marfa ships, and a hydration registers the ones the instance lacks,
-     * where the key may. An app declares only types under `app.`. The call
-     * is the app's whole set and replaces every earlier declaration. A set
-     * that names a type outside `app.`, or one id twice, throws `Invalid`.
+     * Declares the types this app saves, each an object with its `id`, its `fields` and whatever else a type carries.
+     * An app declares only types under `app.`. The call is the app's whole set and replaces every earlier declaration. A set that names a type outside `app.`, or one id twice, throws `Invalid`.
      */
     func declareTypes(types: [JsonObject]) throws 
     
     /**
-     * The declarations this copy holds, with the empty `fields` and the
-     * `version` a registration needs filled in where the app left them out.
+     * The declarations this copy holds, with the empty `fields` and the `version` a registration needs filled in where the app left them out.
      */
     func declaredTypes() throws  -> [JsonObject]
     
     func deleteEdge(id: String) throws  -> QueuedWrite
     
     /**
-     * Removes one extension namespace, guarded by `read_revision` as a
-     * write is.
+     * Removes one extension namespace, guarded by `read_revision` as a write is.
      */
     func deleteExtension(id: String, namespace: String, readRevision: String?) throws  -> QueuedWrite
     
@@ -1072,11 +1048,6 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     /**
      * Takes a refused write out of the queue, with the content it carried.
-     * Answers whether the row was one a discard takes: refused, and with no
-     * write still waiting on it, or a create refused onto a row its natural
-     * key names that no read has found, whose waiting writes it refuses
-     * unsent. A create's discard first waits for a drain already running to
-     * end.
      */
     func discard(id: String) throws  -> Bool
     
@@ -1102,73 +1073,51 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func edgesTo(id: String) throws  -> [Edge]
     
     /**
-     * The text that embeds the file item `file` in the body of `id`, which
-     * names that file alone; throws `Invalid` where no embed can.
+     * The text that embeds the file item `file` in the body of `id`, which names that file alone; throws `Invalid` where no embed can.
      */
     func embedText(id: String, file: String) throws  -> String
     
     /**
-     * Fetches the bytes of every file attached to an item the copy holds
-     * that the cache does not hold whole, smallest first, and answers what
-     * it fetched and the attachments after it, resuming the part of one an
-     * earlier fetch left. Waits out a server that asks for a wait of a
-     * minute or less, and stops at the first the disk has no room for, once
-     * the server cannot be reached, or once it asks for a longer wait; one
-     * that fails otherwise is passed over. Run after a hydration and after
-     * a catch-up. Refused to a reading handle and for a folder's copy.
+     * Fetches the bytes of every file attached to an item the copy holds that the cache does not hold whole, smallest first, and answers what it fetched and the attachments after it, resuming the part of one an earlier fetch left.
+     * Waits out a server that asks for a wait of a minute or less, and stops at the first the disk has no room for, once the server cannot be reached, or once it asks for a longer wait. Refused to a reading handle and for a folder's copy.
      */
     func fetchKept(stop: Stop?) throws  -> KeptFetch
     
     /**
-     * The cache of fetched files: its setting, the budget in force and the
-     * bytes held.
+     * The cache of fetched files: its setting, the budget in force and the bytes held.
      */
     func fileCache() throws  -> FileCache
     
     /**
-     * Holds the event stream open on a thread of its own and applies each
-     * event as it arrives, telling `listener` of each change. On a copy
-     * never hydrated, or whose hydration was interrupted, it waits, asking
-     * the server nothing, until a hydration completes; an expired copy is
-     * refused. `told_unreachable` says the app was last told
-     * `ServerUnreachable` by a follow before this one, so this one tells
-     * `ServerReachable` when a stream first takes an event or goes live.
-     * Each time it tells `ServerReachable` with work queued for a drain, it
-     * drains once, after any drain under way, and tells `QueueDrained` or
-     * `QueueNotDrained`; `ended` follows that drain's end.
+     * Holds the event stream open on a thread of its own and applies each event as it arrives, telling `listener` of each change.
+     * On a copy never hydrated, or whose hydration was interrupted, it waits, asking the server nothing, until a hydration completes; an expired copy is refused. `told_unreachable` says the app was last told `ServerUnreachable` by a follow before this one, so this one tells `ServerReachable` when a stream first takes an event or goes live.
+     * Each time it tells `ServerReachable` with work queued for a drain, it drains once, after any drain under way, and tells `QueueDrained` or `QueueNotDrained`; `ended` follows that drain's end.
      */
     func follow(toldUnreachable: Bool, listener: ChangeListener)  -> Subscription
     
     /**
-     * Clears the writes the server has answered, and says how many went. A
-     * refused write that carried content stays until it is discarded.
+     * Clears the writes the server has answered, and says how many went.
+     * A refused write that carried content stays until it is discarded.
      */
     func forgetAnswered() throws  -> UInt64
     
     /**
-     * Clears only the named writes, under the rules `forget_answered`
-     * keeps, and says how many went. Every other answered write stays, so an
-     * app clears just the answers it has read; an id that names no write, or
-     * one not answered, is ignored.
+     * Clears only the named writes, under the rules `forget_answered` keeps, and says how many went.
+     * An id that names no write, or one not answered, is ignored.
      */
     func forgetAnsweredIds(ids: [String]) throws  -> UInt64
     
     func get(id: String) throws  -> Item?
     
     /**
-     * Which handle this process holds: the one that may write, or a second
-     * opener that reads and refuses every write. Not `handle`, which the
-     * generated Swift object already uses for its own pointer.
+     * Which handle this process holds: the one that may write, or a second opener that reads and refuses every write.
+     * Not named `handle`, which the generated Swift object already uses for its own pointer.
      */
     func heldHandle()  -> Handle
     
     /**
-     * Replaces the local copy with the declared types at `tier`, one tier or
-     * `all` for both. `["*"]` alone is every type but the hidden ones (`system.*`
-     * and `app.*`), hydrated in
-     * one pass with no need to read the catalog and name its types first;
-     * beside hidden types it adds them, and beside any other type it is
-     * refused `invalid`.
+     * Replaces the local copy with the declared types at `tier`, one tier or `all` for both.
+     * `["*"]` alone is every type but the hidden ones (`system.*` and `app.*`); beside hidden types it adds them, and beside any other type it is refused `invalid`.
      */
     func hydrate(types: [String], tier: SliceTier, stop: Stop?) throws  -> HydrateReport
     
@@ -1178,24 +1127,27 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * `["*"]` alone is every type but the hidden ones.
      *
      * With `in_place_only`, it fills only a copy whose cursor aged out, and
-     * only in place: where the instance, the key's reach or the slice has
-     * changed, the server was restored to an earlier point, or the copy is
-     * not stale, it is refused `copy_expired` with the reason
-     * (`instance_changed`, `reach_changed`, `slice_changed`,
-     * `head_past_log` or `not_stale`) before it changes anything, and the
-     * copy, its queue and its files stay as they were. Where the server
-     * refuses the credential or the reach, the stale copy still ends,
-     * keeping its queue, which can also carry `reach_changed`: read
-     * `status().hydration` before offering to keep the copy stale, since a refused
-     * fill leaves a stale copy `stale` and an ended copy is `expired`.
+     * only in place.
+     *
+     * Where the instance, the key's reach or the slice has changed, the server
+     * was restored to an earlier point, or the copy is not stale, it is
+     * refused `copy_expired` before it changes anything, and the copy, its
+     * queue and its files stay as they were.
+     *
+     * The refusal's reason is `instance_changed`, `reach_changed`,
+     * `slice_changed`, `head_past_log` or `not_stale`.
+     *
+     * Where the server refuses the credential or the reach, the stale copy
+     * still ends, keeping its queue, which can also carry `reach_changed`.
+     *
+     * Read `status().hydration` before offering to keep the copy stale, since
+     * a refused fill leaves a stale copy `stale` and an ended copy is
+     * `expired`.
      */
     func hydrateWith(types: [String], tier: SliceTier, edgeTypes: [String], inPlaceOnly: Bool, stop: Stop?) throws  -> HydrateReport
     
     /**
-     * The name and preview text of each item, in order, by the copy's
-     * held catalog and rows. An unknown type is named by the fallback fields. An
-     * item given with its id is named after its host where it is a part
-     * the copy holds a host for.
+     * The name and preview text of each item, in order, by the copy's held catalog and rows.
      */
     func itemDisplays(items: [ItemDisplayInput]) throws  -> [ItemDisplay]
     
@@ -1210,50 +1162,31 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func itemTypes() throws  -> [ItemType]
     
     /**
-     * What each of `targets`, the text between a link's brackets as
-     * `link_parts` gives it, could name from the copy alone, in order. With
-     * `item`, each is read as a link in that item's body: `Bound` where
-     * saving it there would make its edge. An item the copy does not hold
-     * throws `NotFound`.
+     * What each of `targets`, the text between a link's brackets as `link_parts` gives it, could name from the copy alone, in order.
+     * With `item`, each is read as a link in that item's body: `Bound` where saving it there would make its edge. An item the copy does not hold throws `NotFound`.
      */
     func linkCandidates(item: String?, targets: [String]) throws  -> [LinkCandidates]
     
     /**
-     * Without a `sort` the list is newest created first, oldest changed
-     * first where `updated_after` is set, or newest binned first for the bin
-     * alone.
+     * Without a `sort` the list is newest created first, oldest changed first where `updated_after` is set, or newest binned first for the bin alone.
      */
     func list(filters: ListFilters, sort: Sort?) throws  -> Listing
     
     /**
-     * The ID of the item a conflicted copy was made from, or `nil` where
-     * `id` is not a held conflicted copy outside the bin.
+     * The ID of the item a conflicted copy was made from, or `nil` where `id` is not a held conflicted copy outside the bin.
      */
     func originalOfConflictedCopy(id: String) throws  -> String?
     
     /**
-     * Holds one row by id whatever the slice says of it, read now. An item
-     * in the bin throws `NotFound` with the code `trashed`.
+     * Holds one row by id whatever the slice says of it, read now.
+     * An item in the bin throws `NotFound` with the code `trashed`.
      */
     func pin(id: String) throws  -> PinReport
     
     /**
-     * Destroys an item in the bin on the server now, never queued, and
-     * takes it, its edges and its pin out of the copy once the server
-     * accepts it. Sent at `version`, the one the caller was shown, such as
-     * a bin entry's, or else the version the copy holds, and only with no
-     * write to the item waiting. Before anything is sent it throws
-     * `NotFound` with `not_held` for an item the copy does not hold where no
-     * version is named, `Validation` with `invalid_transition` for one the
-     * copy shows outside the bin, and `Invalid` while a write waits.
-     * Every error leaves the copy and the queue as they were, but
-     * `CopyExpired` for another instance at the origin. `Network` means the
-     * server was not reached or did not answer, and in the second case it
-     * may have purged the item, which its event then shows. The server
-     * refuses an item it does not hold in the bin `Validation` with
-     * `invalid_transition`, one that moved since the copy read it `Server`
-     * with the status 409 and `version_conflict`, and a key without
-     * `items.purge`, or without write on the item's type, `Forbidden`.
+     * Destroys an item in the bin on the server now, never queued, and takes it, its edges and its pin out of the copy once the server accepts it.
+     * Sent at `version`, the one the caller was shown, such as a bin entry's, or else the version the copy holds, and only with no write to the item waiting. Throws `NotFound` with `not_held` for an item the copy does not hold where no version is named, `Validation` with `invalid_transition` for one the copy shows outside the bin, `Invalid` while a write waits, and `Forbidden` for a key without `items.purge`, or without write on the item's type.
+     * Every error leaves the copy and the queue as they were, but `CopyExpired` for another instance at the origin. `Network` means the server was not reached or did not answer, and in the second case it may have purged the item, which its event then shows. The server refuses an item it does not hold in the bin `Validation` with `invalid_transition`, and one that moved since the copy read it `Server` with the status 409 and `version_conflict`.
      */
     func purgeItem(id: String, version: Int64?) throws 
     
@@ -1268,10 +1201,8 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func queue() throws  -> [QueuedWrite]
     
     /**
-     * Sends a blocked or dead write again. It keeps its idempotency key
-     * unless it was blocked `key_spent`, `conflict_unresolved` or
-     * `ancestor_unavailable`, which go under a fresh one. Answers whether
-     * the row was one a release applies to.
+     * Sends a blocked or dead write again.
+     * It keeps its idempotency key unless it was blocked `key_spent`, `conflict_unresolved` or `ancestor_unavailable`, which go under a fresh one. Answers whether the row was one a release applies to.
      */
     func release(id: String) throws  -> Bool
     
@@ -1286,12 +1217,8 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func releaseReason(reason: BlockedReason) throws  -> UInt64
     
     /**
-     * Removes every file the cache holds that can be fetched again and
-     * answers the bytes it took, leaving the budget as it was. Keeps the
-     * files of attachments, queued uploads and reads in progress, and the
-     * part of a file a fetch is writing. Takes nothing and fails where the
-     * cache, the queue or the attachments cannot be read. Refused to a
-     * reading handle.
+     * Removes every file the cache holds that can be fetched again and answers the bytes it took, leaving the budget as it was.
+     * Keeps the files of attachments, queued uploads and reads in progress, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
      */
     func removeFetchedFiles() throws  -> UInt64
     
@@ -1303,49 +1230,40 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func replaceTags(id: String, tags: [String]) throws  -> QueuedWrite
     
     /**
-     * Takes an item out of the bin and queues the restore: locally where the
-     * copy holds it, and by id where it does not, the item arriving once the
-     * server answers where the slice takes it.
+     * Takes an item out of the bin and queues the restore: locally where the copy holds it, and by id where it does not, the item arriving once the server answers where the slice takes it.
      */
     func restoreItem(id: String) throws  -> QueuedWrite
     
     func search(query: String, filters: SearchFilters, limit: UInt32) throws  -> Found
     
     /**
-     * The server's item types and edge types, read from it now, so an app
-     * can choose a slice before a first hydration. Nothing in the copy
-     * changes. `NoServer` for a copy with no server.
+     * The server's item types and edge types, read from it now, so an app can choose a slice before a first hydration.
      */
     func serverCatalog(stop: Stop?) throws  -> ServerCatalog
     
     /**
-     * Chooses the cache's budget, trims to it at once and answers the bytes
-     * the trim took. Refused to a reading handle.
+     * Chooses the cache's budget, trims to it at once and answers the bytes the trim took.
+     * Refused to a reading handle.
      */
     func setFileBudget(budget: FileBudget) throws  -> UInt64
     
     func status() throws  -> Status
     
     /**
-     * Clears what `forget_answered` clears and returns each write it took,
-     * as `queue` showed it, in one step: two callers taking at once never
-     * both get one answer, and none is cleared unreturned. A refused write
-     * that carried content stays until it is discarded.
+     * Clears what `forget_answered` clears and returns each write it took, as `queue` showed it, in one step: two callers taking at once never both get one answer, and none is cleared unreturned.
+     * A refused write that carried content stays until it is discarded.
      */
     func takeAnswered() throws  -> [QueuedWrite]
     
     /**
-     * The thumbnail an item carries, from the copy with no request; none
-     * where its type declares none or it carries none. An item the copy does
-     * not hold throws `NotFound` with the code `not_held`, and a held value
-     * that is not a thumbnail throws `Decoding` naming the item.
+     * The thumbnail an item carries, from the copy with no request; none where its type declares none or it carries none.
+     * An item the copy does not hold throws `NotFound` with the code `not_held`, and a held value that is not a thumbnail throws `Decoding` naming the item.
      */
     func thumbnail(id: String) throws  -> Thumbnail?
     
     /**
-     * Moves an item to another lifecycle state. With `from`, the state
-     * the person saw it in, throws `state_conflict` and queues nothing
-     * where the copy shows another.
+     * Moves an item to another lifecycle state.
+     * With `from`, the state the person saw it in, throws `state_conflict` and queues nothing where the copy shows another.
      */
     func transitionItem(id: String, state: ItemState, from: ItemState?) throws  -> QueuedWrite
     
@@ -1356,14 +1274,12 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func trimFiles() throws  -> UInt64
     
     /**
-     * Stops holding a row by id; one the slice does not take goes, unless
-     * writes to it still wait.
+     * Stops holding a row by id; one the slice does not take goes, unless writes to it still wait.
      */
     func unpin(id: String) throws  -> PinReport
     
     /**
-     * Answers `nil` for an edit that names no property and no new end, which
-     * queues no write.
+     * Answers `nil` for an edit that names no property and no new end, which queues no write.
      */
     func updateEdge(id: String, edit: EdgeEdit) throws  -> QueuedWrite?
     
@@ -1373,9 +1289,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func updateItem(id: String, edit: Edit) throws  -> QueuedWrite
     
     /**
-     * Changes an item in the local copy and queues the change, based on a
-     * version read before the one the copy holds now, which the server
-     * merges the change against.
+     * Changes an item in the local copy and queues the change, based on a version read before the one the copy holds now, which the server merges the change against.
      */
     func updateItemAsRead(id: String, edit: Edit) throws  -> QueuedWrite
     
@@ -1383,22 +1297,28 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * Adds `listener` to this store's watch, and starts it if it was idle.
      * However many listeners there are, one source runs: a writer with a
      * server holds the event stream and tells what `follow` tells, and a
-     * reading handle tells `Saved` each time another process saves. A
-     * hydration or catch-up takes the stream for its duration and gives it
+     * reading handle tells `Saved` each time another process saves.
+     *
+     * A hydration or catch-up takes the stream for its duration and gives it
      * back, and no listener is told of the gap.
      *
      * A listener hears what changes after it joins, and is first told the
-     * outage or failure that holds then. `told_unreachable` says the app was
-     * last told `ServerUnreachable` by an earlier watch, so it is told
-     * `ServerReachable` once the server is reached, and not
-     * `ServerUnreachable` again before. A request that reaches the server
-     * tells `ServerReachable` to a listener that was told it did not:
-     * the follow's, a hydration's or catch-up's that succeeded, or a drain's
-     * that answered a write. A follow that fails ends no listener: each is
-     * told `WatchFailed` once, and no stream is held until the next
-     * hydration or catch-up. The first stream the watch has after the server
-     * was lost, or after a drain left a write undelivered, is drained to
-     * once, and the drain is told as `follow` tells it.
+     * outage or failure that holds then.
+     *
+     * `told_unreachable` says the app was last told `ServerUnreachable` by an
+     * earlier watch, so it is told `ServerReachable` once the server is
+     * reached, and not `ServerUnreachable` again before.
+     *
+     * A request that reaches the server tells `ServerReachable` to a listener
+     * that was told it did not: the follow's, a hydration's or catch-up's that
+     * succeeded, or a drain's that answered a write.
+     *
+     * A follow that fails ends no listener: each is told `WatchFailed` once,
+     * and no stream is held until the next hydration or catch-up.
+     *
+     * The first stream the watch has after the server was lost, or after a
+     * drain left a write undelivered, is drained to once, and the drain is
+     * told as `follow` tells it.
      *
      * Throws `NoServer` for a writer with no server. `changed` must return
      * promptly, and a hydration or catch-up called from inside it throws
@@ -1412,9 +1332,8 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func withdraw(id: String) throws  -> [String]
     
     /**
-     * Writes one extension namespace, as its own write. `read_revision`
-     * is the namespace's `revision` as a read answered it; the server
-     * then refuses the write if the namespace changed since.
+     * Writes one extension namespace, as its own write.
+     * `read_revision` is the namespace's `revision` as a read answered it; the server then refuses the write if the namespace changed since.
      */
     func writeExtension(id: String, namespace: String, body: JsonObject, readRevision: String?) throws  -> QueuedWrite
     
@@ -1429,41 +1348,31 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func servedCounts(ids: [String], counted: Counted) throws  -> [ItemCount]
     
     /**
-     * Sent as `create_folder` is, based on `version`. A setting changed
-     * since `version` is `MarfaError.Server` with status 409 and the code
-     * `version_conflict`; a revoked folder is `MarfaError.Validation` with
-     * the code `invalid_transition`.
+     * Sent as `create_folder` is, based on `version`.
+     * A setting changed since `version` is `MarfaError.Server` with status 409 and the code `version_conflict`; a revoked folder is `MarfaError.Validation` with the code `invalid_transition`.
      */
     func changeFolder(id: String, change: FolderSettingsChange, version: Int64, idempotencyKey: String?) throws  -> FolderRow
     
     /**
-     * Sent to the folder door at once and never queued: with no server
-     * reachable it fails, and nothing waits to be sent. `settings.title` is
-     * required. A repeat under the same `idempotency_key` is answered with
-     * the first folder.
+     * Sent to the folder door at once and never queued: with no server reachable it fails, and nothing waits to be sent.
+     * `settings.title` is required. A repeat under the same `idempotency_key` is answered with the first folder.
      */
     func createFolder(settings: FolderSettings, idempotencyKey: String?) throws  -> FolderRow
     
     /**
-     * `None` where a whole copy does not hold it; part way through a
-     * hydration, one that has not arrived is `MarfaError.HydrationIncomplete`.
-     * A row that is not a folder, or one naming a setting no folder follows,
-     * is `MarfaError.Invalid`.
+     * `None` where a whole copy does not hold it; part way through a hydration, one that has not arrived is `MarfaError.HydrationIncomplete`.
+     * A row that is not a folder, or one naming a setting no folder follows, is `MarfaError.Invalid`.
      */
     func folder(id: String) throws  -> FolderRow?
     
     /**
-     * The listed items that match the folder's query. A
-     * query the slice cannot answer whole is `MarfaError.Invalid`, never
-     * answered in part; a folder the copy does not hold is
-     * `MarfaError.NotFound` with the code `not_held`. While a hydration
-     * fills the copy, the answer is marked partial.
+     * The listed items that match the folder's query.
+     * A query the slice cannot answer whole is `MarfaError.Invalid`, never answered in part; a folder the copy does not hold is `MarfaError.NotFound` with the code `not_held`. While a hydration fills the copy, the answer is marked partial.
      */
     func listInFolder(id: String, sort: Sort, limit: UInt32?, offset: UInt32?) throws  -> Listing
     
     /**
-     * Final: a revoked folder changes no more, and a second revoke is
-     * `MarfaError.Validation` with the code `invalid_transition`.
+     * Final: a revoked folder changes no more, and a second revoke is `MarfaError.Validation` with the code `invalid_transition`.
      */
     func revokeFolder(id: String, idempotencyKey: String?) throws  -> FolderRow
     
@@ -1473,17 +1382,13 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func searchInFolder(query: String, id: String, limit: UInt32) throws  -> Found
     
     /**
-     * `body_links` for each item the copy holds outside the bin and can
-     * read, by id; any other id is left out.
+     * `body_links` for each item the copy holds outside the bin and can read, by id; any other id is left out.
      */
     func bodyLinksOf(ids: [String]) throws  -> [String: BodyLinks]
     
     /**
-     * The items and edges changed since `cursor`, or `everything` where
-     * they cannot be named one by one, such as with no cursor or more than
-     * `most` changed. Throws `HydrationIncomplete` where the copy is not
-     * whole, as every read of edges does. Take the cursor before reading
-     * what it covers, and keep the earlier cursor until that read succeeds.
+     * The items and edges changed since `cursor`, or `everything` where they cannot be named one by one, such as with no cursor or more than `most` changed.
+     * Throws `HydrationIncomplete` where the copy is not whole, as every read of edges does. Take the cursor before reading what it covers, and keep the earlier cursor until that read succeeds.
      */
     func changesSince(cursor: String?, most: UInt32) throws  -> CopyChanges
     
@@ -1498,32 +1403,27 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func getEdges(ids: [String]) throws  -> [Edge]
     
     /**
-     * `get` for each id, under one snapshot: each item the copy holds, once
-     * each, in the order named. An id the copy does not hold is left out,
-     * and so is an item in the bin unless `include_bin`.
+     * `get` for each id, under one snapshot: each item the copy holds, once each, in the order named.
+     * An id the copy does not hold is left out, and so is an item in the bin unless `include_bin`.
      */
     func getItems(ids: [String], includeBin: Bool) throws  -> Listing
     
     /**
-     * Fills each table the copy holds that is not whole. Where another
-     * call holds the stream it never waits: it answers `nil` and leaves
-     * the tables owed.
+     * Fills each table the copy holds that is not whole.
+     * Where another call holds the stream it never waits: it answers `nil` and leaves the tables owed.
      */
     func fillTables(stop: Stop?) throws  -> TableFill?
     
     func heldTables() throws  -> HeldTables
     
     /**
-     * Holds the table named `table` of every item of `type_id`, a pattern as
-     * a hydration reads it, and fills it. Where another call holds the
-     * stream, or the copy is not hydrated, it leaves the table owed, as
-     * `fill_tables` does, and never waits.
+     * Holds the table named `table` of every item of `type_id`, a pattern as a hydration reads it, and fills it.
+     * Where another call holds the stream, or the copy is not hydrated, it leaves the table owed, as `fill_tables` does, and never waits.
      */
     func holdTable(typeId: String, table: String, stop: Stop?) throws  -> TableHold
     
     /**
-     * Releases a choice, keeping the tables another choice holds; answers
-     * whether it was held.
+     * Releases a choice, keeping the tables another choice holds; answers whether it was held.
      */
     func letGoTable(typeId: String, table: String) throws  -> Bool
     
@@ -1533,28 +1433,24 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func tableGroups(itemId: String, table: String, asked: GroupsAsked) throws  -> JsonObject
     
     /**
-     * One row, from the copy where it holds the table whole; `columns`
-     * names the only columns its `values` and `withheld` hold.
+     * One row, from the copy where it holds the table whole; `columns` names the only columns its `values` and `withheld` hold.
      */
     func tableRow(itemId: String, table: String, row: String, columns: [String]?) throws  -> JsonObject
     
     /**
-     * A page of rows, from the copy where it holds the table whole and from
-     * the server otherwise, with `held` saying which.
+     * A page of rows, from the copy where it holds the table whole and from the server otherwise, with `held` saying which.
      */
     func tableRows(itemId: String, table: String, asked: RowsAsked?) throws  -> JsonObject
     
     func tableTotals(itemId: String, table: String, filter: String?) throws  -> JsonObject
     
     /**
-     * Queues an undo of a batch; no held row changes until the server's
-     * `rows.changed` arrives.
+     * Queues an undo of a batch; no held row changes until the server's `rows.changed` arrives.
      */
     func undoRows(itemId: String, table: String, batch: String) throws  -> QueuedWrite
     
     /**
-     * Queues one batch of row operations, laid over the copy where it
-     * holds the table whole.
+     * Queues one batch of row operations, laid over the copy where it holds the table whole.
      */
     func writeRows(itemId: String, table: String, operations: [JsonObject]) throws  -> QueuedWrite
     
@@ -1565,11 +1461,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     /**
      * Never queued: the digest binds the request to the previewed state.
-     * A write still waiting for an item it names or lists in `takes`
-     * throws `Validation` with the code `writes_waiting`, sending nothing,
-     * and its `details` hold `writes`, each with the waiting write's `id`
-     * and the `item` it waits for. A write to an item it holds throws
-     * `Validation` with the code `item_being_removed` until it returns.
+     * A write still waiting for an item it names or lists in `takes` throws `Validation` with the code `writes_waiting`, sending nothing, and its `details` hold `writes`, each with the waiting write's `id` and the `item` it waits for. A write to an item it holds throws `Validation` with the code `item_being_removed` until it returns.
      */
     func trashItems(preview: TrashPreview) throws  -> TrashReport
     
@@ -1591,8 +1483,8 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
 }
 /**
- * A local copy of a slice of one server. Every method blocks; call from off
- * the main thread.
+ * A local copy of a slice of one server.
+ * Every method blocks; call from off the main thread.
  */
 open class Core: CoreProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -1646,8 +1538,8 @@ open class Core: CoreProtocol, @unchecked Sendable {
 
     
     /**
-     * Only the writer creates a missing store. Omit both `url` and `key` for offline use.
-     * With both set, `renewer` can refresh a key the server refuses.
+     * Only the writer creates a missing store.
+     * Omit both `url` and `key` for offline use. With both set, `renewer` can refresh a key the server refuses.
      */
 public static func `open`(path: String, url: String?, key: String?, renewer: CredentialRenewer? = nil)throws  -> Core  {
     return try  FfiConverterTypeCore_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1661,8 +1553,7 @@ public static func `open`(path: String, url: String?, key: String?, renewer: Cre
 }
     
     /**
-     * Opens a store another process writes, to read it only: never the
-     * writer, never a write, and a path with no store is refused.
+     * Opens a store another process writes, to read it only: never the writer, never a write, and a path with no store is refused.
      */
 public static func openReader(path: String)throws  -> Core  {
     return try  FfiConverterTypeCore_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1673,14 +1564,8 @@ public static func openReader(path: String)throws  -> Core  {
 }
     
     /**
-     * Replaces the store at `path` that `open` refuses with `WrongSchema`
-     * by an empty one, and opens it, taking `url`, `key` and `renewer` as
-     * `open` does. Refuses with `ReadingHandle` while another process
-     * writes the store, with `WrongSchema` and its `unsent` count while it
-     * holds a write the server has not taken, and with `Invalid` where
-     * `open` would not refuse it, leaving the store as it is. The new store
-     * keeps only the old store's file budget, so what else only the old store
-     * held, such as pins, is lost: read it first.
+     * Replaces the store at `path` that `open` refuses with `WrongSchema` by an empty one, and opens it, taking `url`, `key` and `renewer` as `open` does.
+     * Refuses with `ReadingHandle` while another process writes the store, with `WrongSchema` and its `unsent` count while it holds a write the server has not taken, and with `Invalid` where `open` would not refuse it, leaving the store as it is. The new store keeps only the old store's file budget, so pins are lost: read it first.
      */
 public static func replaceRefused(path: String, url: String?, key: String?, renewer: CredentialRenewer? = nil)throws  -> Core  {
     return try  FfiConverterTypeCore_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1696,8 +1581,7 @@ public static func replaceRefused(path: String, url: String?, key: String?, rene
 
     
     /**
-     * Adds a file as an item of its own, attached to nothing: its upload and
-     * a file item naming the bytes, and a write for each tag.
+     * Adds a file as an item of its own, attached to nothing: its upload and a file item naming the bytes, and a write for each tag.
      */
 open func addFile(path: String, attachment: Attachment, tags: [String])throws  -> Added  {
     return try  FfiConverterTypeAdded_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1724,8 +1608,7 @@ open func addTag(id: String, tag: String)throws  -> QueuedWrite  {
 }
     
     /**
-     * Attaches a file to an item: its upload, a file item naming the bytes,
-     * and an `attached-to` edge, three queued writes.
+     * Attaches a file to an item: its upload, a file item naming the bytes, and an `attached-to` edge, three queued writes.
      */
 open func attach(id: String, path: String, attachment: Attachment)throws  -> Attached  {
     return try  FfiConverterTypeAttached_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1739,9 +1622,8 @@ open func attach(id: String, path: String, attachment: Attachment)throws  -> Att
 }
     
     /**
-     * A page of the server's bin, newest binned first, read online and held
-     * nowhere in the copy. Offline it throws `Network`, and `NoServer` for a copy with
-     * none.
+     * A page of the server's bin, newest binned first, read online and held nowhere in the copy.
+     * Offline it throws `Network`, and `NoServer` for a copy with none.
      */
 open func bin(type: String?, cursor: String?, limit: UInt32)throws  -> BinPage  {
     return try  FfiConverterTypeBinPage_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1755,11 +1637,8 @@ open func bin(type: String?, cursor: String?, limit: UInt32)throws  -> BinPage  
 }
     
     /**
-     * Where a blob's bytes are held, fetching them first where this store
-     * does not hold them yet. Refused `BytesAbsent` where they can be
-     * neither read nor fetched. No trim in this process takes the bytes
-     * until the answer is released; after that a trim may, so open the path
-     * before releasing it.
+     * Where a blob's bytes are held, fetching them first where this store does not hold them yet.
+     * Refused `BytesAbsent` where they can be neither read nor fetched. No trim in this process takes the bytes until the answer is released; after that a trim may, so open the path before releasing it.
      */
 open func blob(hash: String)throws  -> BlobPath  {
     return try  FfiConverterTypeBlobPath_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1783,9 +1662,8 @@ open func blobHeld(hash: String)throws  -> Bool  {
 }
     
     /**
-     * Each link and each embed of a file in an item's body, with the item it
-     * names or why it names none yet, from the copy alone. An item the copy
-     * does not hold throws `NotFound`.
+     * Each link and each embed of a file in an item's body, with the item it names or why it names none yet, from the copy alone.
+     * An item the copy does not hold throws `NotFound`.
      */
 open func bodyLinks(id: String)throws  -> BodyLinks  {
     return try  FfiConverterTypeBodyLinks_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1806,9 +1684,8 @@ open func catchUp(stop: Stop?)throws  -> CatchUpReport  {
 }
     
     /**
-     * Throws the error `create_edge` would throw for `draft` now, and
-     * queues nothing. Returning is not the server's verdict, which a queued
-     * edge still meets.
+     * Throws the error `create_edge` would throw for `draft` now, and queues nothing.
+     * Returning is not the server's verdict, which a queued edge still meets.
      */
 open func checkEdge(draft: EdgeDraft)throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_check_edge(
@@ -1819,10 +1696,8 @@ open func checkEdge(draft: EdgeDraft)throws   {try rustCallWithError(FfiConverte
 }
     
     /**
-     * Throws the error `update_edge` would throw for a move of edge `id`'s
-     * end now, whatever version the edit would carry, and queues nothing. A
-     * move onto the end the edge holds already changes nothing and returns.
-     * Returning is not the server's verdict, which a queued move still meets.
+     * Throws the error `update_edge` would throw for a move of edge `id`'s end now, whatever version the edit would carry, and queues nothing.
+     * A move onto the end the edge holds already changes nothing and returns. Returning is not the server's verdict, which a queued move still meets.
      */
 open func checkEdgeMove(id: String, moves: EdgeMove)throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_check_edge_move(
@@ -1834,8 +1709,7 @@ open func checkEdgeMove(id: String, moves: EdgeMove)throws   {try rustCallWithEr
 }
     
     /**
-     * The held conflicted copies made from `id` that are outside the bin,
-     * oldest link first.
+     * The held conflicted copies made from `id` that are outside the bin, oldest link first.
      */
 open func conflictedCopiesOf(id: String)throws  -> [Item]  {
     return try  FfiConverterSequenceTypeItem.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1882,13 +1756,8 @@ open func dataVersion()throws  -> Int64  {
 }
     
     /**
-     * Declares the types this app saves, each an object with its `id`, its
-     * `fields` and whatever else a type carries. A copy that has never
-     * reached a server checks what it queues against them and the types
-     * Marfa ships, and a hydration registers the ones the instance lacks,
-     * where the key may. An app declares only types under `app.`. The call
-     * is the app's whole set and replaces every earlier declaration. A set
-     * that names a type outside `app.`, or one id twice, throws `Invalid`.
+     * Declares the types this app saves, each an object with its `id`, its `fields` and whatever else a type carries.
+     * An app declares only types under `app.`. The call is the app's whole set and replaces every earlier declaration. A set that names a type outside `app.`, or one id twice, throws `Invalid`.
      */
 open func declareTypes(types: [JsonObject])throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_declare_types(
@@ -1899,8 +1768,7 @@ open func declareTypes(types: [JsonObject])throws   {try rustCallWithError(FfiCo
 }
     
     /**
-     * The declarations this copy holds, with the empty `fields` and the
-     * `version` a registration needs filled in where the app left them out.
+     * The declarations this copy holds, with the empty `fields` and the `version` a registration needs filled in where the app left them out.
      */
 open func declaredTypes()throws  -> [JsonObject]  {
     return try  FfiConverterSequenceTypeJsonObject.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1920,8 +1788,7 @@ open func deleteEdge(id: String)throws  -> QueuedWrite  {
 }
     
     /**
-     * Removes one extension namespace, guarded by `read_revision` as a
-     * write is.
+     * Removes one extension namespace, guarded by `read_revision` as a write is.
      */
 open func deleteExtension(id: String, namespace: String, readRevision: String? = nil)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -1948,11 +1815,6 @@ open func deleteItem(id: String)throws  -> QueuedWrite  {
     
     /**
      * Takes a refused write out of the queue, with the content it carried.
-     * Answers whether the row was one a discard takes: refused, and with no
-     * write still waiting on it, or a create refused onto a row its natural
-     * key names that no read has found, whose waiting writes it refuses
-     * unsent. A create's discard first waits for a drain already running to
-     * end.
      */
 open func discard(id: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2026,8 +1888,7 @@ open func edgesTo(id: String)throws  -> [Edge]  {
 }
     
     /**
-     * The text that embeds the file item `file` in the body of `id`, which
-     * names that file alone; throws `Invalid` where no embed can.
+     * The text that embeds the file item `file` in the body of `id`, which names that file alone; throws `Invalid` where no embed can.
      */
 open func embedText(id: String, file: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2040,14 +1901,8 @@ open func embedText(id: String, file: String)throws  -> String  {
 }
     
     /**
-     * Fetches the bytes of every file attached to an item the copy holds
-     * that the cache does not hold whole, smallest first, and answers what
-     * it fetched and the attachments after it, resuming the part of one an
-     * earlier fetch left. Waits out a server that asks for a wait of a
-     * minute or less, and stops at the first the disk has no room for, once
-     * the server cannot be reached, or once it asks for a longer wait; one
-     * that fails otherwise is passed over. Run after a hydration and after
-     * a catch-up. Refused to a reading handle and for a folder's copy.
+     * Fetches the bytes of every file attached to an item the copy holds that the cache does not hold whole, smallest first, and answers what it fetched and the attachments after it, resuming the part of one an earlier fetch left.
+     * Waits out a server that asks for a wait of a minute or less, and stops at the first the disk has no room for, once the server cannot be reached, or once it asks for a longer wait. Refused to a reading handle and for a folder's copy.
      */
 open func fetchKept(stop: Stop?)throws  -> KeptFetch  {
     return try  FfiConverterTypeKeptFetch_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2059,8 +1914,7 @@ open func fetchKept(stop: Stop?)throws  -> KeptFetch  {
 }
     
     /**
-     * The cache of fetched files: its setting, the budget in force and the
-     * bytes held.
+     * The cache of fetched files: its setting, the budget in force and the bytes held.
      */
 open func fileCache()throws  -> FileCache  {
     return try  FfiConverterTypeFileCache_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2071,16 +1925,9 @@ open func fileCache()throws  -> FileCache  {
 }
     
     /**
-     * Holds the event stream open on a thread of its own and applies each
-     * event as it arrives, telling `listener` of each change. On a copy
-     * never hydrated, or whose hydration was interrupted, it waits, asking
-     * the server nothing, until a hydration completes; an expired copy is
-     * refused. `told_unreachable` says the app was last told
-     * `ServerUnreachable` by a follow before this one, so this one tells
-     * `ServerReachable` when a stream first takes an event or goes live.
-     * Each time it tells `ServerReachable` with work queued for a drain, it
-     * drains once, after any drain under way, and tells `QueueDrained` or
-     * `QueueNotDrained`; `ended` follows that drain's end.
+     * Holds the event stream open on a thread of its own and applies each event as it arrives, telling `listener` of each change.
+     * On a copy never hydrated, or whose hydration was interrupted, it waits, asking the server nothing, until a hydration completes; an expired copy is refused. `told_unreachable` says the app was last told `ServerUnreachable` by a follow before this one, so this one tells `ServerReachable` when a stream first takes an event or goes live.
+     * Each time it tells `ServerReachable` with work queued for a drain, it drains once, after any drain under way, and tells `QueueDrained` or `QueueNotDrained`; `ended` follows that drain's end.
      */
 open func follow(toldUnreachable: Bool, listener: ChangeListener) -> Subscription  {
     return try!  FfiConverterTypeSubscription_lift(try! rustCall() {
@@ -2093,8 +1940,8 @@ open func follow(toldUnreachable: Bool, listener: ChangeListener) -> Subscriptio
 }
     
     /**
-     * Clears the writes the server has answered, and says how many went. A
-     * refused write that carried content stays until it is discarded.
+     * Clears the writes the server has answered, and says how many went.
+     * A refused write that carried content stays until it is discarded.
      */
 open func forgetAnswered()throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2105,10 +1952,8 @@ open func forgetAnswered()throws  -> UInt64  {
 }
     
     /**
-     * Clears only the named writes, under the rules `forget_answered`
-     * keeps, and says how many went. Every other answered write stays, so an
-     * app clears just the answers it has read; an id that names no write, or
-     * one not answered, is ignored.
+     * Clears only the named writes, under the rules `forget_answered` keeps, and says how many went.
+     * An id that names no write, or one not answered, is ignored.
      */
 open func forgetAnsweredIds(ids: [String])throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2129,9 +1974,8 @@ open func get(id: String)throws  -> Item?  {
 }
     
     /**
-     * Which handle this process holds: the one that may write, or a second
-     * opener that reads and refuses every write. Not `handle`, which the
-     * generated Swift object already uses for its own pointer.
+     * Which handle this process holds: the one that may write, or a second opener that reads and refuses every write.
+     * Not named `handle`, which the generated Swift object already uses for its own pointer.
      */
 open func heldHandle() -> Handle  {
     return try!  FfiConverterTypeHandle_lift(try! rustCall() {
@@ -2142,12 +1986,8 @@ open func heldHandle() -> Handle  {
 }
     
     /**
-     * Replaces the local copy with the declared types at `tier`, one tier or
-     * `all` for both. `["*"]` alone is every type but the hidden ones (`system.*`
-     * and `app.*`), hydrated in
-     * one pass with no need to read the catalog and name its types first;
-     * beside hidden types it adds them, and beside any other type it is
-     * refused `invalid`.
+     * Replaces the local copy with the declared types at `tier`, one tier or `all` for both.
+     * `["*"]` alone is every type but the hidden ones (`system.*` and `app.*`); beside hidden types it adds them, and beside any other type it is refused `invalid`.
      */
 open func hydrate(types: [String], tier: SliceTier, stop: Stop?)throws  -> HydrateReport  {
     return try  FfiConverterTypeHydrateReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2166,16 +2006,22 @@ open func hydrate(types: [String], tier: SliceTier, stop: Stop?)throws  -> Hydra
      * `["*"]` alone is every type but the hidden ones.
      *
      * With `in_place_only`, it fills only a copy whose cursor aged out, and
-     * only in place: where the instance, the key's reach or the slice has
-     * changed, the server was restored to an earlier point, or the copy is
-     * not stale, it is refused `copy_expired` with the reason
-     * (`instance_changed`, `reach_changed`, `slice_changed`,
-     * `head_past_log` or `not_stale`) before it changes anything, and the
-     * copy, its queue and its files stay as they were. Where the server
-     * refuses the credential or the reach, the stale copy still ends,
-     * keeping its queue, which can also carry `reach_changed`: read
-     * `status().hydration` before offering to keep the copy stale, since a refused
-     * fill leaves a stale copy `stale` and an ended copy is `expired`.
+     * only in place.
+     *
+     * Where the instance, the key's reach or the slice has changed, the server
+     * was restored to an earlier point, or the copy is not stale, it is
+     * refused `copy_expired` before it changes anything, and the copy, its
+     * queue and its files stay as they were.
+     *
+     * The refusal's reason is `instance_changed`, `reach_changed`,
+     * `slice_changed`, `head_past_log` or `not_stale`.
+     *
+     * Where the server refuses the credential or the reach, the stale copy
+     * still ends, keeping its queue, which can also carry `reach_changed`.
+     *
+     * Read `status().hydration` before offering to keep the copy stale, since
+     * a refused fill leaves a stale copy `stale` and an ended copy is
+     * `expired`.
      */
 open func hydrateWith(types: [String], tier: SliceTier, edgeTypes: [String], inPlaceOnly: Bool = false, stop: Stop?)throws  -> HydrateReport  {
     return try  FfiConverterTypeHydrateReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2191,10 +2037,7 @@ open func hydrateWith(types: [String], tier: SliceTier, edgeTypes: [String], inP
 }
     
     /**
-     * The name and preview text of each item, in order, by the copy's
-     * held catalog and rows. An unknown type is named by the fallback fields. An
-     * item given with its id is named after its host where it is a part
-     * the copy holds a host for.
+     * The name and preview text of each item, in order, by the copy's held catalog and rows.
      */
 open func itemDisplays(items: [ItemDisplayInput])throws  -> [ItemDisplay]  {
     return try  FfiConverterSequenceTypeItemDisplay.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2229,11 +2072,8 @@ open func itemTypes()throws  -> [ItemType]  {
 }
     
     /**
-     * What each of `targets`, the text between a link's brackets as
-     * `link_parts` gives it, could name from the copy alone, in order. With
-     * `item`, each is read as a link in that item's body: `Bound` where
-     * saving it there would make its edge. An item the copy does not hold
-     * throws `NotFound`.
+     * What each of `targets`, the text between a link's brackets as `link_parts` gives it, could name from the copy alone, in order.
+     * With `item`, each is read as a link in that item's body: `Bound` where saving it there would make its edge. An item the copy does not hold throws `NotFound`.
      */
 open func linkCandidates(item: String?, targets: [String])throws  -> [LinkCandidates]  {
     return try  FfiConverterSequenceTypeLinkCandidates.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2246,9 +2086,7 @@ open func linkCandidates(item: String?, targets: [String])throws  -> [LinkCandid
 }
     
     /**
-     * Without a `sort` the list is newest created first, oldest changed
-     * first where `updated_after` is set, or newest binned first for the bin
-     * alone.
+     * Without a `sort` the list is newest created first, oldest changed first where `updated_after` is set, or newest binned first for the bin alone.
      */
 open func list(filters: ListFilters, sort: Sort?)throws  -> Listing  {
     return try  FfiConverterTypeListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2261,8 +2099,7 @@ open func list(filters: ListFilters, sort: Sort?)throws  -> Listing  {
 }
     
     /**
-     * The ID of the item a conflicted copy was made from, or `nil` where
-     * `id` is not a held conflicted copy outside the bin.
+     * The ID of the item a conflicted copy was made from, or `nil` where `id` is not a held conflicted copy outside the bin.
      */
 open func originalOfConflictedCopy(id: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2274,8 +2111,8 @@ open func originalOfConflictedCopy(id: String)throws  -> String?  {
 }
     
     /**
-     * Holds one row by id whatever the slice says of it, read now. An item
-     * in the bin throws `NotFound` with the code `trashed`.
+     * Holds one row by id whatever the slice says of it, read now.
+     * An item in the bin throws `NotFound` with the code `trashed`.
      */
 open func pin(id: String)throws  -> PinReport  {
     return try  FfiConverterTypePinReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2287,22 +2124,9 @@ open func pin(id: String)throws  -> PinReport  {
 }
     
     /**
-     * Destroys an item in the bin on the server now, never queued, and
-     * takes it, its edges and its pin out of the copy once the server
-     * accepts it. Sent at `version`, the one the caller was shown, such as
-     * a bin entry's, or else the version the copy holds, and only with no
-     * write to the item waiting. Before anything is sent it throws
-     * `NotFound` with `not_held` for an item the copy does not hold where no
-     * version is named, `Validation` with `invalid_transition` for one the
-     * copy shows outside the bin, and `Invalid` while a write waits.
-     * Every error leaves the copy and the queue as they were, but
-     * `CopyExpired` for another instance at the origin. `Network` means the
-     * server was not reached or did not answer, and in the second case it
-     * may have purged the item, which its event then shows. The server
-     * refuses an item it does not hold in the bin `Validation` with
-     * `invalid_transition`, one that moved since the copy read it `Server`
-     * with the status 409 and `version_conflict`, and a key without
-     * `items.purge`, or without write on the item's type, `Forbidden`.
+     * Destroys an item in the bin on the server now, never queued, and takes it, its edges and its pin out of the copy once the server accepts it.
+     * Sent at `version`, the one the caller was shown, such as a bin entry's, or else the version the copy holds, and only with no write to the item waiting. Throws `NotFound` with `not_held` for an item the copy does not hold where no version is named, `Validation` with `invalid_transition` for one the copy shows outside the bin, `Invalid` while a write waits, and `Forbidden` for a key without `items.purge`, or without write on the item's type.
+     * Every error leaves the copy and the queue as they were, but `CopyExpired` for another instance at the origin. `Network` means the server was not reached or did not answer, and in the second case it may have purged the item, which its event then shows. The server refuses an item it does not hold in the bin `Validation` with `invalid_transition`, and one that moved since the copy read it `Server` with the status 409 and `version_conflict`.
      */
 open func purgeItem(id: String, version: Int64?)throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_purge_item(
@@ -2338,10 +2162,8 @@ open func queue()throws  -> [QueuedWrite]  {
 }
     
     /**
-     * Sends a blocked or dead write again. It keeps its idempotency key
-     * unless it was blocked `key_spent`, `conflict_unresolved` or
-     * `ancestor_unavailable`, which go under a fresh one. Answers whether
-     * the row was one a release applies to.
+     * Sends a blocked or dead write again.
+     * It keeps its idempotency key unless it was blocked `key_spent`, `conflict_unresolved` or `ancestor_unavailable`, which go under a fresh one. Answers whether the row was one a release applies to.
      */
 open func release(id: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2378,12 +2200,8 @@ open func releaseReason(reason: BlockedReason)throws  -> UInt64  {
 }
     
     /**
-     * Removes every file the cache holds that can be fetched again and
-     * answers the bytes it took, leaving the budget as it was. Keeps the
-     * files of attachments, queued uploads and reads in progress, and the
-     * part of a file a fetch is writing. Takes nothing and fails where the
-     * cache, the queue or the attachments cannot be read. Refused to a
-     * reading handle.
+     * Removes every file the cache holds that can be fetched again and answers the bytes it took, leaving the budget as it was.
+     * Keeps the files of attachments, queued uploads and reads in progress, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
      */
 open func removeFetchedFiles()throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2417,9 +2235,7 @@ open func replaceTags(id: String, tags: [String])throws  -> QueuedWrite  {
 }
     
     /**
-     * Takes an item out of the bin and queues the restore: locally where the
-     * copy holds it, and by id where it does not, the item arriving once the
-     * server answers where the slice takes it.
+     * Takes an item out of the bin and queues the restore: locally where the copy holds it, and by id where it does not, the item arriving once the server answers where the slice takes it.
      */
 open func restoreItem(id: String)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2442,9 +2258,7 @@ open func search(query: String, filters: SearchFilters, limit: UInt32)throws  ->
 }
     
     /**
-     * The server's item types and edge types, read from it now, so an app
-     * can choose a slice before a first hydration. Nothing in the copy
-     * changes. `NoServer` for a copy with no server.
+     * The server's item types and edge types, read from it now, so an app can choose a slice before a first hydration.
      */
 open func serverCatalog(stop: Stop?)throws  -> ServerCatalog  {
     return try  FfiConverterTypeServerCatalog_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2456,8 +2270,8 @@ open func serverCatalog(stop: Stop?)throws  -> ServerCatalog  {
 }
     
     /**
-     * Chooses the cache's budget, trims to it at once and answers the bytes
-     * the trim took. Refused to a reading handle.
+     * Chooses the cache's budget, trims to it at once and answers the bytes the trim took.
+     * Refused to a reading handle.
      */
 open func setFileBudget(budget: FileBudget)throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2477,10 +2291,8 @@ open func status()throws  -> Status  {
 }
     
     /**
-     * Clears what `forget_answered` clears and returns each write it took,
-     * as `queue` showed it, in one step: two callers taking at once never
-     * both get one answer, and none is cleared unreturned. A refused write
-     * that carried content stays until it is discarded.
+     * Clears what `forget_answered` clears and returns each write it took, as `queue` showed it, in one step: two callers taking at once never both get one answer, and none is cleared unreturned.
+     * A refused write that carried content stays until it is discarded.
      */
 open func takeAnswered()throws  -> [QueuedWrite]  {
     return try  FfiConverterSequenceTypeQueuedWrite.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2491,10 +2303,8 @@ open func takeAnswered()throws  -> [QueuedWrite]  {
 }
     
     /**
-     * The thumbnail an item carries, from the copy with no request; none
-     * where its type declares none or it carries none. An item the copy does
-     * not hold throws `NotFound` with the code `not_held`, and a held value
-     * that is not a thumbnail throws `Decoding` naming the item.
+     * The thumbnail an item carries, from the copy with no request; none where its type declares none or it carries none.
+     * An item the copy does not hold throws `NotFound` with the code `not_held`, and a held value that is not a thumbnail throws `Decoding` naming the item.
      */
 open func thumbnail(id: String)throws  -> Thumbnail?  {
     return try  FfiConverterOptionTypeThumbnail.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2506,9 +2316,8 @@ open func thumbnail(id: String)throws  -> Thumbnail?  {
 }
     
     /**
-     * Moves an item to another lifecycle state. With `from`, the state
-     * the person saw it in, throws `state_conflict` and queues nothing
-     * where the copy shows another.
+     * Moves an item to another lifecycle state.
+     * With `from`, the state the person saw it in, throws `state_conflict` and queues nothing where the copy shows another.
      */
 open func transitionItem(id: String, state: ItemState, from: ItemState? = nil)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2534,8 +2343,7 @@ open func trimFiles()throws  -> UInt64  {
 }
     
     /**
-     * Stops holding a row by id; one the slice does not take goes, unless
-     * writes to it still wait.
+     * Stops holding a row by id; one the slice does not take goes, unless writes to it still wait.
      */
 open func unpin(id: String)throws  -> PinReport  {
     return try  FfiConverterTypePinReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2547,8 +2355,7 @@ open func unpin(id: String)throws  -> PinReport  {
 }
     
     /**
-     * Answers `nil` for an edit that names no property and no new end, which
-     * queues no write.
+     * Answers `nil` for an edit that names no property and no new end, which queues no write.
      */
 open func updateEdge(id: String, edit: EdgeEdit)throws  -> QueuedWrite?  {
     return try  FfiConverterOptionTypeQueuedWrite.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2574,9 +2381,7 @@ open func updateItem(id: String, edit: Edit)throws  -> QueuedWrite  {
 }
     
     /**
-     * Changes an item in the local copy and queues the change, based on a
-     * version read before the one the copy holds now, which the server
-     * merges the change against.
+     * Changes an item in the local copy and queues the change, based on a version read before the one the copy holds now, which the server merges the change against.
      */
 open func updateItemAsRead(id: String, edit: Edit)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2592,22 +2397,28 @@ open func updateItemAsRead(id: String, edit: Edit)throws  -> QueuedWrite  {
      * Adds `listener` to this store's watch, and starts it if it was idle.
      * However many listeners there are, one source runs: a writer with a
      * server holds the event stream and tells what `follow` tells, and a
-     * reading handle tells `Saved` each time another process saves. A
-     * hydration or catch-up takes the stream for its duration and gives it
+     * reading handle tells `Saved` each time another process saves.
+     *
+     * A hydration or catch-up takes the stream for its duration and gives it
      * back, and no listener is told of the gap.
      *
      * A listener hears what changes after it joins, and is first told the
-     * outage or failure that holds then. `told_unreachable` says the app was
-     * last told `ServerUnreachable` by an earlier watch, so it is told
-     * `ServerReachable` once the server is reached, and not
-     * `ServerUnreachable` again before. A request that reaches the server
-     * tells `ServerReachable` to a listener that was told it did not:
-     * the follow's, a hydration's or catch-up's that succeeded, or a drain's
-     * that answered a write. A follow that fails ends no listener: each is
-     * told `WatchFailed` once, and no stream is held until the next
-     * hydration or catch-up. The first stream the watch has after the server
-     * was lost, or after a drain left a write undelivered, is drained to
-     * once, and the drain is told as `follow` tells it.
+     * outage or failure that holds then.
+     *
+     * `told_unreachable` says the app was last told `ServerUnreachable` by an
+     * earlier watch, so it is told `ServerReachable` once the server is
+     * reached, and not `ServerUnreachable` again before.
+     *
+     * A request that reaches the server tells `ServerReachable` to a listener
+     * that was told it did not: the follow's, a hydration's or catch-up's that
+     * succeeded, or a drain's that answered a write.
+     *
+     * A follow that fails ends no listener: each is told `WatchFailed` once,
+     * and no stream is held until the next hydration or catch-up.
+     *
+     * The first stream the watch has after the server was lost, or after a
+     * drain left a write undelivered, is drained to once, and the drain is
+     * told as `follow` tells it.
      *
      * Throws `NoServer` for a writer with no server. `changed` must return
      * promptly, and a hydration or catch-up called from inside it throws
@@ -2636,9 +2447,8 @@ open func withdraw(id: String)throws  -> [String]  {
 }
     
     /**
-     * Writes one extension namespace, as its own write. `read_revision`
-     * is the namespace's `revision` as a read answered it; the server
-     * then refuses the write if the namespace changed since.
+     * Writes one extension namespace, as its own write.
+     * `read_revision` is the namespace's `revision` as a read answered it; the server then refuses the write if the namespace changed since.
      */
 open func writeExtension(id: String, namespace: String, body: JsonObject, readRevision: String? = nil)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2679,10 +2489,8 @@ open func servedCounts(ids: [String], counted: Counted)throws  -> [ItemCount]  {
 }
     
     /**
-     * Sent as `create_folder` is, based on `version`. A setting changed
-     * since `version` is `MarfaError.Server` with status 409 and the code
-     * `version_conflict`; a revoked folder is `MarfaError.Validation` with
-     * the code `invalid_transition`.
+     * Sent as `create_folder` is, based on `version`.
+     * A setting changed since `version` is `MarfaError.Server` with status 409 and the code `version_conflict`; a revoked folder is `MarfaError.Validation` with the code `invalid_transition`.
      */
 open func changeFolder(id: String, change: FolderSettingsChange, version: Int64, idempotencyKey: String?)throws  -> FolderRow  {
     return try  FfiConverterTypeFolderRow_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2697,10 +2505,8 @@ open func changeFolder(id: String, change: FolderSettingsChange, version: Int64,
 }
     
     /**
-     * Sent to the folder door at once and never queued: with no server
-     * reachable it fails, and nothing waits to be sent. `settings.title` is
-     * required. A repeat under the same `idempotency_key` is answered with
-     * the first folder.
+     * Sent to the folder door at once and never queued: with no server reachable it fails, and nothing waits to be sent.
+     * `settings.title` is required. A repeat under the same `idempotency_key` is answered with the first folder.
      */
 open func createFolder(settings: FolderSettings, idempotencyKey: String?)throws  -> FolderRow  {
     return try  FfiConverterTypeFolderRow_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2713,10 +2519,8 @@ open func createFolder(settings: FolderSettings, idempotencyKey: String?)throws 
 }
     
     /**
-     * `None` where a whole copy does not hold it; part way through a
-     * hydration, one that has not arrived is `MarfaError.HydrationIncomplete`.
-     * A row that is not a folder, or one naming a setting no folder follows,
-     * is `MarfaError.Invalid`.
+     * `None` where a whole copy does not hold it; part way through a hydration, one that has not arrived is `MarfaError.HydrationIncomplete`.
+     * A row that is not a folder, or one naming a setting no folder follows, is `MarfaError.Invalid`.
      */
 open func folder(id: String)throws  -> FolderRow?  {
     return try  FfiConverterOptionTypeFolderRow.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2728,11 +2532,8 @@ open func folder(id: String)throws  -> FolderRow?  {
 }
     
     /**
-     * The listed items that match the folder's query. A
-     * query the slice cannot answer whole is `MarfaError.Invalid`, never
-     * answered in part; a folder the copy does not hold is
-     * `MarfaError.NotFound` with the code `not_held`. While a hydration
-     * fills the copy, the answer is marked partial.
+     * The listed items that match the folder's query.
+     * A query the slice cannot answer whole is `MarfaError.Invalid`, never answered in part; a folder the copy does not hold is `MarfaError.NotFound` with the code `not_held`. While a hydration fills the copy, the answer is marked partial.
      */
 open func listInFolder(id: String, sort: Sort, limit: UInt32?, offset: UInt32?)throws  -> Listing  {
     return try  FfiConverterTypeListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2747,8 +2548,7 @@ open func listInFolder(id: String, sort: Sort, limit: UInt32?, offset: UInt32?)t
 }
     
     /**
-     * Final: a revoked folder changes no more, and a second revoke is
-     * `MarfaError.Validation` with the code `invalid_transition`.
+     * Final: a revoked folder changes no more, and a second revoke is `MarfaError.Validation` with the code `invalid_transition`.
      */
 open func revokeFolder(id: String, idempotencyKey: String?)throws  -> FolderRow  {
     return try  FfiConverterTypeFolderRow_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2775,8 +2575,7 @@ open func searchInFolder(query: String, id: String, limit: UInt32)throws  -> Fou
 }
     
     /**
-     * `body_links` for each item the copy holds outside the bin and can
-     * read, by id; any other id is left out.
+     * `body_links` for each item the copy holds outside the bin and can read, by id; any other id is left out.
      */
 open func bodyLinksOf(ids: [String])throws  -> [String: BodyLinks]  {
     return try  FfiConverterDictionaryStringTypeBodyLinks.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2788,11 +2587,8 @@ open func bodyLinksOf(ids: [String])throws  -> [String: BodyLinks]  {
 }
     
     /**
-     * The items and edges changed since `cursor`, or `everything` where
-     * they cannot be named one by one, such as with no cursor or more than
-     * `most` changed. Throws `HydrationIncomplete` where the copy is not
-     * whole, as every read of edges does. Take the cursor before reading
-     * what it covers, and keep the earlier cursor until that read succeeds.
+     * The items and edges changed since `cursor`, or `everything` where they cannot be named one by one, such as with no cursor or more than `most` changed.
+     * Throws `HydrationIncomplete` where the copy is not whole, as every read of edges does. Take the cursor before reading what it covers, and keep the earlier cursor until that read succeeds.
      */
 open func changesSince(cursor: String?, most: UInt32)throws  -> CopyChanges  {
     return try  FfiConverterTypeCopyChanges_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2829,9 +2625,8 @@ open func getEdges(ids: [String])throws  -> [Edge]  {
 }
     
     /**
-     * `get` for each id, under one snapshot: each item the copy holds, once
-     * each, in the order named. An id the copy does not hold is left out,
-     * and so is an item in the bin unless `include_bin`.
+     * `get` for each id, under one snapshot: each item the copy holds, once each, in the order named.
+     * An id the copy does not hold is left out, and so is an item in the bin unless `include_bin`.
      */
 open func getItems(ids: [String], includeBin: Bool)throws  -> Listing  {
     return try  FfiConverterTypeListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2844,9 +2639,8 @@ open func getItems(ids: [String], includeBin: Bool)throws  -> Listing  {
 }
     
     /**
-     * Fills each table the copy holds that is not whole. Where another
-     * call holds the stream it never waits: it answers `nil` and leaves
-     * the tables owed.
+     * Fills each table the copy holds that is not whole.
+     * Where another call holds the stream it never waits: it answers `nil` and leaves the tables owed.
      */
 open func fillTables(stop: Stop?)throws  -> TableFill?  {
     return try  FfiConverterOptionTypeTableFill.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2866,10 +2660,8 @@ open func heldTables()throws  -> HeldTables  {
 }
     
     /**
-     * Holds the table named `table` of every item of `type_id`, a pattern as
-     * a hydration reads it, and fills it. Where another call holds the
-     * stream, or the copy is not hydrated, it leaves the table owed, as
-     * `fill_tables` does, and never waits.
+     * Holds the table named `table` of every item of `type_id`, a pattern as a hydration reads it, and fills it.
+     * Where another call holds the stream, or the copy is not hydrated, it leaves the table owed, as `fill_tables` does, and never waits.
      */
 open func holdTable(typeId: String, table: String, stop: Stop?)throws  -> TableHold  {
     return try  FfiConverterTypeTableHold_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2883,8 +2675,7 @@ open func holdTable(typeId: String, table: String, stop: Stop?)throws  -> TableH
 }
     
     /**
-     * Releases a choice, keeping the tables another choice holds; answers
-     * whether it was held.
+     * Releases a choice, keeping the tables another choice holds; answers whether it was held.
      */
 open func letGoTable(typeId: String, table: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2911,8 +2702,7 @@ open func tableGroups(itemId: String, table: String, asked: GroupsAsked)throws  
 }
     
     /**
-     * One row, from the copy where it holds the table whole; `columns`
-     * names the only columns its `values` and `withheld` hold.
+     * One row, from the copy where it holds the table whole; `columns` names the only columns its `values` and `withheld` hold.
      */
 open func tableRow(itemId: String, table: String, row: String, columns: [String]? = nil)throws  -> JsonObject  {
     return try  FfiConverterTypeJsonObject_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2927,8 +2717,7 @@ open func tableRow(itemId: String, table: String, row: String, columns: [String]
 }
     
     /**
-     * A page of rows, from the copy where it holds the table whole and from
-     * the server otherwise, with `held` saying which.
+     * A page of rows, from the copy where it holds the table whole and from the server otherwise, with `held` saying which.
      */
 open func tableRows(itemId: String, table: String, asked: RowsAsked? = nil)throws  -> JsonObject  {
     return try  FfiConverterTypeJsonObject_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2953,8 +2742,7 @@ open func tableTotals(itemId: String, table: String, filter: String? = nil)throw
 }
     
     /**
-     * Queues an undo of a batch; no held row changes until the server's
-     * `rows.changed` arrives.
+     * Queues an undo of a batch; no held row changes until the server's `rows.changed` arrives.
      */
 open func undoRows(itemId: String, table: String, batch: String)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2968,8 +2756,7 @@ open func undoRows(itemId: String, table: String, batch: String)throws  -> Queue
 }
     
     /**
-     * Queues one batch of row operations, laid over the copy where it
-     * holds the table whole.
+     * Queues one batch of row operations, laid over the copy where it holds the table whole.
      */
 open func writeRows(itemId: String, table: String, operations: [JsonObject])throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2996,11 +2783,7 @@ open func previewTrash(ids: [String])throws  -> TrashPreview  {
     
     /**
      * Never queued: the digest binds the request to the previewed state.
-     * A write still waiting for an item it names or lists in `takes`
-     * throws `Validation` with the code `writes_waiting`, sending nothing,
-     * and its `details` hold `writes`, each with the waiting write's `id`
-     * and the `item` it waits for. A write to an item it holds throws
-     * `Validation` with the code `item_being_removed` until it returns.
+     * A write still waiting for an item it names or lists in `takes` throws `Validation` with the code `writes_waiting`, sending nothing, and its `details` hold `writes`, each with the waiting write's `id` and the `item` it waits for. A write to an item it holds throws `Validation` with the code `item_being_removed` until it returns.
      */
 open func trashItems(preview: TrashPreview)throws  -> TrashReport  {
     return try  FfiConverterTypeTrashReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3150,9 +2933,11 @@ public func FfiConverterTypeCore_lower(_ value: Core) -> UInt64 {
  * Within one `Core` or one `Folders`, `renew` is called once at a time:
  * calls refused together wait for one renewal and send the token it
  * answered, and a folder still sending the token renewed away gets the new
- * one without asking. Separate `Core` and `Folders` objects ask on their
- * own, so an app that opens more than one with the same sign-in must
- * serialize renewals across them.
+ * one without asking.
+ *
+ * Separate `Core` and `Folders` objects ask on their own, so an app that
+ * opens more than one with the same sign-in must serialize renewals across
+ * them.
  *
  * `renew` runs on the thread that was refused: the app's own call or a
  * watch's. It must not call this `Core` or these `Folders`, which may be
@@ -3177,7 +2962,6 @@ public protocol CredentialRenewer: AnyObject, Sendable {
     
     /**
      * `refused` is the access token the server refused, without `Bearer`.
-     * Answer the token to send instead.
      */
     func renew(refused: String) throws  -> String
     
@@ -3191,9 +2975,11 @@ public protocol CredentialRenewer: AnyObject, Sendable {
  * Within one `Core` or one `Folders`, `renew` is called once at a time:
  * calls refused together wait for one renewal and send the token it
  * answered, and a folder still sending the token renewed away gets the new
- * one without asking. Separate `Core` and `Folders` objects ask on their
- * own, so an app that opens more than one with the same sign-in must
- * serialize renewals across them.
+ * one without asking.
+ *
+ * Separate `Core` and `Folders` objects ask on their own, so an app that
+ * opens more than one with the same sign-in must serialize renewals across
+ * them.
  *
  * `renew` runs on the thread that was refused: the app's own call or a
  * watch's. It must not call this `Core` or these `Folders`, which may be
@@ -3269,7 +3055,6 @@ open class CredentialRenewerImpl: CredentialRenewer, @unchecked Sendable {
     
     /**
      * `refused` is the access token the server refused, without `Bearer`.
-     * Answer the token to send instead.
      */
 open func renew(refused: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeRenewalError_lift) {
@@ -3409,9 +3194,7 @@ public func FfiConverterTypeCredentialRenewer_lower(_ value: CredentialRenewer) 
 
 
 /**
- * What an app hands `watch`: told of each event on a thread of the core's,
- * and once when the watch ends, with the error that ended it or none where
- * it was stopped.
+ * What an app hands `watch`: told of each event on a thread of the core's, and once when the watch ends, with the error that ended it or none where it was stopped.
  */
 public protocol FolderListener: AnyObject, Sendable {
     
@@ -3421,9 +3204,7 @@ public protocol FolderListener: AnyObject, Sendable {
     
 }
 /**
- * What an app hands `watch`: told of each event on a thread of the core's,
- * and once when the watch ends, with the error that ended it or none where
- * it was stopped.
+ * What an app hands `watch`: told of each event on a thread of the core's, and once when the watch ends, with the error that ended it or none where it was stopped.
  */
 open class FolderListenerImpl: FolderListener, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -3646,62 +3427,38 @@ public func FfiConverterTypeFolderListener_lower(_ value: FolderListener) -> UIn
 
 
 /**
- * The folders on this machine, worked with one server's credential. Every
- * method blocks; call from off the main thread.
+ * The folders on this machine, worked with one server's credential.
+ * Every method blocks; call from off the main thread.
  */
 public protocol FoldersProtocol: AnyObject, Sendable {
     
     /**
-     * Makes `dir` a folder that follows the `system.folder` `folder`, and
-     * lists it in the machine's registry. The directory is made if it is
-     * not there. Its first sync waits: `sync` says what it will do, and
-     * `confirm_first_sync` lets it go. The answer says why the directory is
-     * in cloud-synced or network storage, where it is, and whether git
-     * tracks it; the folder is added all the same. Reads the file system,
-     * so it can wait on a mount that does not answer. Over a folder a watch
-     * holds, asks the watch to let it go and waits up to 10 seconds, as
-     * every call that works a folder does: past that, it is refused with
-     * `ReadingHandle`, naming the folder.
+     * Makes `dir` a folder that follows the `system.folder` `folder`, and lists it in the machine's registry.
+     * The directory is made if it is not there. Its first sync waits: `sync` says what it will do, and `confirm_first_sync` lets it go. Reads the file system, so it can wait on a mount that does not answer. Over a folder a watch holds, asks the watch to let it go and waits up to 10 seconds, as every call that works a folder does: past that, it is refused with `ReadingHandle`, naming the folder.
      */
     func add(dir: String, folder: String) throws  -> AddedFolder
     
     /**
-     * Lets a paused large removal go: its deletes are queued, and files
-     * whose items left elsewhere are taken away. Refused while the first
-     * sync waits. Asks a watch that holds the folder to let it go, as `add`
-     * does.
+     * Lets a paused large removal go: its deletes are queued, and files whose items left elsewhere are taken away.
+     * Refused while the first sync waits.
      */
     func confirm(dir: String) throws  -> ConfirmedFolder
     
     /**
-     * Lets a folder's first sync go, at the next sync or watch. Answers
-     * whether it was waiting. A paused removal is not touched. Asks a watch
-     * that holds the folder to let it go, as `add` does.
+     * Lets a folder's first sync go, at the next sync or watch.
+     * Answers whether it was waiting. A paused removal is not touched.
      */
     func confirmFirstSync(dir: String) throws  -> Bool
     
     /**
-     * Deletes each kept file that is unchanged since Marfa set it
-     * aside, whatever programs hold it, as `folders kept --discard`
-     * does once the person agrees. One a program wrote to goes back to
-     * its path instead. Needs no server. Asks a watch that holds the
-     * folder to let it go, as `add` does.
+     * Deletes each kept file that is unchanged since Marfa set it aside, whatever programs hold it, as `folders kept --discard` does once the person agrees.
+     * One a program wrote to goes back to its path instead. Needs no server.
      */
     func discardKept(dir: String) throws  -> KeptDiscarded
     
     /**
-     * Forgets the directory in each folder `remembered` names, once the
-     * person confirms it is gone for good, and takes it off each held
-     * file shown: one that waits on nothing else is decided again at its
-     * folder's next sync, and one that waits on other directories stays
-     * held on those. Trashes and keeps nothing itself, and changes
-     * nothing while the registry lists `dir`. A folder another process
-     * does not let go, whose store is not the one shown or has moved, or
-     * that is no longer at its listed path, is left as it was and named
-     * in `not_changed`, as is each folder while anything but an empty
-     * directory stands at `dir`. Throws `invalid` for that only when
-     * `remembered` named no folder, read or not. Asks a watch that holds a
-     * folder to let it go, as `add` does.
+     * Forgets the directory in each folder `remembered` names, once the person confirms it is gone for good, and takes it off each held file shown: one that waits on nothing else is decided again at its folder's next sync, and one that waits on other directories stays held on those.
+     * Trashes and keeps nothing itself, and changes nothing while the registry lists `dir`. A folder another process does not let go, whose store is not the one shown or has moved, or that is no longer at its listed path, is left as it was and named in `not_changed`, as is each folder while anything but an empty directory stands at `dir`. Throws `invalid` for that only when `remembered` named no folder, read or not.
      */
     func forgetRemembered(remembered: Remembered) throws  -> Forgotten
     
@@ -3711,10 +3468,8 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     func held(dir: String) throws  -> [HeldFile]
     
     /**
-     * Keeps each named held file's item and lets the folder's file of it
-     * go. With `write_back`, writes the file again where the folder's
-     * query holds the item, never over a file now at its path. Asks a
-     * watch that holds the folder to let it go, as `add` does.
+     * Keeps each named held file's item and lets the folder's file of it go.
+     * With `write_back`, writes the file again where the folder's query holds the item, never over a file now at its path.
      */
     func keepHeld(dir: String, paths: [String], writeBack: Bool) throws  -> SettledHeld
     
@@ -3724,114 +3479,86 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     func kept(dir: String) throws  -> [KeptFile]
     
     /**
-     * The folders the machine's registry lists, the command line's among
-     * them.
+     * The folders the machine's registry lists, the command line's among them.
      */
     func list() throws  -> [ListedFolder]
     
     /**
-     * Pauses the directory's sync until `resume`: a watch skips it, and
-     * `sync`, `confirm`, `restore` and the other calls that read the
-     * server's side or write either side are refused with `SyncPaused`.
-     * Answers whether it was running. Asks a watch that holds the folder
-     * to let it go, as `add` does.
+     * Pauses the directory's sync until `resume`: a watch skips it, and `sync`, `confirm`, `restore` and the other calls that read the server's side or write either side are refused with `SyncPaused`.
+     * Answers whether it was running.
      */
     func pause(dir: String) throws  -> Bool
     
     /**
-     * Which listed folders remember `dir`, a folder the registry may no
-     * longer list, or hold a file that waits on it, and for each such
-     * held file the other directories that still keep it held once `dir`
-     * is forgotten. Show the person this before `forget_remembered`.
-     * Reads only, and asks no watch for a folder.
+     * Which listed folders remember `dir`, a folder the registry may no longer list, or hold a file that waits on it, and for each such held file the other directories that still keep it held once `dir` is forgotten.
+     * Show the person this before `forget_remembered`. Reads only, and asks no watch for a folder.
      */
     func remembering(dir: String) throws  -> Remembered
     
     /**
-     * Takes the folder off this machine: its state under `.marfa` goes and
-     * its files stay. Refused while writes wait, except for a first sync
-     * still waiting to be confirmed, which this cancels, and except where
-     * another Marfa instance answers at the folder's server, which none of
-     * them can reach; the answer then names each file holding a change the
-     * folder could not send. Follows no symbolic
-     * link, and takes a path through one only where it is the path the
-     * registry lists. Where that path is
-     * gone, passes through a link, or holds state the registry does not
-     * show to be the folder's own, the folder is only taken off the
-     * registry. Asks a watch that holds the folder to let it go, as `add`
-     * does; that watch then ends with `Removed` or `Unlisted`.
+     * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
+     * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
+     * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
     func remove(dir: String) throws  -> FolderRemoval
     
     /**
-     * Takes away the named unmatched files, as `folders unmatched
-     * --remove` does once the person agrees, and never the items: the
-     * folder's placement of each ends, sent at the next sync. A file is
-     * kept, with why, where its bytes differ from what the folder wrote,
-     * an edit of it waits or was held, it is not unmatched, or the path
-     * is not plainly a file inside the folder; a path named twice is
-     * taken once. Needs no server. Refused while the first sync waits
-     * and while the directory is paused. Asks a watch that holds the
-     * folder to let it go, as `add` does.
+     * Takes away the named unmatched files, as `folders unmatched --remove` does once the person agrees, and never the items: the folder's placement of each ends, sent at the next sync.
+     * A file is kept, with why, where its bytes differ from what the folder wrote, an edit of it waits or was held, it is not unmatched, or the path is not plainly a file inside the folder; a path named twice is taken once. Needs no server. Refused while the first sync waits and while the directory is paused.
      */
     func removeUnmatched(dir: String, paths: [String]) throws  -> UnmatchedRemoved
     
     /**
-     * Cancels a paused large removal: files gone from the disk are written
-     * back, and items that left elsewhere are restored. Asks a watch that
-     * holds the folder to let it go, as `add` does.
+     * Cancels a paused large removal: files gone from the disk are written back, and items that left elsewhere are restored.
      */
     func restore(dir: String) throws  -> RestoredRemoval
     
     /**
-     * Lets a paused directory's sync go on. Answers whether it was
-     * paused. Asks a watch that holds the folder to let it go, as `add`
-     * does.
+     * Lets a paused directory's sync go on.
+     * Answers whether it was paused.
      */
     func resume(dir: String) throws  -> Bool
     
     /**
-     * Where every file stands, read from the folder's store without asking
-     * the server, and beside a watch that holds the folder.
+     * Where every file stands, read from the folder's store without asking the server, and beside a watch that holds the folder.
      */
     func status(dir: String) throws  -> FolderStatus
     
     /**
-     * Everything a folder does, once: sends what changed on disk, catches
-     * up with the server and writes out what its query matches. A folder
-     * whose first sync waits to be confirmed is only read, and `Waiting`
-     * says what the sync will do. Asks a watch that holds the folder to let
-     * it go, as `add` does.
+     * Everything a folder does, once: sends what changed on disk, catches up with the server and writes out what its query matches.
+     * A folder whose first sync waits to be confirmed is only read, and `Waiting` says what the sync will do.
      */
     func sync(dir: String) throws  -> FolderSyncOutcome
     
     /**
-     * Sends the delete of each named held file's item, checked against
-     * the item's version. Show the person each file before calling. Asks
-     * a watch that holds the folder to let it go, as `add` does.
+     * Sends the delete of each named held file's item, checked against the item's version.
+     * Show the person each file before calling.
      */
     func trashHeld(dir: String, paths: [String]) throws  -> SettledHeld
     
     /**
-     * Keeps the folder in step on a thread of its own, as the command
-     * line's watch does, until the subscription is stopped or let go. The
-     * folder is held while it runs, so another process cannot work it
-     * unasked; a watch does not ask for a folder another process holds, and
-     * is refused at once with `ReadingHandle`.
+     * Keeps the folder in step on a thread of its own, as the command line's
+     * watch does, until the subscription is stopped or let go.
+     *
+     * The folder is held while it runs, so another process cannot work it
+     * unasked; a watch does not ask for a folder another process holds, and is
+     * refused at once with `ReadingHandle`.
      *
      * A call of `Folders`, or a command, that works the folder asks for it.
      * The watch lets it go at the end of the step of its pass under way and
      * tells `HandedOver`, then takes the folder back once the call ends and
-     * tells `TakenBack`. A folder removed or taken off the registry meanwhile
-     * ends the watch, after `Removed` or `Unlisted`. A pass under way when
-     * it is stopped finishes before `ended` is called.
+     * tells `TakenBack`.
+     *
+     * A folder removed or taken off the registry meanwhile ends the watch,
+     * after `Removed` or `Unlisted`. A pass under way when it is stopped
+     * finishes before `ended` is called.
      */
     func watch(dir: String, listener: FolderListener) throws  -> Subscription
     
 }
 /**
- * The folders on this machine, worked with one server's credential. Every
- * method blocks; call from off the main thread.
+ * The folders on this machine, worked with one server's credential.
+ * Every method blocks; call from off the main thread.
  */
 open class Folders: FoldersProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -3874,10 +3601,7 @@ open class Folders: FoldersProtocol, @unchecked Sendable {
     }
     /**
      * Supply both `url` and `key` for calls that contact the server.
-     * Listing, removing unmatched files and discarding kept files work offline.
-     * `renewer` renews `key` when the server refuses it, for every folder
-     * these calls and watches work, as `CredentialRenewer` describes; it needs
-     * `url` and `key`.
+     * Listing, removing unmatched files and discarding kept files work offline. `renewer` renews `key` when the server refuses it, for every folder these calls and watches work, as `CredentialRenewer` describes; it needs `url` and `key`.
      */
 public convenience init(url: String?, key: String?, renewer: CredentialRenewer? = nil)throws  {
     let handle =
@@ -3904,16 +3628,8 @@ public convenience init(url: String?, key: String?, renewer: CredentialRenewer? 
 
     
     /**
-     * Makes `dir` a folder that follows the `system.folder` `folder`, and
-     * lists it in the machine's registry. The directory is made if it is
-     * not there. Its first sync waits: `sync` says what it will do, and
-     * `confirm_first_sync` lets it go. The answer says why the directory is
-     * in cloud-synced or network storage, where it is, and whether git
-     * tracks it; the folder is added all the same. Reads the file system,
-     * so it can wait on a mount that does not answer. Over a folder a watch
-     * holds, asks the watch to let it go and waits up to 10 seconds, as
-     * every call that works a folder does: past that, it is refused with
-     * `ReadingHandle`, naming the folder.
+     * Makes `dir` a folder that follows the `system.folder` `folder`, and lists it in the machine's registry.
+     * The directory is made if it is not there. Its first sync waits: `sync` says what it will do, and `confirm_first_sync` lets it go. Reads the file system, so it can wait on a mount that does not answer. Over a folder a watch holds, asks the watch to let it go and waits up to 10 seconds, as every call that works a folder does: past that, it is refused with `ReadingHandle`, naming the folder.
      */
 open func add(dir: String, folder: String)throws  -> AddedFolder  {
     return try  FfiConverterTypeAddedFolder_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3926,10 +3642,8 @@ open func add(dir: String, folder: String)throws  -> AddedFolder  {
 }
     
     /**
-     * Lets a paused large removal go: its deletes are queued, and files
-     * whose items left elsewhere are taken away. Refused while the first
-     * sync waits. Asks a watch that holds the folder to let it go, as `add`
-     * does.
+     * Lets a paused large removal go: its deletes are queued, and files whose items left elsewhere are taken away.
+     * Refused while the first sync waits.
      */
 open func confirm(dir: String)throws  -> ConfirmedFolder  {
     return try  FfiConverterTypeConfirmedFolder_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3941,9 +3655,8 @@ open func confirm(dir: String)throws  -> ConfirmedFolder  {
 }
     
     /**
-     * Lets a folder's first sync go, at the next sync or watch. Answers
-     * whether it was waiting. A paused removal is not touched. Asks a watch
-     * that holds the folder to let it go, as `add` does.
+     * Lets a folder's first sync go, at the next sync or watch.
+     * Answers whether it was waiting. A paused removal is not touched.
      */
 open func confirmFirstSync(dir: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3955,11 +3668,8 @@ open func confirmFirstSync(dir: String)throws  -> Bool  {
 }
     
     /**
-     * Deletes each kept file that is unchanged since Marfa set it
-     * aside, whatever programs hold it, as `folders kept --discard`
-     * does once the person agrees. One a program wrote to goes back to
-     * its path instead. Needs no server. Asks a watch that holds the
-     * folder to let it go, as `add` does.
+     * Deletes each kept file that is unchanged since Marfa set it aside, whatever programs hold it, as `folders kept --discard` does once the person agrees.
+     * One a program wrote to goes back to its path instead. Needs no server.
      */
 open func discardKept(dir: String)throws  -> KeptDiscarded  {
     return try  FfiConverterTypeKeptDiscarded_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3971,18 +3681,8 @@ open func discardKept(dir: String)throws  -> KeptDiscarded  {
 }
     
     /**
-     * Forgets the directory in each folder `remembered` names, once the
-     * person confirms it is gone for good, and takes it off each held
-     * file shown: one that waits on nothing else is decided again at its
-     * folder's next sync, and one that waits on other directories stays
-     * held on those. Trashes and keeps nothing itself, and changes
-     * nothing while the registry lists `dir`. A folder another process
-     * does not let go, whose store is not the one shown or has moved, or
-     * that is no longer at its listed path, is left as it was and named
-     * in `not_changed`, as is each folder while anything but an empty
-     * directory stands at `dir`. Throws `invalid` for that only when
-     * `remembered` named no folder, read or not. Asks a watch that holds a
-     * folder to let it go, as `add` does.
+     * Forgets the directory in each folder `remembered` names, once the person confirms it is gone for good, and takes it off each held file shown: one that waits on nothing else is decided again at its folder's next sync, and one that waits on other directories stays held on those.
+     * Trashes and keeps nothing itself, and changes nothing while the registry lists `dir`. A folder another process does not let go, whose store is not the one shown or has moved, or that is no longer at its listed path, is left as it was and named in `not_changed`, as is each folder while anything but an empty directory stands at `dir`. Throws `invalid` for that only when `remembered` named no folder, read or not.
      */
 open func forgetRemembered(remembered: Remembered)throws  -> Forgotten  {
     return try  FfiConverterTypeForgotten_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4006,10 +3706,8 @@ open func held(dir: String)throws  -> [HeldFile]  {
 }
     
     /**
-     * Keeps each named held file's item and lets the folder's file of it
-     * go. With `write_back`, writes the file again where the folder's
-     * query holds the item, never over a file now at its path. Asks a
-     * watch that holds the folder to let it go, as `add` does.
+     * Keeps each named held file's item and lets the folder's file of it go.
+     * With `write_back`, writes the file again where the folder's query holds the item, never over a file now at its path.
      */
 open func keepHeld(dir: String, paths: [String], writeBack: Bool)throws  -> SettledHeld  {
     return try  FfiConverterTypeSettledHeld_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4035,8 +3733,7 @@ open func kept(dir: String)throws  -> [KeptFile]  {
 }
     
     /**
-     * The folders the machine's registry lists, the command line's among
-     * them.
+     * The folders the machine's registry lists, the command line's among them.
      */
 open func list()throws  -> [ListedFolder]  {
     return try  FfiConverterSequenceTypeListedFolder.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4047,11 +3744,8 @@ open func list()throws  -> [ListedFolder]  {
 }
     
     /**
-     * Pauses the directory's sync until `resume`: a watch skips it, and
-     * `sync`, `confirm`, `restore` and the other calls that read the
-     * server's side or write either side are refused with `SyncPaused`.
-     * Answers whether it was running. Asks a watch that holds the folder
-     * to let it go, as `add` does.
+     * Pauses the directory's sync until `resume`: a watch skips it, and `sync`, `confirm`, `restore` and the other calls that read the server's side or write either side are refused with `SyncPaused`.
+     * Answers whether it was running.
      */
 open func pause(dir: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4063,11 +3757,8 @@ open func pause(dir: String)throws  -> Bool  {
 }
     
     /**
-     * Which listed folders remember `dir`, a folder the registry may no
-     * longer list, or hold a file that waits on it, and for each such
-     * held file the other directories that still keep it held once `dir`
-     * is forgotten. Show the person this before `forget_remembered`.
-     * Reads only, and asks no watch for a folder.
+     * Which listed folders remember `dir`, a folder the registry may no longer list, or hold a file that waits on it, and for each such held file the other directories that still keep it held once `dir` is forgotten.
+     * Show the person this before `forget_remembered`. Reads only, and asks no watch for a folder.
      */
 open func remembering(dir: String)throws  -> Remembered  {
     return try  FfiConverterTypeRemembered_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4079,18 +3770,9 @@ open func remembering(dir: String)throws  -> Remembered  {
 }
     
     /**
-     * Takes the folder off this machine: its state under `.marfa` goes and
-     * its files stay. Refused while writes wait, except for a first sync
-     * still waiting to be confirmed, which this cancels, and except where
-     * another Marfa instance answers at the folder's server, which none of
-     * them can reach; the answer then names each file holding a change the
-     * folder could not send. Follows no symbolic
-     * link, and takes a path through one only where it is the path the
-     * registry lists. Where that path is
-     * gone, passes through a link, or holds state the registry does not
-     * show to be the folder's own, the folder is only taken off the
-     * registry. Asks a watch that holds the folder to let it go, as `add`
-     * does; that watch then ends with `Removed` or `Unlisted`.
+     * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
+     * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
+     * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
 open func remove(dir: String)throws  -> FolderRemoval  {
     return try  FfiConverterTypeFolderRemoval_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4102,15 +3784,8 @@ open func remove(dir: String)throws  -> FolderRemoval  {
 }
     
     /**
-     * Takes away the named unmatched files, as `folders unmatched
-     * --remove` does once the person agrees, and never the items: the
-     * folder's placement of each ends, sent at the next sync. A file is
-     * kept, with why, where its bytes differ from what the folder wrote,
-     * an edit of it waits or was held, it is not unmatched, or the path
-     * is not plainly a file inside the folder; a path named twice is
-     * taken once. Needs no server. Refused while the first sync waits
-     * and while the directory is paused. Asks a watch that holds the
-     * folder to let it go, as `add` does.
+     * Takes away the named unmatched files, as `folders unmatched --remove` does once the person agrees, and never the items: the folder's placement of each ends, sent at the next sync.
+     * A file is kept, with why, where its bytes differ from what the folder wrote, an edit of it waits or was held, it is not unmatched, or the path is not plainly a file inside the folder; a path named twice is taken once. Needs no server. Refused while the first sync waits and while the directory is paused.
      */
 open func removeUnmatched(dir: String, paths: [String])throws  -> UnmatchedRemoved  {
     return try  FfiConverterTypeUnmatchedRemoved_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4123,9 +3798,7 @@ open func removeUnmatched(dir: String, paths: [String])throws  -> UnmatchedRemov
 }
     
     /**
-     * Cancels a paused large removal: files gone from the disk are written
-     * back, and items that left elsewhere are restored. Asks a watch that
-     * holds the folder to let it go, as `add` does.
+     * Cancels a paused large removal: files gone from the disk are written back, and items that left elsewhere are restored.
      */
 open func restore(dir: String)throws  -> RestoredRemoval  {
     return try  FfiConverterTypeRestoredRemoval_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4137,9 +3810,8 @@ open func restore(dir: String)throws  -> RestoredRemoval  {
 }
     
     /**
-     * Lets a paused directory's sync go on. Answers whether it was
-     * paused. Asks a watch that holds the folder to let it go, as `add`
-     * does.
+     * Lets a paused directory's sync go on.
+     * Answers whether it was paused.
      */
 open func resume(dir: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4151,8 +3823,7 @@ open func resume(dir: String)throws  -> Bool  {
 }
     
     /**
-     * Where every file stands, read from the folder's store without asking
-     * the server, and beside a watch that holds the folder.
+     * Where every file stands, read from the folder's store without asking the server, and beside a watch that holds the folder.
      */
 open func status(dir: String)throws  -> FolderStatus  {
     return try  FfiConverterTypeFolderStatus_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4164,11 +3835,8 @@ open func status(dir: String)throws  -> FolderStatus  {
 }
     
     /**
-     * Everything a folder does, once: sends what changed on disk, catches
-     * up with the server and writes out what its query matches. A folder
-     * whose first sync waits to be confirmed is only read, and `Waiting`
-     * says what the sync will do. Asks a watch that holds the folder to let
-     * it go, as `add` does.
+     * Everything a folder does, once: sends what changed on disk, catches up with the server and writes out what its query matches.
+     * A folder whose first sync waits to be confirmed is only read, and `Waiting` says what the sync will do.
      */
 open func sync(dir: String)throws  -> FolderSyncOutcome  {
     return try  FfiConverterTypeFolderSyncOutcome_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4180,9 +3848,8 @@ open func sync(dir: String)throws  -> FolderSyncOutcome  {
 }
     
     /**
-     * Sends the delete of each named held file's item, checked against
-     * the item's version. Show the person each file before calling. Asks
-     * a watch that holds the folder to let it go, as `add` does.
+     * Sends the delete of each named held file's item, checked against the item's version.
+     * Show the person each file before calling.
      */
 open func trashHeld(dir: String, paths: [String])throws  -> SettledHeld  {
     return try  FfiConverterTypeSettledHeld_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4195,18 +3862,21 @@ open func trashHeld(dir: String, paths: [String])throws  -> SettledHeld  {
 }
     
     /**
-     * Keeps the folder in step on a thread of its own, as the command
-     * line's watch does, until the subscription is stopped or let go. The
-     * folder is held while it runs, so another process cannot work it
-     * unasked; a watch does not ask for a folder another process holds, and
-     * is refused at once with `ReadingHandle`.
+     * Keeps the folder in step on a thread of its own, as the command line's
+     * watch does, until the subscription is stopped or let go.
+     *
+     * The folder is held while it runs, so another process cannot work it
+     * unasked; a watch does not ask for a folder another process holds, and is
+     * refused at once with `ReadingHandle`.
      *
      * A call of `Folders`, or a command, that works the folder asks for it.
      * The watch lets it go at the end of the step of its pass under way and
      * tells `HandedOver`, then takes the folder back once the call ends and
-     * tells `TakenBack`. A folder removed or taken off the registry meanwhile
-     * ends the watch, after `Removed` or `Unlisted`. A pass under way when
-     * it is stopped finishes before `ended` is called.
+     * tells `TakenBack`.
+     *
+     * A folder removed or taken off the registry meanwhile ends the watch,
+     * after `Removed` or `Unlisted`. A pass under way when it is stopped
+     * finishes before `ended` is called.
      */
 open func watch(dir: String, listener: FolderListener)throws  -> Subscription  {
     return try  FfiConverterTypeSubscription_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4532,13 +4202,8 @@ public func FfiConverterTypeImportMachine_lower(_ value: ImportMachine) -> UInt6
 
 
 /**
- * Raised to end a `hydrate`, `catchUp` or `drain` it was given to, soon
- * after, with `MarfaError.Canceled`. What the call had taken is consistent:
- * a hydration left unfinished answers lists and searches marked partial and
- * takes writes only to the rows it holds and new ones, and no edge writes, until a hydration completes (the next one of the same slice carries on from the page it reached where it can), a catch-up keeps the cursor it reached, and a drain leaves what it had not sent queued, and an upload or
- * item or edge write it had in flight queued as sent, for the next drain to
- * send again under the same key. A raised `Stop` stays raised, so a call given one afterwards
- * ends at once.
+ * Raised to end a `hydrate`, `catchUp` or `drain` it was given to, soon after, with `MarfaError.Canceled`.
+ * What the call had taken is consistent: an unfinished hydration answers lists and searches marked partial, a catch-up keeps the cursor it reached, and a drain leaves what it had not sent queued. A raised `Stop` stays raised, so a call given one afterwards ends at once.
  */
 public protocol StopProtocol: AnyObject, Sendable {
     
@@ -4546,13 +4211,8 @@ public protocol StopProtocol: AnyObject, Sendable {
     
 }
 /**
- * Raised to end a `hydrate`, `catchUp` or `drain` it was given to, soon
- * after, with `MarfaError.Canceled`. What the call had taken is consistent:
- * a hydration left unfinished answers lists and searches marked partial and
- * takes writes only to the rows it holds and new ones, and no edge writes, until a hydration completes (the next one of the same slice carries on from the page it reached where it can), a catch-up keeps the cursor it reached, and a drain leaves what it had not sent queued, and an upload or
- * item or edge write it had in flight queued as sent, for the next drain to
- * send again under the same key. A raised `Stop` stays raised, so a call given one afterwards
- * ends at once.
+ * Raised to end a `hydrate`, `catchUp` or `drain` it was given to, soon after, with `MarfaError.Canceled`.
+ * What the call had taken is consistent: an unfinished hydration answers lists and searches marked partial, a catch-up keeps the cursor it reached, and a drain leaves what it had not sent queued. A raised `Stop` stays raised, so a call given one afterwards ends at once.
  */
 open class Stop: StopProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -4672,10 +4332,8 @@ public func FfiConverterTypeStop_lower(_ value: Stop) -> UInt64 {
 
 
 /**
- * A held stream, a folder's watch, or a place in a store's watch, stopped by
- * `stop` or by letting it go. A follow ends within a quarter second of either;
- * a folder's watch within about a second, or once the pass under way is done.
- * `ended` is called once it has.
+ * A held stream, a folder's watch, or a place in a store's watch, stopped by `stop` or by letting it go.
+ * A follow ends within a quarter second of either; a folder's watch within about a second, or once the pass under way is done. `ended` is called once it has.
  */
 public protocol SubscriptionProtocol: AnyObject, Sendable {
     
@@ -4683,10 +4341,8 @@ public protocol SubscriptionProtocol: AnyObject, Sendable {
     
 }
 /**
- * A held stream, a folder's watch, or a place in a store's watch, stopped by
- * `stop` or by letting it go. A follow ends within a quarter second of either;
- * a folder's watch within about a second, or once the pass under way is done.
- * `ended` is called once it has.
+ * A held stream, a folder's watch, or a place in a store's watch, stopped by `stop` or by letting it go.
+ * A follow ends within a quarter second of either; a folder's watch within about a second, or once the pass under way is done. `ended` is called once it has.
  */
 open class Subscription: SubscriptionProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -4810,7 +4466,10 @@ public protocol TransferExporterProtocol: AnyObject, Sendable {
      */
     func finish() throws  -> Data
     
-    func item(id: String, properties: JsonObject, tags: [String]) throws  -> Data
+    /**
+     * An item as Marfa answers it: `occurred_at` is its own time, an RFC 3339 instant in UTC.
+     */
+    func item(id: String, properties: JsonObject, tags: [String], occurredAt: String) throws  -> Data
     
     func row(id: String, values: JsonObject) throws  -> Data
     
@@ -4875,7 +4534,7 @@ open class TransferExporter: TransferExporterProtocol, @unchecked Sendable {
 
     
     /**
-     * For items of one type with these `fields`, each written with its id first and its tags last.
+     * For items of one type with these `fields`, each written with its id first, then its tags and its own time, `occurred_at`, last.
      */
 public static func forItems(format: TransferFormat, fields: JsonObject, options: ExportOptions? = nil)throws  -> TransferExporter  {
     return try  FfiConverterTypeTransferExporter_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -4921,13 +4580,17 @@ open func finish()throws  -> Data  {
 })
 }
     
-open func item(id: String, properties: JsonObject, tags: [String])throws  -> Data  {
+    /**
+     * An item as Marfa answers it: `occurred_at` is its own time, an RFC 3339 instant in UTC.
+     */
+open func item(id: String, properties: JsonObject, tags: [String], occurredAt: String)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_transferexporter_item(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(id),
         FfiConverterTypeJsonObject_lower(properties),
-        FfiConverterSequenceString.lower(tags),$0
+        FfiConverterSequenceString.lower(tags),
+        FfiConverterString.lower(occurredAt),$0
     )
 })
 }
@@ -5229,10 +4892,8 @@ public struct AddedFolder: Equatable, Hashable {
      */
     public var storage: StorageCause?
     /**
-     * Git tracks the directory: it is in a git work tree whose index holds a
-     * file in it. Checking out, resetting or switching branches then changes
-     * the files, and the folder syncs those changes. `false` where git cannot
-     * be run or errors. The folder is added all the same.
+     * Git tracks the directory: it is in a git work tree whose index holds a file in it.
+     * `false` where git cannot be run or errors. The folder is added all the same.
      */
     public var gitTracked: Bool
 
@@ -5249,10 +4910,8 @@ public struct AddedFolder: Equatable, Hashable {
          * Why the directory is in cloud-synced or network storage, where it is.
          */storage: StorageCause?, 
         /**
-         * Git tracks the directory: it is in a git work tree whose index holds a
-         * file in it. Checking out, resetting or switching branches then changes
-         * the files, and the folder syncs those changes. `false` where git cannot
-         * be run or errors. The folder is added all the same.
+         * Git tracks the directory: it is in a git work tree whose index holds a file in it.
+         * `false` where git cannot be run or errors. The folder is added all the same.
          */gitTracked: Bool) {
         self.dir = dir
         self.folder = folder
@@ -5377,17 +5036,14 @@ public func FfiConverterTypeAdditionThreshold_lower(_ value: AdditionThreshold) 
 
 
 /**
- * The three writes an attachment is, in the order they go out, and the
- * text that embeds the file in the item's body.
+ * The three writes an attachment is, in the order they go out, and the text that embeds the file in the item's body.
  */
 public struct Attached: Equatable, Hashable {
     public var upload: QueuedWrite
     public var item: QueuedWrite
     public var edge: QueuedWrite
     /**
-     * `![[title]]`, which reads back as the item's `references` edge to the
-     * file once written into the item's body; none where its title cannot
-     * name it alone in an embed.
+     * `![[title]]`, which reads back as the item's `references` edge to the file once written into the item's body; none where its title cannot name it alone in an embed.
      */
     public var embed: String?
 
@@ -5395,9 +5051,7 @@ public struct Attached: Equatable, Hashable {
     // declare one manually.
     public init(upload: QueuedWrite, item: QueuedWrite, edge: QueuedWrite, 
         /**
-         * `![[title]]`, which reads back as the item's `references` edge to the
-         * file once written into the item's body; none where its title cannot
-         * name it alone in an embed.
+         * `![[title]]`, which reads back as the item's `references` edge to the file once written into the item's body; none where its title cannot name it alone in an embed.
          */embed: String?) {
         self.upload = upload
         self.item = item
@@ -5453,8 +5107,8 @@ public func FfiConverterTypeAttached_lower(_ value: Attached) -> RustBuffer {
 
 
 /**
- * How a file is attached. Every field has a default: the MIME type from the
- * file's extension, the title from its name, the type from the MIME type.
+ * How a file is attached.
+ * Every field has a default: the MIME type from the file's extension, the title from its name, the type from the MIME type.
  */
 public struct Attachment: Equatable, Hashable {
     public var mimeType: String?
@@ -5750,8 +5404,7 @@ public struct BodyName: Equatable, Hashable {
      */
     public var text: String
     /**
-     * What it is read as: the name before any `|` or `#`, or the embed's
-     * path or name.
+     * What it is read as: the name before any `|` or `#`, or the embed's path or name.
      */
     public var name: String
     public var target: BodyTarget
@@ -5763,8 +5416,7 @@ public struct BodyName: Equatable, Hashable {
          * As typed: `[[Note|shown]]`, `![[photo.png]]`.
          */text: String, 
         /**
-         * What it is read as: the name before any `|` or `#`, or the embed's
-         * path or name.
+         * What it is read as: the name before any `|` or `#`, or the embed's path or name.
          */name: String, target: BodyTarget) {
         self.text = text
         self.name = name
@@ -5829,9 +5481,8 @@ public struct CatchUpReport: Equatable, Hashable {
      */
     public var catalogChanged: Bool
     /**
-     * The fill of the tables the copy holds that were not whole. A fill that
-     * cannot reach the server after the events committed is named in its
-     * `failure`.
+     * The fill of the tables the copy holds that were not whole.
+     * A fill that cannot reach the server after the events committed is named in its `failure`.
      */
     public var tables: TableFill
     /**
@@ -5849,9 +5500,8 @@ public struct CatchUpReport: Equatable, Hashable {
          * The catch-up changed the catalog the copy holds.
          */catalogChanged: Bool, 
         /**
-         * The fill of the tables the copy holds that were not whole. A fill that
-         * cannot reach the server after the events committed is named in its
-         * `failure`.
+         * The fill of the tables the copy holds that were not whole.
+         * A fill that cannot reach the server after the events committed is named in its `failure`.
          */tables: TableFill, 
         /**
          * Tables whose state or rows changed during catch-up, including fills.
@@ -6293,8 +5943,7 @@ public struct ConfirmedFolder: Equatable, Hashable {
      */
     public var removed: UInt64
     /**
-     * New files held back by the addition threshold that the confirmation
-     * let go, queued as items.
+     * New files held back by the addition threshold that the confirmation let go, queued as items.
      */
     public var added: UInt64
     /**
@@ -6302,8 +5951,7 @@ public struct ConfirmedFolder: Equatable, Hashable {
      */
     public var unsure: [UnsureFile]
     /**
-     * Paused files the volume could not take away safely, which stay
-     * paused.
+     * Paused files the volume could not take away safely, which stay paused.
      */
     public var refused: [UnsureFile]
 
@@ -6320,15 +5968,13 @@ public struct ConfirmedFolder: Equatable, Hashable {
          * Files taken away whose items left elsewhere.
          */removed: UInt64, 
         /**
-         * New files held back by the addition threshold that the confirmation
-         * let go, queued as items.
+         * New files held back by the addition threshold that the confirmation let go, queued as items.
          */added: UInt64, 
         /**
          * Files not let go, because the other folders could not all be read.
          */unsure: [UnsureFile], 
         /**
-         * Paused files the volume could not take away safely, which stay
-         * paused.
+         * Paused files the volume could not take away safely, which stay paused.
          */refused: [UnsureFile]) {
         self.deleted = deleted
         self.moved = moved
@@ -6398,8 +6044,7 @@ public struct CopyChanges: Equatable, Hashable {
      */
     public var cursor: String
     /**
-     * True where the changes cannot be named one by one, and the five lists
-     * are empty: read the whole copy again.
+     * True where the changes cannot be named one by one, and the five lists are empty: read the whole copy again.
      */
     public var everything: Bool
     /**
@@ -6430,8 +6075,7 @@ public struct CopyChanges: Equatable, Hashable {
          * Where the next call starts from.
          */cursor: String, 
         /**
-         * True where the changes cannot be named one by one, and the five lists
-         * are empty: read the whole copy again.
+         * True where the changes cannot be named one by one, and the five lists are empty: read the whole copy again.
          */everything: Bool, 
         /**
          * Each changed item the copy holds, in the bin or out.
@@ -6592,15 +6236,20 @@ public func FfiConverterTypeDateColumnHint_lower(_ value: DateColumnHint) -> Rus
 /**
  * A create, before it is queued.
  *
- * The tags are queued as writes of their own. Where `source_id` names a row
- * the server already holds, the create lands on it, and `base_version` makes
- * that conditional on the version it was read at. With no `tier`, the copy
- * uses its slice's tier, `library` in a slice of both tiers, or `library`
- * before its first hydration, and sends that tier explicitly, unless
- * `source` and `source_id` name an item the copy holds, or the server's
- * answer to a lookup of that natural key does not say that no row holds
- * it. The create is then sent with no tier: a row keeps its own, and a new
- * row takes the key's default. A create outside the slice is held as a pin.
+ * The tags are queued as writes of their own. Where `source_id` names a
+ * row the server already holds, the create lands on it, and `base_version`
+ * makes that conditional on the version it was read at.
+ *
+ * With no `tier`, the copy uses its slice's tier, `library` in a slice of
+ * both tiers, or `library` before its first hydration, and sends that tier
+ * explicitly, unless the next paragraph applies.
+ *
+ * Where `source` and `source_id` name an item the copy holds, or the
+ * server's answer to a lookup of that natural key does not say that no row
+ * holds it, a create with no `tier` is sent with no tier: a row keeps its
+ * own, and a new row takes the key's default.
+ *
+ * A create outside the slice is held as a pin.
  */
 public struct Draft: Equatable, Hashable {
     public var type: String
@@ -6624,14 +6273,12 @@ public struct Draft: Equatable, Hashable {
     public var captureLatitude: Double?
     public var captureLongitude: Double?
     /**
-     * Edge type to the ids of the items it points at. They are queued and
-     * sent with the create as one write: if the server refuses any, it makes
-     * none and the create stays in the queue as refused.
+     * Edge type to the ids of the items it points at.
+     * They are queued and sent with the create as one write: if the server refuses any, it makes none and the create stays in the queue as refused.
      */
     public var edges: [String: [String]]
     /**
-     * The version this create is conditional on, where its natural key
-     * resolves a row the server holds.
+     * The version this create is conditional on, where its natural key resolves a row the server holds.
      */
     public var baseVersion: Int64?
 
@@ -6648,13 +6295,11 @@ public struct Draft: Equatable, Hashable {
          * Where it was captured, in degrees. Both or neither.
          */captureLatitude: Double? = nil, captureLongitude: Double? = nil, 
         /**
-         * Edge type to the ids of the items it points at. They are queued and
-         * sent with the create as one write: if the server refuses any, it makes
-         * none and the create stays in the queue as refused.
+         * Edge type to the ids of the items it points at.
+         * They are queued and sent with the create as one write: if the server refuses any, it makes none and the create stays in the queue as refused.
          */edges: [String: [String]] = [:], 
         /**
-         * The version this create is conditional on, where its natural key
-         * resolves a row the server holds.
+         * The version this create is conditional on, where its natural key resolves a row the server holds.
          */baseVersion: Int64? = nil) {
         self.type = type
         self.properties = properties
@@ -6746,37 +6391,29 @@ public struct DrainReport: Equatable, Hashable {
     public var answered: UInt64
     public var held: UInt64
     /**
-     * Writes it could not deliver, each still waiting, uncounted, for the
-     * next drain.
+     * Writes it could not deliver, each still waiting, uncounted, for the next drain.
      */
     public var undelivered: UInt64
     /**
-     * Writes it gave a verdict without sending them: refused for a write
-     * they waited on or for bytes no longer held, or settled by another
-     * write's answer.
+     * Writes it gave a verdict without sending them: refused for a write they waited on or for bytes no longer held, or settled by another write's answer.
      */
     public var unsent: UInt64
     /**
-     * Writes whose request could not be made: each is counted against its
-     * write and waits for the next drain, or is dead at the ceiling. The
-     * writes a refused credential parks are counted in `stopped`.
+     * Writes whose request could not be made: each is counted against its write and waits for the next drain, or is dead at the ceiling.
+     * The writes a refused credential parks are counted in `stopped`.
      */
     public var unmade: UInt64
     /**
-     * Why the drain ended before the queue was through: the server could
-     * not be reached, failed, or asked to be left alone for a while.
+     * Why the drain ended before the queue was through: the server could not be reached, failed, or asked to be left alone for a while.
      */
     public var unavailable: String?
     public var verdicts: [DrainVerdict]
     /**
-     * Why the drain stopped: the server refused the credential, and every
-     * write waits until it is replaced.
+     * Why the drain stopped: the server refused the credential, and every write waits until it is replaced.
      */
     public var stopped: String?
     /**
-     * The sources the server said this credential's key does not claim,
-     * where a create naming one was refused for it: every create naming
-     * one is blocked `credential_refused` until the key claims it.
+     * The sources the server said this credential's key does not claim, where a create naming one was refused for it: every create naming one is blocked `credential_refused` until the key claims it.
      */
     public var unclaimedSources: [String]
     public var retryAfterSeconds: UInt64?
@@ -6788,31 +6425,23 @@ public struct DrainReport: Equatable, Hashable {
          * Writes the server answered this drain, whatever it answered.
          */answered: UInt64, held: UInt64, 
         /**
-         * Writes it could not deliver, each still waiting, uncounted, for the
-         * next drain.
+         * Writes it could not deliver, each still waiting, uncounted, for the next drain.
          */undelivered: UInt64, 
         /**
-         * Writes it gave a verdict without sending them: refused for a write
-         * they waited on or for bytes no longer held, or settled by another
-         * write's answer.
+         * Writes it gave a verdict without sending them: refused for a write they waited on or for bytes no longer held, or settled by another write's answer.
          */unsent: UInt64, 
         /**
-         * Writes whose request could not be made: each is counted against its
-         * write and waits for the next drain, or is dead at the ceiling. The
-         * writes a refused credential parks are counted in `stopped`.
+         * Writes whose request could not be made: each is counted against its write and waits for the next drain, or is dead at the ceiling.
+         * The writes a refused credential parks are counted in `stopped`.
          */unmade: UInt64, 
         /**
-         * Why the drain ended before the queue was through: the server could
-         * not be reached, failed, or asked to be left alone for a while.
+         * Why the drain ended before the queue was through: the server could not be reached, failed, or asked to be left alone for a while.
          */unavailable: String?, verdicts: [DrainVerdict], 
         /**
-         * Why the drain stopped: the server refused the credential, and every
-         * write waits until it is replaced.
+         * Why the drain stopped: the server refused the credential, and every write waits until it is replaced.
          */stopped: String?, 
         /**
-         * The sources the server said this credential's key does not claim,
-         * where a create naming one was refused for it: every create naming
-         * one is blocked `credential_refused` until the key claims it.
+         * The sources the server said this credential's key does not claim, where a create naming one was refused for it: every create naming one is blocked `credential_refused` until the key claims it.
          */unclaimedSources: [String], retryAfterSeconds: UInt64?) {
         self.answered = answered
         self.held = held
@@ -6899,8 +6528,7 @@ public struct DrainVerdict: Equatable, Hashable {
     public var verdict: Verdict?
     public var refusals: Int64
     /**
-     * The server answered from its record of this idempotency key rather
-     * than writing again.
+     * The server answered from its record of this idempotency key rather than writing again.
      */
     public var replayed: Bool
 
@@ -6911,8 +6539,7 @@ public struct DrainVerdict: Equatable, Hashable {
          * An edge write's source; otherwise the item written to.
          */itemId: String?, edgeId: String?, verdict: Verdict?, refusals: Int64, 
         /**
-         * The server answered from its record of this idempotency key rather
-         * than writing again.
+         * The server answered from its record of this idempotency key rather than writing again.
          */replayed: Bool) {
         self.id = id
         self.kind = kind
@@ -6992,8 +6619,7 @@ public struct Edge: Equatable, Hashable {
     public var createdAt: String
     public var updatedAt: String
     /**
-     * Why `properties` is empty where the copy holds the edge but its stored
-     * properties cannot be read.
+     * Why `properties` is empty where the copy holds the edge but its stored properties cannot be read.
      */
     public var unreadableProperties: String?
 
@@ -7004,8 +6630,7 @@ public struct Edge: Equatable, Hashable {
          * Empty where `unreadable_properties` is set.
          */properties: JsonObject, version: Int64, createdAt: String, updatedAt: String, 
         /**
-         * Why `properties` is empty where the copy holds the edge but its stored
-         * properties cannot be read.
+         * Why `properties` is empty where the copy holds the edge but its stored properties cannot be read.
          */unreadableProperties: String? = nil) {
         self.id = id
         self.fromId = fromId
@@ -7145,13 +6770,11 @@ public func FfiConverterTypeEdgeDraft_lower(_ value: EdgeDraft) -> RustBuffer {
 
 
 /**
- * A change to an edge's properties, a move of one of its ends, or both,
- * and the version it was read at.
+ * A change to an edge's properties, a move of one of its ends, or both, and the version it was read at.
  */
 public struct EdgeEdit: Equatable, Hashable {
     /**
-     * Each property given replaces its whole value; every other one stays as
-     * it is.
+     * Each property given replaces its whole value; every other one stays as it is.
      */
     public var properties: JsonObject
     public var baseVersion: Int64
@@ -7161,8 +6784,7 @@ public struct EdgeEdit: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * Each property given replaces its whole value; every other one stays as
-         * it is.
+         * Each property given replaces its whole value; every other one stays as it is.
          */properties: JsonObject = JsonObject(), baseVersion: Int64, moves: EdgeMove? = nil) {
         self.properties = properties
         self.baseVersion = baseVersion
@@ -7297,8 +6919,7 @@ public struct EdgeType: Equatable, Hashable {
     public var properties: [TypeField]
     public var shipped: Bool
     /**
-     * Whether the server refuses an edge of this type that closes a cycle
-     * through other edges of the type.
+     * Whether the server refuses an edge of this type that closes a cycle through other edges of the type.
      */
     public var acyclic: Bool
     /**
@@ -7319,8 +6940,7 @@ public struct EdgeType: Equatable, Hashable {
          * The name the edge goes by read from its to item.
          */reverseName: String?, writtenFrom: EdgeWrittenFrom, fromTypeConstraints: [String], toTypeConstraints: [String], cascadeOnDelete: String, properties: [TypeField], shipped: Bool, 
         /**
-         * Whether the server refuses an edge of this type that closes a cycle
-         * through other edges of the type.
+         * Whether the server refuses an edge of this type that closes a cycle through other edges of the type.
          */acyclic: Bool, 
         /**
          * Whether the server refuses a source its own target constraints admit.
@@ -7417,25 +7037,18 @@ public func FfiConverterTypeEdgeType_lower(_ value: EdgeType) -> RustBuffer {
  */
 public struct Edit: Equatable, Hashable {
     /**
-     * Whole field values; a device never merges inside a field. Unless
-     * `replace_properties` is set, each property given replaces its value and
-     * the rest stay, and a `null` clears nothing: the server drops it, and
-     * so does the copy, so the property keeps its value. To remove a
-     * property, name it in `clear_properties`.
+     * Whole field values; a device never merges inside a field.
+     * Unless `replace_properties` is set, each property given replaces its value and the rest stay, and a `null` clears nothing: the server drops it, and so does the copy, so the property keeps its value. To remove a property, name it in `clear_properties`.
      */
     public var properties: JsonObject
     /**
-     * The properties are the item's whole properties: one left out is
-     * cleared. Sent at a version older than the one the copy holds, through
-     * `update_item_as_read`, it is merged as a merge is.
+     * The properties are the item's whole properties: one left out is cleared.
+     * Sent at a version older than the one the copy holds, through `update_item_as_read`, it is merged as a merge is.
      */
     public var replaceProperties: Bool
     /**
-     * Properties to remove from the item. Every other property stays as the
-     * row holds it, one the app cannot read included, so a removal needs no
-     * `replace_properties`. A name the item lacks is not an error; one also
-     * in `properties`, or a field the type requires, is refused before
-     * anything is queued.
+     * Properties to remove from the item.
+     * Every other property stays as the row holds it, one the app cannot read included, so a removal needs no `replace_properties`. A name the item lacks is not an error; one also in `properties`, or a field the type requires, is refused before anything is queued.
      */
     public var clearProperties: [String]
     /**
@@ -7447,8 +7060,8 @@ public struct Edit: Equatable, Hashable {
      */
     public var sourceId: String?
     /**
-     * The type to move the row to, sent as the server's retype. The
-     * properties it ends up with are held to that type.
+     * The type to move the row to, sent as the server's retype.
+     * The properties it ends up with are held to that type.
      */
     public var type: String?
     /**
@@ -7465,14 +7078,8 @@ public struct Edit: Equatable, Hashable {
      */
     public var clearOccurredAt: Bool
     /**
-     * The server refuses the change, merging none of it, where the item has
-     * moved past `base_version`: the queued write is refused with the reason
-     * `version_conflict`, and the copy shows the item as the server holds
-     * it. A `base_version` older than the copy holds throws `Validation`
-     * with `version_conflict` and queues nothing, except `0` read behind this
-     * copy's own create that the server has yet to answer: it is queued on
-     * the version that create made, and the server refuses it if the item has
-     * moved since.
+     * The server refuses the change, merging none of it, where the item has moved past `base_version`: the queued write is refused with the reason `version_conflict`, and the copy shows the item as the server holds it.
+     * A `base_version` older than the copy holds throws `Validation` with `version_conflict` and queues nothing, except `0` read behind this copy's own create that the server has yet to answer.
      */
     public var exact: Bool
 
@@ -7480,23 +7087,16 @@ public struct Edit: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * Whole field values; a device never merges inside a field. Unless
-         * `replace_properties` is set, each property given replaces its value and
-         * the rest stay, and a `null` clears nothing: the server drops it, and
-         * so does the copy, so the property keeps its value. To remove a
-         * property, name it in `clear_properties`.
+         * Whole field values; a device never merges inside a field.
+         * Unless `replace_properties` is set, each property given replaces its value and the rest stay, and a `null` clears nothing: the server drops it, and so does the copy, so the property keeps its value. To remove a property, name it in `clear_properties`.
          */properties: JsonObject = JsonObject(), 
         /**
-         * The properties are the item's whole properties: one left out is
-         * cleared. Sent at a version older than the one the copy holds, through
-         * `update_item_as_read`, it is merged as a merge is.
+         * The properties are the item's whole properties: one left out is cleared.
+         * Sent at a version older than the one the copy holds, through `update_item_as_read`, it is merged as a merge is.
          */replaceProperties: Bool = false, 
         /**
-         * Properties to remove from the item. Every other property stays as the
-         * row holds it, one the app cannot read included, so a removal needs no
-         * `replace_properties`. A name the item lacks is not an error; one also
-         * in `properties`, or a field the type requires, is refused before
-         * anything is queued.
+         * Properties to remove from the item.
+         * Every other property stays as the row holds it, one the app cannot read included, so a removal needs no `replace_properties`. A name the item lacks is not an error; one also in `properties`, or a field the type requires, is refused before anything is queued.
          */clearProperties: [String] = [], 
         /**
          * The version the change was made against.
@@ -7505,8 +7105,8 @@ public struct Edit: Equatable, Hashable {
          * The natural key to move the row to.
          */sourceId: String? = nil, 
         /**
-         * The type to move the row to, sent as the server's retype. The
-         * properties it ends up with are held to that type.
+         * The type to move the row to, sent as the server's retype.
+         * The properties it ends up with are held to that type.
          */type: String? = nil, 
         /**
          * The tier to move the row to.
@@ -7519,14 +7119,8 @@ public struct Edit: Equatable, Hashable {
          * Refused beside `occurred_at`.
          */clearOccurredAt: Bool = false, 
         /**
-         * The server refuses the change, merging none of it, where the item has
-         * moved past `base_version`: the queued write is refused with the reason
-         * `version_conflict`, and the copy shows the item as the server holds
-         * it. A `base_version` older than the copy holds throws `Validation`
-         * with `version_conflict` and queues nothing, except `0` read behind this
-         * copy's own create that the server has yet to answer: it is queued on
-         * the version that create made, and the server refuses it if the item has
-         * moved since.
+         * The server refuses the change, merging none of it, where the item has moved past `base_version`: the queued write is refused with the reason `version_conflict`, and the copy shows the item as the server holds it.
+         * A `base_version` older than the copy holds throws `Validation` with `version_conflict` and queues nothing, except `0` read behind this copy's own create that the server has yet to answer.
          */exact: Bool = false) {
         self.properties = properties
         self.replaceProperties = replaceProperties
@@ -7863,8 +7457,7 @@ public struct FileCache: Equatable, Hashable {
      */
     public var budget: UInt64?
     /**
-     * The bytes of the files kept now; none where the cache could not be
-     * read.
+     * The bytes of the files kept now; none where the cache could not be read.
      */
     public var held: UInt64?
     /**
@@ -7876,14 +7469,11 @@ public struct FileCache: Equatable, Hashable {
      */
     public var volumeUnreadable: Bool
     /**
-     * Why the files fetched last could not be kept out of backups; none
-     * once a fetched file is marked.
+     * Why the files fetched last could not be kept out of backups; none once a fetched file is marked.
      */
     public var backupMarkFailure: String?
     /**
-     * The files attached to items the copy holds, which stay on the device
-     * outside the budget; none from the start of a hydration until one
-     * completes, for a folder's copy, and where the cache could not be read.
+     * The files attached to items the copy holds, which stay on the device outside the budget; none from the start of a hydration until one completes, for a folder's copy, and where the cache could not be read.
      */
     public var attachments: Attachments?
 
@@ -7897,8 +7487,7 @@ public struct FileCache: Equatable, Hashable {
          * The budget in force, in bytes; none while every file fetched is kept.
          */budget: UInt64?, 
         /**
-         * The bytes of the files kept now; none where the cache could not be
-         * read.
+         * The bytes of the files kept now; none where the cache could not be read.
          */held: UInt64?, 
         /**
          * Why `held` is unknown; none when it is known.
@@ -7907,13 +7496,10 @@ public struct FileCache: Equatable, Hashable {
          * The default budget is 2 GiB because the disk could not be read.
          */volumeUnreadable: Bool, 
         /**
-         * Why the files fetched last could not be kept out of backups; none
-         * once a fetched file is marked.
+         * Why the files fetched last could not be kept out of backups; none once a fetched file is marked.
          */backupMarkFailure: String?, 
         /**
-         * The files attached to items the copy holds, which stay on the device
-         * outside the budget; none from the start of a hydration until one
-         * completes, for a folder's copy, and where the cache could not be read.
+         * The files attached to items the copy holds, which stay on the device outside the budget; none from the start of a hydration until one completes, for a folder's copy, and where the cache could not be read.
          */attachments: Attachments?) {
         self.setting = setting
         self.budget = budget
@@ -8179,8 +7765,8 @@ public func FfiConverterTypeFilterCondition_lower(_ value: FilterCondition) -> R
 
 
 /**
- * The conditions of a filter and the one word that joins them. The grammar
- * joins every condition with `AND` or every one with `OR`, never both.
+ * The conditions of a filter and the one word that joins them.
+ * The grammar joins every condition with `AND` or every one with `OR`, never both.
  */
 public struct FilterExpression: Equatable, Hashable {
     public var join: FilterJoin
@@ -8245,20 +7831,17 @@ public struct FirstSyncPlan: Equatable, Hashable {
      */
     public var write: UInt64
     /**
-     * Files in the directory it will send, as new items or as the edits of
-     * the items they name.
+     * Files in the directory it will send, as new items or as the edits of the items they name.
      */
     public var send: UInt64
     /**
-     * Of the files it will write, those whose path a file it sends already
-     * has. Both end up in the folder, and one of the two takes a number in
-     * its name; none is written over.
+     * Of the files it will write, those whose path a file it sends already has.
+     * Both end up in the folder, and one of the two takes a number in its name; none is written over.
      */
     public var beside: UInt64
     /**
-     * Items whose file it will not write, because a file it does not send
-     * is at the path: one it holds back, or one it takes no part in. That
-     * file stays as it is and no number is added.
+     * Items whose file it will not write, because a file it does not send is at the path: one it holds back, or one it takes no part in.
+     * That file stays as it is and no number is added.
      */
     public var left: UInt64
 
@@ -8269,18 +7852,15 @@ public struct FirstSyncPlan: Equatable, Hashable {
          * Files it will write into the directory. Not those `left` counts.
          */write: UInt64, 
         /**
-         * Files in the directory it will send, as new items or as the edits of
-         * the items they name.
+         * Files in the directory it will send, as new items or as the edits of the items they name.
          */send: UInt64, 
         /**
-         * Of the files it will write, those whose path a file it sends already
-         * has. Both end up in the folder, and one of the two takes a number in
-         * its name; none is written over.
+         * Of the files it will write, those whose path a file it sends already has.
+         * Both end up in the folder, and one of the two takes a number in its name; none is written over.
          */beside: UInt64, 
         /**
-         * Items whose file it will not write, because a file it does not send
-         * is at the path: one it holds back, or one it takes no part in. That
-         * file stays as it is and no number is added.
+         * Items whose file it will not write, because a file it does not send is at the path: one it holds back, or one it takes no part in.
+         * That file stays as it is and no number is added.
          */left: UInt64) {
         self.write = write
         self.send = send
@@ -8554,8 +8134,7 @@ public struct FolderPass: Equatable, Hashable {
      */
     public var gaveWay: UInt64
     /**
-     * `None` where the catch-up failed after the copy expired, leaving
-     * nothing to pull from.
+     * `None` where the catch-up failed after the copy expired, leaving nothing to pull from.
      */
     public var pull: FolderPull?
     /**
@@ -8573,8 +8152,7 @@ public struct FolderPass: Equatable, Hashable {
          * Placements another machine made first, followed instead.
          */gaveWay: UInt64, 
         /**
-         * `None` where the catch-up failed after the copy expired, leaving
-         * nothing to pull from.
+         * `None` where the catch-up failed after the copy expired, leaving nothing to pull from.
          */pull: FolderPull?, 
         /**
          * The files the scan and the pull held, each once.
@@ -8642,8 +8220,7 @@ public func FfiConverterTypeFolderPass_lower(_ value: FolderPass) -> RustBuffer 
 
 
 /**
- * A large removal, or a large drop of new files, waiting for `confirm`; a
- * removal can also be cancelled by `restore`.
+ * A large removal, or a large drop of new files, waiting for `confirm`; a removal can also be cancelled by `restore`.
  */
 public struct FolderPaused: Equatable, Hashable {
     /**
@@ -8655,13 +8232,11 @@ public struct FolderPaused: Equatable, Hashable {
      */
     public var pull: UInt64
     /**
-     * New files held back for being more than the folder's addition
-     * threshold lets in at once. `confirm` sends them.
+     * New files held back for being more than the folder's addition threshold lets in at once.
      */
     public var additions: UInt64
     /**
-     * New files held because the query would not hold them and the folder's
-     * `outside_query` is `hold`.
+     * New files held because the query would not hold them and the folder's `outside_query` is `hold`.
      */
     public var outsideQuery: UInt64
 
@@ -8675,12 +8250,10 @@ public struct FolderPaused: Equatable, Hashable {
          * Files left in place whose items left the query elsewhere.
          */pull: UInt64, 
         /**
-         * New files held back for being more than the folder's addition
-         * threshold lets in at once. `confirm` sends them.
+         * New files held back for being more than the folder's addition threshold lets in at once.
          */additions: UInt64, 
         /**
-         * New files held because the query would not hold them and the folder's
-         * `outside_query` is `hold`.
+         * New files held because the query would not hold them and the folder's `outside_query` is `hold`.
          */outsideQuery: UInt64) {
         self.disk = disk
         self.pull = pull
@@ -8758,8 +8331,7 @@ public struct FolderPull: Equatable, Hashable {
      */
     public var unwritten: UInt64
     /**
-     * Files left because a program holds them open for writing, which a later
-     * pull writes or removes once it closes them.
+     * Files left because a program holds them open for writing, which a later pull writes or removes once it closes them.
      */
     public var busy: UInt64
     /**
@@ -8799,8 +8371,7 @@ public struct FolderPull: Equatable, Hashable {
          * Files the folder did not write, and would not write over.
          */unwritten: UInt64, 
         /**
-         * Files left because a program holds them open for writing, which a later
-         * pull writes or removes once it closes them.
+         * Files left because a program holds them open for writing, which a later pull writes or removes once it closes them.
          */busy: UInt64, 
         /**
          * Items whose bytes could not be fetched.
@@ -9019,13 +8590,11 @@ public struct FolderRemoval: Equatable, Hashable {
      */
     public var reason: String?
     /**
-     * The id of the `system.folder` it followed, where its state went: what
-     * `Folders.add` takes to follow that folder again.
+     * The id of the `system.folder` it followed, where its state went: what `Folders.add` takes to follow that folder again.
      */
     public var folder: String?
     /**
-     * Writes that waited unsent, because another Marfa instance answers at
-     * the folder's server.
+     * Writes that waited unsent, because another Marfa instance answers at the folder's server.
      */
     public var unsent: UInt64
     /**
@@ -9046,12 +8615,10 @@ public struct FolderRemoval: Equatable, Hashable {
          * Why nothing was deleted, where `removed` is false.
          */reason: String?, 
         /**
-         * The id of the `system.folder` it followed, where its state went: what
-         * `Folders.add` takes to follow that folder again.
+         * The id of the `system.folder` it followed, where its state went: what `Folders.add` takes to follow that folder again.
          */folder: String?, 
         /**
-         * Writes that waited unsent, because another Marfa instance answers at
-         * the folder's server.
+         * Writes that waited unsent, because another Marfa instance answers at the folder's server.
          */unsent: UInt64, 
         /**
          * The files that hold changes the folder could not send.
@@ -9189,8 +8756,7 @@ public struct FolderScan: Equatable, Hashable {
      */
     public var unchanged: UInt64
     /**
-     * Files whose bytes are as they were but whose item's create or edit the
-     * server has not answered yet. Not counted in `unchanged`.
+     * Files whose bytes are as they were but whose item's create or edit the server has not answered yet.
      */
     public var waiting: UInt64
     public var missing: UInt64
@@ -9226,9 +8792,7 @@ public struct FolderScan: Equatable, Hashable {
      */
     public var rootGone: String?
     /**
-     * Why links by name wait though the server answered, where they do: it
-     * refused a title lookup as a whole, or has none. Said once for the
-     * folder, not for each file.
+     * Why links by name wait though the server answered, where they do: it refused a title lookup as a whole, or has none.
      */
     public var lookupRefused: String?
 
@@ -9239,8 +8803,7 @@ public struct FolderScan: Equatable, Hashable {
          * Files whose bytes are as they were and have no write waiting.
          */unchanged: UInt64, 
         /**
-         * Files whose bytes are as they were but whose item's create or edit the
-         * server has not answered yet. Not counted in `unchanged`.
+         * Files whose bytes are as they were but whose item's create or edit the server has not answered yet.
          */waiting: UInt64, missing: UInt64, deleted: UInt64, skipped: UInt64, 
         /**
          * Files moved to another folder on this machine, so nothing was trashed.
@@ -9264,9 +8827,7 @@ public struct FolderScan: Equatable, Hashable {
          * Why the scan read nothing, where the folder's directory is gone.
          */rootGone: String?, 
         /**
-         * Why links by name wait though the server answered, where they do: it
-         * refused a title lookup as a whole, or has none. Said once for the
-         * folder, not for each file.
+         * Why links by name wait though the server answered, where they do: it refused a title lookup as a whole, or has none.
          */lookupRefused: String?) {
         self.created = created
         self.updated = updated
@@ -9361,32 +8922,27 @@ public func FfiConverterTypeFolderScan_lower(_ value: FolderScan) -> RustBuffer 
 
 
 /**
- * What a folder holds and what a new file in it takes: the settings a
- * `system.folder` carries.
+ * What a folder holds and what a new file in it takes: the settings a `system.folder` carries.
  */
 public struct FolderSettings: Equatable, Hashable {
     public var title: String?
     public var query: FolderQuery
     public var defaults: FolderDefaults
     /**
-     * Gitignore patterns for the paths a folder on disk takes; empty takes
-     * every path.
+     * Gitignore patterns for the paths a folder on disk takes; empty takes every path.
      */
     public var include: [String]
     /**
-     * Gitignore patterns for the paths it leaves alone; they win over
-     * `include`.
+     * Gitignore patterns for the paths it leaves alone; they win over `include`.
      */
     public var ignore: [String]
     /**
-     * Where an item of a type made elsewhere first appears, from type to
-     * directory.
+     * Where an item of a type made elsewhere first appears, from type to directory.
      */
     public var firstPlacement: [String: String]
     public var removalThreshold: RemovalThreshold
     /**
-     * Seconds between the passes of a watch that read every file, from 60
-     * to 86400; `None` is 600.
+     * Seconds between the passes of a watch that read every file, from 60 to 86400; `None` is 600.
      */
     public var fullPassIntervalSeconds: UInt64?
     public var additionThreshold: AdditionThreshold
@@ -9399,20 +8955,16 @@ public struct FolderSettings: Equatable, Hashable {
     // declare one manually.
     public init(title: String? = nil, query: FolderQuery, defaults: FolderDefaults, 
         /**
-         * Gitignore patterns for the paths a folder on disk takes; empty takes
-         * every path.
+         * Gitignore patterns for the paths a folder on disk takes; empty takes every path.
          */include: [String] = [], 
         /**
-         * Gitignore patterns for the paths it leaves alone; they win over
-         * `include`.
+         * Gitignore patterns for the paths it leaves alone; they win over `include`.
          */ignore: [String] = [], 
         /**
-         * Where an item of a type made elsewhere first appears, from type to
-         * directory.
+         * Where an item of a type made elsewhere first appears, from type to directory.
          */firstPlacement: [String: String], removalThreshold: RemovalThreshold, 
         /**
-         * Seconds between the passes of a watch that read every file, from 60
-         * to 86400; `None` is 600.
+         * Seconds between the passes of a watch that read every file, from 60 to 86400; `None` is 600.
          */fullPassIntervalSeconds: UInt64? = nil, additionThreshold: AdditionThreshold, 
         /**
          * What the folder does with a new file its query would not hold.
@@ -9590,8 +9142,7 @@ public struct FolderStatus: Equatable, Hashable {
      */
     public var syncPaused: Bool
     /**
-     * How many directories a watch last found it could not watch, from the
-     * folder's last health report.
+     * How many directories a watch last found it could not watch, from the folder's last health report.
      */
     public var unwatched: UInt64
 
@@ -9605,8 +9156,7 @@ public struct FolderStatus: Equatable, Hashable {
          * The directory's sync is paused with `Folders.pause`.
          */syncPaused: Bool, 
         /**
-         * How many directories a watch last found it could not watch, from the
-         * folder's last health report.
+         * How many directories a watch last found it could not watch, from the folder's last health report.
          */unwatched: UInt64) {
         self.directories = directories
         self.files = files
@@ -9676,8 +9226,7 @@ public struct FolderSync: Equatable, Hashable {
      */
     public var hydrated: HydrateReport?
     /**
-     * Why the server's changes could not be caught up, where they could not;
-     * the sync still wrote out the copy it holds.
+     * Why the server's changes could not be caught up, where they could not; the sync still wrote out the copy it holds.
      */
     public var catchUpError: MarfaError?
     public var pass: FolderPass
@@ -9689,8 +9238,7 @@ public struct FolderSync: Equatable, Hashable {
          * The hydration a copy that did not answer for its slice took first.
          */hydrated: HydrateReport?, 
         /**
-         * Why the server's changes could not be caught up, where they could not;
-         * the sync still wrote out the copy it holds.
+         * Why the server's changes could not be caught up, where they could not; the sync still wrote out the copy it holds.
          */catchUpError: MarfaError?, pass: FolderPass) {
         self.hydrated = hydrated
         self.catchUpError = catchUpError
@@ -9828,8 +9376,7 @@ public struct ForgottenIn: Equatable, Hashable {
      */
     public var stillHeld: [StillHeldFile]
     /**
-     * Held files shown as staying held that wait on nothing else by now;
-     * they stay held.
+     * Held files shown as staying held that wait on nothing else by now; they stay held.
      */
     public var notReleased: [String]
 
@@ -9843,8 +9390,7 @@ public struct ForgottenIn: Equatable, Hashable {
          * Its held files that waited on the directory and still wait on others.
          */stillHeld: [StillHeldFile], 
         /**
-         * Held files shown as staying held that wait on nothing else by now;
-         * they stay held.
+         * Held files shown as staying held that wait on nothing else by now; they stay held.
          */notReleased: [String]) {
         self.dir = dir
         self.folder = folder
@@ -9903,8 +9449,7 @@ public func FfiConverterTypeForgottenIn_lower(_ value: ForgottenIn) -> RustBuffe
 
 
 /**
- * The hits a local search answers, best match first, and whether the copy
- * was whole.
+ * The hits a local search answers, best match first, and whether the copy was whole.
  */
 public struct Found: Equatable, Hashable {
     public var hits: [SearchHit]
@@ -10034,8 +9579,7 @@ public func FfiConverterTypeGroupsAsked_lower(_ value: GroupsAsked) -> RustBuffe
 
 
 /**
- * A missing file whose deletion is held, because Marfa cannot tell whether
- * it was deleted or moved into another folder.
+ * A missing file whose deletion is held, because Marfa cannot tell whether it was deleted or moved into another folder.
  */
 public struct HeldFile: Equatable, Hashable {
     public var path: String
@@ -10228,30 +9772,23 @@ public struct HydrateReport: Equatable, Hashable {
     public var items: UInt64
     public var edges: UInt64
     /**
-     * The listing pages this call read, those of a walk it then started
-     * again from the first page included.
+     * The listing pages this call read, those of a walk it then started again from the first page included.
      */
     public var pages: UInt64
     /**
-     * The listing pages the hydration read in all, those of the interrupted
-     * calls it resumed included.
+     * The listing pages the hydration read in all, those of the interrupted calls it resumed included.
      */
     public var pagesTotal: UInt64
     /**
-     * Whether this call carried on from the page an interrupted hydration
-     * of the same slice had reached.
+     * Whether this call carried on from the page an interrupted hydration of the same slice had reached.
      */
     public var resumed: Bool
     /**
-     * Why an interrupted hydration was filled again from the first page
-     * rather than resumed, such as `slice_changed` or `head_aged_out`.
+     * Why an interrupted hydration was filled again from the first page rather than resumed, such as `slice_changed` or `head_aged_out`.
      */
     public var restarted: String?
     /**
-     * Whether the copy was filled again over the rows it held, which it
-     * answered marked stale meanwhile, rather than cleared first: so it is
-     * filled when the event log let its cursor go and the instance, the reach
-     * and the slice are those it was built under.
+     * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the event log let its cursor go and the instance, the reach and the slice are those it was built under.
      */
     public var inPlace: Bool
     public var cursor: String
@@ -10264,13 +9801,11 @@ public struct HydrateReport: Equatable, Hashable {
      */
     public var unregisteredTypes: [UnregisteredType]
     /**
-     * Declared `app.*` types the instance held in another definition and now
-     * holds as declared.
+     * Declared `app.*` types the instance held in another definition and now holds as declared.
      */
     public var replacedTypes: [String]
     /**
-     * Declared `app.*` types the instance holds in another definition and
-     * would not replace; they stay as the server holds them.
+     * Declared `app.*` types the instance holds in another definition and would not replace; they stay as the server holds them.
      */
     public var unreplacedTypes: [UnregisteredType]
 
@@ -10278,26 +9813,19 @@ public struct HydrateReport: Equatable, Hashable {
     // declare one manually.
     public init(types: [String], tier: SliceTier, edgeTypes: [String], items: UInt64, edges: UInt64, 
         /**
-         * The listing pages this call read, those of a walk it then started
-         * again from the first page included.
+         * The listing pages this call read, those of a walk it then started again from the first page included.
          */pages: UInt64, 
         /**
-         * The listing pages the hydration read in all, those of the interrupted
-         * calls it resumed included.
+         * The listing pages the hydration read in all, those of the interrupted calls it resumed included.
          */pagesTotal: UInt64, 
         /**
-         * Whether this call carried on from the page an interrupted hydration
-         * of the same slice had reached.
+         * Whether this call carried on from the page an interrupted hydration of the same slice had reached.
          */resumed: Bool, 
         /**
-         * Why an interrupted hydration was filled again from the first page
-         * rather than resumed, such as `slice_changed` or `head_aged_out`.
+         * Why an interrupted hydration was filled again from the first page rather than resumed, such as `slice_changed` or `head_aged_out`.
          */restarted: String?, 
         /**
-         * Whether the copy was filled again over the rows it held, which it
-         * answered marked stale meanwhile, rather than cleared first: so it is
-         * filled when the event log let its cursor go and the instance, the reach
-         * and the slice are those it was built under.
+         * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the event log let its cursor go and the instance, the reach and the slice are those it was built under.
          */inPlace: Bool, cursor: String, 
         /**
          * Types the app declared that the instance did not hold and now does.
@@ -10306,12 +9834,10 @@ public struct HydrateReport: Equatable, Hashable {
          * Declared types the instance did not hold and would not take.
          */unregisteredTypes: [UnregisteredType], 
         /**
-         * Declared `app.*` types the instance held in another definition and now
-         * holds as declared.
+         * Declared `app.*` types the instance held in another definition and now holds as declared.
          */replacedTypes: [String], 
         /**
-         * Declared `app.*` types the instance holds in another definition and
-         * would not replace; they stay as the server holds them.
+         * Declared `app.*` types the instance holds in another definition and would not replace; they stay as the server holds them.
          */unreplacedTypes: [UnregisteredType]) {
         self.types = types
         self.tier = tier
@@ -10603,8 +10129,8 @@ public struct Item: Equatable, Hashable {
     public var id: String
     public var type: String
     /**
-     * The item's properties, in the order the server answers them. Empty
-     * where `unreadable_properties` is set.
+     * The item's properties, in the order the server answers them.
+     * Empty where `unreadable_properties` is set.
      */
     public var properties: JsonObject
     public var state: ItemState
@@ -10623,33 +10149,25 @@ public struct Item: Equatable, Hashable {
     public var captureLatitude: Double?
     public var captureLongitude: Double?
     /**
-     * When the item went to the bin; none outside it, and for a row an
-     * archive restored to the bin without the time.
+     * When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
      */
     public var trashedAt: String?
     /**
-     * Whether a connector holds the item read only, as the server last
-     * answered it, so an app can show it as not editable. A write to it is
-     * still taken and sent.
+     * Whether a connector holds the item read only, as the server last answered it, so an app can show it as not editable.
+     * A write to it is still taken and sent.
      */
     public var readOnly: Bool
     /**
-     * The text under the property the type's display hints name as its
-     * title, or `title` where they name none; none where that holds no
-     * string.
+     * The text under the property the type's display hints name as its title, or `title` where they name none; none where that holds no string.
      */
     public var title: String?
     /**
-     * The text under the property the type's display hints name as its
-     * body, or `body` where they name none; none where that holds no
-     * string.
+     * The text under the property the type's display hints name as its body, or `body` where they name none; none where that holds no string.
      */
     public var body: String?
     /**
-     * Why `properties` is empty where the copy holds the item but its stored
-     * properties cannot be read, such as a store written to by something
-     * else. Every other field is as the copy holds it. A hydration replaces
-     * the stored properties from the server.
+     * Why `properties` is empty where the copy holds the item but its stored properties cannot be read, such as a store written to by something else.
+     * Every other field is as the copy holds it. A hydration replaces the stored properties from the server.
      */
     public var unreadableProperties: String?
 
@@ -10657,36 +10175,28 @@ public struct Item: Equatable, Hashable {
     // declare one manually.
     public init(id: String, type: String, 
         /**
-         * The item's properties, in the order the server answers them. Empty
-         * where `unreadable_properties` is set.
+         * The item's properties, in the order the server answers them.
+         * Empty where `unreadable_properties` is set.
          */properties: JsonObject, state: ItemState, tier: Tier?, version: Int64, schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String, updatedAt: String, tags: [String], 
         /**
          * Where the item was captured, in degrees, as sent.
          */captureLatitude: Double? = nil, captureLongitude: Double? = nil, 
         /**
-         * When the item went to the bin; none outside it, and for a row an
-         * archive restored to the bin without the time.
+         * When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
          */trashedAt: String? = nil, 
         /**
-         * Whether a connector holds the item read only, as the server last
-         * answered it, so an app can show it as not editable. A write to it is
-         * still taken and sent.
+         * Whether a connector holds the item read only, as the server last answered it, so an app can show it as not editable.
+         * A write to it is still taken and sent.
          */readOnly: Bool = false, 
         /**
-         * The text under the property the type's display hints name as its
-         * title, or `title` where they name none; none where that holds no
-         * string.
+         * The text under the property the type's display hints name as its title, or `title` where they name none; none where that holds no string.
          */title: String? = nil, 
         /**
-         * The text under the property the type's display hints name as its
-         * body, or `body` where they name none; none where that holds no
-         * string.
+         * The text under the property the type's display hints name as its body, or `body` where they name none; none where that holds no string.
          */body: String? = nil, 
         /**
-         * Why `properties` is empty where the copy holds the item but its stored
-         * properties cannot be read, such as a store written to by something
-         * else. Every other field is as the copy holds it. A hydration replaces
-         * the stored properties from the server.
+         * Why `properties` is empty where the copy holds the item but its stored properties cannot be read, such as a store written to by something else.
+         * Every other field is as the copy holds it. A hydration replaces the stored properties from the server.
          */unreadableProperties: String? = nil) {
         self.id = id
         self.type = type
@@ -10796,8 +10306,8 @@ public struct ItemCount: Equatable, Hashable {
     public var id: String
     public var total: Int64
     /**
-     * `nil` for a table's rows. An item with no status, or a status word
-     * its type does not declare, is in `total` and in no group.
+     * `nil` for a table's rows.
+     * An item with no status, or a status word its type does not declare, is in `total` and in no group.
      */
     public var statusGroups: StatusGroups?
     /**
@@ -10809,8 +10319,8 @@ public struct ItemCount: Equatable, Hashable {
     // declare one manually.
     public init(id: String, total: Int64, 
         /**
-         * `nil` for a table's rows. An item with no status, or a status word
-         * its type does not declare, is in `total` and in no group.
+         * `nil` for a table's rows.
+         * An item with no status, or a status word its type does not declare, is in `total` and in no group.
          */statusGroups: StatusGroups?, 
         /**
          * `true` where the copy answered, `false` where the server did.
@@ -10869,8 +10379,7 @@ public func FfiConverterTypeItemCount_lower(_ value: ItemCount) -> RustBuffer {
 
 
 /**
- * How a device shows an item: its name and a line of preview text, each
- * none where the item has nothing to show.
+ * How a device shows an item: its name and a line of preview text, each none where the item has nothing to show.
  */
 public struct ItemDisplay: Equatable, Hashable {
     public var name: String?
@@ -10927,8 +10436,7 @@ public func FfiConverterTypeItemDisplay_lower(_ value: ItemDisplay) -> RustBuffe
 
 
 /**
- * An item to name and preview: its type and properties, and its id where
- * the copy may hold it, so a part is named after its host.
+ * An item to name and preview: its type and properties, and its id where the copy may hold it, so a part is named after its host.
  */
 public struct ItemDisplayInput: Equatable, Hashable {
     public var type: String
@@ -10995,17 +10503,15 @@ public struct ItemType: Equatable, Hashable {
     public var id: String
     public var label: String?
     /**
-     * The name an app shows for more than one item of the type, such as
-     * `People`: the type's own, else one made from its label.
+     * The name an app shows for more than one item of the type, such as `People`: the type's own, else one made from its label.
      */
     public var plural: String
     public var description: String?
     public var parent: String?
     public var version: Int64
     /**
-     * The `revision` the server last answered for the type, to send back as the `revision` of a
-     * `PUT` or `DELETE /types/{id}` (`types/revision-put-current`). It changes when the copy
-     * syncs a changed type. `nil` where the catalog carries none, such as a type Marfa ships.
+     * The `revision` the server last answered for the type, to send back as the `revision` of a `PUT` or `DELETE /types/{id}` (`types/revision-put-current`).
+     * It changes when the copy syncs a changed type. `nil` where the catalog carries none, such as a type Marfa ships.
      */
     public var revision: String?
     public var fields: [TypeField]
@@ -11016,8 +10522,7 @@ public struct ItemType: Equatable, Hashable {
     public var titleField: String?
     public var bodyField: String?
     /**
-     * False where an item's body does not name it, such as a highlight's
-     * passage (`types/item-name-fields`).
+     * False where an item's body does not name it, such as a highlight's passage (`types/item-name-fields`).
      */
     public var nameFromBody: Bool
     /**
@@ -11039,9 +10544,8 @@ public struct ItemType: Equatable, Hashable {
      */
     public var plugin: TypePlugin?
     /**
-     * Whether a person can create items of the type. `false` for a `system.*` or `app.*` type and
-     * for one connectors hold read only; it restricts no write and says nothing of what this
-     * credential may write.
+     * Whether a person can create items of the type.
+     * `false` for a `system.*` or `app.*` type and for one connectors hold read only; it restricts no write and says nothing of what this credential may write.
      */
     public var creatable: Bool
 
@@ -11049,20 +10553,17 @@ public struct ItemType: Equatable, Hashable {
     // declare one manually.
     public init(id: String, label: String?, 
         /**
-         * The name an app shows for more than one item of the type, such as
-         * `People`: the type's own, else one made from its label.
+         * The name an app shows for more than one item of the type, such as `People`: the type's own, else one made from its label.
          */plural: String, description: String?, parent: String?, version: Int64, 
         /**
-         * The `revision` the server last answered for the type, to send back as the `revision` of a
-         * `PUT` or `DELETE /types/{id}` (`types/revision-put-current`). It changes when the copy
-         * syncs a changed type. `nil` where the catalog carries none, such as a type Marfa ships.
+         * The `revision` the server last answered for the type, to send back as the `revision` of a `PUT` or `DELETE /types/{id}` (`types/revision-put-current`).
+         * It changes when the copy syncs a changed type. `nil` where the catalog carries none, such as a type Marfa ships.
          */revision: String?, fields: [TypeField], 
         /**
          * Each table the type declares or inherits, by name.
          */tables: JsonObject, titleField: String?, bodyField: String?, 
         /**
-         * False where an item's body does not name it, such as a highlight's
-         * passage (`types/item-name-fields`).
+         * False where an item's body does not name it, such as a highlight's passage (`types/item-name-fields`).
          */nameFromBody: Bool, 
         /**
          * The Iconify icon ID, `<set>:<name>`, such as `lucide:book-open`.
@@ -11077,9 +10578,8 @@ public struct ItemType: Equatable, Hashable {
          * The plugin that installed the type, `nil` for any other origin.
          */plugin: TypePlugin?, 
         /**
-         * Whether a person can create items of the type. `false` for a `system.*` or `app.*` type and
-         * for one connectors hold read only; it restricts no write and says nothing of what this
-         * credential may write.
+         * Whether a person can create items of the type.
+         * `false` for a `system.*` or `app.*` type and for one connectors hold read only; it restricts no write and says nothing of what this credential may write.
          */creatable: Bool) {
         self.id = id
         self.label = label
@@ -11301,8 +10801,7 @@ public struct KeptDiscarded: Equatable, Hashable {
      */
     public var discarded: [String]
     /**
-     * The paths a kept file a program wrote to went back to, or was kept
-     * beside, in place of being deleted. The next sync sends it.
+     * The paths a kept file a program wrote to went back to, or was kept beside, in place of being deleted.
      */
     public var putBack: [String]
     /**
@@ -11317,8 +10816,7 @@ public struct KeptDiscarded: Equatable, Hashable {
          * The kept files deleted, each unchanged since Marfa set it aside.
          */discarded: [String], 
         /**
-         * The paths a kept file a program wrote to went back to, or was kept
-         * beside, in place of being deleted. The next sync sends it.
+         * The paths a kept file a program wrote to went back to, or was kept beside, in place of being deleted.
          */putBack: [String], 
         /**
          * The files whose records remain after the discard.
@@ -11378,8 +10876,7 @@ public func FfiConverterTypeKeptDiscarded_lower(_ value: KeptDiscarded) -> RustB
  */
 public struct KeptFetch: Equatable, Hashable {
     /**
-     * The files whose bytes it fetched, counted once for files that share
-     * them.
+     * The files whose bytes it fetched, counted once for files that share them.
      */
     public var fetched: UInt64
     public var fetchedBytes: UInt64
@@ -11392,8 +10889,7 @@ public struct KeptFetch: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * The files whose bytes it fetched, counted once for files that share
-         * them.
+         * The files whose bytes it fetched, counted once for files that share them.
          */fetched: UInt64, fetchedBytes: UInt64, 
         /**
          * The attachments after it, as the state report gives them.
@@ -11449,8 +10945,7 @@ public func FfiConverterTypeKeptFetch_lower(_ value: KeptFetch) -> RustBuffer {
 
 
 /**
- * A file a pull set aside under a `.marfa-kept-` name because a program
- * might still write to it.
+ * A file a pull set aside under a `.marfa-kept-` name because a program might still write to it.
  */
 public struct KeptFile: Equatable, Hashable {
     /**
@@ -11610,8 +11105,7 @@ public func FfiConverterTypeKeptUnmatched_lower(_ value: KeptUnmatched) -> RustB
 
 
 /**
- * What a write met that was no answer to it: the HTTP status, absent where
- * nothing answered, and the start of the answer's body when it is text.
+ * What a write met that was no answer to it: the HTTP status, absent where nothing answered, and the start of the answer's body when it is text.
  */
 public struct LastFailure: Equatable, Hashable {
     public var status: UInt16?
@@ -11681,9 +11175,7 @@ public struct LinkCandidates: Equatable, Hashable {
      */
     public var item: String?
     /**
-     * Every item outside the bin the copy holds that answers to the link's
-     * name, by id, title or file path, without regard to case or Unicode
-     * form; and the bound item.
+     * Every item outside the bin the copy holds that answers to the link's name, by id, title or file path, without regard to case or Unicode form; and the bound item.
      */
     public var candidates: [String]
 
@@ -11697,9 +11189,7 @@ public struct LinkCandidates: Equatable, Hashable {
          * The item it names, where `state` is `Bound`.
          */item: String?, 
         /**
-         * Every item outside the bin the copy holds that answers to the link's
-         * name, by id, title or file path, without regard to case or Unicode
-         * form; and the bound item.
+         * Every item outside the bin the copy holds that answers to the link's name, by id, title or file path, without regard to case or Unicode form; and the bound item.
          */candidates: [String]) {
         self.target = target
         self.state = state
@@ -11816,8 +11306,8 @@ public func FfiConverterTypeLinkPart_lower(_ value: LinkPart) -> RustBuffer {
 
 
 /**
- * A link in a text, as `link_parts` reads it. Every position is a range of
- * UTF-16 code units in the text, as `NSString` and TextKit count them.
+ * A link in a text, as `link_parts` reads it.
+ * Every position is a range of UTF-16 code units in the text, as `NSString` and TextKit count them.
  */
 public struct LinkParts: Equatable, Hashable {
     /**
@@ -11827,9 +11317,7 @@ public struct LinkParts: Equatable, Hashable {
     public var start: UInt64
     public var end: UInt64
     /**
-     * The text between the brackets, trimmed, with an escaped pipe in a table
-     * cell read as the bar: what the link is bound by and what
-     * `link_candidates` takes.
+     * The text between the brackets, trimmed, with an escaped pipe in a table cell read as the bar: what the link is bound by and what `link_candidates` takes.
      */
     public var target: String
     /**
@@ -11850,9 +11338,7 @@ public struct LinkParts: Equatable, Hashable {
          * As it appears in the text, brackets included.
          */text: String, start: UInt64, end: UInt64, 
         /**
-         * The text between the brackets, trimmed, with an escaped pipe in a table
-         * cell read as the bar: what the link is bound by and what
-         * `link_candidates` takes.
+         * The text between the brackets, trimmed, with an escaped pipe in a table cell read as the bar: what the link is bound by and what `link_candidates` takes.
          */target: String, 
         /**
          * What the link names. Empty for a link to a heading of the same text.
@@ -11926,9 +11412,8 @@ public func FfiConverterTypeLinkParts_lower(_ value: LinkParts) -> RustBuffer {
 
 
 /**
- * Narrowing for a list. Leaving `states` unset answers the active state, as
- * the server does; `all_states` lifts that. An empty `states` or `types` is
- * refused, as is `states` beside `all_states` and more than ten types.
+ * Narrowing for a list.
+ * Leaving `states` unset answers the active state, as the server does; `all_states` lifts that. An empty `states` or `types` is refused, as is `states` beside `all_states` and more than ten types.
  */
 public struct ListFilters: Equatable, Hashable {
     public var types: [String]?
@@ -11943,9 +11428,8 @@ public struct ListFilters: Equatable, Hashable {
      */
     public var source: String?
     /**
-     * Inclusive lower bound on the time the item was last changed. The list
-     * is then ordered by that time and id, oldest first; a `sort` whose
-     * field or direction names another order is refused `validation_error`.
+     * Inclusive lower bound on the time the item was last changed.
+     * The list is then ordered by that time and id, oldest first; a `sort` whose field or direction names another order is refused `validation_error`.
      */
     public var updatedAfter: String?
     /**
@@ -11953,14 +11437,12 @@ public struct ListFilters: Equatable, Hashable {
      */
     public var updatedBefore: String?
     /**
-     * An expression in the server's listing grammar, answered as the server
-     * answers `filter` and refused `validation_error` where it refuses it.
-     * A `backref` condition is refused `invalid`.
+     * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
+     * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
      */
     public var filter: String?
     /**
-     * An item id: that item and every item it reaches along `parent-of`
-     * edges, as far as the copy holds them.
+     * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
      */
     public var beneath: String?
     public var limit: UInt32?
@@ -11973,21 +11455,18 @@ public struct ListFilters: Equatable, Hashable {
          * Only the items stamped with this source.
          */source: String? = nil, 
         /**
-         * Inclusive lower bound on the time the item was last changed. The list
-         * is then ordered by that time and id, oldest first; a `sort` whose
-         * field or direction names another order is refused `validation_error`.
+         * Inclusive lower bound on the time the item was last changed.
+         * The list is then ordered by that time and id, oldest first; a `sort` whose field or direction names another order is refused `validation_error`.
          */updatedAfter: String? = nil, 
         /**
          * Exclusive upper bound on the time the item was last changed.
          */updatedBefore: String? = nil, 
         /**
-         * An expression in the server's listing grammar, answered as the server
-         * answers `filter` and refused `validation_error` where it refuses it.
-         * A `backref` condition is refused `invalid`.
+         * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
+         * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
          */filter: String? = nil, 
         /**
-         * An item id: that item and every item it reaches along `parent-of`
-         * edges, as far as the copy holds them.
+         * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
          */beneath: String? = nil, limit: UInt32? = nil, offset: UInt32? = nil) {
         self.types = types
         self.states = states
@@ -12089,10 +11568,8 @@ public struct ListedFolder: Equatable, Hashable {
      */
     public var paused: Bool
     /**
-     * The opaque ID this directory's copy reports under, the
-     * `folder_store_id` the server returns for it in a folder's status. It
-     * is not a path and names no machine. `nil` where the registry entry
-     * holds none.
+     * The opaque ID this directory's copy reports under, the `folder_store_id` the server returns for it in a folder's status.
+     * It is not a path and names no machine. `nil` where the registry entry holds none.
      */
     public var store: String?
 
@@ -12109,10 +11586,8 @@ public struct ListedFolder: Equatable, Hashable {
          * Its sync is paused with `Folders.pause`.
          */paused: Bool, 
         /**
-         * The opaque ID this directory's copy reports under, the
-         * `folder_store_id` the server returns for it in a folder's status. It
-         * is not a path and names no machine. `nil` where the registry entry
-         * holds none.
+         * The opaque ID this directory's copy reports under, the `folder_store_id` the server returns for it in a folder's status.
+         * It is not a path and names no machine. `nil` where the registry entry holds none.
          */store: String?) {
         self.dir = dir
         self.folder = folder
@@ -12172,9 +11647,7 @@ public func FfiConverterTypeListedFolder_lower(_ value: ListedFolder) -> RustBuf
  */
 public struct Listing: Equatable, Hashable {
     /**
-     * Each `Item`, in order, in the layout `packed.rs` states: a whole
-     * copy's listing read as records costs Swift several microseconds an
-     * item.
+     * Each `Item`, in order, in the layout `packed.rs` states: a whole copy's listing read as records costs Swift several microseconds an item.
      */
     public var rows: Data
     public var completeness: Completeness
@@ -12183,9 +11656,7 @@ public struct Listing: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * Each `Item`, in order, in the layout `packed.rs` states: a whole
-         * copy's listing read as records costs Swift several microseconds an
-         * item.
+         * Each `Item`, in order, in the layout `packed.rs` states: a whole copy's listing read as records costs Swift several microseconds an item.
          */rows: Data, completeness: Completeness) {
         self.rows = rows
         self.completeness = completeness
@@ -12710,8 +12181,7 @@ public struct QueuedWrite: Equatable, Hashable {
      */
     public var dependsOn: [String]
     /**
-     * The write ahead of this one to the same item or edge, which it goes
-     * out after and is not refused with.
+     * The write ahead of this one to the same item or edge, which it goes out after and is not refused with.
      */
     public var follows: String?
     /**
@@ -12719,18 +12189,15 @@ public struct QueuedWrite: Equatable, Hashable {
      */
     public var verdict: Verdict?
     /**
-     * Held behind a write that has no answer yet: `depends_on` and
-     * `follows` say which.
+     * Held behind a write that has no answer yet: `depends_on` and `follows` say which.
      */
     public var waiting: Bool
     /**
-     * The body the write sends, or sent: a refused write's content stays
-     * readable here until it is discarded.
+     * The body the write sends, or sent: a refused write's content stays readable here until it is discarded.
      */
     public var body: JsonObject
     /**
-     * The server's answer, whole, as it arrived: the JSON it held, or, for
-     * an answer that was not JSON, its text as a string.
+     * The server's answer, whole, as it arrived: the JSON it held, or, for an answer that was not JSON, its text as a string.
      */
     public var answer: JsonValue?
     public var refusals: Int64
@@ -12743,18 +12210,15 @@ public struct QueuedWrite: Equatable, Hashable {
      */
     public var lastFailure: LastFailure?
     /**
-     * The write's queue number, given when it was queued: higher than that of
-     * every write the store queued before it, never given twice and never
-     * changed. Not the order writes are sent in, which a hydration changes
-     * when it puts kept row writes first.
+     * The write's queue number, given when it was queued: higher than that of every write the store queued before it, never given twice and never changed.
+     * Not the order writes are sent in, which a hydration changes when it puts kept row writes first.
      */
     public var seq: Int64
     public var queuedAt: String
     public var answeredAt: String?
     /**
-     * The highest `seq` the store had given when the answer was stored, so
-     * a write was queued before the answer when its `seq` is no higher.
-     * None while unanswered, and for an answer stored before it was kept.
+     * The highest `seq` the store had given when the answer was stored, so a write was queued before the answer when its `seq` is no higher.
+     * `None` while unanswered, and for an answer stored before it was kept.
      */
     public var answeredAfterSeq: Int64?
 
@@ -12768,23 +12232,19 @@ public struct QueuedWrite: Equatable, Hashable {
          * The writes this one cannot go without, and is refused with.
          */dependsOn: [String], 
         /**
-         * The write ahead of this one to the same item or edge, which it goes
-         * out after and is not refused with.
+         * The write ahead of this one to the same item or edge, which it goes out after and is not refused with.
          */follows: String?, 
         /**
          * None while the server has not answered it.
          */verdict: Verdict?, 
         /**
-         * Held behind a write that has no answer yet: `depends_on` and
-         * `follows` say which.
+         * Held behind a write that has no answer yet: `depends_on` and `follows` say which.
          */waiting: Bool, 
         /**
-         * The body the write sends, or sent: a refused write's content stays
-         * readable here until it is discarded.
+         * The body the write sends, or sent: a refused write's content stays readable here until it is discarded.
          */body: JsonObject, 
         /**
-         * The server's answer, whole, as it arrived: the JSON it held, or, for
-         * an answer that was not JSON, its text as a string.
+         * The server's answer, whole, as it arrived: the JSON it held, or, for an answer that was not JSON, its text as a string.
          */answer: JsonValue?, refusals: Int64, 
         /**
          * The drains in a row in which the write met an environmental failure.
@@ -12793,15 +12253,12 @@ public struct QueuedWrite: Equatable, Hashable {
          * What the write last met when the failure was environmental.
          */lastFailure: LastFailure?, 
         /**
-         * The write's queue number, given when it was queued: higher than that of
-         * every write the store queued before it, never given twice and never
-         * changed. Not the order writes are sent in, which a hydration changes
-         * when it puts kept row writes first.
+         * The write's queue number, given when it was queued: higher than that of every write the store queued before it, never given twice and never changed.
+         * Not the order writes are sent in, which a hydration changes when it puts kept row writes first.
          */seq: Int64, queuedAt: String, answeredAt: String?, 
         /**
-         * The highest `seq` the store had given when the answer was stored, so
-         * a write was queued before the answer when its `seq` is no higher.
-         * None while unanswered, and for an answer stored before it was kept.
+         * The highest `seq` the store had given when the answer was stored, so a write was queued before the answer when its `seq` is no higher.
+         * `None` while unanswered, and for an answer stored before it was kept.
          */answeredAfterSeq: Int64?) {
         self.id = id
         self.kind = kind
@@ -12918,8 +12375,7 @@ public func FfiConverterTypeQueuedWrite_lower(_ value: QueuedWrite) -> RustBuffe
  */
 public struct Refusal: Equatable, Hashable {
     /**
-     * The server's code verbatim, or the sentence naming the write this one
-     * waited on where that write was refused.
+     * The server's code verbatim, or the sentence naming the write this one waited on where that write was refused.
      */
     public var reason: String
     /**
@@ -12948,8 +12404,7 @@ public struct Refusal: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * The server's code verbatim, or the sentence naming the write this one
-         * waited on where that write was refused.
+         * The server's code verbatim, or the sentence naming the write this one waited on where that write was refused.
          */reason: String, 
         /**
          * The code in the server's envelope, where the server refused it.
@@ -13156,9 +12611,8 @@ public func FfiConverterTypeRefusedRecord_lower(_ value: RefusedRecord) -> RustB
 
 
 /**
- * The folders on this computer that remember a directory, as
- * `Folders::remembering` read them once. Pass it unchanged to
- * `forget_remembered`.
+ * The folders on this computer that remember a directory, as `Folders::remembering` read them once.
+ * Pass it unchanged to `forget_remembered`.
  */
 public struct Remembered: Equatable, Hashable {
     /**
@@ -13166,8 +12620,7 @@ public struct Remembered: Equatable, Hashable {
      */
     public var dir: String
     /**
-     * Whether the registry lists it too, so every folder finds it again at
-     * its next pass and no held delete is decided again.
+     * Whether the registry lists it too, so every folder finds it again at its next pass and no held delete is decided again.
      */
     public var listed: Bool
     public var folders: [RememberingFolder]
@@ -13176,8 +12629,7 @@ public struct Remembered: Equatable, Hashable {
      */
     public var notRead: [FolderLeft]
     /**
-     * Remembered directories that differ from `dir` only in case, which are
-     * not forgotten.
+     * Remembered directories that differ from `dir` only in case, which are not forgotten.
      */
     public var alike: [String]
 
@@ -13188,15 +12640,13 @@ public struct Remembered: Equatable, Hashable {
          * The directory, made absolute as a folder records it.
          */dir: String, 
         /**
-         * Whether the registry lists it too, so every folder finds it again at
-         * its next pass and no held delete is decided again.
+         * Whether the registry lists it too, so every folder finds it again at its next pass and no held delete is decided again.
          */listed: Bool, folders: [RememberingFolder], 
         /**
          * Listed folders whose memory could not be read, each with why.
          */notRead: [FolderLeft], 
         /**
-         * Remembered directories that differ from `dir` only in case, which are
-         * not forgotten.
+         * Remembered directories that differ from `dir` only in case, which are not forgotten.
          */alike: [String]) {
         self.dir = dir
         self.listed = listed
@@ -13255,8 +12705,7 @@ public func FfiConverterTypeRemembered_lower(_ value: Remembered) -> RustBuffer 
 
 
 /**
- * A listed folder that remembers the directory or holds a delete that
- * waits on it.
+ * A listed folder that remembers the directory or holds a delete that waits on it.
  */
 public struct RememberingFolder: Equatable, Hashable {
     public var dir: String
@@ -13491,9 +12940,8 @@ public struct RestoredRemoval: Equatable, Hashable {
      */
     public var putBack: UInt64
     /**
-     * Files gone from the disk that could not be written back, such as one
-     * whose bytes could not be fetched, each with why. Every later sync
-     * tries each again.
+     * Files gone from the disk that could not be written back, such as one whose bytes could not be fetched, each with why.
+     * Every later sync tries each again.
      */
     public var notWrittenBack: [FlaggedFile]
     /**
@@ -13509,9 +12957,8 @@ public struct RestoredRemoval: Equatable, Hashable {
          * Files gone from the disk, written back.
          */putBack: UInt64, 
         /**
-         * Files gone from the disk that could not be written back, such as one
-         * whose bytes could not be fetched, each with why. Every later sync
-         * tries each again.
+         * Files gone from the disk that could not be written back, such as one whose bytes could not be fetched, each with why.
+         * Every later sync tries each again.
          */notWrittenBack: [FlaggedFile], 
         /**
          * Items that left elsewhere, restored at the next sync.
@@ -13775,18 +13222,17 @@ public func FfiConverterTypeRowsAsked_lower(_ value: RowsAsked) -> RustBuffer {
 
 
 /**
- * Narrowing for a search: the states and types a list takes, tags, a
- * listing-grammar expression and `beneath`, each read as the list reads it.
+ * Narrowing for a search: the states and types a list takes, tags, a listing-grammar expression and `beneath`, each read as the list reads it.
  */
 public struct SearchFilters: Equatable, Hashable {
     /**
-     * The types to answer, each with its subtree: up to ten. An empty list
-     * is refused.
+     * The types to answer, each with its subtree: up to ten.
+     * An empty list is refused.
      */
     public var types: [String]?
     /**
-     * The states to answer; none answers the active state. An empty list
-     * is refused, and so is a list beside `all_states`.
+     * The states to answer; none answers the active state.
+     * An empty list is refused, and so is a list beside `all_states`.
      */
     public var states: [ItemState]?
     public var allStates: Bool
@@ -13804,14 +13250,12 @@ public struct SearchFilters: Equatable, Hashable {
      */
     public var occurredBefore: String?
     /**
-     * An expression in the server's listing grammar, answered as the server
-     * answers `filter` and refused `validation_error` where it refuses it.
-     * A `backref` condition is refused `invalid`.
+     * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
+     * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
      */
     public var filter: String?
     /**
-     * An item id: that item and every item it reaches along `parent-of`
-     * edges, as far as the copy holds them.
+     * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
      */
     public var beneath: String?
 
@@ -13819,12 +13263,12 @@ public struct SearchFilters: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * The types to answer, each with its subtree: up to ten. An empty list
-         * is refused.
+         * The types to answer, each with its subtree: up to ten.
+         * An empty list is refused.
          */types: [String]? = nil, 
         /**
-         * The states to answer; none answers the active state. An empty list
-         * is refused, and so is a list beside `all_states`.
+         * The states to answer; none answers the active state.
+         * An empty list is refused, and so is a list beside `all_states`.
          */states: [ItemState]? = nil, allStates: Bool = false, 
         /**
          * One tier; none answers both.
@@ -13836,13 +13280,11 @@ public struct SearchFilters: Equatable, Hashable {
          * Exclusive upper bound on the item's own time.
          */occurredBefore: String? = nil, 
         /**
-         * An expression in the server's listing grammar, answered as the server
-         * answers `filter` and refused `validation_error` where it refuses it.
-         * A `backref` condition is refused `invalid`.
+         * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
+         * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
          */filter: String? = nil, 
         /**
-         * An item id: that item and every item it reaches along `parent-of`
-         * edges, as far as the copy holds them.
+         * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
          */beneath: String? = nil) {
         self.types = types
         self.states = states
@@ -14146,20 +13588,12 @@ public struct SetAside: Equatable, Hashable {
      */
     public var unreadIds: [String]
     /**
-     * Whether every write the old queue holds was found, and every record
-     * that decides how a carried write is sent, and of the bytes an earlier
-     * set-aside keeps, was read; where not, or where a write did not read,
-     * the store set aside may hold more, and every byte the cache held as
-     * it was set aside stays until that store is removed or moved from
-     * where the set-aside put it.
+     * Whether every write the old queue holds was found, and every record that decides how a carried write is sent, and of the bytes an earlier set-aside keeps, was read; where not, or where a write did not read, the store set aside may hold more, and every byte the cache held as it was set aside stays until that store is removed or moved from where the set-aside put it.
      */
     public var whole: Bool
     /**
-     * The carried writes held blocked `recordUnread`, because a record that
-     * decides how each is sent could not be read; release one to send it
-     * without that record. Where the store is built from another instance
-     * than the one the write was made for, or that one cannot be told, a
-     * release holds it `instanceChanged` instead.
+     * The carried writes held blocked `recordUnread`, because a record that decides how each is sent could not be read; release one to send it without that record.
+     * Where the store is built from another instance than the one the write was made for, or that one cannot be told, a release holds it `instanceChanged` instead.
      */
     public var recordUnread: UInt64
 
@@ -14179,19 +13613,11 @@ public struct SetAside: Equatable, Hashable {
          * The id of each unread write whose id could be read.
          */unreadIds: [String], 
         /**
-         * Whether every write the old queue holds was found, and every record
-         * that decides how a carried write is sent, and of the bytes an earlier
-         * set-aside keeps, was read; where not, or where a write did not read,
-         * the store set aside may hold more, and every byte the cache held as
-         * it was set aside stays until that store is removed or moved from
-         * where the set-aside put it.
+         * Whether every write the old queue holds was found, and every record that decides how a carried write is sent, and of the bytes an earlier set-aside keeps, was read; where not, or where a write did not read, the store set aside may hold more, and every byte the cache held as it was set aside stays until that store is removed or moved from where the set-aside put it.
          */whole: Bool, 
         /**
-         * The carried writes held blocked `recordUnread`, because a record that
-         * decides how each is sent could not be read; release one to send it
-         * without that record. Where the store is built from another instance
-         * than the one the write was made for, or that one cannot be told, a
-         * release holds it `instanceChanged` instead.
+         * The carried writes held blocked `recordUnread`, because a record that decides how each is sent could not be read; release one to send it without that record.
+         * Where the store is built from another instance than the one the write was made for, or that one cannot be told, a release holds it `instanceChanged` instead.
          */recordUnread: UInt64) {
         self.setAside = setAside
         self.carried = carried
@@ -14528,8 +13954,7 @@ public func FfiConverterTypeSheetSummary_lower(_ value: SheetSummary) -> RustBuf
 
 
 /**
- * Either half left out is the list's own: `created_at` descending, or
- * `updated_at` ascending beside `updated_after`, which refuses another.
+ * Either half left out is the list's own: `created_at` descending, or `updated_at` ascending beside `updated_after`, which refuses another.
  */
 public struct Sort: Equatable, Hashable {
     public var field: SortField?
@@ -14599,25 +14024,20 @@ public struct Status: Equatable, Hashable {
     public var hydration: Hydration
     public var items: UInt64
     /**
-     * While a hydration fills the copy, how many items its slice held on the
-     * server when it started; none where the server did not count them.
+     * While a hydration fills the copy, how many items its slice held on the server when it started; none where the server did not count them.
      */
     public var itemsExpected: UInt64?
     /**
-     * While a hydration fills the copy, how many rows its listings have
-     * brought, the figure to set against `items_expected`.
+     * While a hydration fills the copy, how many rows its listings have brought, the figure to set against `items_expected`.
      */
     public var itemsListed: UInt64?
     public var edges: UInt64
     /**
-     * Moves each time a refresh changes the catalog; none where the copy has
-     * never held one.
+     * Moves each time a refresh changes the catalog; none where the copy has never held one.
      */
     public var catalogVersion: UInt64?
     /**
-     * When the copy last finished a pull from the server without error, an
-     * RFC 3339 UTC timestamp; none where it has not since the store was made
-     * or a hydration last cleared it.
+     * When the copy last finished a pull from the server without error, an RFC 3339 UTC timestamp; none where it has not since the store was made or a hydration last cleared it.
      */
     public var syncedAt: String?
     public var fileCache: FileCache
@@ -14629,21 +14049,16 @@ public struct Status: Equatable, Hashable {
          * The instance the copy was hydrated from.
          */instanceId: String?, sliceTypes: [String], sliceTier: SliceTier?, sliceEdgeTypes: [String], pinned: [String], eventCursor: String?, hydration: Hydration, items: UInt64, 
         /**
-         * While a hydration fills the copy, how many items its slice held on the
-         * server when it started; none where the server did not count them.
+         * While a hydration fills the copy, how many items its slice held on the server when it started; none where the server did not count them.
          */itemsExpected: UInt64?, 
         /**
-         * While a hydration fills the copy, how many rows its listings have
-         * brought, the figure to set against `items_expected`.
+         * While a hydration fills the copy, how many rows its listings have brought, the figure to set against `items_expected`.
          */itemsListed: UInt64?, edges: UInt64, 
         /**
-         * Moves each time a refresh changes the catalog; none where the copy has
-         * never held one.
+         * Moves each time a refresh changes the catalog; none where the copy has never held one.
          */catalogVersion: UInt64?, 
         /**
-         * When the copy last finished a pull from the server without error, an
-         * RFC 3339 UTC timestamp; none where it has not since the store was made
-         * or a hydration last cleared it.
+         * When the copy last finished a pull from the server without error, an RFC 3339 UTC timestamp; none where it has not since the store was made or a hydration last cleared it.
          */syncedAt: String?, fileCache: FileCache) {
         self.serverOrigin = serverOrigin
         self.instanceId = instanceId
@@ -15019,10 +14434,7 @@ public struct TableHold: Equatable, Hashable {
     public var table: String
     public var wasHeld: Bool
     /**
-     * `None` where another call held the stream or the copy was not
-     * hydrated: the table is left owed, as `fill_tables` leaves it, for a
-     * follow or catch-up to fill. With none, and no later fill, it stays
-     * owed in the store.
+     * `None` where another call held the stream or the copy was not hydrated: the table is left owed, as `fill_tables` leaves it, for a follow or catch-up to fill.
      */
     public var fill: TableFill?
 
@@ -15030,10 +14442,7 @@ public struct TableHold: Equatable, Hashable {
     // declare one manually.
     public init(type: String, table: String, wasHeld: Bool, 
         /**
-         * `None` where another call held the stream or the copy was not
-         * hydrated: the table is left owed, as `fill_tables` leaves it, for a
-         * follow or catch-up to fill. With none, and no later fill, it stays
-         * owed in the store.
+         * `None` where another call held the stream or the copy was not hydrated: the table is left owed, as `fill_tables` leaves it, for a follow or catch-up to fill.
          */fill: TableFill?) {
         self.type = type
         self.table = table
@@ -15716,13 +15125,12 @@ public func FfiConverterTypeTrashPreviewItem_lower(_ value: TrashPreviewItem) ->
  */
 public struct TrashReport: Equatable, Hashable {
     /**
-     * The copy shows the trash: every item it holds that the trash took,
-     * listed or not, is in the bin, or as a later event left it.
+     * The copy shows the trash: every item it holds that the trash took, listed or not, is in the bin, or as a later event left it.
      */
     public var settled: Bool
     /**
-     * Why the copy has not caught up yet, where `settled` is false. The
-     * follow or the next catch-up brings it up to date.
+     * Why the copy has not caught up yet, where `settled` is false.
+     * The follow or the next catch-up brings it up to date.
      */
     public var behind: String?
 
@@ -15730,12 +15138,11 @@ public struct TrashReport: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * The copy shows the trash: every item it holds that the trash took,
-         * listed or not, is in the bin, or as a later event left it.
+         * The copy shows the trash: every item it holds that the trash took, listed or not, is in the bin, or as a later event left it.
          */settled: Bool, 
         /**
-         * Why the copy has not caught up yet, where `settled` is false. The
-         * follow or the next catch-up brings it up to date.
+         * Why the copy has not caught up yet, where `settled` is false.
+         * The follow or the next catch-up brings it up to date.
          */behind: String?) {
         self.settled = settled
         self.behind = behind
@@ -15853,14 +15260,12 @@ public struct TypeField: Equatable, Hashable {
     public var fieldType: String
     public var required: Bool
     /**
-     * The name an app shows for the field: the nearest one its type's chain
-     * names, else one made from its name, such as `Due At` for `due_at`.
+     * The name an app shows for the field: the nearest one its type's chain names, else one made from its name, such as `Due At` for `due_at`.
      */
     public var label: String
     public var description: String?
     /**
-     * The type that declares it: the type itself, or the nearest one it
-     * inherits the field from.
+     * The type that declares it: the type itself, or the nearest one it inherits the field from.
      */
     public var declaredBy: String
     /**
@@ -15875,12 +15280,10 @@ public struct TypeField: Equatable, Hashable {
          * The field's own type, such as `string` or `thumbnail`.
          */fieldType: String, required: Bool, 
         /**
-         * The name an app shows for the field: the nearest one its type's chain
-         * names, else one made from its name, such as `Due At` for `due_at`.
+         * The name an app shows for the field: the nearest one its type's chain names, else one made from its name, such as `Due At` for `due_at`.
          */label: String, description: String?, 
         /**
-         * The type that declares it: the type itself, or the nearest one it
-         * inherits the field from.
+         * The type that declares it: the type itself, or the nearest one it inherits the field from.
          */declaredBy: String, 
         /**
          * The definition whole, as the server answers it.
@@ -16068,8 +15471,7 @@ public struct UnmatchedRemoved: Equatable, Hashable {
     public var removed: [UnmatchedFile]
     public var kept: [KeptUnmatched]
     /**
-     * The folder's placements of the removed files' items, ended and queued
-     * to be sent at the next sync.
+     * The folder's placements of the removed files' items, ended and queued to be sent at the next sync.
      */
     public var ended: UInt64
 
@@ -16077,8 +15479,7 @@ public struct UnmatchedRemoved: Equatable, Hashable {
     // declare one manually.
     public init(removed: [UnmatchedFile], kept: [KeptUnmatched], 
         /**
-         * The folder's placements of the removed files' items, ended and queued
-         * to be sent at the next sync.
+         * The folder's placements of the removed files' items, ended and queued to be sent at the next sync.
          */ended: UInt64) {
         self.removed = removed
         self.kept = kept
@@ -16203,8 +15604,7 @@ public func FfiConverterTypeUnregisteredType_lower(_ value: UnregisteredType) ->
 public struct UnsentFile: Equatable, Hashable {
     public var change: UnsentChange
     /**
-     * Its path in the directory; `None` for a deleted file whose path the
-     * copy holds no record of.
+     * Its path in the directory; `None` for a deleted file whose path the copy holds no record of.
      */
     public var path: String?
     /**
@@ -16220,8 +15620,7 @@ public struct UnsentFile: Equatable, Hashable {
     // declare one manually.
     public init(change: UnsentChange, 
         /**
-         * Its path in the directory; `None` for a deleted file whose path the
-         * copy holds no record of.
+         * Its path in the directory; `None` for a deleted file whose path the copy holds no record of.
          */path: String?, 
         /**
          * Where a moved file was before it moved.
@@ -16370,8 +15769,7 @@ public func FfiConverterTypeUnsentWrite_lower(_ value: UnsentWrite) -> RustBuffe
 
 
 /**
- * The writes a store holds that the server has not taken, and the
- * confirmation `removeStore` takes to lose exactly these.
+ * The writes a store holds that the server has not taken, and the confirmation `removeStore` takes to lose exactly these.
  */
 public struct UnsentWrites: Equatable, Hashable {
     /**
@@ -16779,8 +16177,7 @@ public func FfiConverterTypeViews_lower(_ value: Views) -> RustBuffer {
 
 
 /**
- * A first sync that waits for `confirm_first_sync`, and what the last read of the
- * folder said it will do.
+ * A first sync that waits for `confirm_first_sync`, and what the last read of the folder said it will do.
  */
 public struct WaitingFirstSync: Equatable, Hashable {
     /**
@@ -16847,9 +16244,8 @@ public struct WaitingHeldFile: Equatable, Hashable {
     public var missingSince: String
     public var reason: String
     /**
-     * The other directories that keep it held once the directory is
-     * forgotten. Where there are none, the forget releases it and the
-     * folder's next sync decides it again.
+     * The other directories that keep it held once the directory is forgotten.
+     * Where there are none, the forget releases it and the folder's next sync decides it again.
      */
     public var stillWaitsOn: [String]
 
@@ -16857,9 +16253,8 @@ public struct WaitingHeldFile: Equatable, Hashable {
     // declare one manually.
     public init(path: String, item: String, missingSince: String, reason: String, 
         /**
-         * The other directories that keep it held once the directory is
-         * forgotten. Where there are none, the forget releases it and the
-         * folder's next sync decides it again.
+         * The other directories that keep it held once the directory is forgotten.
+         * Where there are none, the forget releases it and the folder's next sync decides it again.
          */stillWaitsOn: [String]) {
         self.path = path
         self.item = item
@@ -16929,25 +16324,19 @@ public enum BlockedReason: Equatable, Hashable, CaseIterable {
     case ancestorUnavailable
     case conflictUnresolved
     /**
-     * The write keeps meeting an environmental failure while the server
-     * answers other writes.
+     * The write keeps meeting an environmental failure while the server answers other writes.
      */
     case failingAlone
     /**
-     * The write was queued against an instance other than the one the copy
-     * has been built from since, and is sent only once released.
+     * The write was queued against an instance other than the one the copy has been built from since, and is sent only once released.
      */
     case instanceChanged
     /**
-     * The write was carried from a store set aside where a record that
-     * decides how it is sent could not be read, and is sent only once
-     * released.
+     * The write was carried from a store set aside where a record that decides how it is sent could not be read, and is sent only once released.
      */
     case recordUnread
     /**
-     * The device queued the write to put back what it held that a server
-     * restored to an earlier point no longer holds, and it is sent only once
-     * released.
+     * The device queued the write to put back what it held that a server restored to an earlier point no longer holds, and it is sent only once released.
      */
     case serverRestored
 
@@ -17160,9 +16549,8 @@ public func FfiConverterTypeBodyTarget_lower(_ value: BodyTarget) -> RustBuffer 
 
 
 /**
- * A catch-up that failed. The copy keeps the catalog a catch-up took
- * whatever ends it, so `catalog_changed` says whether the types changed
- * though the catch-up did not finish.
+ * A catch-up that failed.
+ * The copy keeps the catalog a catch-up took whatever ends it, so `catalog_changed` says whether the types changed though the catch-up did not finish.
  */
 public enum CatchUpError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -17242,16 +16630,13 @@ public func FfiConverterTypeCatchUpError_lower(_ value: CatchUpError) -> RustBuf
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What a held stream changed in the copy, what became of the server, or
- * what became of the queue it drained then. `cursor` is the cursor held
- * after it.
+ * What a held stream changed in the copy, what became of the server, or what became of the queue it drained then.
  */
 
 public enum Change: Equatable, Hashable {
     
     /**
-     * An event the stream applied, by the event's type, with the item or
-     * edge it was about.
+     * An event the stream applied, by the event's type, with the item or edge it was about.
      */
     case applied(event: String, itemId: String?, edgeId: String?, cursor: String
     )
@@ -17261,21 +16646,19 @@ public enum Change: Equatable, Hashable {
     case catalogChanged(cursor: String
     )
     /**
-     * No stream can be had, told once until one is had again. `reason` is
-     * the failure, such as the network failing, a rate limit, a failing
-     * server or a refusal naming no contract.
+     * No stream can be had, told once until one is had again.
+     * `reason` is the failure, such as the network failing, a rate limit, a failing server or a refusal naming no contract.
      */
     case serverUnreachable(reason: MarfaError, cursor: String
     )
     /**
-     * A stream is had again. Where a drain has work queued, the follow
-     * drains once and tells `QueueDrained` or `QueueNotDrained`.
+     * A stream is had again.
+     * Where a drain has work queued, the follow drains once and tells `QueueDrained` or `QueueNotDrained`.
      */
     case serverReachable(cursor: String
     )
     /**
-     * The queue was drained once a stream was had again, and what that
-     * drain did, as `drain` returns it.
+     * The queue was drained once a stream was had again, and what that drain did, as `drain` returns it.
      */
     case queueDrained(report: DrainReport, cursor: String
     )
@@ -17286,15 +16669,13 @@ public enum Change: Equatable, Hashable {
     case queueNotDrained(error: MarfaError, cursor: String
     )
     /**
-     * Told by a watch of a reading handle: another process saved to the
-     * store, which now has this data version.
+     * Told by a watch of a reading handle: another process saved to the store, which now has this data version.
      */
     case saved(dataVersion: Int64, cursor: String
     )
     /**
-     * Told by a watch, once, when what feeds it fails. A follow that failed
-     * holds no stream until the next hydration or catch-up; a reading
-     * handle's reads go on, and the first that works is told as `Saved`.
+     * Told by a watch, once, when what feeds it fails.
+     * A follow that failed holds no stream until the next hydration or catch-up; a reading handle's reads go on, and the first that works is told as `Saved`.
      */
     case watchFailed(reason: MarfaError, cursor: String
     )
@@ -17436,11 +16817,7 @@ public func FfiConverterTypeChange_lower(_ value: Change) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Whether a local list or search was read from a whole copy; from one a
- * hydration is still filling, which holds only the rows that have arrived;
- * or from one the server's event log no longer reaches, which holds the rows
- * it held then, some since changed or gone on the server, until a hydration
- * has filled it again.
+ * Whether a local list or search was read from a whole copy; from one a hydration is still filling, which holds only the rows that have arrived; or from one the server's event log no longer reaches, which holds the rows it held then, some since changed or gone on the server, until a hydration has filled it again.
  */
 
 public enum Completeness: Equatable, Hashable, CaseIterable {
@@ -17523,14 +16900,12 @@ public func FfiConverterTypeCompleteness_lower(_ value: Completeness) -> RustBuf
 public enum Counted: Equatable, Hashable {
     
     /**
-     * The active items an edge of the type leaves each item for, such as
-     * the children `parent-of` gives.
+     * The active items an edge of the type leaves each item for, such as the children `parent-of` gives.
      */
     case backref(edgeType: String
     )
     /**
-     * The active items with an edge of the type to each item, such as the
-     * members `in-collection` gives.
+     * The active items with an edge of the type to each item, such as the members `in-collection` gives.
      */
     case edge(edgeType: String
     )
@@ -17921,8 +17296,7 @@ public func FfiConverterTypeEdgeWrittenFrom_lower(_ value: EdgeWrittenFrom) -> R
 public enum FileBudget: Equatable, Hashable {
     
     /**
-     * The larger of 2 GiB and a tenth of the volume, held to what leaves a
-     * twentieth of the volume free.
+     * The larger of 2 GiB and a tenth of the volume, held to what leaves a twentieth of the volume free.
      */
     case `default`
     /**
@@ -18138,8 +17512,7 @@ public enum FilterField: Equatable, Hashable {
     case tags
     case statusGroup
     /**
-     * Whether the item is a part of another, compared with `eq` or `neq`
-     * and a boolean.
+     * Whether the item is a part of another, compared with `eq` or `neq` and a boolean.
      */
     case part
     case edge(edgeType: String, direction: EdgeDirection
@@ -18529,8 +17902,7 @@ public func FfiConverterTypeFilterValue_lower(_ value: FilterValue) -> RustBuffe
 public enum FolderEvent: Equatable, Hashable {
     
     /**
-     * The directory is watched, and passes begin. `storage` says why it is
-     * in cloud-synced or network storage, where it is.
+     * The directory is watched, and passes begin.
      */
     case watching(dir: String, storage: StorageCause?
     )
@@ -18540,10 +17912,8 @@ public enum FolderEvent: Equatable, Hashable {
     case watcherFailed(message: String
     )
     /**
-     * A hydration failed, and is tried again after `wait_ms`; or a pull met
-     * the copy changing under it, with the error `StreamIncomplete` and the
-     * reason `local_copy_changed`, and the next pass pulls again. Told once
-     * for each run of failures.
+     * A hydration failed, and is tried again after `wait_ms`; or a pull met the copy changing under it, with the error `StreamIncomplete` and the reason `local_copy_changed`, and the next pass pulls again.
+     * Told once for each run of failures.
      */
     case retrying(error: MarfaError, waitMs: UInt64
     )
@@ -18557,8 +17927,8 @@ public enum FolderEvent: Equatable, Hashable {
      */
     case reachable
     /**
-     * The folder's directory is gone, and the watch waits for it. Told once
-     * for as long as it stays gone.
+     * The folder's directory is gone, and the watch waits for it.
+     * Told once for as long as it stays gone.
      */
     case waiting(reason: String
     )
@@ -18568,38 +17938,31 @@ public enum FolderEvent: Equatable, Hashable {
     case passed(pass: FolderPass
     )
     /**
-     * A command or another call asked for the folder, and the watch let it
-     * go at the end of the step of its pass under way. The watch waits, and
-     * takes the folder back once the folder is free: `TakenBack` says so.
+     * A command or another call asked for the folder, and the watch let it go at the end of the step of its pass under way.
+     * The watch waits, and takes the folder back once the folder is free: `TakenBack` says so.
      */
     case handedOver
     /**
-     * The folder was let go, and another process keeps it past the time a
-     * caller waits, with no command or call asking for it. Told once; the
-     * watch takes the folder back once that process lets it go.
+     * The folder was let go, and another process keeps it past the time a caller waits, with no command or call asking for it.
+     * Told once; the watch takes the folder back once that process lets it go.
      */
     case heldElsewhere
     /**
-     * The directory's sync was paused with `Folders.pause`, and the watch
-     * let the folder go and waits, holding nothing, for `Folders.resume`. Told
-     * once for each pause; the watch takes the folder back once it ends.
+     * The directory's sync was paused with `Folders.pause`, and the watch let the folder go and waits, holding nothing, for `Folders.resume`.
+     * Told once for each pause; the watch takes the folder back once it ends.
      */
     case paused
     /**
-     * The watch took the folder back and keeps it in step again. It follows
-     * `HandedOver`, `HeldElsewhere` or `Paused`, and stands in for a second
-     * `Watching`.
+     * The watch took the folder back and keeps it in step again.
+     * It follows `HandedOver`, `HeldElsewhere` or `Paused`, and stands in for a second `Watching`.
      */
     case takenBack
     /**
-     * The call the folder was let go to removed the folder from this
-     * machine, so there is nothing to watch. The watch ends.
+     * The call the folder was let go to removed the folder from this machine, so there is nothing to watch.
      */
     case removed
     /**
-     * The call the folder was let go to took the folder off the machine's
-     * registry and left its state, so the watch ends and the folder stays
-     * off the registry.
+     * The call the folder was let go to took the folder off the machine's registry and left its state, so the watch ends and the folder stays off the registry.
      */
     case unlisted
 
@@ -18745,8 +18108,7 @@ public func FfiConverterTypeFolderEvent_lower(_ value: FolderEvent) -> RustBuffe
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What a sync came to: it ran, or the folder's first sync waits to be
- * confirmed and nothing was written or sent.
+ * What a sync came to: it ran, or the folder's first sync waits to be confirmed and nothing was written or sent.
  */
 
 public enum FolderSyncOutcome: Equatable, Hashable {
@@ -18757,8 +18119,8 @@ public enum FolderSyncOutcome: Equatable, Hashable {
     case done(sync: FolderSync
     )
     /**
-     * The first sync waits. `confirm_first_sync` lets it go, and `remove`
-     * drops the folder, leaving its files.
+     * The first sync waits.
+     * `confirm_first_sync` lets it go, and `remove` drops the folder, leaving its files.
      */
     case waiting(plan: FirstSyncPlan
     )
@@ -19324,9 +18686,8 @@ public enum JsonValue: Equatable, Hashable {
     case integer(Int64
     )
     /**
-     * Any other number. An integer too large for `Integer` arrives here,
-     * rounded to the nearest `f64`; a number sent to the core must be
-     * finite.
+     * Any other number.
+     * An integer too large for `Integer` arrives here, rounded to the nearest `f64`; a number sent to the core must be finite.
      */
     case number(Double
     )
@@ -19541,8 +18902,7 @@ public enum LinkState: Equatable, Hashable, CaseIterable {
      */
     case ambiguous
     /**
-     * No item, or one the copy cannot tell is the only one, since it holds a
-     * slice: the server's lookup decides.
+     * No item, or one the copy cannot tell is the only one, since it holds a slice: the server's lookup decides.
      */
     case unresolved
 
@@ -19613,8 +18973,7 @@ public func FfiConverterTypeLinkState_lower(_ value: LinkState) -> RustBuffer {
 
 
 /**
- * Every variant carries `message`, the core's own sentence for it, because
- * UniFFI renders an error's description by reflection otherwise.
+ * Every variant carries `message`, the core's own sentence for it, because UniFFI renders an error's description by reflection otherwise.
  */
 public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -19645,8 +19004,7 @@ public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case Network(message: String
     )
     /**
-     * Something in front of the server answered `status` naming no
-     * contract: taken as the network failing, never as the server's word.
+     * Something in front of the server answered `status` naming no contract: taken as the network failing, never as the server's word.
      */
     case Unnamed(status: UInt16, message: String, server: ServerAnswer?
     )
@@ -19676,50 +19034,40 @@ public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case NoCatalog(message: String
     )
     /**
-     * A store another build made. Carried rather than left in the message,
-     * because a Swift caller showing this to a person has to be able to name
-     * the file, and say what it holds, without parsing prose out of it.
+     * A store another build made.
      */
     case WrongSchema(path: String, reason: String, 
         /**
-         * Writes still waiting to be sent, which only the build that made
-         * the store can send; `None` where its queue cannot be read.
+         * Writes still waiting to be sent, which only the build that made the store can send; `None` where its queue cannot be read.
          */unsent: UInt64?, message: String
     )
     case ReadingHandle(message: String
     )
     /**
-     * A store SQLite cannot read, or one whose set-aside stopped part way:
-     * `setAsideDamaged` keeps it and carries the writes it can read.
+     * A store SQLite cannot read, or one whose set-aside stopped part way: `setAsideDamaged` keeps it and carries the writes it can read.
      */
     case StoreDamaged(
         /**
-         * Empty where the damage was met part way through a call, which
-         * does not know the store's path: `checkStore` names it.
+         * Empty where the damage was met part way through a call, which does not know the store's path: `checkStore` names it.
          */path: String, reason: String, 
         /**
-         * Writes in its queue the server has not taken; `None` where the
-         * queue cannot be read whole.
+         * Writes in its queue the server has not taken; `None` where the queue cannot be read whole.
          */unsent: UInt64?, 
         /**
          * True while set-aside recovery blocks removal or replacement.
          */setAsideStopped: Bool, message: String
     )
     /**
-     * A removal of a store was refused, leaving it as it was, because the
-     * writes it holds that the server has not taken are not those its
-     * confirmation was given with. An app reads them again with
-     * `readUnsent`, shows them to the person and asks again.
+     * A removal of a store was refused, leaving it as it was, because the writes it holds that the server has not taken are not those its confirmation was given with.
+     * An app reads them again with `readUnsent`, shows them to the person and asks again.
      */
     case UnsentDiffers(path: String, 
         /**
-         * How many such writes the store holds; `None` where they cannot be
-         * read.
+         * How many such writes the store holds; `None` where they cannot be read.
          */unsent: UInt64?, message: String
     )
     /**
-     * The copy can no longer be kept current from its cursor: a hydration
-     * is owed, and the queue survives it.
+     * The copy can no longer be kept current from its cursor: a hydration is owed, and the queue survives it.
      */
     case CopyExpired(reason: String, message: String, 
         /**
@@ -19736,14 +19084,12 @@ public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case BytesAbsent(hash: String, reason: String, message: String
     )
     /**
-     * The volume holding the file cache has less room than a fetch still has
-     * to receive.
+     * The volume holding the file cache has less room than a fetch still has to receive.
      */
     case NoRoom(hash: String, size: UInt64, free: UInt64, message: String
     )
     /**
-     * The server speaks a contract this build was not made for, and its
-     * answer was not read.
+     * The server speaks a contract this build was not made for, and its answer was not read.
      */
     case ContractMismatch(
         /**
@@ -19773,23 +19119,18 @@ public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case Canceled(message: String
     )
     /**
-     * A folder's first sync waits for confirmation, so the call that would
-     * write or send for it was refused.
+     * A folder's first sync waits for confirmation, so the call that would write or send for it was refused.
      */
     case FirstSyncWaiting(message: String
     )
     /**
-     * A directory's sync is paused, so the call that would read the server's
-     * side or write either side was refused until `Folders.resume`.
+     * A directory's sync is paused, so the call that would read the server's side or write either side was refused until `Folders.resume`.
      */
     case SyncPaused(message: String
     )
     /**
-     * The app's `CredentialRenewer` threw `Refused`: the renewal failed for
-     * `reason` and the sign-in still stands, which is neither the app's own
-     * bad arguments nor a network failure. Queued writes stay queued and the
-     * next refusal asks the renewer again. `message` is the renewer's own
-     * text, for logs.
+     * The app's `CredentialRenewer` threw `Refused`: the renewal failed for `reason` and the sign-in still stands, which is neither the app's own bad arguments nor a network failure.
+     * Queued writes stay queued and the next refusal asks the renewer again. `message` is the renewer's own text, for logs.
      */
     case RenewalRefused(reason: RenewalFailure, message: String
     )
@@ -19801,8 +19142,8 @@ public enum MarfaError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case NotAnswerable(message: String
     )
     /**
-     * The core panicked, or a listener it called did, and it caught the
-     * panic. A fault in the core, never the caller's input.
+     * The core panicked, or a listener it called did, and it caught the panic.
+     * A fault in the core, never the caller's input.
      */
     case Fault(message: String
     )
@@ -20305,18 +19646,15 @@ public enum NotHeldReason: Equatable, Hashable, CaseIterable {
      */
     case notFetched
     /**
-     * The volume had no room for them, or for an attachment before them in
-     * the same fetch.
+     * The volume had no room for them, or for an attachment before them in the same fetch.
      */
     case noRoom
     /**
-     * The server, or the link it gave, could not be reached, or the link
-     * stopped sending part way.
+     * The server, or the link it gave, could not be reached, or the link stopped sending part way.
      */
     case unreachable
     /**
-     * The server asked for a wait longer than a fetch of attachments
-     * makes, before them or an attachment before them in the same fetch.
+     * The server asked for a wait longer than a fetch of attachments makes, before them or an attachment before them in the same fetch.
      */
     case rateLimited
     /**
@@ -20424,8 +19762,8 @@ public func FfiConverterTypeNotHeldReason_lower(_ value: NotHeldReason) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What a folder does with a new file that its query would not hold. A file
- * that already has an item is never affected.
+ * What a folder does with a new file that its query would not hold.
+ * A file that already has an item is never affected.
  */
 
 public enum OutsideQuery: Equatable, Hashable, CaseIterable {
@@ -20435,8 +19773,7 @@ public enum OutsideQuery: Equatable, Hashable, CaseIterable {
      */
     case send
     /**
-     * Leave it on the disk, not sent and with no item, until it matches the
-     * query or the folder says `Send`.
+     * Leave it on the disk, not sent and with no item, until it matches the query or the folder says `Send`.
      */
     case hold
 
@@ -20680,40 +20017,33 @@ public func FfiConverterTypeRecordPlace_lower(_ value: RecordPlace) -> RustBuffe
 
 
 /**
- * Why an app's `CredentialRenewer` could not renew, so the core can tell a
- * sign-in that ended from one the network interrupted.
+ * Why an app's `CredentialRenewer` could not renew, so the core can tell a sign-in that ended from one the network interrupted.
  */
 public enum RenewalError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
     /**
-     * The server ended the sign-in, as a token endpoint's `invalid_grant`
-     * or `invalid_client` says. Renewing again cannot help: the call that
-     * asked throws `SignedOut`, and every later refusal throws it without
-     * asking the renewer again, until the app signs in again and opens the
-     * copy with the new credential.
+     * The server ended the sign-in, as a token endpoint's `invalid_grant` or `invalid_client` says.
+     * Renewing again cannot help: the call that asked throws `SignedOut`, and every later refusal throws it without asking the renewer again, until the app signs in again and opens the copy with the new credential.
      */
     case Ended(message: String
     )
     /**
-     * The renewal could not finish now, as with no network or a token
-     * endpoint that did not answer. Queued writes stay queued, the call
-     * throws `Network`, and the next refusal asks the renewer again.
+     * The renewal could not finish now, as with no network or a token endpoint that did not answer.
+     * Queued writes stay queued, the call throws `Network`, and the next refusal asks the renewer again.
      */
     case Unavailable(message: String
     )
     /**
-     * The renewal failed for `reason` without ending the sign-in. The call
-     * throws `RenewalRefused` with `reason` and `message`, queued writes stay
-     * queued, and the next refusal asks the renewer again.
+     * The renewal failed for `reason` without ending the sign-in.
+     * The call throws `RenewalRefused` with `reason` and `message`, queued writes stay queued, and the next refusal asks the renewer again.
      */
     case Refused(reason: RenewalFailure, message: String
     )
     /**
-     * A failure of the renewer's own that no `RenewalFailure` names. The
-     * call throws `Invalid` with `message`, queued writes stay queued, and
-     * the next refusal asks the renewer again.
+     * A failure of the renewer's own that no `RenewalFailure` names.
+     * The call throws `Invalid` with `message`, queued writes stay queued, and the next refusal asks the renewer again.
      */
     case Failed(message: String
     )
@@ -20813,26 +20143,21 @@ public func FfiConverterTypeRenewalError_lower(_ value: RenewalError) -> RustBuf
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Why a renewal failed without ending the sign-in, as a closed set an app
- * can word. `message` on the error is for logs.
+ * Why a renewal failed without ending the sign-in, as a closed set an app can word.
  */
 
 public enum RenewalFailure: Equatable, Hashable, CaseIterable {
     
     /**
-     * The server refused the renewal and the sign-in still stands, as a
-     * token endpoint's `invalid_request`, `invalid_scope` or
-     * `unauthorized_client` says.
+     * The server refused the renewal and the sign-in still stands, as a token endpoint's `invalid_request`, `invalid_scope` or `unauthorized_client` says.
      */
     case refused
     /**
-     * The token endpoint answered a redirect, which the renewer does not
-     * follow.
+     * The token endpoint answered a redirect, which the renewer does not follow.
      */
     case redirected
     /**
-     * The renewer could not read the answer, or the server is not a sign-in
-     * server.
+     * The renewer could not read the answer, or the server is not a sign-in server.
      */
     case unreadable
 
@@ -21054,10 +20379,8 @@ public enum SortField: Equatable, Hashable {
     case updatedAt
     case occurredAt
     /**
-     * An item property, by name: `a` to `z`, `0` to `9` and `_`, else the
-     * list is refused `validation_error`. Numbers and booleans (`false`
-     * before `true`) order first, then text, and items lacking the property
-     * last in either direction; ties go by id, oldest first.
+     * An item property, by name: `a` to `z`, `0` to `9` and `_`, else the list is refused `validation_error`.
+     * Numbers and booleans (`false` before `true`) order first, then text, and items lacking the property last in either direction; ties go by id, oldest first.
      */
     case property(name: String
     )
@@ -21138,35 +20461,28 @@ public func FfiConverterTypeSortField_lower(_ value: SortField) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Why a folder's directory is in cloud-synced or network storage, where
- * two programs may sync the same files or changes may not be noticed. An app
- * shows it; it is a warning, and the folder works.
+ * Why a folder's directory is in cloud-synced or network storage, where two programs may sync the same files or changes may not be noticed.
+ * An app shows it; it is a warning, and the folder works.
  */
 
 public enum StorageCause: Equatable, Hashable {
     
     /**
-     * iCloud Drive syncs the files: the directory is below
-     * `Library/Mobile Documents`.
+     * iCloud Drive syncs the files: the directory is below `Library/Mobile Documents`.
      */
     case iCloudDrive
     /**
-     * A cloud service's File Provider syncs the files: the directory is
-     * below `Library/CloudStorage`.
+     * A cloud service's File Provider syncs the files: the directory is below `Library/CloudStorage`.
      */
     case cloudService
     /**
-     * macOS reports the directory as ubiquitous outside both of those
-     * places, as it does for `Desktop` and `Documents` where iCloud's
-     * "Desktop & Documents" is on. It reports every File Provider item so,
-     * so which service syncs it is not known: say "iCloud Drive or another
-     * cloud service".
+     * macOS reports the directory as ubiquitous outside both of those places, as it does for `Desktop` and `Documents` where iCloud's "Desktop & Documents" is on.
+     * It reports every File Provider item so, so which service syncs it is not known: say "iCloud Drive or another cloud service".
      */
     case cloudSynced
     /**
-     * A network file system, named as the operating system names it
-     * (`smbfs`, `nfs`, `afpfs`, `webdav`, `cifs` or `smb2`). Changes made
-     * from another computer may not be noticed.
+     * A network file system, named as the operating system names it (`smbfs`, `nfs`, `afpfs`, `webdav`, `cifs` or `smb2`).
+     * Changes made from another computer may not be noticed.
      */
     case networkFileSystem(kind: String
     )
@@ -21457,8 +20773,7 @@ public func FfiConverterTypeTableState_lower(_ value: TableState) -> RustBuffer 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * The tier an item is in: `library` for lasting material, `feed` for an
- * incoming stream.
+ * The tier an item is in: `library` for lasting material, `feed` for an incoming stream.
  */
 
 public enum Tier: Equatable, Hashable, CaseIterable {
@@ -22026,8 +21341,7 @@ public func FfiConverterTypeUnsentChange_lower(_ value: UnsentChange) -> RustBuf
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What the server made of a write: one of six, and absent while the write
- * is unanswered.
+ * What the server made of a write: one of six, and absent while the write is unanswered.
  */
 
 public enum Verdict: Equatable, Hashable {
@@ -22049,15 +21363,14 @@ public enum Verdict: Equatable, Hashable {
     case refused(refusal: Refusal
     )
     /**
-     * Stopped until something outside the queue changes. A write held
-     * behind another that has no answer yet is not blocked: it has no
-     * verdict, and its `waiting` says so.
+     * Stopped until something outside the queue changes.
+     * A write held behind another that has no answer yet is not blocked: it has no verdict, and its `waiting` says so.
      */
     case blocked(reason: BlockedReason, refusal: Refusal?
     )
     /**
-     * Refused until the ceiling; released by id. The row's `answer` holds
-     * the last answer it got.
+     * Refused until the ceiling; released by id.
+     * The row's `answer` holds the last answer it got.
      */
     case dead
 
@@ -25246,12 +24559,8 @@ fileprivate struct FfiConverterDictionaryStringSequenceString: FfiConverterRustB
     }
 }
 /**
- * Reads every page of the store at `path`, and checks each index against its
- * rows. Throws `StoreDamaged`, naming it and how many writes its queue holds
- * that the server has not taken, where SQLite cannot read it, `WrongSchema` where another build made it, and
- * `ReadingHandle` while another process, or another `Core` in this one,
- * writes it. Changes nothing, and reads the whole file, so it takes longer
- * the larger the store.
+ * Reads every page of the store at `path`, and checks each index against its rows.
+ * Throws `StoreDamaged`, naming it and how many writes its queue holds that the server has not taken, where SQLite cannot read it, `WrongSchema` where another build made it, and `ReadingHandle` while another process, or another `Core` in this one, writes it. Changes nothing, and reads the whole file.
  */
 public func checkStore(path: String)throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_func_check_store(
@@ -25260,8 +24569,7 @@ public func checkStore(path: String)throws   {try rustCallWithError(FfiConverter
 }
 }
 /**
- * Every link in `text` in order, repeats included, split as Marfa reads
- * it, with each part's place in the text. Needs no store.
+ * Every link in `text` in order, repeats included, split as Marfa reads it, with each part's place in the text.
  */
 public func linkParts(text: String) -> [LinkParts]  {
     return try!  FfiConverterSequenceTypeLinkParts.lift(try! rustCall() {
@@ -25271,8 +24579,7 @@ public func linkParts(text: String) -> [LinkParts]  {
 })
 }
 /**
- * Lists the unsent writes of a store of any build, a refused one included,
- * with the confirmation `removeStore` takes; see BINDINGS.md for refusals.
+ * Lists the unsent writes of a store of any build, a refused one included, with the confirmation `removeStore` takes; see BINDINGS.md for refusals.
  */
 public func readUnsent(path: String)throws  -> UnsentWrites  {
     return try  FfiConverterTypeUnsentWrites_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -25282,22 +24589,29 @@ public func readUnsent(path: String)throws  -> UnsentWrites  {
 })
 }
 /**
- * Removes the store at `path`: the store, its log, the bytes it fetched and
- * its writer lock, and nothing else beside it, unlinking a symbolic link at
- * any of those names rather than what it leads to. A store of any schema is
- * removed, including one `open` refuses with `WrongSchema`. Drop every `Core`
- * on the store first.
+ * Removes the store at `path`: the store, its log, the bytes it fetched
+ * and its writer lock, and nothing else beside it, unlinking a symbolic
+ * link at any of those names rather than what it leads to.
  *
- * `confirmation` is the one `readUnsent` gave with the writes the person was
- * shown and agreed to lose. Throws `UnsentDiffers`, leaving the store as it
- * was, unless the writes it holds that the server has not taken are those,
- * with every field `readUnsent` shows unchanged; a store whose writes cannot
- * be read is never removed. Throws `ReadingHandle` while another process,
- * or another `Core` in this one, writes the store, and `Invalid` for a
- * folder's store. With nothing at `path`, `readUnsent` shows no writes, and
- * removing with its confirmation takes what a removal stopped part way left
- * there. A process that only reads the store does not stop the removal and
- * keeps showing the old copy until it reopens.
+ * A store of any schema is removed, including one `open` refuses with
+ * `WrongSchema`. Drop every `Core` on the store first.
+ *
+ * `confirmation` is the one `readUnsent` gave with the writes the person
+ * was shown and agreed to lose.
+ *
+ * Throws `UnsentDiffers`, leaving the store as it was, unless the writes
+ * it holds that the server has not taken are those, with every field
+ * `readUnsent` shows unchanged.
+ *
+ * A store whose writes cannot be read is never removed.
+ *
+ * Throws `ReadingHandle` while another process, or another `Core` in this
+ * one, writes the store, and `Invalid` for a folder's store.
+ *
+ * With nothing at `path`, `readUnsent` shows no writes, and removing with
+ * its confirmation takes what a removal stopped part way left there. A
+ * process that only reads the store does not stop the removal and keeps
+ * showing the old copy until it reopens.
  */
 public func removeStore(path: String, confirmation: String)throws   {try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_func_remove_store(
@@ -25316,16 +24630,8 @@ public func removeStoreLosingAll(path: String)throws   {try rustCallWithError(Ff
 }
 }
 /**
- * Sets aside the store at `path`, which `open` refuses with `StoreDamaged`:
- * moves it and its logs to `<path>.damaged-<n>` beside it (beside the file
- * a symbolic link at `path` leads to), never deleting them, and makes a new store at `path` that carries every write its queue
- * lets be read, under its id and idempotency key, with its body, base
- * version and verdict, and the server and instance it was built from. Drop
- * every `Core` on the store first. The new store holds no copy: hydrate it,
- * then drain, to send what it carries. Throws `Invalid` for a store that
- * opens as it is or a folder's store, `WrongSchema` for a store another
- * build made, and `ReadingHandle` while another process writes it. One that
- * stopped part way is finished by calling again.
+ * Sets aside the store at `path`, which `open` refuses with `StoreDamaged`: moves it and its logs to `<path>.damaged-<n>` beside it (beside the file a symbolic link at `path` leads to), never deleting them, and makes a new store at `path` that carries every write its queue lets be read, under its id and idempotency key, with its body, base version and verdict, and the server and instance it was built from.
+ * Drop every `Core` on the store first. The new store holds no copy: hydrate it, then drain, to send what it carries. Throws `Invalid` for a store that opens as it is or a folder's store, `WrongSchema` for a store another build made, and `ReadingHandle` while another process writes it. One that stopped part way is finished by calling again.
  */
 public func setAsideDamaged(path: String)throws  -> SetAside  {
     return try  FfiConverterTypeSetAside_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -25335,8 +24641,7 @@ public func setAsideDamaged(path: String)throws  -> SetAside  {
 })
 }
 /**
- * The expression a text in the listing grammar holds, refused with the
- * server's `validation_error` and message where the server refuses it.
+ * The expression a text in the listing grammar holds, refused with the server's `validation_error` and message where the server refuses it.
  */
 public func decodeFilter(text: String)throws  -> FilterExpression  {
     return try  FfiConverterTypeFilterExpression_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -25346,8 +24651,7 @@ public func decodeFilter(text: String)throws  -> FilterExpression  {
 })
 }
 /**
- * The expression's text in the listing grammar, refused with the server's
- * `validation_error` where the server would refuse it.
+ * The expression's text in the listing grammar, refused with the server's `validation_error` where the server would refuse it.
  */
 public func encodeFilter(expression: FilterExpression)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -25406,28 +24710,28 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_check_store() != 29981) {
+    if (uniffi_marfa_core_ffi_checksum_func_check_store() != 24934) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_link_parts() != 21360) {
+    if (uniffi_marfa_core_ffi_checksum_func_link_parts() != 26191) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_read_unsent() != 19889) {
+    if (uniffi_marfa_core_ffi_checksum_func_read_unsent() != 11070) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_remove_store() != 56347) {
+    if (uniffi_marfa_core_ffi_checksum_func_remove_store() != 11333) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_remove_store_losing_all() != 34447) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_set_aside_damaged() != 32017) {
+    if (uniffi_marfa_core_ffi_checksum_func_set_aside_damaged() != 11600) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_decode_filter() != 57210) {
+    if (uniffi_marfa_core_ffi_checksum_func_decode_filter() != 24197) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_func_encode_filter() != 19606) {
+    if (uniffi_marfa_core_ffi_checksum_func_encode_filter() != 15497) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_filter_operators() != 12489) {
@@ -25451,37 +24755,37 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_changelistener_ended() != 39692) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_add_file() != 63903) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_add_file() != 58774) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_add_tag() != 54886) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_attach() != 30567) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_attach() != 33140) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_bin() != 30311) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_bin() != 26642) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_blob() != 13524) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_blob() != 16230) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_blob_held() != 47878) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_body_links() != 16922) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_body_links() != 16965) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_catch_up() != 54493) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_check_edge() != 5659) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_check_edge() != 35695) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_check_edge_move() != 6528) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_check_edge_move() != 5411) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_conflicted_copies_of() != 13481) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_conflicted_copies_of() != 16583) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_create_edge() != 21597) {
@@ -25493,22 +24797,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_data_version() != 13314) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_declare_types() != 17123) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_declare_types() != 40319) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_declared_types() != 51849) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_declared_types() != 53855) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_delete_edge() != 50291) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_delete_extension() != 36871) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_delete_extension() != 27424) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_delete_item() != 27931) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_discard() != 45168) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_discard() != 20409) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_drain() != 37997) {
@@ -25529,37 +24833,37 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_edges_to() != 56298) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_embed_text() != 54663) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_embed_text() != 62413) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_fetch_kept() != 6556) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_fetch_kept() != 26229) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_file_cache() != 11121) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_file_cache() != 11552) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_follow() != 56432) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_follow() != 46561) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_forget_answered() != 62545) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_forget_answered() != 31378) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_forget_answered_ids() != 22867) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_forget_answered_ids() != 29866) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_get() != 61377) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_held_handle() != 31292) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_held_handle() != 26491) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate() != 48007) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate() != 14749) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate_with() != 20993) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate_with() != 7614) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_item_displays() != 34912) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_item_displays() != 2878) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_item_type() != 51576) {
@@ -25568,19 +24872,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_item_types() != 15133) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_link_candidates() != 58530) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_link_candidates() != 9104) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_list() != 37052) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_list() != 8171) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_original_of_conflicted_copy() != 44658) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_original_of_conflicted_copy() != 13448) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_pin() != 41552) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_pin() != 3312) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_purge_item() != 48371) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_purge_item() != 12013) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_put_blob() != 34935) {
@@ -25589,7 +24893,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_queue() != 63256) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_release() != 36394) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_release() != 22939) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_release_if_blocked() != 34584) {
@@ -25598,7 +24902,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_release_reason() != 2563) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_remove_fetched_files() != 24106) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_remove_fetched_files() != 10144) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_remove_tag() != 65124) {
@@ -25607,52 +24911,52 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_replace_tags() != 34900) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_restore_item() != 12216) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_restore_item() != 55461) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_search() != 9508) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_server_catalog() != 47388) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_server_catalog() != 36632) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_set_file_budget() != 9616) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_set_file_budget() != 6519) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_status() != 27928) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_take_answered() != 53004) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_take_answered() != 64788) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_thumbnail() != 9618) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_thumbnail() != 55312) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_transition_item() != 29534) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_transition_item() != 48201) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_trim_files() != 62056) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_unpin() != 56069) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_unpin() != 43062) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_update_edge() != 9377) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_update_edge() != 12034) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_update_item() != 30971) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_update_item_as_read() != 6005) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_update_item_as_read() != 43517) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_watch() != 793) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_watch() != 36281) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_withdraw() != 47489) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_write_extension() != 11730) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_write_extension() != 30067) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_counts() != 27637) {
@@ -25661,28 +24965,28 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_served_counts() != 17816) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_change_folder() != 57042) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_change_folder() != 21376) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_create_folder() != 36712) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_create_folder() != 13015) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_folder() != 48388) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_folder() != 55571) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_list_in_folder() != 53981) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_list_in_folder() != 63742) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_revoke_folder() != 58152) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_revoke_folder() != 55513) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_search_in_folder() != 25178) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_body_links_of() != 23854) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_body_links_of() != 44125) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_changes_since() != 8878) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_changes_since() != 36940) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_edge() != 37957) {
@@ -25691,43 +24995,43 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_get_edges() != 24708) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_get_items() != 44104) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_get_items() != 41404) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_fill_tables() != 16191) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_fill_tables() != 44956) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_held_tables() != 55657) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_hold_table() != 50198) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_hold_table() != 8116) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_let_go_table() != 28521) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_let_go_table() != 35574) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_table_groups() != 40449) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_table_row() != 57268) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_table_row() != 47855) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_table_rows() != 23114) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_table_rows() != 57278) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_table_totals() != 2699) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_undo_rows() != 8536) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_undo_rows() != 22313) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_write_rows() != 34686) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_write_rows() != 44696) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_preview_trash() != 64443) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_trash_items() != 5693) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_trash_items() != 11807) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_change_view() != 11627) {
@@ -25766,64 +25070,64 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folderlistener_ended() != 28733) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_add() != 27600) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_add() != 431) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm() != 53432) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm() != 19871) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm_first_sync() != 5573) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm_first_sync() != 43238) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_discard_kept() != 64486) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_discard_kept() != 2485) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_forget_remembered() != 57188) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_forget_remembered() != 40296) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_held() != 45429) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_keep_held() != 17792) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_keep_held() != 31651) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_kept() != 18161) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_list() != 39495) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_list() != 60720) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_pause() != 37864) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_pause() != 63102) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_remembering() != 33257) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_remembering() != 6573) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 58181) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 60031) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_remove_unmatched() != 15504) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_remove_unmatched() != 5259) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_restore() != 57957) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_restore() != 26595) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_resume() != 64691) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_resume() != 27921) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_status() != 56073) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_status() != 16230) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_sync() != 24267) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_sync() != 10669) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_trash_held() != 35566) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_trash_held() != 33014) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 17682) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 121) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_credentialrenewer_renew() != 48172) {
+    if (uniffi_marfa_core_ffi_checksum_method_credentialrenewer_renew() != 31547) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_importmachine_column_hints() != 12665) {
@@ -25862,7 +25166,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_transferexporter_finish() != 43916) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_item() != 4115) {
+    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_item() != 41554) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_transferexporter_row() != 10815) {
@@ -25877,22 +25181,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_transferfile_summary() != 24991) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_constructor_core_open() != 61363) {
+    if (uniffi_marfa_core_ffi_checksum_constructor_core_open() != 20570) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_constructor_core_open_reader() != 60011) {
+    if (uniffi_marfa_core_ffi_checksum_constructor_core_open_reader() != 39889) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_constructor_core_replace_refused() != 27342) {
+    if (uniffi_marfa_core_ffi_checksum_constructor_core_replace_refused() != 43517) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_constructor_stop_new() != 25264) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_constructor_folders_new() != 29962) {
+    if (uniffi_marfa_core_ffi_checksum_constructor_folders_new() != 3700) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_constructor_transferexporter_for_items() != 51465) {
+    if (uniffi_marfa_core_ffi_checksum_constructor_transferexporter_for_items() != 12480) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_constructor_transferexporter_for_rows() != 27677) {
