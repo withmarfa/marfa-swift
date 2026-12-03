@@ -34,8 +34,33 @@ The package exposes every operation an app may be granted, owner tasks included.
 ## Writing
 
 - Public prose (README, docs, issues, pull requests) follows the Google developer documentation style guide, in American English, with docs organized by Diátaxis: tutorials, how-to guides, reference and explanation kept apart.
-- Code comments follow the language's own conventions. A comment stays only if it says what the code cannot: a constraint from outside, a non-obvious reason, a trap. Never what the code does, history, a ticket or a person. When in doubt, it goes. `scripts/check-comments.sh`, run by `ci.yml`'s `Lint workflows`, fails a change whose added lines carry one of our issue or pull request numbers, `TODO` or `FIXME`, "previously" or "used to be", or a DocC paragraph of more than four `///` lines (generated sources, Markdown and agent files are not checked); `scripts/check-comments.test.sh` pins it.
 - Words people read in an app follow the Writing section of Apple's Human Interface Guidelines, with the Apple Style Guide for terms.
+
+## Comments
+
+The code is the source of truth. Code that reads well matters more than explanation around it. A comment says only what the code cannot, and when in doubt, it goes.
+
+A comment stays for these four reasons only, each in as few lines as it needs:
+
+1. **A constraint from outside:** a platform, library or protocol behavior we cannot change. Check the claim for the version in use before you write it (the SDK's `.swiftinterface`, current docs or a quick test), and name the version or link the source. A claim that cannot be settled cheaply is not written, unless it guards working code. Then one line says what not to replace that code with, and the claim goes to an issue.
+2. **A trap the code cannot carry:** an ordering, a lock, a retry, a wait or a workaround that a competent agent reading only the code would "fix" and break. Try a name, a type, an assertion or a test first. In tests, this includes why a wait, an isolation or a sentinel is needed, and the witness of a test that asserts absence.
+3. **Public DocC:** the only documentation app developers get. Each doc is a one-line summary, then a refusal or a non-obvious condition a caller needs. A name that says everything gets no doc. This package owns the Swift copy of public API text: keep it true against the core at `core.pin`. `internal`, `package` and `private` items get no doc comment; a trap there is a plain `//` line.
+4. **A comment a tool requires,** such as a lint suppression with its reason.
+
+Everything else has a better home, and one fact lives in one place:
+
+| What | Where |
+| --- | --- |
+| What the code does | The code: names, types and structure |
+| What must stay true | A type, an assertion or a test |
+| What Marfa promises | The contract, in withmarfa/marfa's `conformance/spec/` |
+| Why it was built, and what is left to do | The issue |
+| How a change was made, and a reviewer's question answered | The pull request and its commits |
+| A convention or trap across the repository | This file |
+
+So never: narration or restating, history ("previously", "no longer", "used to"), our issue numbers, people, `TODO` or `FIXME` (file an issue), a paragraph where one line does, or text repeated between a type and its members. Generated sources are never edited by hand: fix their text where it is generated, in withmarfa/marfa.
+
+`scripts/check-comments.sh`, run by `ci.yml`'s `Lint workflows`, fails a change whose added whole-line comments carry one of our issue or pull request numbers, `TODO` or `FIXME`, "previously" or "used to be", or that leave a DocC paragraph of more than four `///` lines. Lists and code blocks do not count as paragraphs. Generated sources, Markdown and agent files are not checked, and `scripts/check-comments.test.sh` pins the rules. A pattern cannot catch everything this section bans, so review holds the rest.
 
 ## Working here
 
@@ -56,6 +81,7 @@ Report only a real problem: one that breaks the issue's acceptance criteria, a r
 - **Done.** The acceptance criteria are met, the change was run for real in the conditions it will meet and not only compiled, new behavior has a test that was seen failing first, and what the pull request claims is true. A test that asserts absence has a witness: the same path with the condition removed produces the thing.
 - **True.** A comment, doc, instruction file or contract statement the change touches or leaves untrue is a finding, fixed in the same change. New prose follows the standard under Writing for its kind. A claim of completeness ("all callers updated") is checked by searching, not accepted.
 - **Nothing left behind.** Dead code, shims, old names and references to removed things.
+- **Comments.** A comment that Comments bans is a finding, and so is an explanation added to answer a review: the answer belongs in the pull request. So is a cut comment that guarded a trap, an outside constraint or a condition a caller needs.
 - **Every path.** A permission, check or interpretation of a value holds at every door, including one the change adds, and in every copy of the logic: the server and the working copy, a fallback, a retry. Nothing is exempted by a name or field someone else controls.
 - **Check and write are one step.** A decision is made on the state the write commits, with no wait, retry or asynchronous boundary between. Intent kept for a retry is captured, unchangeable, when it is sent, and announcements follow the order the writes were admitted.
 - **Report only what is known.** Success, absence, completeness and current authority are claimed only on evidence that proves them: a refusal does not prove a write never committed, an old receipt does not prove present access, a partial snapshot is not a full inventory. A failure is not cleared by an unrelated operation.
