@@ -4,8 +4,7 @@ import MarfaTypes
 
 /// How the server answered a request to change the owner's password.
 ///
-/// Every case but ``changed`` leaves the password as it was. Every other failure is thrown by
-/// ``Client/changePassword(from:to:)`` as a ``MarfaError``.
+/// Every case but ``changed`` leaves the password as it was; every other failure is thrown.
 public enum PasswordChangeOutcome: Sendable, Hashable {
     /// The new password is in force. Every browser sign-in has ended; keys and apps keep their access.
     case changed
@@ -22,14 +21,11 @@ public enum PasswordChangeOutcome: Sendable, Hashable {
 extension Client {
     /// Replaces the owner's password with `new` once `current` proves right.
     ///
-    /// Needs `sign_ins.manage`.
-    ///
-    /// The server answers a wrong current password with the same `401` as a refused token, which a client would
-    /// renew and resend, counting the wrong password twice. So this first makes one cheap call under the same
-    /// permission, then sends the password once: a `401` to the first is thrown as
-    /// ``MarfaError/unauthorized(code:message:server:)``, and a `401` to the change is
-    /// ``PasswordChangeOutcome/currentPasswordWrong(message:)``. A token that ends between the two reads as a wrong
-    /// password too, uncounted by the server.
+    /// Needs `sign_ins.manage`. The server answers a wrong current password with the same `401` as a refused token, so
+    /// this first makes one cheap call under the same permission, then sends the password once:
+    /// - a `401` to the first is thrown as ``MarfaError/unauthorized(code:message:server:)``;
+    /// - a `401` to the change is ``PasswordChangeOutcome/currentPasswordWrong(message:)``, as is a token that ends
+    ///   between the two, uncounted by the server.
     ///
     /// A connection lost after the request left throws, and the password may or may not have changed.
     public func changePassword(from current: String, to new: String) async throws(MarfaError)

@@ -42,16 +42,13 @@ public struct UnsentWrites: Sendable, Hashable {
 public struct SetAside: Sendable, Hashable {
     /// Where the damaged store now is, with its logs beside it.
     public var setAside: String
-    /// The writes the new store holds.
     public var carried: UInt64
-    /// The writes in the old queue that could not be read.
     public var unread: UInt64
     /// The id of each unread write whose id could be read.
     public var unreadIds: [String]
     /// Whether the old queue was read whole, every write found and every record that decides how a write is sent.
     ///
-    /// Where not, the set-aside store may hold more, and every file the cache held stays until that store is removed
-    /// or moved from where the set-aside put it.
+    /// Where not, the set-aside store may hold more writes, and the cache's files stay until that store is removed.
     public var whole: Bool
     /// The carried writes held blocked ``BlockedReason/recordUnread``.
     public var recordUnread: UInt64
@@ -80,10 +77,9 @@ public struct SetAside: Sendable, Hashable {
 extension WorkingCopy {
     /// Reads every page of the store and checks each index against its rows, changing nothing.
     ///
-    /// Throws ``MarfaError/storeDamaged(path:reason:unsent:setAsideStopped:message:)`` where SQLite cannot read it,
-    /// ``MarfaError/wrongSchema(path:reason:unsent:message:)`` where another build made it, and
-    /// ``MarfaError/readingHandle(message:)`` while another process writes it. A damaged store met part way through
-    /// another call is refused with an empty path; this names it. It reads the whole file.
+    /// Throws `storeDamaged` where SQLite cannot read it, `wrongSchema` where another build made it, and `readingHandle`
+    /// while another process writes it. A damaged store met part way through another call is refused with an empty path;
+    /// this names it.
     public static func check(store: URL) async throws {
         let path = store.path
         try await background { try checkStore(path: path) }
@@ -98,14 +94,16 @@ extension WorkingCopy {
         return try await background { UnsentWrites(try readUnsent(path: path)) }
     }
 
-    /// Moves the damaged store and its logs to `<store>.damaged-<n>`, never deleting them, and makes a new store
-    /// at `store` that carries every write the damaged queue lets be read.
+    /// Moves the damaged store and its logs to `<store>.damaged-<n>`, never deleting them, and makes a new store at
+    /// `store` that carries every write the damaged queue lets be read.
     ///
-    /// The new store holds no copy: hydrate it, then drain, to send what it carries. A carried write keeps the
-    /// instance it was made for, as any queued write does. Throws `invalid` for a store that opens as it is or a
-    /// folder's store, ``MarfaError/wrongSchema(path:reason:unsent:message:)`` for a store another build made, and
-    /// `readingHandle` while another process writes it. A set-aside that stopped part way is finished by calling
-    /// again.
+    /// The new store holds no copy: hydrate it, then drain, to send what it carries. A set-aside that stopped part way
+    /// is finished by calling again.
+    ///
+    /// Throws:
+    /// - `invalid` for a store that opens as it is or a folder's store.
+    /// - ``MarfaError/wrongSchema(path:reason:unsent:message:)`` for a store another build made.
+    /// - `readingHandle` while another process writes it.
     public static func setAsideDamaged(store: URL) async throws -> SetAside {
         let path = store.path
         return try await background { SetAside(try MarfaCore.setAsideDamaged(path: path)) }
@@ -113,10 +111,9 @@ extension WorkingCopy {
 
     /// Removes the store only when its queue is unreadable or empty.
     ///
-    /// Where the whole list of unsent writes reads and holds any write, it leaves the store and throws
-    /// ``MarfaError/unsentDiffers(path:unsent:message:)`` with the number it would have lost; show
-    /// ``unsentWrites(in:)`` and, if the person agrees, call ``remove(store:confirming:)``. Throws `storeDamaged`
-    /// with `setAsideStopped` true while a set-aside is unfinished, and otherwise as `remove` does.
+    /// Where the queue reads and holds any write, it leaves the store and throws `unsentDiffers` with the number it
+    /// would have lost: show ``unsentWrites(in:)`` and, if the person agrees, call ``remove(store:confirming:)``. Throws
+    /// `storeDamaged` with `setAsideStopped` true while a set-aside is unfinished.
     public static func removeLosingAll(store: URL) async throws {
         let path = store.path
         try await background { try removeStoreLosingAll(path: path) }

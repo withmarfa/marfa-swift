@@ -11,23 +11,23 @@ extension Server {
     /// Sets this server to sign the owner in again when the server asks, and to send the call once more.
     ///
     /// Restoring a backup, moving the sign-in address and turning on `allow_private_addresses` need a sign-in from the
-    /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470),
-    /// the system's web authentication session shows over `anchor` with the `max_age` the server names, the new sign-in
-    /// is kept, and the call is sent once more with it, with its whole `timeout` again. Only one sheet shows at a time,
-    /// and a call that waited sends again with the sign-in the first one made.
+    /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470), the
+    /// system's web authentication session shows over `anchor` with the `max_age` the server names, the new sign-in is
+    /// kept, and the call is sent once more with it. Only one sheet shows at a time.
     ///
-    /// A second challenge for the same call throws ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``,
-    /// as does a sign-in on another client kept for the server while the sheet shows, which sends nothing again:
-    /// calling again confirms with the sign-in kept now. A sheet the person closes throws
-    /// ``MarfaError/canceled(message:)``, and a person who declines throws
-    /// ``MarfaError/forbidden(code:message:server:)`` with the code `access_denied`.
+    /// Throws:
+    /// - ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` for a second challenge for the same call,
+    ///   and for a sign-in on another client kept for the server while the sheet shows. The call is not sent again:
+    ///   calling again confirms with the sign-in kept now.
+    /// - ``MarfaError/canceled(message:)`` for a sheet the person closes.
+    /// - ``MarfaError/forbidden(code:message:server:)`` with the code `access_denied` for a person who declines.
     ///
     /// It has no effect on a server made from a key, which the server refuses these calls with
     /// ``MarfaError/appSignInRequired(message:server:)``, or on a sign-in made with the device grant, which has no
     /// browser to return to.
     ///
-    /// Where a write rests on what the app read, call ``confirmSignIn(maxAgeSeconds:)`` first, then read, then write:
-    /// a call the server challenges here is sent again as it was, over any change made while the sheet showed.
+    /// Where a write rests on what the app read, call ``confirmSignIn(maxAgeSeconds:)`` first, then read, then write: a
+    /// call the server challenges here is sent again as it was, over any change made while the sheet showed.
     public func confirming(
         from anchor: @escaping @MainActor @Sendable () -> ASPresentationAnchor,
         prefersEphemeralWebBrowserSession: Bool = false
@@ -59,17 +59,19 @@ extension Server {
 
     /// Has the owner confirm a recent sign-in now, through the sheet this server was set up with, and sends no call.
     ///
-    /// The new sign-in is kept, and calls through this server, or any other made from the same credential, send it.
-    /// With `maxAgeSeconds` of `0`, the owner signs in again however recently they did; a larger value lets the server
-    /// accept a browser sign-in no older than that. The server challenges a call once the sign-in is more than 900
-    /// seconds old, so a value near 900 can be challenged again at once.
+    /// The new sign-in is kept, and calls through this server, or any other made from the same credential, send it. With
+    /// `maxAgeSeconds` of `0`, the owner signs in again however recently they did. The server challenges a call once the
+    /// sign-in is more than 900 seconds old, so a larger value near 900 can be challenged again at once.
     ///
-    /// Throws ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key,
-    /// ``MarfaError/invalid(message:)`` for a server not set up with ``confirming(from:prefersEphemeralWebBrowserSession:)``
-    /// or ``confirming(using:)``, ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` when the sign-in
-    /// cannot be confirmed here, such as a sign-in made with the device grant, ``MarfaError/canceled(message:)`` when
-    /// the owner closes the sheet, ``MarfaError/forbidden(code:message:server:)`` when they decline, and
-    /// ``MarfaError/signedOut(origin:message:)`` when the app is no longer signed in.
+    /// Throws:
+    /// - ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key.
+    /// - ``MarfaError/invalid(message:)`` for a server not set up with
+    ///   ``confirming(from:prefersEphemeralWebBrowserSession:)`` or ``confirming(using:)``.
+    /// - ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` when the sign-in cannot be confirmed here,
+    ///   such as a sign-in made with the device grant.
+    /// - ``MarfaError/canceled(message:)`` when the owner closes the sheet, and
+    ///   ``MarfaError/forbidden(code:message:server:)`` when they decline.
+    /// - ``MarfaError/signedOut(origin:message:)`` when the app is no longer signed in.
     public func confirmSignIn(maxAgeSeconds: UInt64 = 0) async throws(MarfaError) {
         guard let credential else {
             throw .appSignInRequired(message: "An API key has no sign-in to confirm.", server: nil)

@@ -3,11 +3,9 @@ internal import MarfaCore
 
 /// The links or table rows to count for each item.
 public enum Counted: Sendable, Hashable {
-    /// Active items at the other end of outgoing edges, as selected by `backref[<edge type>]`, such as `parent-of` for
-    /// children.
+    /// Active items at the other end of outgoing edges, such as `parent-of` for children.
     case backref(edgeType: String)
-    /// Active items at the other end of incoming edges, as selected by `edge[<edge type>]`, such as `in-collection` for
-    /// a collection's members.
+    /// Active items at the other end of incoming edges, such as `in-collection` for a collection's members.
     case edge(edgeType: String)
     /// The rows each item holds in the table.
     case rows(table: String)
@@ -48,12 +46,10 @@ public struct StatusGroupCounts: Sendable, Hashable {
 /// A count for one item and the source of that count.
 public struct ItemCount: Sendable, Hashable, Identifiable {
     public var id: String
-    /// The number of matching items or rows.
-    ///
-    /// Incoming edges can contribute even when the key cannot read their target.
+    /// The number of matching items or rows; incoming edges count even when the key cannot read their target.
     public var total: Int
     /// The counted items in each status group, or `nil` for table rows; an item with an absent or undeclared status
-    /// contributes only to `total`.
+    /// counts only in `total`.
     public var statusGroups: StatusGroupCounts?
     /// `true` when the copy supplied this count from local data, including queued changes.
     public var held: Bool
@@ -80,8 +76,8 @@ public struct ItemCount: Sendable, Hashable, Identifiable {
 ///
 /// Show "no count", never zero.
 public enum CountError: Error, Sendable, Hashable, LocalizedError {
-    /// The copy could not answer, and it has no server or could not reach it. `cause` is
-    /// ``MarfaError/noServer(message:)``, ``MarfaError/noConnection(message:)`` or ``MarfaError/network(message:)``.
+    /// The copy could not answer and has no server or could not reach it; `cause` is `noServer`, `noConnection` or
+    /// `network`.
     case unavailable(cause: MarfaError)
 
     public var errorDescription: String? {
@@ -92,18 +88,15 @@ public enum CountError: Error, Sendable, Hashable, LocalizedError {
 }
 
 extension WorkingCopy {
-    /// The most ids one request counts for.
     static let countBatch = 100
 
     /// How many items an edge type links to each of `ids`, by status group, or how many rows each holds in a table.
     ///
     /// Answers every id once, in the order they first appear, and counts only active items. The copy answers where it
-    /// can be sure of the number and otherwise asks its server; ``ItemCount/held`` says which. Where ``use(_:)`` began
-    /// during the call, the counts are asked again once it ends. Throws `keyChanging` while the key is changing, and
-    /// `closed` on a copy that is closing or that closed because ``use(_:)`` could not open its store again.
+    /// can be sure of the number and otherwise asks its server; ``ItemCount/held`` says which.
     ///
-    /// Throws ``CountError/unavailable(cause:)`` where the copy could not answer and has no server or cannot reach it;
-    /// show no count rather than 0. Any other failure, such as a server's refusal, is the ``MarfaError`` itself.
+    /// Throws ``CountError/unavailable(cause:)`` where the copy could not answer and cannot reach a server; any other
+    /// failure, such as a server's refusal, is the ``MarfaError`` itself.
     public func counts(of ids: [String], _ counted: Counted) async throws -> [ItemCount] {
         var seen = Set<String>()
         let unique = ids.filter { seen.insert($0).inserted }
@@ -151,10 +144,10 @@ extension Server {
     /// `POST /items/counts` counts them.
     ///
     /// For up to 100 ids; every ``ItemCount/held`` is `false`. A working copy's ``WorkingCopy/counts(of:_:)`` asks its
-    /// own server for what it cannot answer, so call this only without a copy. Throws ``MarfaError/decoding(message:)``
-    /// for an answer that is not the asked ids once each in that order, a negative count, a link count without its four
-    /// status groups or with groups that are negative or add up to more than its total, or a count of rows with
-    /// `status_groups`, `null` included.
+    /// own server for what it cannot answer, so call this only without a copy.
+    ///
+    /// Throws ``MarfaError/decoding(message:)`` for an answer that is not the asked ids once each in that order, or
+    /// whose counts or status groups are negative, missing where links need them, or inconsistent.
     public func itemCounts(
         of ids: [String], _ counted: Counted, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [ItemCount] {

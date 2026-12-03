@@ -4,8 +4,7 @@ internal import MarfaCore
 /// Every way the working copy refuses or fails. `code` is the server's refusal code, where the server answered.
 ///
 /// ``isOffline``, ``isKeyRefusal``, ``isTransient`` and ``isHydrationNeeded`` say what an error means for an app, so it
-/// needs no list of cases of its own. Every offline error is transient, and no error is both a key refusal and
-/// transient.
+/// needs no list of cases of its own.
 public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// The server has no such row, route or name (404).
     case notFound(code: String, message: String, server: ServerAnswer?)
@@ -13,98 +12,80 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case unauthorized(code: String, message: String, server: ServerAnswer?)
     /// The key is valid but lacks the permission the call needs (403), such as `type_not_permitted`.
     case forbidden(code: String, message: String, server: ServerAnswer?)
-    /// The server refused the values sent (400 or 422) or the expected item state (409), or the copy refused the
-    /// write locally.
+    /// The server refused the values sent (400 or 422) or the expected item state (409), or the copy refused the write
+    /// locally.
     ///
-    /// For each `edge_constraint_violation` and `edge_cycle` the copy gives itself (an edge check, an edge write, a
-    /// move check, an item create naming edges, and a type change that an edge the item holds would not fit),
-    /// `details` holds what the server's `error.details` holds for the same refusal, so an app reads it one way
-    /// whichever refused:
+    /// For `edge_constraint_violation` and `edge_cycle` the copy gives itself, `details` holds what the server's
+    /// `error.details` holds for the same refusal, so an app reads it one way:
+    /// - `edge_constraint_violation`, an end of a type the edge type does not admit: `edge_type`, `from_type` or
+    ///   `to_type`, and `allowed`, that end's type constraints.
+    /// - `edge_constraint_violation`, nesting under a flat edge type: `edge_type`, `from_id`, `from_type` and
+    ///   `constraint` `"nesting"`.
+    /// - `edge_constraint_violation`, an edge the copy already shows: `edge_type`, `from_id`, `to_id` and `constraint`
+    ///   `"duplicate"`.
+    /// - `edge_constraint_violation`, an end already holding the one edge of the type it may: `edge_type`, `from_id` or
+    ///   `to_id` (the full end) and `constraint` `"cardinality"`.
+    /// - `edge_cycle`: `edge_type`, `from_id` and `to_id`; `edge_type` alone for an edge from an item to itself.
     ///
-    /// - `edge_constraint_violation` for an end of a type the edge type does not admit: `edge_type`,
-    ///   `from_type` or `to_type`, and `allowed`, the type constraints of that end.
-    /// - `edge_constraint_violation` for nesting under a flat edge type: `edge_type`, `from_id`, `from_type`
-    ///   and `constraint` `"nesting"`.
-    /// - `edge_constraint_violation` for an edge of the same type, from end and to end the copy already shows:
-    ///   `edge_type`, `from_id`, `to_id` and `constraint` `"duplicate"`.
-    /// - `edge_constraint_violation` for an end that already holds the one edge of the type it may: `edge_type`,
-    ///   `from_id` or `to_id` (the end that is full) and `constraint` `"cardinality"`.
-    /// - `edge_cycle`: `edge_type`, `from_id` and `to_id` for a longer cycle, and `edge_type` alone for an
-    ///   edge from an item to itself.
-    ///
-    /// For `state_conflict`, `details.expected` and `details.actual` name the state the transition expected and the
-    /// state the item has. A direct server request also includes these in `server.details`.
+    /// For `state_conflict`, `details.expected` and `details.actual` name the state expected and the state the item has.
     case validation(code: String, message: String, details: JSONValue?, server: ServerAnswer?)
-    /// The copy's type catalog holds no type of the name given.
     case unknownType(message: String, server: ServerAnswer?)
     /// The server asks the client to slow down (429), for `retryAfterSeconds` where it says.
     case rateLimited(code: String, message: String, retryAfterSeconds: UInt64?, server: ServerAnswer?)
     /// Another answer from the server, with its status and code. A status of 500 or more, or 408, is transient.
     case server(status: UInt16, code: String, message: String, details: JSONValue?, server: ServerAnswer?)
-    /// Reading or writing a local file failed.
     case io(message: String)
     /// The request did not reach the server, or its answer did not come back in time.
     case network(message: String)
     /// A response from something in front of the server, without its contract.
     case unnamed(status: UInt16, message: String, server: ServerAnswer?)
-    /// An answer or a stored value could not be read.
     case decoding(message: String)
-    /// The store could not be opened, read or written.
     case store(message: String)
-    /// Another process holds the store while this call needed it.
     case storeBusy(message: String)
     /// SQLite cannot read the store at `path`, or a set-aside of it stopped part way.
     ///
     /// `path` is empty where the damage was met part way through a call, which does not know the path:
     /// ``WorkingCopy/check(store:)`` names it. `unsent` counts the writes the server has not taken, `nil` where the
-    /// queue cannot be read whole. ``WorkingCopy/setAsideDamaged(store:)`` keeps the store and carries the writes it
-    /// can read, and ``WorkingCopy/unsentWrites(in:)`` lists them.
+    /// queue cannot be read whole.
     ///
     /// `setAsideStopped` is `true` while a file stands where a set-aside carries the store. Until
     /// ``WorkingCopy/setAsideDamaged(store:)`` is called again and finishes it, ``WorkingCopy/removeLosingAll(store:)``,
     /// ``WorkingCopy/remove(store:confirming:)`` and replacing the store refuse. Test it, never the text of `reason`.
     case storeDamaged(path: String, reason: String, unsent: UInt64?, setAsideStopped: Bool, message: String)
-    /// The device has no room left to write the store.
     case storageFull(message: String)
     /// The keychain no longer holds a sign-in for `origin`, or the server ended it; sign in again.
     case signedOut(origin: String, message: String)
-    /// The keychain cannot be used.
     case noKeychain(message: String)
     /// The server answered with a redirect, which is not followed, so the key goes nowhere else.
     case redirected(origin: String, status: UInt16, location: String?, message: String, server: ServerAnswer?)
-    /// The call needs a server, and the copy was opened without one.
     case noServer(message: String)
     /// The copy holds no position in the server's events; hydrate first.
     case noCursor(message: String)
     /// A read by id asked for a row this copy does not hold while a hydration is still filling it, so the row may yet
     /// arrive.
     ///
-    /// Reads that list or search answer the rows that have arrived and say `.partial` instead, except reads of a
-    /// view's items, groups or search hits, which throw this while a hydration fills the copy and while the copy is
-    /// stale. An edge write throws it too until the copy is whole, as does an item write to a row the copy does not
-    /// hold.
+    /// A read of a view's items, groups or search hits, an edge write, and an item write to a row the copy does not hold
+    /// throw it too until the copy is whole.
     case hydrationIncomplete(message: String)
     /// The copy holds no type catalog; a hydration reads the server's catalog.
     case noCatalog(message: String)
     /// The store at `path` has a shape this build cannot read. `unsent`
     /// names the writes another build can still send, where the queue is readable.
     case wrongSchema(path: String, reason: String, unsent: UInt64?, message: String)
-    /// Another process, or another open copy in this one, holds the store's writer role, so this copy may only
-    /// read.
+    /// Another process, or another open copy in this one, holds the store's writer role, so this copy may only read.
     case readingHandle(message: String)
     /// ``WorkingCopy/remove(store:confirming:)`` found a store whose unsent writes are not the ones the person was
     /// shown, in any field, and left it as it was.
     ///
-    /// `unsent` is how many the store holds now, `nil` where they cannot be read, and such a store is never removed.
-    /// Read them again with ``WorkingCopy/unsentWrites(in:)`` and ask again.
+    /// `unsent` is how many the store holds now, `nil` where they cannot be read. Read them again with
+    /// ``WorkingCopy/unsentWrites(in:)`` and ask again.
     case unsentDiffers(path: String, unsent: UInt64?, message: String)
     /// Hydration is needed to make the copy current; its queue is kept.
     ///
     /// `reason` is an open string, such as `reach_changed`, `credential_ended` or `catchup_too_old`; another instance
-    /// at the server's address is ``instanceChanged(message:server:)`` instead. A stale copy (`catchup_too_old`)
-    /// refuses a drain and a catch-up this way until a hydration has filled it again. The catch-up that first detects
-    /// an aged-out cursor gives a descriptive reason; read `status().hydration` to tell `.stale` from other expired
-    /// copies.
+    /// at the server's address is ``instanceChanged(message:server:)`` instead. A stale copy (`catchup_too_old`) refuses
+    /// a drain and a catch-up this way until a hydration has filled it again; read `status().hydration` to tell
+    /// `.stale` from other expired copies.
     case copyExpired(reason: String, message: String, server: ServerAnswer?)
     /// The server ended the event stream early, for `reason`, such as `credential_ended`.
     case streamIncomplete(reason: String, message: String, server: ServerAnswer?)
@@ -121,25 +102,20 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// the app speaks the server's contract. `status` is `nil` when the failure carries no HTTP status.
     case contractMismatch(
         served: String?, expected: UInt64, status: UInt16?, writeSent: Bool, message: String, server: ServerAnswer?)
-    /// The server's release is older than the oldest this build works with, so nothing was asked of it beyond
-    /// its root. `served` is the release the server's root names and `oldest` the oldest release this build works
-    /// with, both such as `0.0.77`.
+    /// The server's release is older than the oldest this build works with.
     ///
-    /// Asking again cannot clear it: the server must be updated, or the app must use a build made for it. Show the
-    /// person ``message``, which names both releases, or say that the server needs updating.
+    /// Asking again cannot clear it: the server must be updated, or the app must use a build made for it. Show the person
+    /// ``message``, which names both releases.
     case serverTooOld(served: String, oldest: String, message: String)
-    /// A several-item trash named a preview that no longer matches what the trash would take (409
-    /// `trash_plan_changed`): an item or something it takes changed since ``Items/previewTrash(ids:)``. Nothing was
-    /// trashed. Preview again, show the person the new preview, and trash that.
+    /// A several-item trash named a preview that no longer matches what it would take (409 `trash_plan_changed`). Nothing
+    /// was trashed: preview again with ``Items/previewTrash(ids:)``, show the person the new preview, and trash that.
     case trashPlanChanged(message: String, server: ServerAnswer?)
     /// A write was refused, queueing and sending nothing, because a several-item trash or a purge of the item is
     /// out (`validation` with the code `item_being_removed`). `id` names the item, or is `nil` where a trash
     /// whose preview cut what it takes holds every item. Ask again once the call that holds the item returns.
     case itemBeingRemoved(id: String?, message: String)
-    /// The caller canceled the call before it finished.
     case canceled(message: String)
-    /// A folder's first sync waits for the person to confirm it, so the call that would write or send for it
-    /// was refused.
+    /// A folder's first sync waits for the person to confirm it, so a call that would write or send for it was refused.
     case firstSyncWaiting(message: String)
     /// A folder's sync is paused, so the call that would read the server's side or write either side was refused.
     /// Nothing was sent or written. ``Folders/resume(_:)`` lets the sync go on.
@@ -151,8 +127,6 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// Queued writes stay queued, and the renewer is asked again on the next attempt. Use `reason` to choose text for
     /// people; `message` is diagnostic and can include an address.
     case renewalRefused(reason: RenewalRefusalReason, message: String)
-    /// The copy lacks data needed for a local count. ``WorkingCopy/counts(of:_:)`` handles this error by asking
-    /// the copy's server.
     case notAnswerable(message: String)
     /// The core itself went wrong, such as a panic it caught at its boundary, so the call ended without an answer.
     ///
@@ -166,8 +140,8 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// `version_conflict`), or the copy refused an exact edit, whose ``Edit/baseVersion`` is older than the version it
     /// holds, before queueing it, and then `server` is `nil`. Read the row again and decide what to write.
     ///
-    /// For a webhook change or a type replacement or deletion made from a stale `version` or `revision`, the server's
-    /// current one is ``currentVersion`` or ``currentRevision``.
+    /// For a webhook change or a type replacement or deletion, the server's current version is ``currentVersion`` or
+    /// ``currentRevision``.
     case versionConflict(message: String, server: ServerAnswer?)
     /// Another Marfa instance answers at the server's address (409 `instance_changed`), so the copy needs a
     /// hydration from it. Its queue is kept.
@@ -177,22 +151,19 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case closed(message: String)
     /// A call that needs the server found the device offline, so nothing was sent.
     case noConnection(message: String)
-    /// The server wants the owner to confirm it is them before it acts: the owner signed in longer ago than the act
-    /// allows (401 `insufficient_user_authentication`, RFC 9470), and `maxAgeSeconds` is how recently they must have
-    /// signed in.
+    /// The server wants the owner to confirm it is them before it acts: they signed in longer ago than the act allows (401
+    /// `insufficient_user_authentication`, RFC 9470), and `maxAgeSeconds` is how recently they must have signed in.
     ///
-    /// A ``Server`` told how to show the sign-in with
-    /// ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs the owner in again and sends the call once
-    /// more, so an app sees this only when it gave no way to show the sheet, when the sign-in has no browser
-    /// redirect, or when the server asks again after the owner confirmed. It also comes when a sign-in on another
-    /// client was kept for the server while the sheet showed; asking again confirms once more. A person who cancels
-    /// the sheet gets ``canceled(message:)`` instead.
+    /// A ``Server`` told how to show the sign-in with ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs
+    /// the owner in again and sends the call once more, so an app sees this only when:
+    /// - it gave no way to show the sheet, the sign-in has no browser redirect, or the server asks again after the owner
+    ///   confirmed;
+    /// - a sign-in on another client was kept while the sheet showed: asking again confirms once more.
+    ///
+    /// A person who cancels the sheet gets ``canceled(message:)`` instead.
     case confirmationRequired(maxAgeSeconds: UInt64?, message: String, server: ServerAnswer?)
     /// An API key made a call that only an app the owner signed in to can make (403 `app_sign_in_required`), such as
-    /// restoring a backup or moving the sign-in address.
-    ///
-    /// Its `message` is fixed: do this from an app you signed in to. A key has no sign-in to renew, so asking
-    /// again with the key cannot clear it.
+    /// restoring a backup or moving the sign-in address. Asking again with the key cannot clear it.
     case appSignInRequired(message: String, server: ServerAnswer?)
 
     /// The server could not be reached, or its answer did not arrive.
@@ -205,12 +176,11 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         }
     }
 
-    /// The key or sign-in no longer works, and asking again cannot clear it: the person signs in again or the app
-    /// gets a new key.
+    /// The key or sign-in no longer works, and asking again cannot clear it: the person signs in again or the app gets a
+    /// new key.
     ///
-    /// It is `true` for `unauthorized`, `signedOut`, and a `copyExpired` or `streamIncomplete` whose reason is
-    /// `credential_ended`. It is never `true` for `forbidden`: the server answers a revoked or expired key with 401,
-    /// and every 403 means the key is valid but lacks a permission.
+    /// `true` for `unauthorized`, `signedOut`, and a `copyExpired` or `streamIncomplete` whose reason is
+    /// `credential_ended`; never for `forbidden`, which means the key is valid but lacks a permission.
     public var isKeyRefusal: Bool {
         switch self {
         case .unauthorized, .signedOut: true
@@ -221,9 +191,8 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
 
     /// Asking again later can clear it, with nothing changed.
     ///
-    /// It is the rule the core's own follow waits out (`CoreError::is_environmental`), with `noConnection`,
-    /// `keyChanging` and `storeBusy` added. An ``unnamed(status:message:server:)`` answer is transient whatever its
-    /// status, since a gateway's 401 is not the server's word on the key.
+    /// `true` for the failures the core's follow waits out, with `noConnection`, `keyChanging` and `storeBusy` added, and
+    /// for any ``unnamed(status:message:server:)`` answer, since a gateway's 401 is not the server's word on the key.
     public var isTransient: Bool {
         switch self {
         case .network, .noConnection, .io, .storageFull, .storeBusy, .rateLimited, .unnamed, .keyChanging: true
@@ -234,9 +203,8 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
 
     /// The copy must be hydrated before it can be caught up or followed, and asking again cannot clear it.
     ///
-    /// It is the rule ``CopyConnection/needsHydration(_:)`` follows: `true` for `copyExpired` (unless its reason is
-    /// `credential_ended`, a key refusal), `instanceChanged`, `noCursor`, `hydrationIncomplete` and
-    /// `firstSyncWaiting`.
+    /// `true` for `copyExpired` (unless its reason is `credential_ended`, a key refusal), `instanceChanged`, `noCursor`,
+    /// `hydrationIncomplete` and `firstSyncWaiting`.
     public var isHydrationNeeded: Bool {
         switch self {
         case .copyExpired(let reason, _, _): reason != "credential_ended"
@@ -538,9 +506,8 @@ public struct ServerAnswer: Sendable, Hashable {
 
 /// The rows a read of the copy answered, and whether the copy was whole when it answered.
 ///
-/// A list or a search made while a hydration fills the copy answers the rows that have arrived and says `.partial`;
-/// read again on `.refreshed(.hydrated)`. A copy whose cursor the event log let go answers what it held and says
-/// `.stale`.
+/// A read made while a hydration fills the copy says `.partial`: read again on `.refreshed(.hydrated)`. A copy whose
+/// cursor the event log let go says `.stale`.
 public struct Rows<Row: Sendable>: Sendable {
     public var rows: [Row]
     public var completeness: Completeness
@@ -580,24 +547,23 @@ extension Edge: Identifiable {}
 
 /// A change to an edge's properties, a move of one of its ends, or both, and the version it was read at.
 ///
-/// A move is one write that carries the end it moves. An end the edge already holds moves nothing and is not sent,
-/// and an edit that names no property and no end other than those the edge holds queues nothing:
-/// ``Edges/update(_:_:)`` returns `nil`. Only one end moves at a time.
+/// An edit that names no property and no move, or moves an end to the one the edge already holds, queues nothing:
+/// ``Edges/update(_:_:)`` returns `nil`.
 ///
-/// A move is refused before anything is queued, with the server's code: `validation_error` where the edge's type
-/// lets the end that stays hold more than one edge, such as `about`, and `edge_cycle` where the move would leave the
-/// edge running from an item to itself. Otherwise the edge the move would leave is judged as
-/// ``Edges/check(from:to:type:properties:id:)`` judges a new one, with the edge itself left out: a move onto an item
-/// that already holds the one edge of the type its end may, such as a second `supersedes` edge, throws
-/// `edge_constraint_violation` with `details.constraint` `"cardinality"`. ``Edges/check(_:moving:)`` answers the same
-/// without queueing. A move the copy cannot judge, such as one that closes a cycle through edges outside its slice,
-/// is queued and refused by the server.
+/// A move is refused before anything is queued, with the server's code:
+/// - `validation_error` where the edge's type lets the end that stays hold more than one edge, such as `about`.
+/// - `edge_cycle` where the move would leave the edge running from an item to itself.
+/// - `edge_constraint_violation` with `details.constraint` `"cardinality"` where the move is onto an item that already
+///   holds the one edge of the type its end may, such as a second `supersedes` edge.
 ///
-/// Once the server accepts a move of the from end, the copy expires. The drain sends the writes queued behind the
-/// move first, then throws `MarfaError.copyExpired` with the reason `reach_changed` once, after the last; the writes
-/// are answered, and the app hydrates again. A drain that ends with a wait, an unreachable server, a stopped
-/// credential or a write left undelivered returns its report instead, and the next call throws `copyExpired`. A move
-/// of the to end does not expire the copy.
+/// ``Edges/check(_:moving:)`` answers the same without queueing; a move the copy cannot judge, such as one that closes
+/// a cycle through edges outside its slice, is queued and refused by the server.
+///
+/// Once the server accepts a move of the from end, the copy expires, and a move of the to end does not:
+/// - The drain sends the writes queued behind the move first, then throws `MarfaError.copyExpired` with the reason
+///   `reach_changed` once, after the last; the writes are answered, and the app hydrates again.
+/// - A drain that ends with a wait, an unreachable server, a stopped credential or a write left undelivered returns its
+///   report instead, and the next call throws `copyExpired`.
 public struct EdgeEdit: Sendable, Hashable {
     /// The end of an edge to move, and the item to move it to.
     public enum Move: Sendable, Hashable {

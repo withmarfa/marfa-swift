@@ -14,21 +14,24 @@ import Synchronization
 /// ```
 ///
 /// The fake answers reads, searches (SQLite FTS5 with the core's tokenizer and ranking), item, edge, tag, metadata,
-/// extension, type and view writes, the queue and `changes()` and `updates()`. A call, or an input to a call, that
-/// it cannot match exactly and cheaply throws ``FakeCopyError/unsupported(call:)``, including any `filter`,
-/// `changes(since:most:)`, `counts(of:_:)`, body links and tables, except as noted on ``displays`` and
-/// ``linkCandidates``. It knows only the types it is given and the ones the app declares, not Marfa's built-in
-/// catalog.
+/// extension, type and view writes, the queue and `changes()` and `updates()`. It knows only the types it is given and
+/// the ones the app declares, not Marfa's built-in catalog.
 ///
-/// A drain answers each write with the verdict ``verdict`` chooses, and a write that depends on a refused or dead
-/// write is refused unsent. An item or edge is at version 0 until a drain takes its create. A drain throws
+/// A call, or an input to a call, that it cannot match exactly and cheaply throws ``FakeCopyError/unsupported(call:)``,
+/// including any `filter`, `changes(since:most:)`, `counts(of:_:)`, body links and tables, except as noted on
+/// ``displays`` and ``linkCandidates``.
+///
+/// A drain answers each write with the verdict ``verdict`` chooses, and a write that depends on a refused or dead write
+/// is refused unsent. An item or edge is at version 0 until a drain takes its create. A drain throws
 /// ``FakeCopyError/unsupported(call:)`` where the real copy would change a queued edit on the way.
 ///
-/// Four things differ from a real copy without throwing. An extension write takes a `readRevision` and compares none,
-/// so only ``verdict`` can conflict it. `tables.held()` answers none and `tables.letGo` answers `false`. A write's
-/// ``QueuedWrite/answer`` holds no `web_url`, `app_url` or `last_activity_at`. Each search indexes the rows again,
-/// which costs a pass over them and needs a SQLite built with FTS5. A view's `filter` is stored, and listing, grouping
-/// or searching that view throws.
+/// Four things differ from a real copy without throwing:
+/// - An extension write takes a `readRevision` and compares none, so only ``verdict`` can conflict it.
+/// - `tables.held()` answers none and `tables.letGo` answers `false`.
+/// - A write's ``QueuedWrite/answer`` holds no `web_url`, `app_url` or `last_activity_at`.
+/// - Each search indexes the rows again, which costs a pass over them and needs a SQLite built with FTS5.
+///
+/// A view's `filter` is stored, and listing, grouping or searching that view throws.
 ///
 /// The module compiles only in a debug build.
 public final class FakeCopy: Sendable {
@@ -62,11 +65,6 @@ public final class FakeCopy: Sendable {
     /// Delivers `update` on every ``WorkingCopy/updates()`` sequence now held.
     ///
     /// Call it after `copy.updates()`, which resets the connection as its first sequence begins.
-    ///
-    /// ```swift
-    /// var updates = fake.copy.updates().makeAsyncIterator()
-    /// fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.noConnection(message: "off"))))
-    /// ```
     public func sendUpdate(_ update: CopyUpdate) {
         copy.script(update)
     }
@@ -85,13 +83,6 @@ public final class FakeCopy: Sendable {
     /// Scripts the answer of `copy.items.displays(for:)` and `displays(of:)`, once for each input.
     ///
     /// Without one, both calls throw ``FakeCopyError/unsupported(call:)``.
-    ///
-    /// ```swift
-    /// fake.displays = { input in
-    ///     ItemDisplay(name: input.properties["title"]?.string, preview: nil)
-    /// }
-    /// let shown = try await fake.copy.items.displays(of: [note])
-    /// ```
     public var displays: (@Sendable (Marfa.ItemDisplayInput) -> Marfa.ItemDisplay)? {
         get { scripted.withLock { $0.displays } }
         set { script { $0.displays = newValue } }
@@ -101,12 +92,6 @@ public final class FakeCopy: Sendable {
     ///
     /// The returned ``LinkCandidates/target`` is replaced by the one asked. Without a closure, the call throws
     /// ``FakeCopyError/unsupported(call:)``.
-    ///
-    /// ```swift
-    /// fake.linkCandidates = { target, _ in
-    ///     LinkCandidates(target: target, state: .bound, item: "item-1", candidates: ["item-1"])
-    /// }
-    /// ```
     public var linkCandidates: (@Sendable (_ target: String, _ item: String?) -> Marfa.LinkCandidates)? {
         get { scripted.withLock { $0.linkCandidates } }
         set { script { $0.linkCandidates = newValue } }

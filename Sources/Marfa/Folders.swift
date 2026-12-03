@@ -5,31 +5,28 @@ import Synchronization
 
 /// The folders on this Mac: directories whose files Marfa keeps in step with a folder's settings on the server.
 ///
-/// Folders use the same core and registry as the `marfa` command line, so a folder added here appears in
-/// `marfa folders list`, and the reverse.
+/// Folders share the registry of the `marfa` command line, so a folder added here appears in `marfa folders list`.
 ///
-/// A new folder's first sync waits for the person: `sync(_:)` returns ``FolderSyncResult/awaitingConfirmation(_:)``
-/// and nothing is written or sent until `confirmFirstSync(in:)`. `remove(_:)` cancels it and leaves the files.
-/// `pause(_:)` stops a directory's sync until `resume(_:)`, and a call that reads the server's side or writes
-/// either side throws ``MarfaError/syncPaused(message:)``.
+/// A new folder's first sync waits for the person: `sync(_:)` returns ``FolderSyncResult/awaitingConfirmation(_:)`` and
+/// nothing is written or sent until `confirmFirstSync(in:)`. While `pause(_:)` holds a directory, a call that reads the
+/// server's side or writes either side throws ``MarfaError/syncPaused(message:)``.
 ///
 /// One process works a folder at a time. A call that works the folder asks a watch holding it, this app's or the
-/// command line's, to let it go, and waits up to 10 seconds. A watch of this app tells ``FolderEvent/handedOver``,
-/// and ``FolderEvent/takenBack`` once the call ends. If the watch keeps the folder, `forget(_:)` reports it in
-/// ``Forgotten/notChanged`` and the other calls throw `MarfaError.readingHandle`. `watch(_:)` throws
-/// `readingHandle` at once while another process holds the folder. `status(of:)`, `keptFiles(in:)`,
-/// `heldFiles(in:)` and `remembering(_:)` ask no watch and still answer. Every call runs off the caller's thread.
+/// command line's, to let it go, and waits up to 10 seconds:
+/// - A watch of this app tells ``FolderEvent/handedOver``, and ``FolderEvent/takenBack`` once the call ends.
+/// - If the watch keeps the folder, `forget(_:)` reports it in ``Forgotten/notChanged`` and the other calls throw
+///   `MarfaError.readingHandle`.
+/// - `watch(_:)` throws `readingHandle` at once while another process holds the folder.
+/// - `status(of:)`, `keptFiles(in:)`, `heldFiles(in:)` and `remembering(_:)` ask no watch and still answer.
 ///
-/// A call sends the path of a `URL` byte for byte, and a folder is found by exactly those bytes. `URL(filePath:)`
-/// decomposes a precomposed name such as `Café`, so make a URL from a path string with
-/// `URL(fileURLWithFileSystemRepresentation:isDirectory:relativeTo:)`.
+/// A folder is found by the exact bytes of a `URL`'s path, and `URL(filePath:)` decomposes a precomposed name such as
+/// `Café`: make a URL from a path string with `URL(fileURLWithFileSystemRepresentation:isDirectory:relativeTo:)`.
 public struct Folders: FolderFileManaging {
     /// The server `add(_:following:)`, `sync(_:)`, `restoreRemoval(in:)`, `watch(_:)` and
     /// `keepHeld(in:paths:writeBack:)` with `writeBack: true` reach, and `pause(_:)` and `resume(_:)` report health
     /// to when the credential is available.
     public let server: Server?
 
-    /// Without a server, the calls ``server`` says reach one throw; the rest work.
     public init(server: Server? = nil) {
         self.server = server
     }
@@ -37,14 +34,12 @@ public struct Folders: FolderFileManaging {
     /// Makes a directory, made if missing, a folder that follows the `system.folder` item `folderId`, and lists it
     /// in the Mac's registry.
     ///
-    /// Its first sync waits for `confirmFirstSync(in:)`. A directory in cloud-synced or network storage is added
-    /// all the same; ``AddedFolder/storage`` says which.
+    /// A directory in cloud-synced or network storage is added all the same; ``AddedFolder/storage`` says which.
     public func add(_ directory: URL, following folderId: String) async throws -> AddedFolder {
         let dir = directory.path(percentEncoded: false)
         return AddedFolder(try await run { folders in try folders.add(dir: dir, folder: folderId) })
     }
 
-    /// The folders the Mac's registry lists, including those the command line added.
     public func list() async throws -> [ListedFolder] {
         try await run(reaching: .never) { folders in try folders.list().map(ListedFolder.init) }
     }
@@ -57,8 +52,7 @@ public struct Folders: FolderFileManaging {
 
     /// Removes the named files that are still unmatched and unchanged, leaving their items in Marfa.
     ///
-    /// Each path is relative to the folder. A file that cannot safely go is returned with its reason. The next
-    /// sync sends the placement changes.
+    /// A file that cannot safely go is returned with its reason.
     public func removeUnmatched(in directory: URL, paths: [String]) async throws -> UnmatchedRemoved {
         try await run(reaching: .never) { folders in
             UnmatchedRemoved(try folders.removeUnmatched(dir: directory.path(percentEncoded: false), paths: paths))
@@ -86,12 +80,10 @@ public struct Folders: FolderFileManaging {
         }
     }
 
-    /// Queues the delete of each named held file's item, checked against the item's version, and sent at the next
-    /// sync.
+    /// Queues the delete of each named held file's item, checked against its version, for the next sync.
     ///
-    /// Each path is relative to the folder. A file found in another folder as a move comes back in
-    /// ``SettledHeld/moved`` and its item stays; a path the call can't settle comes back in
-    /// ``SettledHeld/notSettled``. Needs no server or sign-in.
+    /// A file found in another folder as a move comes back in ``SettledHeld/moved`` and its item stays; a path the call
+    /// can't settle comes back in ``SettledHeld/notSettled``. Needs no server or sign-in.
     public func trashHeld(in directory: URL, paths: [String]) async throws -> SettledHeld {
         try await run(reaching: .never) { folders in
             SettledHeld(try folders.trashHeld(dir: directory.path(percentEncoded: false), paths: paths))
@@ -100,9 +92,9 @@ public struct Folders: FolderFileManaging {
 
     /// Keeps each named held file's item and lets the folder's file of it go.
     ///
-    /// With `writeBack`, writes the file again where the folder's query holds the item; one it can't write comes
-    /// back in ``SettledHeld/notWrittenBack``, and a path it can't settle, such as one occupied by another item's
-    /// file, in ``SettledHeld/notSettled``. Only `writeBack` reads the sign-in.
+    /// With `writeBack`, writes the file again where the folder's query holds the item; one it can't write comes back in
+    /// ``SettledHeld/notWrittenBack``, and a path it can't settle in ``SettledHeld/notSettled``. Only `writeBack` reads
+    /// the sign-in.
     public func keepHeld(in directory: URL, paths: [String], writeBack: Bool = false) async throws -> SettledHeld {
         try await run(reaching: writeBack ? .server : .never) { folders in
             SettledHeld(
@@ -113,10 +105,11 @@ public struct Folders: FolderFileManaging {
     /// Which folders on this Mac remember a directory, such as one the registry no longer lists, and what
     /// forgetting it would release or keep held.
     ///
-    /// A held file whose ``WaitingHeldFile/stillWaitsOn`` is empty is decided again at its folder's next sync once
-    /// the directory is forgotten, which can send its item to the bin. The directory is matched as a folder records
-    /// it, made absolute without following symbolic links. Unless the registry lists the directory, this throws `MarfaError.invalid` if the path exists and is anything other than a readable empty directory,
-    /// ignoring system names such as `.DS_Store`. Only reads, and needs no server or sign-in.
+    /// A held file whose ``WaitingHeldFile/stillWaitsOn`` is empty is decided again at its folder's next sync once the
+    /// directory is forgotten, which can send its item to the bin.
+    ///
+    /// Unless the registry lists the directory, this throws `MarfaError.invalid` for a path that exists and is not a
+    /// readable empty directory, ignoring names such as `.DS_Store`. Only reads, and needs no server or sign-in.
     public func remembering(_ directory: URL) async throws -> Remembered {
         let dir = directory.path(percentEncoded: false)
         return Remembered(try await run(reaching: .never) { folders in try folders.remembering(dir: dir) })
@@ -124,15 +117,17 @@ public struct Folders: FolderFileManaging {
 
     /// Forgets a directory in each folder `remembered` names, once the person confirms it is gone for good.
     ///
-    /// Pass the value ``remembering(_:)`` returned, unchanged. A hold shown as releasable is released if it still
-    /// waits on this directory alone, and its folder's next sync decides it again; one that now waits on other
-    /// directories stays held. The registry and the bin are untouched.
+    /// Pass the value ``remembering(_:)`` returned, unchanged. A hold shown as releasable is released if it still waits
+    /// on this directory alone, and its folder's next sync decides it again. The registry and the bin are untouched.
     ///
-    /// A folder is left as it was, and named in ``Forgotten/notChanged``, when another process doesn't let it go,
-    /// its store is no longer the one shown, the directory has become occupied, or the registry lists the
-    /// directory, in which case ``Forgotten/listed`` is `true`: remove it first, then call ``remembering(_:)``
-    /// again. Throws `MarfaError.invalid` as ``remembering(_:)`` does for an occupied path. Needs no server or
-    /// sign-in.
+    /// A folder is left as it was, and named in ``Forgotten/notChanged``, when:
+    /// - another process doesn't let it go;
+    /// - its store is no longer the one shown;
+    /// - the directory has become occupied;
+    /// - the registry lists the directory, in which case ``Forgotten/listed`` is `true`: remove it first, then call
+    ///   ``remembering(_:)`` again.
+    ///
+    /// Throws `MarfaError.invalid` as ``remembering(_:)`` does for an occupied path. Needs no server or sign-in.
     public func forget(_ remembered: Remembered) async throws -> Forgotten {
         let shown = remembered.core
         return Forgotten(try await run(reaching: .never) { folders in try folders.forgetRemembered(remembered: shown) })
@@ -140,8 +135,7 @@ public struct Folders: FolderFileManaging {
 
     /// Pauses the directory's sync until ``resume(_:)``, and returns whether it was running.
     ///
-    /// A watch skips the folder and the calls that sync or settle files throw ``MarfaError/syncPaused(message:)``.
-    /// A failed health report to the server does not stop the pause.
+    /// A watch skips the folder meanwhile. A failed health report to the server does not stop the pause.
     @discardableResult
     public func pause(_ directory: URL) async throws -> Bool {
         let dir = directory.path(percentEncoded: false)
@@ -158,17 +152,14 @@ public struct Folders: FolderFileManaging {
     /// Syncs the folder once: sends what changed on disk, catches up with the server, writes out what the folder's
     /// query matches, and sends the placements of the files it wrote.
     ///
-    /// While the first sync waits to be confirmed, this only reads and returns
-    /// ``FolderSyncResult/awaitingConfirmation(_:)``. When the server can't be reached, the sync still writes out
-    /// the copy it holds, and ``FolderSync/catchUpError`` says why.
+    /// While the first sync waits to be confirmed, this only reads and returns `.awaitingConfirmation`. When the
+    /// server can't be reached, the sync still writes out the copy it holds, and ``FolderSync/catchUpError`` says why.
     public func sync(_ directory: URL) async throws -> FolderSyncResult {
         let dir = directory.path(percentEncoded: false)
         return FolderSyncResult(try await run { folders in try folders.sync(dir: dir) })
     }
 
-    /// Lets the folder's first sync go, and returns whether it was waiting.
-    ///
-    /// The next `sync(_:)` or `watch(_:)` runs it.
+    /// Lets the folder's first sync go, and returns whether it was waiting; the next `sync(_:)` or `watch(_:)` runs it.
     @discardableResult
     public func confirmFirstSync(in directory: URL) async throws -> Bool {
         let dir = directory.path(percentEncoded: false)
@@ -189,15 +180,15 @@ public struct Folders: FolderFileManaging {
 
     /// Takes the folder off this Mac, and leaves its files as plain files.
     ///
-    /// Throws `MarfaError.invalid` while writes wait to be sent, so sync first, unless another Marfa instance
-    /// answers at the folder's server, or the server can't be asked after one did. Those writes can't reach such
-    /// a server, so the folder is removed and ``FolderRemoval/files`` names each file holding a change it could
-    /// not send. A folder whose directory is gone is only taken off the registry. Also throws `invalid` for a path
-    /// that passes through a symbolic link, unless it is the path the registry lists, which the error names.
+    /// Throws `MarfaError.invalid`:
+    /// - while writes wait to be sent, so sync first, unless another Marfa instance answers at the folder's server or
+    ///   the server can't be asked after one did: the folder is then removed and ``FolderRemoval/files`` names each file
+    ///   holding a change it could not send.
+    /// - for a path that passes through a symbolic link, unless it is the path the registry lists, which the error
+    ///   names.
     ///
-    /// Changes to changed, new and moved files stay in the directory; a deleted or moved file's change is in no file
-    /// of the folder. Reads no sign-in; where another instance answered at the server, it asks that server, with no credential,
-    /// which instance answers now.
+    /// A folder whose directory is gone is only taken off the registry. Changes to changed, new and moved files stay in
+    /// the directory; a deleted or moved file's change is in no file of the folder.
     public func remove(_ directory: URL) async throws -> FolderRemoval {
         let dir = directory.path(percentEncoded: false)
         return FolderRemoval(try await run(reaching: .never) { folders in try folders.remove(dir: dir) })
@@ -205,9 +196,8 @@ public struct Folders: FolderFileManaging {
 
     /// Starts keeping the folder in step while the app runs, as `marfa folders watch` does.
     ///
-    /// Throws at once when the folder can't be opened, such as when another process holds it,
-    /// `MarfaError.firstSyncWaiting` while its first sync waits, and ``MarfaError/syncPaused(message:)`` while its
-    /// sync is paused.
+    /// Throws at once when the folder can't be opened, `MarfaError.firstSyncWaiting` while its first sync waits, and
+    /// ``MarfaError/syncPaused(message:)`` while its sync is paused.
     public func watch(_ directory: URL) async throws -> FolderWatch {
         let dir = directory.path(percentEncoded: false)
         let (events, continuation) = AsyncThrowingStream<FolderEvent, any Error>.makeStream()
@@ -247,10 +237,9 @@ public struct Folders: FolderFileManaging {
 
 /// A folder kept in step while the app runs.
 ///
-/// Iterate it for what the watch does. The sequence ends without an error after `stop()`,
-/// ``FolderEvent/removed`` or ``FolderEvent/unlisted``, and throws a `MarfaError` when the watch fails. Cancelling
-/// the iterating task stops the watch, and so does releasing it while nothing iterates it; leaving a loop early
-/// doesn't, so call `stop()`.
+/// Iterate it for what the watch does. The sequence ends without an error after `stop()`, ``FolderEvent/removed`` or
+/// ``FolderEvent/unlisted``, and throws a `MarfaError` when the watch fails. Canceling the iterating task stops the
+/// watch; leaving a loop early doesn't, so call `stop()`.
 public final class FolderWatch: AsyncSequence, Sendable {
     public typealias Element = FolderEvent
 
@@ -341,7 +330,6 @@ private final class FolderRelay: MarfaCore.FolderListener, Sendable {
 
 /// What a watch does, each when it happens.
 public enum FolderEvent: Sendable, Hashable {
-    /// The watch is watching the directory, and its passes begin.
     case watching(URL, storage: StorageCause?)
     /// The file system reported an error; the watch goes on.
     case watcherFailed(message: String)
@@ -349,26 +337,22 @@ public enum FolderEvent: Sendable, Hashable {
     case retrying(MarfaError, after: Duration)
     /// The server can't be reached, and writes wait; reported when it changes.
     case unreachable(reason: String)
-    /// The server answers again.
     case reachable
     /// The folder's directory is gone, and the watch waits for it to come back.
     case waiting(reason: String)
     /// A pass that changed something, or found something new to report.
     case passed(FolderPass)
-    /// A call of ``Folders`` or a command asked for the folder, and the watch let it go at the end of the step of
-    /// its pass under way. Passes don't run until `takenBack`.
+    /// A call or a command asked for the folder, and the watch let it go. Passes don't run until `takenBack`.
     case handedOver
     /// Another process holds the folder past the time a caller waits, with no call asking for it; reported once.
     case heldElsewhere
     /// The directory's sync was paused with ``Folders/pause(_:)``, and the watch holds nothing until the pause ends.
     case paused
-    /// The watch took the folder back after `handedOver`, `heldElsewhere` or `paused`; it stands in for a second
-    /// `watching`.
+    /// The watch took the folder back after `handedOver`, `heldElsewhere` or `paused`.
     case takenBack
     /// The call the folder was let go to removed the folder from this Mac. The watch ends without an error.
     case removed
-    /// The call the folder was let go to took the folder off the registry and left its state. The watch ends
-    /// without an error.
+    /// The call the folder was let go to took it off the registry and left its state; the watch ends.
     case unlisted
 
     init(_ core: MarfaCore.FolderEvent) {
@@ -417,9 +401,7 @@ public struct ListedFolder: Sendable, Hashable {
 
 /// A folder `add(_:following:)` made.
 public struct AddedFolder: Sendable, Hashable {
-    /// The directory, with symbolic links resolved as far as it exists.
     public var directory: URL
-    /// The id of the `system.folder` item whose settings the folder follows.
     public var folderId: String
     public var storage: StorageCause?
     /// `false` when Git could not answer.
@@ -441,7 +423,6 @@ public struct AddedFolder: Sendable, Hashable {
 
 /// What ``Folders/remove(_:)`` did.
 public struct FolderRemoval: Sendable, Hashable {
-    /// The directory, with symbolic links resolved as far as it exists.
     public let directory: URL
     /// `false` where only the folder's entry on the registry went; ``reason`` says why.
     public let removed: Bool
@@ -450,8 +431,7 @@ public struct FolderRemoval: Sendable, Hashable {
     public let folderId: String?
     /// How many writes waited unsent; counted only when another Marfa instance answers at the folder's server.
     public let unsent: UInt64
-    /// The files that hold changes the folder could not send; an empty list does not show that no other file
-    /// differs from that instance's copy.
+    /// The files that hold changes the folder could not send; empty does not show that no other file differs.
     public let files: [UnsentFile]
 
     init(_ core: MarfaCore.FolderRemoval) {
@@ -500,10 +480,7 @@ public enum UnsentChange: Sendable, Hashable {
     }
 }
 
-/// Why a folder's directory is in cloud-synced or network storage, where a second program may sync the same files or
-/// changes may not be noticed.
-///
-/// A warning, not a refusal: the folder works.
+/// Why a folder's directory is in cloud-synced or network storage, a warning and not a refusal.
 public enum StorageCause: Sendable, Hashable {
     case iCloudDrive
     case cloudService
@@ -739,11 +716,10 @@ public struct FolderSync: Sendable, Hashable {
 public struct FolderPass: Sendable, Hashable {
     public let settings: SettingsFileOutcome
     public let scan: FolderScan
-    /// The writes the pass sent.
+    /// The writes the pass sent, the placements of the files its pull wrote included.
     ///
-    /// A sync drains again after its pull, so this also counts the placements of the files the pull wrote, unless
-    /// the server can't take writes. The drain answers every write the folder's store holds, so a verdict can be
-    /// for an item that isn't a file of this folder.
+    /// The drain answers every write the folder's store holds, so a verdict can be for an item that isn't a file of this
+    /// folder.
     public let drain: DrainReport
     /// Edits written from a version the server no longer holds, sent again on the version the copy holds.
     public let rebased: UInt64
@@ -890,7 +866,7 @@ public struct FlaggedFile: Sendable, Hashable {
     /// The item whose file could not be written.
     ///
     /// Set by a pull for `unwritten`, `outside`, `unsuited` or `absent`, and by a held-file write-back for
-    /// `outside_query`; `nil` for a file the scan flagged. Two items held back at one path are two entries.
+    /// `outside_query`; `nil` for a file the scan flagged.
     public let item: String?
 
     public init(path: String, flag: String, reason: String, item: String? = nil) {

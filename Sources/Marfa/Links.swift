@@ -25,7 +25,6 @@ public struct LinkPart: Sendable, Hashable {
 public struct LinkParts: Sendable, Hashable {
     /// The whole link, brackets included.
     public let text: String
-    /// Where the whole link sits, in UTF-16 code units.
     public let range: NSRange
     /// The text between the brackets, which ``Items/linkCandidates(of:in:)`` takes.
     public let target: String
@@ -51,8 +50,7 @@ public struct LinkParts: Sendable, Hashable {
 
 /// Every link in `text`, in order and repeats included, with each part's place in the text.
 ///
-/// This reads the text alone, so an editor can call it on every change. A backslash is part of the text, not an
-/// escape.
+/// A backslash is part of the text, not an escape.
 public func linkParts(in text: String) -> [LinkParts] {
     MarfaCore.linkParts(text: text).map(LinkParts.init)
 }
@@ -61,9 +59,7 @@ public func linkParts(in text: String) -> [LinkParts] {
 public enum LinkState: Sendable, Hashable, CaseIterable {
     /// Saving the link makes its edge to ``LinkCandidates/item``.
     case bound
-    /// More than one item answers to the name.
     case ambiguous
-    /// No item answers to the name.
     case unresolved
 
     init(_ core: MarfaCore.LinkState) {
@@ -81,8 +77,7 @@ public struct LinkCandidates: Sendable, Hashable {
     public let state: LinkState
     /// The item the link names, where ``state`` is ``LinkState/bound``.
     public let item: String?
-    /// Every item outside the bin that the copy holds and the name answers to, by id, title or file path, and the
-    /// bound item.
+    /// Every held item outside the bin that the name answers to, by id, title or file path, and the bound item.
     public let candidates: [String]
 
     public init(target: String, state: LinkState, item: String?, candidates: [String]) {
@@ -100,11 +95,12 @@ public struct LinkCandidates: Sendable, Hashable {
 extension Items {
     /// What each of `targets` could name, in order, from the copy alone, with no request.
     ///
-    /// A target is the text between a link's brackets, as ``linkParts(in:)`` gives it. With `item`, each target is read
-    /// as a link in that item's body: ``LinkState/bound`` means saving it there makes its edge. Without `item`, only an
-    /// ID the copy holds is bound; a name that one item answers to is ``LinkState/unresolved`` with that item among the
-    /// ``LinkCandidates/candidates``. Throws `notFound` for an item the copy does not hold. ``links(in:)-(String)``
-    /// answers for a body that is already saved, and this for a name still being typed.
+    /// A target is the text between a link's brackets, as ``linkParts(in:)`` gives it:
+    /// - With `item`, ``LinkState/bound`` means saving it in that item's body makes its edge.
+    /// - Without `item`, only an ID the copy holds is bound; a name that one item answers to is
+    ///   ``LinkState/unresolved`` with that item among the ``LinkCandidates/candidates``.
+    ///
+    /// Throws `notFound` for an item the copy does not hold.
     public func linkCandidates(of targets: [String], in item: String? = nil) async throws -> [LinkCandidates] {
         try await holder.run { core in
             try core.linkCandidates(item: item, targets: targets).map(LinkCandidates.init)
