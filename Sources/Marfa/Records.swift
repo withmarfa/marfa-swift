@@ -262,6 +262,9 @@ public struct Edit: Sendable, Hashable {
     /// nothing: the server drops it, and so does the copy. To remove a property, name it in `clearProperties`.
     public var properties: JSONObject
     /// The properties are the item's whole properties: one left out is cleared.
+    ///
+    /// Sent at a version older than the one the copy holds, through ``Items/updateAsRead(_:_:)``, it is merged as a
+    /// merge is.
     public var replaceProperties: Bool
     /// The properties to remove from the item.
     ///
@@ -828,8 +831,8 @@ public enum Completeness: Sendable, Hashable, CaseIterable {
 
 /// How the cache of fetched files chooses its budget.
 public enum FileBudget: Sendable, Hashable {
-    /// The lesser of the larger of 2 GiB and a tenth of the volume, and what leaves a twentieth of the volume free
-    /// counting the cache's files other than attachments, and no less than 256 MiB; 2 GiB where the volume's size
+    /// The larger of 2 GiB and a tenth of the volume, held to what leaves a twentieth of the volume free once the
+    /// cache's files other than attachments count as free, and never below 256 MiB; 2 GiB where the volume's size
     /// cannot be read.
     case `default`
     case bytes(bytes: UInt64)

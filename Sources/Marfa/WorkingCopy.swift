@@ -71,29 +71,25 @@ public final class WorkingCopy: Sendable {
     /// whose reach expired needs a completed hydration first. A second opener of one store gets a reading handle,
     /// and its `changes()` watch for the writer's saves.
     ///
-    /// Throws `MarfaError.store` when the store's lock file exists but cannot be opened for writing, and
-    /// `SignInError.notSignedIn` for a server made from a credential whose sign-in the keychain no longer holds.
+    /// Throws `MarfaError.store` when the lock file cannot be opened for writing, `SignInError.notSignedIn` for a
+    /// credential whose sign-in the keychain no longer holds, and `MarfaError.storeDamaged` for a store SQLite cannot
+    /// read (recover it with ``setAsideDamaged(store:)`` or ``removeLosingAll(store:)``).
     ///
-    /// A store another build of the core made is refused with `MarfaError.wrongSchema`, whose `unsent` counts the
-    /// writes the server has not taken. With `.keep` the store is left as it is. With `.replace`, a refused store
-    /// that holds no unsent write is replaced by an empty one of this build's shape and opened; one that holds any,
-    /// or whose count cannot be read, is left as it is and the open throws `wrongSchema`. To give unsent writes up,
-    /// show the person ``unsentWrites(in:)`` and call ``remove(store:confirming:)`` with what it read. `.replace`
-    /// throws `readingHandle` while another process writes the store.
-    ///
-    /// A store SQLite cannot read is refused with `MarfaError.storeDamaged`, which carries what the app needs to
-    /// recover it.
-    ///
-    /// A replacement keeps the downloaded files and the file budget the old store recorded. Pins, the position in the
-    /// server's events and the declared types are lost, so hydrate the new copy.
+    /// A store another build of the core made throws `MarfaError.wrongSchema`, whose `unsent` counts the writes the
+    /// server has not taken. `.keep` leaves it as it is. `.replace` swaps in an empty store of this build's shape only
+    /// when it holds no unsent write; otherwise, or when the count cannot be read, it is left as it is and the open
+    /// throws `wrongSchema`. To give unsent writes up, show the person ``unsentWrites(in:)`` and call
+    /// ``remove(store:confirming:)``. `.replace` throws `readingHandle` while another process writes the store, and a
+    /// replacement keeps the downloaded files and the file budget but loses the pins, the position in the server's
+    /// events and the declared types, so hydrate the new copy.
     ///
     /// A store made against a server at another address opens and keeps its writes. The first call that asks the
-    /// server checks which instance answers. If it is the one the store was made against, the store follows it to the
-    /// new address; otherwise the call throws `wrongServer` without sending its request.
+    /// server checks which instance answers: the one the store was made against, and the store follows it to the new
+    /// address; otherwise the call throws `wrongServer` without sending its request.
     ///
     /// `fileBudget` sets the file cache's budget as ``Blobs/setBudget(_:)`` does; `nil` keeps the store's choice. A
-    /// reader cannot set it, so opening one with a `fileBudget` throws `readingHandle`. If the budget cannot be set
-    /// once a refused store was replaced, this throws `store` with the copy closed and the new store in place.
+    /// reader cannot set it and throws `readingHandle`. If the budget cannot be set once a refused store was replaced,
+    /// this throws `store` with the copy closed and the new store in place.
     public static func open(
         store: URL, server: Server? = nil, fileBudget: FileBudget? = nil, ifRefused: IfRefused = .keep
     ) async throws -> WorkingCopy {
@@ -136,12 +132,11 @@ public final class WorkingCopy: Sendable {
     /// A store of any schema goes. A symbolic link at one of those names is unlinked, never what it leads to. Close
     /// every copy of the store in this process first.
     ///
-    /// `unsent` is what ``unsentWrites(in:)`` answered: the writes the person was shown and agreed to lose. The
-    /// removal reads the unsent writes again under the writer lock, and removes nothing unless they are exactly
-    /// those, in every field, throwing `unsentDiffers` with how many the store holds now. Show the person the new
-    /// writes and ask again. It throws `readingHandle` while another process, or another open copy in this one,
-    /// writes the store, and `invalid` for a folder's store. With no store at `store`, removing with the answer of
-    /// ``unsentWrites(in:)`` takes what an interrupted removal left there.
+    /// `unsent` is what ``unsentWrites(in:)`` answered: the writes the person agreed to lose. The removal reads them
+    /// again under the writer lock and removes nothing unless they are exactly those, in every field, throwing
+    /// `unsentDiffers` with how many the store holds now: show the person the new writes and ask again. It throws
+    /// `readingHandle` while another process, or another open copy in this one, writes the store, and `invalid` for a
+    /// folder's store. With no store at `store`, it takes what an interrupted removal left there.
     public static func remove(store: URL, confirming unsent: UnsentWrites) async throws {
         let path = store.path
         let confirmation = unsent.confirmation
@@ -183,27 +178,26 @@ public final class WorkingCopy: Sendable {
     /// but the hidden ones, `system.*` and `app.*`; beside hidden types it adds them, and beside a visible type it
     /// throws `invalid`.
     ///
-    /// While the call runs, `status()` reports progress as `itemsListed` against `itemsExpected`. A list or search
-    /// answers the rows that have arrived, marked `.partial`, and a read of a view throws `hydrationIncomplete`. An
-    /// interrupted hydration carries on from the page it reached when the slice is unchanged; the report says whether
-    /// it did (`resumed`) or why it started again (`restarted`).
+    /// While it runs, `status()` reports `itemsListed` against `itemsExpected`, a list or search answers the rows
+    /// that have arrived, marked `.partial`, and a read of a view throws `hydrationIncomplete`. An interrupted
+    /// hydration carries on from the page it reached when the slice is unchanged; the report says whether it did
+    /// (`resumed`) or why it started again (`restarted`).
     ///
-    /// A copy whose cursor the server's event log let go (`status().hydration` is `.stale`) is filled again over the
-    /// rows it holds (`inPlace`). Reads meanwhile are marked `.stale`, except a read of a view, which throws. Until a
-    /// fill completes, writes to items are queued and edge writes throw `hydrationIncomplete`.
+    /// A stale copy (`status().hydration` is `.stale`) is filled again over the rows it holds (`inPlace`), and reads
+    /// meanwhile are marked `.stale`, except a read of a view, which throws. Until a fill completes, writes to items
+    /// are queued and edge writes throw `hydrationIncomplete`.
     ///
-    /// One hydration runs at a time. A call made while another runs waits for it, then returns that hydration's
-    /// report if it completed over the same slice under the same key and the copy is still whole. A running
-    /// `catchUp()` is waited for too.
+    /// One hydration runs at a time. A call made while another runs, or a `catchUp()`, waits for it, then returns that
+    /// hydration's report if it completed over the same slice under the same key and the copy is still whole.
     ///
     /// With `inPlaceOnly` the call never removes a row, an edge or a file, and throws before changing anything where
-    /// it would not be a refill: `instanceChanged` for a copy built from another instance, and otherwise
-    /// `copyExpired` with the reason `not_stale`, `reach_changed`, `slice_changed`, or `head_past_log` for a server
-    /// restored behind the copy. A server that refuses the credential or the reach of a stale copy still ends it:
-    /// `status().hydration` is `.stale` for a copy kept and `.expired` for a copy ended.
+    /// it would not be a refill: `instanceChanged` for a copy built from another instance, otherwise `copyExpired`
+    /// with the reason `not_stale`, `reach_changed`, `slice_changed`, or `head_past_log` for a server restored behind
+    /// the copy. A server that refuses the credential or the reach of a stale copy still ends it: `status().hydration`
+    /// is `.stale` for a copy kept and `.expired` for a copy ended.
     ///
     /// Announces `.refreshed(.hydrated)` when it completes, and `.refreshed(.unfinished)` when it fails or is
-    /// canceled, since the rows it wrote stay.
+    /// canceled.
     public func hydrate(types: [String], tier: SliceTier, edgeTypes: [String] = [], inPlaceOnly: Bool = false)
         async throws -> HydrateReport
     {
@@ -265,7 +259,6 @@ public final class WorkingCopy: Sendable {
     /// call: ``CatchUpReport/tables`` names the failure.
     ///
     /// A catch-up made while a hydration runs waits for it, then catches up from the cursor it left.
-    /// A catch-up made while a hydration runs waits for it, then catches up from the cursor it left.
     public func catchUp() async throws -> CatchUpReport {
         let (began, key) = (lifecycle.streamsLetGo(), lifecycle.keyEpoch)
         return try await caughtUp(holder, feed) { [lifecycle] outcome in
@@ -296,20 +289,19 @@ public final class WorkingCopy: Sendable {
     ///
     /// A server event the copy applied arrives as `.server`, naming the event's type and the item or edge it was
     /// about. Rows whose ``Item/readOnly`` moved arrive as `.server` with the event `item.updated` and no `itemId`:
-    /// read the copy again. A changed type catalog arrives as `.refreshed(.catalog)`.
+    /// read the copy again. A changed type catalog arrives as `.refreshed(.catalog)`. `.serverUnreachable` and
+    /// `.serverReachable` are each told once per change however often the follow starts again, and a stream added
+    /// while the server is unreachable is told so first.
     ///
-    /// `.serverUnreachable` and `.serverReachable` are each told once per change however often the follow starts
-    /// again, and a stream added while the server is unreachable is told so first.
+    /// A writer with a server follows the server's events only while a stream is held. On a store with no completed
+    /// hydration the follow waits, asking the server nothing, until one completes. A hydration or catch-up takes the
+    /// stream for its duration and no stream is told of the gap. A reader is told `.saved` when it reads a changed
+    /// SQLite data version, and once more after its stream takes its place in that watch, for any save made before.
     ///
     /// A held stream drains the queue once when its follow next has its stream after the server was lost or after a
     /// drain left a write undelivered, so the app has nothing to start on `.serverReachable`. The drain ends in
     /// `.queueDrained`, after an `.answered` for each write with a verdict, or in `.queueNotDrained`; answers it had
     /// recorded stay recorded. A copy opened without a server, and a reader, drain nothing.
-    ///
-    /// A writer with a server follows the server's events only while at least one stream is held. A hydration or
-    /// catch-up takes the stream for its duration and no stream is told of the gap. A reader is told `.saved` when it
-    /// reads a changed SQLite data version, and once more after its stream takes its place in that watch, for any
-    /// save made before.
     ///
     /// When the follow finds that the server's event log has let the copy's cursor go, `status().hydration` is
     /// `.stale` and the copy fills itself again over its slice, telling the streams `.refreshed(.hydrated)`. An
@@ -321,8 +313,8 @@ public final class WorkingCopy: Sendable {
     /// refill, when the core refuses to fill in place (`instanceChanged`, or `copyExpired` with the reason
     /// `reach_changed`, `slice_changed`, `head_past_log` or `not_stale`), and when the copy was already stale as the
     /// follow began (`copyExpired` with the reason `catchup_too_old`), such as after ``use(_:)``. A stopped stream
-    /// stays stopped until the app's next hydration or catch-up, or until a stream is asked for while none is held.
-    /// Local writes and declarations still notify the writer's streams.
+    /// stays stopped until the app's next hydration or catch-up, or until a stream is asked for while none is held;
+    /// hydrate the same slice to fill a `.stale` copy again. Local writes and declarations still notify the writer's
     /// streams. A stream the core's own fault ended is told `.stopped` and then finishes: ask for a new one.
     public func changes() -> AsyncStream<Change> {
         let (stream, continuation) = AsyncStream<Change>.makeStream()
@@ -346,9 +338,9 @@ public final class WorkingCopy: Sendable {
     /// stream makes it, and keeps the follow going:
     ///
     /// - The first sequence catches up as it begins, and says `.following` only once the server has answered.
-    /// - A failure that may mend itself is `.offline`. A failed catch-up of this sequence is made again after 5
-    ///   seconds, then further apart, doubling up to 5 minutes and never sooner than a rate limit's
-    ///   `retryAfterSeconds`; a follow that ran 5 minutes since it last failed starts again from 5 seconds.
+    /// - A failure that may mend itself is `.offline`. A failed catch-up is made again after 5 seconds, then doubling
+    ///   up to 5 minutes, never sooner than a rate limit's `retryAfterSeconds`; a follow that ran 5 minutes since it
+    ///   last failed starts again from 5 seconds.
     /// - A follow the core stopped with any other error is `.stopped`, and a catch-up is tried every 5 minutes. A
     ///   server event does not make a stopped copy `.following`; a catch-up or hydration that succeeds does.
     /// - A copy that must be hydrated first is `.needsHydration` until a hydration completes. A key or sign-in the
@@ -382,18 +374,17 @@ public final class WorkingCopy: Sendable {
     /// Gives the copy a new sign-in or key for its server: the store is reopened with the token of `server`, and the
     /// copy goes on with it.
     ///
-    /// A server made from a credential keeps renewing through that credential; one made from a key has nothing to
-    /// renew; either may replace the other. Confirming an active sign-in of the same credential needs no call. After
-    /// `signedOut` or `.keyRefused`, call this even if the credential is unchanged. If the new sign-in changes the
-    /// copy's reach, `updates()` reports `.needsHydration`; its queued writes remain.
+    /// A server made from a credential keeps renewing through it; one made from a key has nothing to renew; either
+    /// may replace the other. Confirming an active sign-in of the same credential needs no call. After `signedOut` or
+    /// `.keyRefused`, call this even if the credential is unchanged. If the new sign-in changes the copy's reach,
+    /// `updates()` reports `.needsHydration`; queued writes remain.
     ///
     /// Held `changes()` streams keep going, and a follow stopped by the old sign-in starts again with the new one. A
-    /// reader's stream is told one `.saved` once the change ends, since a save by the writer meanwhile may have gone
-    /// unseen.
+    /// reader's stream is told one `.saved` once the change ends.
     ///
-    /// This waits for the slowest running call, and from the moment it starts until the new token is in use every
-    /// call on the copy, new ones included, throws `keyChanging`: ask again. `handle` is taken again, so it is a
-    /// reader if another opener took the writer role in between.
+    /// This waits for the slowest running call, and until the new token is in use every call on the copy, new ones
+    /// included, throws `keyChanging`: ask again. `handle` is taken again, so it is a reader if another opener took
+    /// the writer role in between.
     ///
     /// Throws `noServer` for a copy opened without a server, `wrongServer` for a server at another address,
     /// `SignInError.notSignedIn` for a credential whose sign-in the keychain no longer holds, and `closed` for a
@@ -538,7 +529,6 @@ public struct Items: Sendable {
     ///
     /// `nil` unless `id` is a held item outside the bin, tagged `conflicted-copy` and linked. The original may be an
     /// item the copy does not hold.
-    /// doesn't hold.
     public func original(ofConflictedCopy id: String) async throws -> String? {
         try await holder.run { core in try core.originalOfConflictedCopy(id: id) }
     }
@@ -776,9 +766,9 @@ public struct Edges: Sendable {
     /// - A cycle through edges the copy holds throws `edge_cycle`.
     ///
     /// ``MarfaError/validation(code:message:details:server:)`` describes the `details` each refusal carries. The
-    /// edges counted are those the copy shows: the server's, with the copy's own waiting creates and moves where they
-    /// will stand, and none a waiting delete removes. An edge the copy shows only because of a write the server
-    /// refused is not counted until the copy reads the server's row again.
+    /// edges counted are those the copy shows: the server's, with its own waiting creates and moves where they will
+    /// stand, and none a waiting delete removes; an edge shown only because of a refused write is not counted until
+    /// the copy reads the server's row again.
     ///
     /// Returning is not the server's verdict: where the copy does not hold what decides a refusal, such as an edge or
     /// a cycle outside its slice, the server judges the queued edge. Throws `hydrationIncomplete` until the copy is
@@ -792,12 +782,10 @@ public struct Edges: Sendable {
 
     /// Throws what ``update(_:_:)`` would throw for a move of one end of the edge `id` now, and queues nothing.
     ///
-    /// Use it to tell whether an edge's from end or to end may move to another item, such as whether a drop target
-    /// can take an item's one parent. It refuses as ``EdgeEdit`` describes: a move onto an item whose end already
-    /// holds the one edge of the type it may throws `validation` with the code `edge_constraint_violation` and
-    /// `details.constraint` `"cardinality"`, and an edge the copy does not hold throws `notFound` with the code
-    /// `edge_not_found`. A move onto the end the edge already holds changes nothing and returns. Returning is not the
-    /// server's verdict. Throws `hydrationIncomplete` until the copy is whole.
+    /// Use it to tell whether an edge's end may move to another item, such as whether a drop target can take an
+    /// item's one parent. It refuses as ``EdgeEdit`` describes, and throws `notFound` with the code `edge_not_found`
+    /// for an edge the copy does not hold. A move onto the end the edge already holds changes nothing and returns.
+    /// Returning is not the server's verdict. Throws `hydrationIncomplete` until the copy is whole.
     public func check(_ id: String, moving move: EdgeEdit.Move) async throws {
         let moves = EdgeEdit.coreMove(move)
         try await holder.run { core in try core.checkEdgeMove(id: id, moves: moves) }
