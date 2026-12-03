@@ -4,43 +4,33 @@ import MarfaTypes
 
 /// How the server answered a request to change the owner's password.
 ///
-/// Only the refusals an app shows the owner in its own words are cases. Everything else, such as the server not
-/// answering or the app's sign-in having ended, is thrown by ``Client/changePassword(from:to:)`` as a
-/// ``MarfaError``.
+/// Every other failure is thrown by ``Client/changePassword(from:to:)`` as a ``MarfaError``.
 public enum PasswordChangeOutcome: Sendable, Hashable {
-    /// The new password is in force. Every browser sign-in of the owner has ended; keys and apps keep their access.
+    /// The new password is in force. Every browser sign-in has ended; keys and apps keep their access.
     case changed
-    /// The current password sent is wrong, and nothing changed. It counts as a password attempt at the owner's
-    /// sign-in, so it counts toward ``tooManyAttempts(retryAfterSeconds:)``.
+    /// The current password is wrong. It counts toward ``tooManyAttempts(retryAfterSeconds:)``.
     case currentPasswordWrong(message: String)
-    /// The server holds the new password to its rules, such as a length of 8 to 128 characters, and refused it. Nothing
-    /// changed.
+    /// The new password breaks the server's rules, such as a length of 8 to 128 characters.
     case newPasswordRefused(message: String)
-    /// The credential lacks the permission that changes the password, `requiredScope` as the server names it, which is
-    /// `sign_ins.manage`. Nothing changed.
+    /// The credential lacks `requiredScope`, which is `sign_ins.manage`.
     case notPermitted(requiredScope: String?, message: String)
-    /// Too many passwords were tried for the owner, so the server judged none. Try again after `retryAfterSeconds`,
-    /// where the server says.
+    /// Too many passwords were tried; try again after `retryAfterSeconds`, where the server says.
     case tooManyAttempts(retryAfterSeconds: UInt64?)
 }
 
 extension Client {
     /// Replaces the owner's password with `new` once `current` proves right.
     ///
-    /// Needs `sign_ins.manage`. The change ends every browser sign-in of the owner and keeps every key and every
-    /// connected app. Neither password is kept, logged or sent anywhere but this call's request body.
+    /// Needs `sign_ins.manage`.
     ///
-    /// The server answers a wrong current password with the same `401` it gives a token it does not accept, and a
-    /// request that is answered `401` is otherwise renewed and sent again, which would count the owner's wrong
-    /// password twice. So this call first makes one cheap call under the same permission, which renews an expired
-    /// token and refuses a credential without the permission before any password is sent, and then sends the
-    /// password once. A `401` to that first call is thrown as ``MarfaError/unauthorized(code:message:server:)``, and
-    /// a `401` to the change is ``PasswordChangeOutcome/currentPasswordWrong(message:)``. A token that ends between
-    /// the two calls is answered the same `401`, so it reads as a wrong password too, and the server has not counted
-    /// it as one.
+    /// The server answers a wrong current password with the same `401` as a refused token, which a client would
+    /// renew and resend, counting the wrong password twice. So this first makes one cheap call under the same
+    /// permission, then sends the password once: a `401` to the first is thrown as
+    /// ``MarfaError/unauthorized(code:message:server:)``, and a `401` to the change is
+    /// ``PasswordChangeOutcome/currentPasswordWrong(message:)``. A token that ends between the two reads as a wrong
+    /// password too, uncounted by the server.
     ///
-    /// An answer this call cannot tell for certain, such as a connection lost after the request left, throws, and the
-    /// password may or may not have changed: the owner's next sign-in with the new password shows which.
+    /// A connection lost after the request left throws, and the password may or may not have changed.
     public func changePassword(from current: String, to new: String) async throws(MarfaError)
         -> PasswordChangeOutcome
     {

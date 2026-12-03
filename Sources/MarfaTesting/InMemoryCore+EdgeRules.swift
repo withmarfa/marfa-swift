@@ -3,13 +3,6 @@ import Foundation
 import enum Marfa.ItemID
 import MarfaCore
 
-/// The refusals of an edge that the core gives from what the copy holds, in the core's order, each with the
-/// `details` the core gives it.
-///
-/// What the copy does not hold it leaves to the server, as the core does: an edge type or item type outside the
-/// catalog, a constraint that only an unreadable part of a type's chain would decide, and an end the copy lacks.
-/// The edges counted are those the fake shows, its waiting writes included; a write a drain refuses puts its edge
-/// back at once, as the core shows it once the read of the refused row lands.
 extension InMemoryCore {
     func checkEdge(draft: EdgeDraft) throws {
         try Properties.cross(draft.properties)
@@ -18,7 +11,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The checks `create_edge` makes before it queues, in the core's order.
     static func refuseUnqueueable(_ draft: EdgeDraft, in state: State) throws {
         if let id = draft.id, !ItemID.isValid(id) {
             throw Refuse.validation("invalid_id", "Invalid id: \"\(id)\" is not a UUIDv7 in lowercase")
@@ -47,7 +39,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The ends a move names, each left out where the edge already holds it.
     static func endsMoved(_ held: Edge, _ moves: EdgeMove?) -> (from: String?, to: String?) {
         var from = moves.flatMap { $0.end == .from ? $0.to : nil }
         var to = moves.flatMap { $0.end == .to ? $0.to : nil }
@@ -56,7 +47,6 @@ extension InMemoryCore {
         return (from, to)
     }
 
-    /// The refusals `update_edge` gives a move before it queues, in the core's order.
     static func refuseMove(of held: Edge, from: String?, to: String?, in state: State) throws {
         guard from != nil || to != nil else { return }
         if let type = state.edgeTypes[held.edgeType], !holdsOne(type, at: from != nil ? .to : .from) {
@@ -83,7 +73,6 @@ extension InMemoryCore {
         }
     }
 
-    /// Whether an item at `end` holds at most one edge of the type: the core's `EdgeType::one_at`.
     static func holdsOne(_ type: EdgeType, at end: EdgeEnd) -> Bool {
         switch (end, type.cardinality) {
         case (.from, "one-to-one"), (.from, "many-to-one"), (.to, "one-to-one"), (.to, "one-to-many"): true
@@ -91,7 +80,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The edge the core's `Proposed` describes: where its from end is an item being made, only its type is known.
     struct Proposed {
         enum From {
             case held(String)
@@ -103,7 +91,6 @@ extension InMemoryCore {
                 }
             }
 
-            /// The row whose outbound edges of the type a create replaces, which the checks leave out.
             var replaced: String? {
                 switch self {
                 case .held: nil
@@ -115,16 +102,12 @@ extension InMemoryCore {
         var edgeType: String
         var from: From
         var toId: String
-        /// The held edge the write is, which its own checks leave out.
-        ///
-        /// It is the edge an update moves an end of, or the one a create names by id.
         var replacing: String?
     }
 
     private struct Lineage {
         var ancestors: [String] = []
         var roles: [String] = []
-        /// False where a parent the copy does not hold, or a chain that loops, leaves what is above unknown.
         var whole = true
 
         func admitted(by constraints: [String]) -> Bool? {
@@ -159,11 +142,6 @@ extension InMemoryCore {
         return lineage
     }
 
-    /// The refusals of the edges one write makes, in the core's order.
-    ///
-    /// First, for each edge, an end in the bin, an end of a type the edge type does not admit and a from end a flat
-    /// edge type does not take; then, edge by edge, a triple the copy shows, an end that already holds the one edge
-    /// of the type it may, and a cycle. Each edge is counted with those before it in the same write.
     static func refuseUnwritable(_ edges: [Proposed], in state: State) throws {
         var judged: [(edge: Proposed, type: EdgeType)] = []
         for edge in edges {
@@ -212,8 +190,6 @@ extension InMemoryCore {
         }
     }
 
-    /// An end in the bin, an end of a type the edge type does not admit, then a from end a flat edge type does not
-    /// take.
     private static func refuseUnfittingEnds(_ edge: Proposed, _ edgeType: EdgeType, in state: State) throws {
         func end(_ name: String, _ id: String) throws -> String? {
             guard let item = state.items[id] else { return nil }
@@ -282,8 +258,6 @@ extension InMemoryCore {
             ]))
     }
 
-    /// What the core refuses when `items.update` gives an item a type: each edge it holds, oldest first, whose end
-    /// the new type no longer fits.
     static func refuseRetypeBreakingEdges(of id: String, to type: String, in state: State) throws {
         guard let lineage = lineage(of: type, in: state.resolvedItemTypes()) else { return }
         for edge in state.edgesInOrder
@@ -304,7 +278,6 @@ extension InMemoryCore {
 }
 
 extension InMemoryCore.State {
-    /// Whether `start` reaches `goal` through the held edges of one type, those waiting to be sent among them.
     func reaches(from start: String, to goal: String, through edgeType: String, leaving replaced: String? = nil) -> Bool
     {
         var seen: Set<String> = [start]

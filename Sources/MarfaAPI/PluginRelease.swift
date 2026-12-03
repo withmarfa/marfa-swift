@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Marfa
 
-/// A release version, `MAJOR.MINOR.PATCH`, compared by its numbers.
+/// A release version, `MAJOR.MINOR.PATCH`.
 public struct PluginVersion: Sendable, Hashable, Comparable, CustomStringConvertible {
     public let major: UInt64
     public let minor: UInt64
@@ -14,7 +14,7 @@ public struct PluginVersion: Sendable, Hashable, Comparable, CustomStringConvert
         self.patch = patch
     }
 
-    /// Reads three numbers joined by dots, none with a leading zero, and nothing else.
+    /// Reads three numbers joined by dots, none with a leading zero.
     public init?(_ text: String) {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3 else { return nil }
@@ -28,10 +28,9 @@ public struct PluginVersion: Sendable, Hashable, Comparable, CustomStringConvert
         self.init(major: numbers[0], minor: numbers[1], patch: numbers[2])
     }
 
-    /// Whether this is `0.0.0`, the release of a development build, which takes any plugin.
+    /// Whether this is `0.0.0`, a development build, which takes any plugin.
     public var isDevelopment: Bool { self == PluginVersion(major: 0, minor: 0, patch: 0) }
 
-    /// Whether a server running this release takes a plugin whose oldest Marfa is `marfa`.
     public func takes(_ marfa: PluginVersion) -> Bool { isDevelopment || marfa <= self }
 
     public var description: String { "\(major).\(minor).\(patch)" }
@@ -41,22 +40,19 @@ public struct PluginVersion: Sendable, Hashable, Comparable, CustomStringConvert
     }
 }
 
-/// A plugin the release lists.
+/// A plugin a release lists.
 public struct PluginIndexEntry: Sendable, Hashable, Identifiable {
-    /// The plugin's name, which is also its `id`.
     public let name: String
     public let title: String
     public let description: String
-    /// The icon the plugin is shown by, an Iconify ID.
+    /// An Iconify ID.
     public let mark: String
     public let maker: String
-    /// The oldest Marfa release the plugin works with.
     public let marfa: PluginVersion
     public let version: PluginVersion
     public let hasConnector: Bool
-    /// The bundle's file name in the release.
     public let bundle: String
-    /// The SHA-256 of the bundle's bytes, in hexadecimal, as the release lists it.
+    /// The bundle's SHA-256 in hexadecimal, as the release lists it.
     public let sha256: String
 
     public var id: String { name }
@@ -64,7 +60,7 @@ public struct PluginIndexEntry: Sendable, Hashable, Identifiable {
 
 /// What a plugin's bundle holds, for an app to draw a plugin that is not installed.
 ///
-/// A key a build does not read is left out here and stays in the bundle's bytes.
+/// A key this build does not read is left out here, and stays in the bundle's bytes.
 public struct PluginBundleContents: Sendable, Hashable {
     public struct TypeDefinition: Sendable, Hashable {
         public let id: String
@@ -72,7 +68,7 @@ public struct PluginBundleContents: Sendable, Hashable {
         public let description: String?
         public let parent: String?
         public let icon: String?
-        /// The text that tells an agent when to use the type, which an app may not write.
+        /// Text that tells an agent when to use the type, which an app may not write.
         public let guidance: String?
     }
 
@@ -86,7 +82,6 @@ public struct PluginBundleContents: Sendable, Hashable {
     public struct ConnectorDefinition: Sendable, Hashable {
         public struct Kind: Sendable, Hashable {
             public let name: String
-            /// The ID of the type the kind is written as.
             public let type: String
             /// `in`, `out` or `both`.
             public let direction: String
@@ -103,7 +98,6 @@ public struct PluginBundleContents: Sendable, Hashable {
             public let defaultValue: JSONValue?
         }
 
-        /// The source the connector writes under.
         public let source: String
         public let sourceName: String
         public let sourceMark: String?
@@ -127,26 +121,22 @@ public struct PluginBundleContents: Sendable, Hashable {
 /// A bundle read from a release, whose bytes match the digest the release lists.
 public struct ReleasedPlugin: Sendable, Hashable {
     public let entry: PluginIndexEntry
-    /// The bundle's bytes as the release serves them.
-    ///
-    /// Install these, unchanged, with ``Server/install(pluginBundle:expecting:timeout:)`` so the server records the
-    /// digest the release lists.
+    /// The bundle's bytes as the release serves them, to install unchanged with
+    /// ``Server/install(pluginBundle:expecting:timeout:)``.
     public let bytes: Data
     public let contents: PluginBundleContents
 }
 
 /// Why a plugins release could not be read.
 public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertible {
-    /// The address carries a user name or a password, which a request would send as a credential.
+    /// The address carries a user name or password.
     case addressCarriesCredentials
     /// The address is not an `http` or `https` address with a host and no query or fragment.
     case addressUnreadable
-    /// The release could not be read: the connection failed, a file was missing, or what it served was not what a
-    /// release serves. `reason` says which.
+    /// The release could not be read; `reason` says why.
     case unreachable(address: String, reason: String)
-    /// The bundle's SHA-256 is not the one the release's index lists, so its bytes are not to be used.
+    /// The bundle's SHA-256 is not the one the index lists.
     case digestMismatch(file: String, found: String, listed: String)
-    /// The task was canceled.
     case canceled
 
     public var description: String {
@@ -165,22 +155,19 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
 
 /// A plugins release, read the way `marfa plugins install` reads it.
 ///
-/// A release is a folder of files at one address: `plugins.json`, which lists the bundles, and each bundle. Reading
-/// sends no credential, so a release address carrying a user name or password is refused before any request. A
-/// redirect is followed up to five times, but not to an address with a user name or password, and not from `https`
-/// to `http`. A bundle is used only when its SHA-256 matches the one the index lists.
+/// A release is a folder at one address: `plugins.json` and each bundle. Reading sends no credential, so an address
+/// carrying a user name or password is refused before any request. A redirect is followed up to five times, but not
+/// to an address with a user name or password, and not from `https` to `http`.
 public struct PluginRelease: Sendable {
-    /// The latest release of the plugins repository, which `MARFA_PLUGINS_URL` replaces for the command line.
+    /// The latest release of the plugins repository.
     public static let latestAddress = "https://github.com/withmarfa/plugins/releases/latest/download"
 
-    /// The index's file name in a release.
     public static let indexFile = "plugins.json"
 
     private static let redirects = 5
     private static let bodyLimit = 16 * 1024 * 1024
     private static let bodyBudget = Duration.seconds(60)
 
-    /// The release's address, with no trailing slash.
     public let address: String
     private let connection: Connection
 
@@ -188,12 +175,11 @@ public struct PluginRelease: Sendable {
     ///
     /// `timeout` is how long a request waits for the server to send more. Throws ``PluginReleaseError`` for an
     /// address that carries a user name or password, or is not `http` or `https` with a host and no query or
-    /// fragment; neither the address nor any part of it is in the error.
+    /// fragment.
     public init(address: String? = nil, timeout: Duration = .seconds(30)) throws(PluginReleaseError) {
         try self.init(address: address, through: nil, timeout: timeout)
     }
 
-    /// `base` stands in for the session a request would otherwise go through, for a test to script it.
     init(address: String?, through base: URLSession?, timeout: Duration) throws(PluginReleaseError) {
         let given = address.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
         var text = given.isEmpty ? Self.latestAddress : given
@@ -207,11 +193,10 @@ public struct PluginRelease: Sendable {
         connection = Connection(base: base, timeout: timeout)
     }
 
-    /// The plugins the release lists, ordered as it lists them.
+    /// The plugins the release lists, in its order.
     ///
     /// Throws ``PluginReleaseError/unreachable(address:reason:)`` when `plugins.json` cannot be read, is not in
-    /// index format 1, or lists an entry this build cannot use, such as one whose `bundle` is not
-    /// `<name>.plugin.json`.
+    /// index format 1, or lists an entry this build cannot use.
     public func index() async throws(PluginReleaseError) -> [PluginIndexEntry] {
         let bytes = try await get(Self.indexFile)
         do {
@@ -227,11 +212,11 @@ public struct PluginRelease: Sendable {
         }
     }
 
-    /// The bundle `entry` lists, with its bytes checked against the index's SHA-256 and its contents read.
+    /// The bundle `entry` lists, checked against the index's SHA-256.
     ///
     /// Throws ``PluginReleaseError/digestMismatch(file:found:listed:)`` for bytes that differ from the digest,
-    /// and ``PluginReleaseError/unreachable(address:reason:)`` for a bundle that holds another plugin than
-    /// `entry`'s or is not one this build reads. Nothing is sent to a Marfa server.
+    /// and ``PluginReleaseError/unreachable(address:reason:)`` for a bundle of another plugin or one this build
+    /// cannot read.
     public func bundle(for entry: PluginIndexEntry) async throws(PluginReleaseError) -> ReleasedPlugin {
         let file = entry.bundle
         let bytes = try await get(file)

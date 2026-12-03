@@ -3,17 +3,13 @@ import Foundation
 import Marfa
 import Synchronization
 
-/// A ``KeyStore`` that keeps its keys in memory for the life of the object, so a test never reaches a keychain.
-///
-/// ``makeUnreadable(_:)`` turns a key into one the store holds but cannot read, which is how a test drives an
-/// app's difference between no key and an unreadable one.
+/// A ``KeyStore`` that keeps its keys in memory, so a test never reaches a keychain.
 public final class MemoryKeyStore: KeyStore {
-    /// What ``makeUnreadable(_:)`` makes a read throw.
+    /// The error a read throws after ``makeUnreadable(_:)``.
     public struct Unreadable: Error, Hashable {
         public init() {}
     }
 
-    /// Keyed by ``KeyStore/account(for:)``, as a ``KeychainKeyStore`` is.
     private struct State {
         var keys: [String: String]
         var unreadable: Set<String> = []

@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 
-/// The text shapes the core accepts for an `email`, `date` or `datetime` value, judged byte for byte.
 enum Formats {
     static func email(_ text: String) -> Bool {
         let bytes = Array(text.utf8)

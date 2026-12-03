@@ -1,6 +1,6 @@
 // Copied by generator/generate.mjs; edit the template in generator/.
 
-/// A value or an explicit JSON null, distinct from an omitted optional field.
+/// A value or an explicit JSON null, which an omitted optional field does not write.
 public enum MarfaNullable<Value: Codable & Hashable & Sendable>: Codable, Hashable, Sendable {
     case value(Value)
     case null

@@ -4,19 +4,14 @@ import MarfaTypes
 
 /// Why the server refused to install a plugin, for the refusals an app tells the owner about in its own words.
 public enum PluginInstallRefusal: Sendable, Hashable {
-    /// The plugin needs a later Marfa release than the server runs: `marfa` is the oldest release the plugin works
-    /// with, and `server` the release the server runs.
+    /// The plugin needs a later Marfa release: `marfa` is the oldest it works with, `server` the one running.
     case needsNewerServer(marfa: String, server: String)
-    /// The install would add, change or remove a type's guidance, and the caller is a key an app made, which never
-    /// writes guidance. An app's own sign-in writes it once the owner signed in within the last fifteen minutes.
+    /// The install changes a type's guidance, which a key an app made never writes.
     case carriesGuidance
 }
 
 extension MarfaError {
     /// What an install of a plugin was refused for, or `nil` for every other error.
-    ///
-    /// Read it from what ``Server/install(pluginBundle:expecting:timeout:)`` or the generated `installPlugin`
-    /// throws.
     public var pluginInstallRefusal: PluginInstallRefusal? {
         switch self {
         case .server(409, "plugin_needs_newer_server", _, let details, _):
@@ -33,18 +28,13 @@ extension MarfaError {
 }
 
 extension Server {
-    /// Installs the plugin whose bundle is `bundle`, sending its bytes exactly as given, and answers what the server
-    /// recorded.
+    /// Installs the plugin whose bundle is `bundle`, sending its bytes exactly as given.
     ///
-    /// The server records the SHA-256 of the bytes it receives as the plugin's `fingerprint`, so installing the bytes
-    /// a plugins release lists (``PluginRelease/bundle(for:)``) records the digest the release lists. The generated
-    /// `installPlugin` decodes and encodes its bundle again, which changes the bytes and so the fingerprint.
-    ///
-    /// Needs `schema.write`, write on each type and edge type of the bundle, and `connectors.manage` for a bundle
-    /// with a connector. ``MarfaError/pluginInstallRefusal`` tells the refusals that name a plugin apart from the
-    /// rest, and the server's other refusals throw as ``MarfaError`` as they do for every call. `instanceID` makes the
-    /// server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance now answers at this
-    /// address.
+    /// The server records the SHA-256 of the bytes it receives as the `fingerprint`, which the generated
+    /// `installPlugin` would change by encoding the bundle again. Needs `schema.write`, write on each type and edge
+    /// type of the bundle, and `connectors.manage` for a bundle with a connector. ``MarfaError/pluginInstallRefusal``
+    /// tells the refusals that name a plugin apart. `instanceID` makes the server refuse with
+    /// ``MarfaError/instanceChanged(message:server:)`` when another instance now answers at this address.
     @discardableResult
     public func install(
         pluginBundle bundle: Data, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

@@ -3,11 +3,6 @@ import Foundation
 import MarfaCore
 import Synchronization
 
-/// A core that keeps items, edges, types and a queue in memory.
-///
-/// It runs no Rust, opens no store and reaches no server. What it serves is
-/// stated by `FakeCopy`; every other call of the core throws
-/// `FakeCopyError.unsupported`.
 final class InMemoryCore: CoreProtocol, Sendable {
     enum TagChange {
         case add(String)
@@ -15,11 +10,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
         case replace([String])
     }
 
-    /// What a write does to the rows, so the rows can be worked out again from
-    /// the seed and the writes that were not refused.
     enum Effect {
         case none
-        /// A create, with the row as it was made and no tags: each tag is its own write.
         case made(Item, edges: [Edge])
         case edit(
             properties: JsonObject, replacing: Bool, cleared: [String], type: String?, tier: Tier?, sourceId: String?,
@@ -34,26 +26,15 @@ final class InMemoryCore: CoreProtocol, Sendable {
     struct Entry {
         var write: QueuedWrite
         var effect = Effect.none
-        /// Taken out by a withdraw, so it no longer shows in the rows.
         var withdrawn = false
         var inQueue = true
-        /// What later accepted writes cover of this write while it is blocked or dead.
         var covered = Covered()
-        /// Whether a drain sent the write: answered by the server or still in flight, as against the queue refusing
-        /// it unsent.
         var sent = false
-        /// The properties this edit read, when it was based on the version the copy held.
-        ///
-        /// An edit read at an earlier version has none: its editor may not have seen the row.
         var readProperties: JsonObject?
-        /// The item a delete read: the row as the copy showed it when the delete was queued.
         var readItem: Item?
-        /// The creation time a sent create's answer must carry before a clear of its time can be sent.
         var owedCreatedAt: String?
-        /// The creation time the answer carried, once that create was taken.
         var receiptCreatedAt: String?
 
-        /// Whether the write has no answer, or is blocked or dead: laid over the rows the server holds.
         var isWaiting: Bool {
             switch write.verdict {
             case nil, .blocked?, .dead?: true
@@ -61,7 +42,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
             }
         }
 
-        /// Whether the server took the write, as an accepted, merged or conflicted answer.
         var written: Bool {
             switch write.verdict {
             case .accepted?, .merged?, .conflicted?: true
@@ -81,28 +61,19 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var edgeTypes: [String: EdgeType] = [:]
         var declared: [String: JsonObject] = [:]
         var entries: [Entry] = []
-        /// The highest queue number given here, which clearing a write does not give again.
         var queueSeq: Int64 = 0
-        /// Items made through the copy, which the core holds as pinned.
         var made: Set<String> = []
-        /// A view's settings at each version the fake saw, which a stale change is judged against.
         var viewSettings: [String: [Int64: JsonObject]] = [:]
-        /// What a view write answered under its idempotency key, so a retry gets the first answer.
         var viewAnswers: [String: ViewAnswer?] = [:]
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
-        /// The items the server holds whatever their create's verdict, as a withdraw's read finds them.
         var landedCreates: Set<String> = []
-        /// The creation time a sent create's answer carries, so a clear of its time can be sent. `nil` where the test
-        /// has not scripted one.
         var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
     }
 
     let state: Mutex<State>
 
-    /// The answers an app scripted for the calls that need the Rust core's rules.
     let scripted = Mutex(ScriptedAnswers())
     let folderSettings = Mutex(FolderSettingsScript())
-    /// Held for a whole drain, so two never answer the same write.
     let draining = NSLock()
 
     init(items: [Item], edges: [Edge], itemTypes: [ItemType], edgeTypes: [EdgeType]) {
@@ -219,24 +190,19 @@ final class InMemoryCore: CoreProtocol, Sendable {
         state.withLock { $0.edgesInOrder.filter { $0.edgeType == edgeType } }
     }
 
-    /// A type entry of a `types` list: the root it names, and whether it opens the hidden types it reaches.
     struct Root {
         let name: String
         let opensHidden: Bool
     }
 
-    /// A `system.*` or `app.*` type, left out of a local list or search unless the request opens it.
     static func isHidden(_ type: String) -> Bool {
         type.hasPrefix("system.") || type.hasPrefix("app.")
     }
 
-    /// Whether a list names the bin's state alone, which shows hidden items as any other.
     static func listsTheBinAlone(_ filters: ListFilters) -> Bool {
         !filters.allStates && filters.states.map { !$0.isEmpty && $0.allSatisfy { $0 == .trashed } } == true
     }
 
-    /// Whether a row of `type` is read: an entry of the list reaches it, or the list names none, and, unless the bin is
-    /// read, a hidden row needs an entry that names its type or a hidden type above it exactly, never as a wildcard.
     static func admits(_ type: String, _ roots: [Root]?, in types: [String: ItemType], bin: Bool = false) -> Bool {
         guard let roots else { return bin || !isHidden(type) }
         return roots.contains { root in
@@ -244,10 +210,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         }
     }
 
-    /// The roots a `types` list names, as the core reads one.
-    ///
-    /// Entries are trimmed, blank ones dropped, repeats removed, and `*` refused. A concrete type the copy's catalog does not hold is refused `unknownType`, as the core
-    /// refuses it before it reads anything. `nil` where the list is unset.
     static func roots(of types: [String]?, in held: [String: ItemType]) throws -> [Root]? {
         guard let types else { return nil }
         var entries: [String] = []
@@ -272,7 +234,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         }
     }
 
-    /// The states a `states` list names, or `nil` for the active state alone unless `allStates` lifts it.
     static func states(of states: [ItemState]?, allStates: Bool) throws -> Set<ItemState>? {
         switch states {
         case nil: return allStates ? nil : [.active]
@@ -295,7 +256,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         return name.hasSuffix(".*") ? String(name.dropLast(2)) : name
     }
 
-    /// A type reaches `root` by its name or by a declared parent.
     static func reaches(_ type: String, _ root: String, in types: [String: ItemType]) -> Bool {
         var current: String? = type
         var steps = 0
@@ -307,8 +267,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         return false
     }
 
-    /// A list's order as the core answers it: the halves a caller left out are the list's own, which beside
-    /// `updatedAfter` is the only order it takes.
     private static func order(_ filters: ListFilters, _ sort: Sort?) throws -> Order {
         let resumed = filters.updatedAfter != nil
         let binned = !resumed && !filters.allStates && filters.states == [.trashed]
@@ -330,14 +288,11 @@ final class InMemoryCore: CoreProtocol, Sendable {
         return .named(chosen.0, chosen.1)
     }
 
-    /// A list's order: by a field, or by when each row went to the bin, which only a list of the bin alone that
-    /// names no field takes.
     enum Order {
         case named(SortField, SortDirection)
         case binned(SortDirection)
     }
 
-    /// The bin's order: when each row went to the bin, else when it last changed, ties by id in the same direction.
     static func precedes(_ lhs: Item, _ rhs: Item, binned direction: SortDirection) -> Bool {
         let left = lhs.trashedAt ?? lhs.updatedAt
         let right = rhs.trashedAt ?? rhs.updatedAt
@@ -372,8 +327,6 @@ final class InMemoryCore: CoreProtocol, Sendable {
         return ascending ? ordered : reversed
     }
 
-    /// What a property sorts by in the core: numbers and booleans (`false` before `true`) as numbers, text by its
-    /// bytes after them, and nothing for a missing, null, object or array value.
     enum PropertyKey: Comparable {
         case number(Double)
         case text([UInt8])
@@ -406,12 +359,10 @@ extension InMemoryCore.State {
         edges[edge.id] = edge
     }
 
-    /// Oldest first.
     var edgesInOrder: [Edge] {
         edges.values.sorted { (edgeOrder[$0.id] ?? 0) < (edgeOrder[$1.id] ?? 0) }
     }
 
-    /// An item and every item it reaches along `parent-of` edges.
     func reached(from id: String) -> Set<String> {
         var seen: Set<String> = [id]
         var queue = [id]

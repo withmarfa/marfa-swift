@@ -3,13 +3,11 @@ import Foundation
 import enum Marfa.ItemID
 import MarfaCore
 
-/// What a view write answered, kept under its idempotency key.
 enum ViewAnswer: Sendable {
     case row(ViewRow)
     case deleted
 }
 
-/// Saved views, held as `system.view` items and written at once, never queued.
 extension InMemoryCore {
     static let viewType = "system.view"
     private static let ownFields: Set<String> = [
@@ -61,8 +59,6 @@ extension InMemoryCore {
                 guard let base = state.viewSettings[id]?[version], version < held.version else {
                     throw FakeCopyError.unsupported(call: "changeView based on a version the fake never held")
                 }
-                // A setting equal to the base version's is an echo, and a clear of a group the base lacked
-                // changes nothing: neither collides nor applies.
                 named.removeAll {
                     $0.value == .null
                         ? $0.key == "group" && Properties.value(base, "group") == nil
@@ -121,7 +117,6 @@ extension InMemoryCore {
         }
     }
 
-    /// Holds the item where a replay of the queue keeps it, and answers it.
     private static func hold(_ item: Item, in state: inout State) -> ViewRow {
         state.items[item.id] = item
         state.seedItems[item.id] = item
@@ -129,9 +124,6 @@ extension InMemoryCore {
         return ViewRow(id: item.id, version: item.version, state: item.state, settings: item.properties)
     }
 
-    /// The refusals the server makes of a setting, for the parts the fake can judge.
-    ///
-    /// A `filter` is stored as given: only a read that must evaluate it can refuse it.
     private static func check(_ settings: JsonObject) throws {
         if let title = Properties.value(settings, "title"), case .string(let text) = title {
             if text.isEmpty {
@@ -352,8 +344,6 @@ extension InMemoryCore {
         }
     }
 
-    /// The core's order: a missing key last whatever the direction, ties on the item id, which follows the
-    /// direction only when the single key is a timestamp.
     private static func precedes(
         _ lhs: (Item, [Key?]), _ rhs: (Item, [Key?]), by keys: [(by: String, ascending: Bool)]
     ) -> Bool {
@@ -493,7 +483,6 @@ extension InMemoryCore {
         return identity(lhs) < identity(rhs)
     }
 
-    /// The first day of the span a date falls in, as `YYYY-MM-DD`, or `null` for a value that is no date.
     private static func bucketed(_ key: JsonValue, _ bucket: String, _ zone: TimeZone?) throws -> JsonValue {
         guard case .string(let text) = key else { return .null }
         var utc = Calendar(identifier: .gregorian)

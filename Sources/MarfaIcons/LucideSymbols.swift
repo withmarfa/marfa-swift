@@ -1,10 +1,6 @@
-// The SF Symbol that stands for each Lucide icon with a good match.
-//
-// Seeded from rosetta-icons (MIT, github.com/arfct/rosetta-icons), then checked one row at a time, the two
-// glyphs side by side, for meaning and not only for existence. A pair that is close but says something else is
-// left out, and the icon is drawn from Lucide's own artwork instead. Each key is a full Iconify ID,
-// `lucide:<name>`. `scripts/icons.mjs` ships that artwork for every pinned icon this table does not hold, so
-// edit the table and run the script.
+// Seeded from rosetta-icons (MIT, github.com/arfct/rosetta-icons) and checked row by row for meaning. A pair that
+// is close but says something else is left out. Editing the table needs `scripts/icons.mjs` run, which ships
+// artwork for every pinned icon the table does not hold.
 //
 // Lucide is ISC licensed; see THIRD-PARTY-NOTICES.md.
 enum LucideSymbols {
