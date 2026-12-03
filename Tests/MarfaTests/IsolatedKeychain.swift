@@ -13,7 +13,6 @@ func inIsolatedKeychain(_ body: (Keychain, URL) throws -> Void) throws {
     try body(isolated.keychain, isolated.file)
 }
 
-/// As `inIsolatedKeychain(_:)`, for a body that awaits.
 func inIsolatedKeychainAsync(_ body: (Keychain, URL) async throws -> Void) async throws {
     let isolated = try IsolatedKeychain()
     defer { isolated.remove() }

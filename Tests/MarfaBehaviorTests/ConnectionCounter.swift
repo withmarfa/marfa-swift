@@ -3,7 +3,6 @@ import Foundation
 import Network
 import Synchronization
 
-/// A listener on a loopback port that counts the connections it accepts and answers none of them.
 final class ConnectionCounter: Sendable {
     private let listener: NWListener
     private final class Tally: Sendable {

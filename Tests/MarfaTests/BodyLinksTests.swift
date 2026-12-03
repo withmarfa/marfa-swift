@@ -3,7 +3,6 @@ import Testing
 
 @testable import Marfa
 
-/// A copy that never reached a server, which resolves what it holds and waits on the rest.
 private func isInvalid(_ error: any Error) -> Bool {
     if case .invalid? = error as? MarfaError { true } else { false }
 }

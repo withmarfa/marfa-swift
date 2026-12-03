@@ -21,7 +21,6 @@ extension LiveWorkingCopies {
             return copy
         }
 
-        /// A parent with one child, and a lone item, all sent.
         private func family(_ copy: WorkingCopy) async throws -> (parent: String, child: String, lone: String) {
             let parent = try await task(copy, "parent \(UUID())")
             let child = try await task(copy, "child \(UUID())")
@@ -57,7 +56,6 @@ extension LiveWorkingCopies {
             let (parent, _, lone) = try await family(copy)
             let preview = try await copy.items.previewTrash(ids: [parent, lone])
 
-            // Another child joins the parent after the preview.
             let late = try await task(copy, "late \(UUID())")
             _ = try await copy.edges.create(from: parent, to: late, type: "parent-of")
             _ = try await copy.queue.drain()

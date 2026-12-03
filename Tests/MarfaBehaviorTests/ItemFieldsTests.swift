@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// The fields a create, an edit and a list carry beyond the basics, on a copy that never reached a server.
 @Suite(.timeLimit(.minutes(1)))
 struct ItemFieldsOffline {
     static func note(_ copy: WorkingCopy, _ title: String, _ more: (inout Draft) -> Void = { _ in }) async throws
@@ -102,9 +101,6 @@ struct ItemFieldsOffline {
         await copy.close()
     }
 
-    /// A later edit of the text leaves the time the person set on the create.
-    ///
-    /// The core drops that time only when the edit asks to clear it.
     @Test(arguments: CopyKind.allCases)
     func aBodyEditOfAnUnsentCreateKeepsTheTimeThePersonSet(kind: CopyKind) async throws {
         let copy = try await kind.open()

@@ -4,19 +4,8 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// How the queue holds a write behind one the server has not taken, as the core does.
-///
-/// The core queues a write to an item with the item's creates that are unanswered, blocked or dead among what it
-/// depends on, and an edge write with the creates of the edge, of the item that showed the edge and of its ends. A
-/// write held behind a create that is blocked waits, marked `awaiting_dependency`, which a copy shows as no verdict
-/// and `waiting`. A write behind a create that is dead or withdrawn is refused unsent. A write behind a blocked or
-/// dead write that is no create depends on nothing and goes, though it follows that write in the queue.
-///
-/// A real copy blocks or kills a write only for a server's own reasons, so the fake's verdict chooser stands for
-/// them where a test needs one.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeHeldBehindCreate {
-    /// The answers that leave a write blocked or dead, which `queue.withdraw` takes out of the queue.
     static let stuck: [Verdict] = [
         .dead, .blocked(reason: .keySpent), .blocked(reason: .ancestorUnavailable),
         .blocked(reason: .conflictUnresolved), .blocked(reason: .failingAlone), .blocked(reason: .instanceChanged),
@@ -24,7 +13,6 @@ struct FakeHeldBehindCreate {
         .blocked(reason: .serverRestored),
     ]
 
-    /// Answers `write` with `answer` and every other write as accepted.
     static func stick(_ write: QueuedWrite, with answer: Verdict, in fake: FakeCopy) {
         let id = write.id
         fake.verdict = { $0.id == id ? answer : .accepted }
@@ -34,7 +22,6 @@ struct FakeHeldBehindCreate {
         try await copy.items.create(Draft(type: "core.note", properties: ["title": "A", "body": "b"], edges: edges))
     }
 
-    /// Writes to the item of `create`, one of each kind that can wait behind it.
     static func laterWrites(to create: QueuedWrite, in copy: WorkingCopy) async throws -> [QueuedWrite] {
         let id = try #require(create.itemId)
         return [
@@ -51,12 +38,10 @@ struct FakeHeldBehindCreate {
         try #require(try await copy.queue.all().first { $0.id == write.id })
     }
 
-    /// A refusal's reason, or nil for any other state.
     static func refusedBecause(_ write: QueuedWrite) -> String? {
         if case .refused(let refusal)? = write.verdict { refusal.reason } else { nil }
     }
 
-    /// Whether `write` waits, as a write behind a blocked create does, or is refused unsent as one behind a dead one.
     static func expectBehind(_ answer: Verdict, _ write: QueuedWrite, kind: String, in copy: WorkingCopy) async throws {
         let held = try await entry(write, in: copy)
         if answer == .dead {

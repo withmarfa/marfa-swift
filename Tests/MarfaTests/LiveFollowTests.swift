@@ -3,14 +3,11 @@ import Testing
 
 @testable import Marfa
 
-/// A copy whose connection to its server is cut and mended, as a Mac's is when it sleeps or loses its network,
-/// with a server of the test's own so its event log can be retired under it.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"),
     .timeLimit(.minutes(5)))
 struct LiveFollow {
-    /// A copy that reaches `own` only through `relay`, hydrated and holding a stream with its follow running.
     static func following(_ own: OwnServer, through relay: Relay) async throws -> (WorkingCopy, Heard) {
         let copy = try await WorkingCopy.open(store: Live.store(), server: try Server(url: relay.url, key: own.key))
         _ = try await copy.hydrate(types: ["core.note"], tier: .library)
@@ -19,7 +16,6 @@ struct LiveFollow {
         return (copy, heard)
     }
 
-    /// Another device's copy, which writes to the server directly.
     static func writer(_ own: OwnServer) async throws -> WorkingCopy {
         let copy = try await WorkingCopy.open(store: Live.store(), server: own.server)
         _ = try await copy.hydrate(types: ["core.note"], tier: .library)

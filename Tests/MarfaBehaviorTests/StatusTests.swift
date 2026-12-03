@@ -3,9 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// A type's status words and groups, and the fixed values of an event's status.
-///
-/// Both copies are held to the same answers.
 @Suite(.timeLimit(.minutes(1)))
 struct StatusOffline {
     static let taskWords = ["not_started", "in_progress", "completed", "canceled"]
@@ -22,7 +19,6 @@ struct StatusOffline {
         }
     }
 
-    /// The item a create makes, as the copy shows it.
     static func made(_ draft: Draft, in copy: WorkingCopy) async throws -> Item {
         let id = try #require(try await copy.items.create(draft).itemId)
         return try #require(try await copy.items.get(id))

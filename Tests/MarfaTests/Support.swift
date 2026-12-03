@@ -10,14 +10,8 @@ func temporaryStore() -> URL {
     FileManager.default.temporaryDirectory.appending(path: "marfa-\(UUID()).sqlite")
 }
 
-/// Waits for `condition`, and returns the moment it holds, so `seconds` only bounds a failure.
-///
-/// The default is far beyond what a test needs: with every test running at once, threads blocked on the store
-/// stall the whole process for ten seconds or more on a loaded machine, and a shorter bound fails with nothing
-/// wrong. A test that checks promptness sets a shorter `seconds` itself.
-///
-/// A missed bound ends the test, never lets it go on: the lines after a wait read what the wait was for, and
-/// indexing a log that never filled traps, which ends the whole test process.
+// A missed bound must end the test: the lines after a wait index what it waited for.
+// The default is long because a loaded machine stalls threads for seconds.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool
@@ -41,9 +35,7 @@ struct Unfinished: Error, CustomStringConvertible {
     var description: String { "\(what) did not finish" }
 }
 
-/// A suite's time limit cancels a test, and cancellation cannot end an
-/// await that ignores it, such as a task's value or a continuation nobody
-/// resumes: a test waiting on one would hang past its limit.
+// A suite's time limit cannot end an await that ignores cancellation, such as a task's value or an unresumed continuation.
 func bounded<T: Sendable>(
     _ what: String, within seconds: Double = 30, _ work: @escaping @Sendable () async throws -> T
 ) async throws -> T {
@@ -58,8 +50,7 @@ func bounded<T: Sendable>(
     }
 }
 
-/// Releases the work before answering, so a caller that then drops a working
-/// copy finds nothing else holding its store.
+// Releases the work before answering, so a caller that then drops a working copy finds nothing else holding its store.
 private final class Job<T: Sendable>: Sendable {
     private let work: Mutex<(@Sendable () async throws -> T)?>
 
@@ -120,7 +111,6 @@ final class Heard: Sendable {
         timed.filter { if case .saved = $0.change.origin { true } else { false } }
     }
 
-    /// Whether the stream was told the writer saved to data version `version`.
     func told(saveOf version: Int64) -> Bool {
         saves.contains { $0.change.origin == .saved(dataVersion: version) }
     }
@@ -134,13 +124,7 @@ final class Heard: Sendable {
     }
 }
 
-/// For what a real core cannot be made to do on cue.
-///
-/// A watch that ends late, ends on a fault, or speaks after the listener was
-/// replaced. It keeps the core's rules: a listener is told `ended` a moment
-/// after `stop`, and once.
 final class FakeCore: Core, @unchecked Sendable {
-    /// The stream is held by the follow, so a fill answers nil and leaves its tables owed.
     override func fillTables(stop: MarfaCore.Stop?) throws -> MarfaCore.TableFill? { nil }
 
     struct Place {
@@ -161,7 +145,6 @@ final class FakeCore: Core, @unchecked Sendable {
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [], stopped: nil,
             unclaimedSources: [], retryAfterSeconds: nil)
         var dataVersion: Int64 = 0
-        /// What every drain fails with, instead of answering `drained`.
         var drainFails: MarfaCore.MarfaError?
         var gate: DispatchSemaphore?
         var gated = false
@@ -174,22 +157,15 @@ final class FakeCore: Core, @unchecked Sendable {
         var refused: Set<String> = []
         var catchUpChangesCatalog = false
         var catchUpFails: MarfaCore.MarfaError?
-        /// What each next catch-up does before `catchUpFails` applies, in order: it waits for `hold` to be
-        /// signaled, and fails with `fails` where one is given.
         var catchUpScript: [(hold: DispatchSemaphore?, fails: MarfaCore.MarfaError?)] = []
         var catchUps = 0
-        /// Held by the next `status()` after it has read the copy, so it answers what the copy was when it began.
         var statusGate: DispatchSemaphore?
-        /// How many held `status()` reads have returned.
         var heldStatuses = 0
         var drains = 0
-        /// While a hydration runs, what `status()` says of its progress.
         var itemsExpected: UInt64?
         var itemsListed: UInt64?
-        /// What `status()` says of when the copy last synced; a catch-up that succeeds sets it to `pullsAt`.
         var syncedAt: String?
         var pullsAt: String?
-        /// Each item a server event named, in order, which `changesSince` answers from.
         var changedItems: [String] = []
         var hydrateFails: MarfaCore.MarfaError?
         var hydrateInPlace = false
@@ -201,22 +177,16 @@ final class FakeCore: Core, @unchecked Sendable {
         var replacementRefusals: [MarfaCore.UnregisteredType] = []
         var hydrationOptions: (types: [String], tier: MarfaCore.SliceTier, edgeTypes: [String])?
         var slice: (types: [String], tier: MarfaCore.SliceTier, edgeTypes: [String])?
-        /// When each hydration began.
         var hydrations: [[String]] = []
-        /// Whether each hydration asked to fill in place only, in order.
         var hydrationsInPlaceOnly: [Bool] = []
-        /// Fails this many hydrations with `hydrateFails` before the rest succeed; `nil` fails them all.
         var hydrateFailsFirst: Int?
-        /// Held by the next hydration until signaled, as `gate` holds a drain.
         var hydrateGate: DispatchSemaphore?
         var hydrateGated = false
         var hydrating = false
-        /// A completed hydration leaves the copy `.complete`, as the core's does.
         var hydrationCompletes = false
         var instanceId: String?
         var serverOrigin: String?
         var pins: Set<String> = []
-        /// Held by every call that goes to the server until signaled, once `holdNetwork()` sets it.
         var networkGate: DispatchSemaphore?
         var networkCalls = 0
         var probe: DropProbe?
@@ -231,13 +201,7 @@ final class FakeCore: Core, @unchecked Sendable {
 
     let state = Mutex(State())
 
-    /// Room on the shared core queues for every gate the tests in the process park at once.
-    ///
-    /// A gated call holds its thread until released, and the queues are sized to the machine, so on a runner with a
-    /// few cores the gated calls of tests running side by side would fill them and hold up every other test. The
-    /// blocking queue keeps more room than the calls queue, as it does on any machine, since a test that fills the
-    /// calls queue with calls waiting on the server parks them all on the blocking queue. Both stay well under the
-    /// threads the system starts for a process, or the parked gates would starve everything else instead.
+    // Gated calls hold their threads until released, so the queues need room for every gate parked at once, yet stay under the threads the system starts.
     private static let roomForGates: Void = {
         CoreQueue.calls.allow(atLeast: 16)
         CoreQueue.blocking.allow(atLeast: 32)
@@ -258,8 +222,6 @@ final class FakeCore: Core, @unchecked Sendable {
         make()
     }
 
-    /// A writer whose drop waits on `probe`, to hold a close in the middle of
-    /// releasing the store.
     static func writer(probe: DropProbe) -> FakeCore {
         let core = make()
         core.state.withLock { $0.probe = probe }
@@ -272,7 +234,6 @@ final class FakeCore: Core, @unchecked Sendable {
         probe.gate.wait()
     }
 
-    /// Every place a listener took in the watch, in order.
     var places: [Place] { state.withLock { $0.places } }
 
     override func heldHandle() -> MarfaCore.Handle {
@@ -300,8 +261,6 @@ final class FakeCore: Core, @unchecked Sendable {
         }
     }
 
-    /// Waits for the place at `index`, which the feed takes off the thread that asked for it, and records an issue
-    /// and answers `false` when it never came, so the caller does not index past the places.
     func waitForPlace(_ index: Int) async -> Bool {
         let deadline = Date.now.addingTimeInterval(20)
         while places.count <= index, Date.now < deadline, !Task.isCancelled {
@@ -314,13 +273,11 @@ final class FakeCore: Core, @unchecked Sendable {
         return true
     }
 
-    /// The core ends the listener on a fault of its own.
     func fail(_ index: Int, with error: MarfaCore.MarfaError) async {
         guard await waitForPlace(index) else { return }
         end(index, with: error)
     }
 
-    /// No real core ends a listener twice; the feed must ignore it.
     func endAgain(_ index: Int, with error: MarfaCore.MarfaError?) async {
         guard await waitForPlace(index) else { return }
         state.withLock { $0.places[index].listener }.ended(error: error)
@@ -335,7 +292,6 @@ final class FakeCore: Core, @unchecked Sendable {
         listener.changed(change: change)
     }
 
-    /// Names the items server events named since `cursor`, a count of them, as the core's change log does.
     override func changesSince(cursor: String?, most: UInt32) throws -> MarfaCore.CopyChanges {
         let changed = state.withLock { $0.changedItems }
         let next = String(changed.count)
@@ -359,7 +315,6 @@ final class FakeCore: Core, @unchecked Sendable {
     ) throws
         -> MarfaCore.HydrateReport
     {
-        // The core holds one hydration at a time (`claim_stream(Mover::Hydration)`).
         let held = try state.withLock { state -> DispatchSemaphore? in
             guard !state.hydrating else {
                 throw MarfaCore.MarfaError.Invalid(
@@ -439,7 +394,6 @@ final class FakeCore: Core, @unchecked Sendable {
         gate?.wait()
     }
 
-    /// Makes `pin`, `bin`, `purgeItem` and `blob` wait for a signal, and the last three then fail with `network`.
     func holdNetwork() -> DispatchSemaphore {
         let gate = DispatchSemaphore(value: 0)
         state.withLock { $0.networkGate = gate }
@@ -482,7 +436,6 @@ final class FakeCore: Core, @unchecked Sendable {
             throw MarfaCore.CatchUpError.Failed(error: failure, catalogChanged: false)
         }
         return try state.withLock { state in
-            // The core's catch-up claims the stream a hydration holds (`claim_stream(Mover::CatchUp)`).
             guard !state.hydrating else {
                 throw MarfaCore.CatchUpError.Failed(
                     error: .Invalid(message: "this working copy is already hydrating, catching up or following"),
@@ -582,7 +535,6 @@ final class FakeCore: Core, @unchecked Sendable {
 
     var aReadWasHeld: Bool { state.withLock { $0.gated } }
 
-    /// Holds the next drain once it has the core, as `holdNextRead()` holds a read.
     func holdNextDrain() -> DispatchSemaphore {
         let gate = DispatchSemaphore(value: 0)
         state.withLock { $0.drainGate = gate }
@@ -613,7 +565,6 @@ final class FakeCore: Core, @unchecked Sendable {
     }
 }
 
-/// Lets a test see a core being dropped and hold the drop.
 final class DropProbe: Sendable {
     private let started = Mutex(false)
     let gate = DispatchSemaphore(value: 0)
@@ -625,13 +576,11 @@ final class DropProbe: Sendable {
     }
 }
 
-/// What a core that records no changes answers a copy's updates: read everything, at one cursor.
 func everythingChanged() -> MarfaCore.CopyChanges {
     MarfaCore.CopyChanges(
         cursor: "0", everything: true, items: [], removedItems: [], edges: [], removedEdges: [], tables: [])
 }
 
-/// The status of an empty copy no hydration has filled, for a core that answers nothing else of it.
 func emptyStatus() -> MarfaCore.Status {
     MarfaCore.Status(
         serverOrigin: nil, instanceId: nil, sliceTypes: [], sliceTier: nil, sliceEdgeTypes: [], pinned: [],
@@ -666,16 +615,12 @@ func write(_ kind: Marfa.WriteKind, item: String?, target: String? = nil, edge: 
         refusals: 0, queuedAt: "", answeredAt: nil)
 }
 
-/// A server on a local port answering each request by its method and path.
-///
-/// Every answer names `contract`.
 struct LocalServer: Sendable {
     static let reach = String(repeating: "a", count: 64)
     typealias Answer = (status: Int, type: String, body: String)
 
     let url: URL
     let listener: NWListener
-    /// The head of each request received, in order.
     let log: RequestLog
 
     final class RequestLog: Sendable {
@@ -691,7 +636,6 @@ struct LocalServer: Sendable {
         return (200, "application/json", #"{"data":[],"next_cursor":null}"#)
     }
 
-    /// `headers` go with a read only: a write's answer carries no proof of reach.
     static func start(
         contract: Int,
         headers: String = "x-marfa-reach: \(LocalServer.reach)\r\ncache-control: no-store\r\n",
@@ -769,8 +713,6 @@ struct LocalServer: Sendable {
     }
 }
 
-/// A TCP relay on a local port in front of a server, which a test cuts and mends as a Mac that sleeps or loses
-/// its network does, while the server itself stays up for others.
 final class Relay: Sendable {
     let url: URL
     private let listener: NWListener
@@ -834,7 +776,6 @@ final class Relay: Sendable {
         }
     }
 
-    /// Resets every connection through the relay and refuses new ones until ``mend()``.
     func cut() {
         let open = state.withLock { state in
             state.cut = true
@@ -854,11 +795,6 @@ final class Relay: Sendable {
     }
 }
 
-/// A server of a test's own, booted with marfa's `core/scripts/server-up.sh`
-/// from the checkout `MARFA_MONOREPO` names, so a test can stop it and start
-/// it again under a copy.
-///
-/// Started again, it keeps its port, data and keys.
 final class OwnServer: Sendable {
     static let monorepo = ProcessInfo.processInfo.environment["MARFA_MONOREPO"].map {
         URL(filePath: $0, directoryHint: .isDirectory)
@@ -886,7 +822,6 @@ final class OwnServer: Sendable {
         return try OwnServer(state: state, exports: exports)
     }
 
-    /// Retires every event but the newest, as the server's retention does once the rest are older than it keeps.
     func pruneEventLog() async throws {
         _ = try await Self.run(
             "/usr/bin/sqlite3",
@@ -905,14 +840,11 @@ final class OwnServer: Sendable {
         try #require(exports["MARFA_TEST_URL"] == url.absoluteString, "the server came back at another address")
     }
 
-    /// Stops it and takes its state away.
     func end() async throws {
         try await stop()
         try? FileManager.default.removeItem(at: state)
     }
 
-    /// Ends it and boots a server with nothing of it in its place, at the same address, as an owner who sets
-    /// Marfa up again does: it knows none of this one's clients, grants or keys.
     func replaced() async throws -> OwnServer {
         try await end()
         let fresh = FileManager.default.temporaryDirectory.appending(path: "marfa-own-server-\(UUID())")
@@ -965,7 +897,6 @@ final class OwnServer: Sendable {
         process.environment = environment.isEmpty ? nil : environment
         let output = Pipe()
         process.standardOutput = output
-        // A failed boot writes the server's log here, its secret redacted.
         process.standardError = FileHandle.standardError
         let ended = AsyncStream<Int32> { continuation in
             process.terminationHandler = { finished in
@@ -974,7 +905,6 @@ final class OwnServer: Sendable {
             }
         }
         try process.run()
-        // Read off the concurrency pool: a boot can take a while.
         let printed = await withCheckedContinuation { (continuation: CheckedContinuation<Data, Never>) in
             DispatchQueue.global().async {
                 continuation.resume(returning: output.fileHandleForReading.readDataToEndOfFile())
@@ -987,8 +917,6 @@ final class OwnServer: Sendable {
     }
 }
 
-/// A clock that moves only when a test advances it, so a wait the code under test asks for is seen and ended
-/// by the test, not by the machine's speed.
 final class ManualClock: Clock, Sendable {
     struct Instant: InstantProtocol, Sendable {
         var offset: Duration
@@ -1016,10 +944,8 @@ final class ManualClock: Clock, Sendable {
     var now: Instant { state.withLock { $0.now } }
     var minimumResolution: Duration { .zero }
 
-    /// Every wait asked for, in order, as the length asked.
     var requested: [Duration] { state.withLock { $0.requested } }
 
-    /// The waits not yet ended.
     var waiting: Int { state.withLock { $0.waiters.count } }
 
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
@@ -1046,7 +972,6 @@ final class ManualClock: Clock, Sendable {
         }
     }
 
-    /// Moves the clock on and ends the waits it reaches.
     func advance(by duration: Duration) {
         let due = state.withLock { state -> [Waiter] in
             state.now = state.now.advanced(by: duration)
@@ -1059,7 +984,6 @@ final class ManualClock: Clock, Sendable {
 }
 
 extension MarfaCore.TableFill {
-    /// A fill that did nothing, or the stated part of it.
     static func empty(unfilled: UInt64 = 0, failed: UInt64 = 0, failure: String? = nil) -> MarfaCore.TableFill {
         MarfaCore.TableFill(
             whole: 0, online: 0, unfilled: unfilled, pages: 0, rows: 0, failed: failed, failure: failure)

@@ -26,7 +26,6 @@ private func client(_ scripted: ScriptedAuthServer) -> Client {
         timeout: .seconds(30))
 }
 
-/// A client signed in with the access token `at-1` and the refresh token `rt-1`.
 private func signedIn(_ scripted: ScriptedAuthServer, _ keychain: Keychain) throws -> Client {
     let authorization = try Authorization(
         server: scripted.url, client: .init(name: "Password tests", scopes: ["core.note:read"]), keychain: keychain,

@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// Reads of many items or edges by ID, on a copy that never reached a server.
 @Suite(.timeLimit(.minutes(1)))
 struct BatchReads {
     @Test(arguments: CopyKind.allCases)

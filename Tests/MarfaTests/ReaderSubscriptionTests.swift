@@ -5,8 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// A reader's place in the watch is taken off the thread that asks for it, since the core reads the store's data
-/// version there, and the store's one connection is held by any call running on the copy.
 @MainActor @Suite(.timeLimit(.minutes(1)))
 struct ASubscribingReader {
     @Test func aLiveQueryIsCreatedAtOnceWhileTheReaderIsBusy() async throws {

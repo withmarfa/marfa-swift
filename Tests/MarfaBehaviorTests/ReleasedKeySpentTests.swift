@@ -4,22 +4,14 @@ import MarfaTesting
 import Synchronization
 import Testing
 
-/// What releasing a write blocked `keySpent` does, as the core does it.
-///
-/// A key the server answered with `422 idempotency_key_reused`, or with `idempotency_contract_changed` over a kept
-/// refusal, applied none of the write, so a release sends the write once more under a fresh key. A real copy has no
-/// server, so it can block a write only for the fake's chooser to stand for the server's answer: only the fake can
-/// drain the write again.
 @Suite(.timeLimit(.minutes(1)))
 struct ReleasedKeySpent {
-    /// The server's answers that block a write `keySpent`.
     static let codes = ["idempotency_key_reused", "idempotency_contract_changed"]
 
     static func spent(_ code: String, _ message: String) -> Verdict {
         .blocked(reason: .keySpent, refusal: Refusal(reason: code, code: code, message: message))
     }
 
-    /// Answers the edit from `answers` in order, then as accepted, and keeps each key it was sent under.
     final class Server: Sendable {
         private let edit: String
         private let left: Mutex<[Verdict]>
@@ -39,7 +31,6 @@ struct ReleasedKeySpent {
         }
     }
 
-    /// How a person releases the write.
     enum Release: CaseIterable, CustomTestStringConvertible {
         case byReason
         case byID
@@ -62,7 +53,6 @@ struct ReleasedKeySpent {
         }
     }
 
-    /// An accepted note and an edit of it queued behind nothing, answered by `answers`.
     static func edited(answers: [Verdict]) async throws -> (
         fake: FakeCopy, item: String, edit: QueuedWrite, server: Server
     ) {
@@ -107,7 +97,6 @@ struct ReleasedKeySpent {
         _ = try await copy.queue.drain()
         #expect(try await Self.entry(first, in: copy).verdict == .blocked(reason: .credentialRefused))
 
-        // The next drain retries a credential refusal and the server now reports a spent key.
         fake.verdict = { _ in .blocked(reason: .keySpent) }
         _ = try await copy.queue.drain()
         let held = try await copy.queue.all()
@@ -193,7 +182,6 @@ struct ReleasedKeySpent {
         await copy.close()
     }
 
-    /// The reasons a release spends the key, which also drops the tags a replacement read.
     static let freshKey: [BlockedReason] = [.keySpent, .conflictUnresolved, .ancestorUnavailable]
 
     @Test(arguments: freshKey)

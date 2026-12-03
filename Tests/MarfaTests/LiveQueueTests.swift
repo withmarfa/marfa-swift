@@ -8,7 +8,6 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(1)))
     struct LiveQueue {
-        /// Two answered creates and the report that answered them.
         static func answeredPair(_ copy: WorkingCopy) async throws -> (first: QueuedWrite, second: QueuedWrite) {
             let first = try await copy.items.create(Live.note("first \(UUID())"))
             let second = try await copy.items.create(Live.note("second \(UUID())"))

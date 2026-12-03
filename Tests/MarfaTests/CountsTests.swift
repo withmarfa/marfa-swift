@@ -6,14 +6,11 @@ import Testing
 
 @testable import Marfa
 
-/// A core whose counts, its answers from the server, and the tables its catch-up changed, a test scripts.
 private final class CountingCore: Core, @unchecked Sendable {
     struct Script {
         var asked: [[String]] = []
         var served: [[String]] = []
-        /// What the copy's own count throws; `NotAnswerable` sends the count to the server.
         var refusal: MarfaCore.MarfaError?
-        /// What asking the server throws.
         var servedFailure: MarfaCore.MarfaError?
         var tables: [MarfaCore.ChangedTable] = []
         var servedAnswers = 0
@@ -22,7 +19,6 @@ private final class CountingCore: Core, @unchecked Sendable {
     }
 
     private let state = Mutex(Script())
-    /// Holds each answer from the server until it is signaled, where set.
     let servedGate: DispatchSemaphore?
 
     init(servedGate: DispatchSemaphore? = nil) {
@@ -33,7 +29,6 @@ private final class CountingCore: Core, @unchecked Sendable {
 
     var asked: [[String]] { state.withLock { $0.asked } }
     var served: [[String]] { state.withLock { $0.served } }
-    /// How many answers from the server got past the gate.
     var servedAnswers: Int { state.withLock { $0.servedAnswers } }
     var watching: Int { state.withLock { $0.watchers.count } }
     var watchesStopped: Int { state.withLock { $0.watchesStopped } }
@@ -77,7 +72,6 @@ private final class CountingCore: Core, @unchecked Sendable {
         }
     }
 
-    /// A watch the core lets go of only once the test ends it, so a feed letting go of the store waits.
     override func watch(toldUnreachable: Bool, listener: any MarfaCore.ChangeListener) throws -> MarfaCore.Subscription
     {
         state.withLock { $0.watchers.append(listener) }
@@ -105,7 +99,6 @@ private final class CountingCore: Core, @unchecked Sendable {
 struct Counts {
     private let counted = Marfa.Counted.backref(edgeType: "parent-of")
 
-    /// A server that answers every `POST /items/counts` with `body`.
     private func serverAnswering(_ body: String) async throws -> LocalServer {
         try await LocalServer.start(contract: marfaContractVersion) { method, path in
             guard (method, path) == ("POST", "/items/counts") else { return LocalServer.emptyPage(method, path) }
@@ -186,7 +179,6 @@ struct Counts {
         await copy.close()
     }
 
-    /// `use` waits for the feed to let go of the store before the holder starts replacing the core.
     @Test func aCountAnsweredOnceUseBeganIsAskedAgainUnderTheNewKey() async throws {
         let gate = DispatchSemaphore(value: 0)
         defer { gate.signal() }
@@ -207,7 +199,6 @@ struct Counts {
         try await eventually("the feed is letting go of the store") { old.watchesStopped == 1 }
         gate.signal()
         try await eventually("the server answered") { old.servedAnswers == 1 }
-        // The old answer must not be returned while the key change waits on the feed.
         try await Task.sleep(for: .milliseconds(300))
         #expect(!finished.withLock { $0 })
         old.endWatches()
@@ -273,7 +264,6 @@ struct Counts {
 
     @Test func aCountOfNoIdsChecksTheCopyFirst() async throws {
         let copy = WorkingCopy(holder: CoreHolder(CountingCore()), hasServer: false)
-        // The witness: an open copy answers no ids with no counts.
         #expect(try await copy.counts(of: [], counted).isEmpty)
         await copy.close()
         await #expect(throws: Marfa.MarfaError.closed(message: CoreHolder.closedMessage)) {
@@ -294,7 +284,6 @@ struct Counts {
         gate.signal()
         await #expect(throws: Marfa.MarfaError.self) { try await counting.value }
         #expect(core.served.count == 1)
-        // The witness: uncanceled, every batch is asked.
         let open = Task { try await copy.counts(of: ids, counted) }
         for _ in 0..<3 { gate.signal() }
         #expect(try await open.value.count == 250 && core.served.count == 4)
@@ -314,7 +303,6 @@ struct Counts {
             }
             await copy.close()
         }
-        // The copy's own count of rows, which needs the server, with none.
         let core = CountingCore()
         core.refuseCounts(.NoServer(message: "no server"))
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -382,7 +370,6 @@ struct Counts {
                 }
             }
         }
-        // The witness: whole answers of each kind are accepted.
         for (counted, answer) in [(link, "[\(a),\(b)]"), (rows, #"[{"id":"a","total":1},{"id":"b","total":2}]"#)] {
             let server = try await serverAnswering(#"{"counts":\#(answer)}"#)
             defer { server.stop() }

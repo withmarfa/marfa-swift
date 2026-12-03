@@ -3,10 +3,8 @@ import Marfa
 import SQLite3
 import Testing
 
-/// What a person is offered for a store `open` refuses: to see what it holds, to keep it aside, or to give it up.
 @Suite(.timeLimit(.minutes(1)))
 struct StoreRecovery {
-    /// A store with one note and one tag unsent, then closed.
     private static func storeWithUnsentWrites() async throws -> (URL, String) {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -17,10 +15,7 @@ struct StoreRecovery {
         return (store, id)
     }
 
-    /// Moves everything in the store's log into the file and empties the log.
-    ///
-    /// Once a core in this process has met a damaged store, every core keeps its log when it closes, and SQLite
-    /// would read the pages a test overwrites from that log, so the damage would not show.
+    // Once a core in this process has met a damaged store, every core keeps its log on close, and SQLite would read the overwritten pages from it.
     private static func checkpoint(_ store: URL) throws {
         var database: OpaquePointer?
         try #require(sqlite3_open_v2(store.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
@@ -28,7 +23,6 @@ struct StoreRecovery {
         try #require(sqlite3_exec(database, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil) == SQLITE_OK)
     }
 
-    /// Writes over the first page, so SQLite no longer reads the file as a database.
     private static func damage(_ store: URL) throws {
         try checkpoint(store)
         let handle = try FileHandle(forWritingTo: store)
@@ -36,7 +30,6 @@ struct StoreRecovery {
         try handle.write(contentsOf: Data(repeating: 0x5A, count: 4096))
     }
 
-    /// Overwrites the page that holds one table's rows, so SQLite still reads the file but not that table.
     private static func damage(_ store: URL, table: String) throws {
         try checkpoint(store)
         var database: OpaquePointer?
@@ -62,7 +55,6 @@ struct StoreRecovery {
         try Self.damage(store, table: "items")
         await #expect(throws: Marfa.MarfaError.self) { try await WorkingCopy.check(store: store) }
 
-        // The person can see what is unsent before choosing.
         let unsent = try await WorkingCopy.unsentWrites(in: store)
         #expect(unsent.writes.count == 2)
         #expect(unsent.writes.allSatisfy { $0.itemId == id })
@@ -78,10 +70,6 @@ struct StoreRecovery {
         try? FileManager.default.removeItem(atPath: result.setAside)
     }
 
-    /// A set-aside of a store that names no instance carries its writes unheld.
-    ///
-    /// The store was opened with no server, so it records no instance. Damaging `meta` leaves the key index able to
-    /// prove that absence. This pin holds a carried write only when that read is unknown, which this damage is not.
     @Test func aStoreThatCannotSayWhichInstanceItWasBuiltFromCarriesItsWritesWithoutHoldingThem() async throws {
         let (store, _) = try await Self.storeWithUnsentWrites()
         try Self.damage(store, table: "meta")
@@ -142,7 +130,6 @@ struct StoreRecovery {
         try Data().write(to: carrying)
         defer { try? FileManager.default.removeItem(at: carrying) }
         #expect(try await stopped() == true)
-        // The flag is the app's cue to offer no removal.
         await #expect(throws: Marfa.MarfaError.self) { try await WorkingCopy.removeLosingAll(store: store) }
         #expect(FileManager.default.fileExists(atPath: store.path))
         try FileManager.default.removeItem(at: carrying)

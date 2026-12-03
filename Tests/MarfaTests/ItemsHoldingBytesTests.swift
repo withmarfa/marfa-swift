@@ -57,13 +57,11 @@ private func server(
     return (local, try Server(url: local.url, key: "mk_plain"))
 }
 
-/// Hands out three chunks, and holds the second read until the task reading it is canceled or ``release()``.
 private final class ChunkGate: Sendable {
     private let reads = Mutex(0)
     private let released = Mutex(false)
     private let second = AsyncStream<Never>.makeStream()
 
-    /// Finishes when the second read begins.
     var secondRead: AsyncStream<Never> { second.stream }
     var readCount: Int { reads.withLock { $0 } }
 

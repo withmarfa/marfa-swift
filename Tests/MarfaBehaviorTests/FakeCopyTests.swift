@@ -6,10 +6,6 @@ import Observation
 import Synchronization
 import Testing
 
-/// What only the fake does.
-///
-/// That is what it is given, what it refuses to do, and what a test can make it
-/// do. A real copy with no server answers none of these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeCopyBehavior {
     static let note = Item(
@@ -52,7 +48,6 @@ struct FakeCopyBehavior {
         fake.sendUpdate(offline)
         #expect(await updates.next() == offline)
 
-        // Two sent at once arrive in order, each as given.
         let following = CopyUpdate(reread: .everything, connection: .following)
         let stopped = CopyUpdate(reread: .parts(Reread.Parts()), connection: .stopped(.store(message: "m")))
         fake.sendUpdate(following)
@@ -60,7 +55,6 @@ struct FakeCopyBehavior {
         #expect(await updates.next() == following)
         #expect(await updates.next() == stopped)
 
-        // The copy's own announcements still arrive, telling the connection the script left.
         fake.send(Change(origin: .refreshed(.catalog), itemId: nil, edgeId: nil))
         let heard = await updates.next()
         #expect(heard?.reread == .parts(Reread.Parts(catalog: true)))
@@ -113,7 +107,6 @@ struct FakeCopyBehavior {
         #expect(listed.map(\.readOnly) == [true, false])
         #expect(try await copy.items.get([held.id, Self.other.id]).rows.map(\.readOnly) == [true, false])
 
-        // The server's advice refuses nothing, and the advice stays until the server gives another.
         let edit = Edit(properties: ["title": "Edited"], baseVersion: held.version)
         let write = try await copy.items.update(held.id, edit)
         #expect(fake.writes == [write])
@@ -249,9 +242,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// The create stays as it was sent.
-    ///
-    /// Accepting it, once the answer names a different creation time, sends that time once.
     @Test func clearingTheOwnTimeOfASentCreateLeavesTheCreateAsSent() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -297,8 +287,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// With no receipt time to send, the clear is refused and the historical time stays, including once the create
-    /// is accepted.
     @Test func clearingTheTimeOfASentCreateWithoutAReceiptTimeIsRefused() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -330,8 +318,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// The body is fixed when the drain marks the create sent, before the chooser runs, so a clear from another
-    /// task cannot change what that chooser was given.
     @Test func aClearWhileTheChooserHoldsACreateLeavesTheBodyItWasGiven() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -378,8 +364,6 @@ struct FakeCopyBehavior {
         try outcome.get()
     }
 
-    /// A release leaves a create the server already received marked sent, so clearing its time queues an edit and
-    /// does not rewrite the body that was sent.
     @Test func releasingABlockedCreateKeepsTheBodyALaterClearDoesNotRewrite() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -408,7 +392,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// A blocked answer keeps the clear, and the accepting drain sends that time once.
     @Test func aBlockedCreateKeepsThePendingClearUntilItIsAccepted() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -455,7 +438,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// The clear queued while the chooser holds the create is offered ahead of the receipt time.
     @Test func aClearQueuedWhileTheCreateChooserRunsIsSentInThatDrain() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -626,7 +608,6 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
-    /// A tag the drain refused without sending does not keep its create from being discarded.
     @Test func discardingARefusedCreateIgnoresATagThatWasRefusedUnsent() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -975,7 +956,6 @@ struct FakeCopyBehavior {
         await fake.copy.close()
     }
 
-    /// The refused write's own change goes back, and what was answered since stays.
     @Test func aRefusedWriteUndoesOnlyWhatItChangedSoLaterAcceptedWritesSurvive() async throws {
         let fake = Self.seeded()
         let copy = fake.copy
@@ -1133,8 +1113,6 @@ struct FakeCopyBehavior {
     }
 }
 
-/// A view model as an app writes it: it takes a `WorkingCopy`, so a test or a
-/// preview hands it the fake and the app hands it the real one.
 @MainActor @Observable
 final class NotesModel {
     private let copy: WorkingCopy

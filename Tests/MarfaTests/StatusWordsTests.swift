@@ -3,8 +3,6 @@ import Testing
 
 @testable import Marfa
 
-/// The status words a subtype adds, held by the real copy only: the fake copy leaves declaring a status field's words
-/// unsupported.
 @Suite(.timeLimit(.minutes(1)))
 struct StatusWords {
     static let subtype: JSONObject = [

@@ -31,7 +31,6 @@ extension LiveWorkingCopies {
             let hostId = try #require(host.itemId)
             let fileId = try #require(embedded.attached.item.itemId)
 
-            // The server holds the notes only once they are answered, so the link is written after.
             var answered = Self.answers(try await copy.queue.drain())
             for write in writes {
                 #expect(

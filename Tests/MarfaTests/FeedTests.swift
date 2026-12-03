@@ -20,7 +20,6 @@ struct Changes {
         coreError: MarfaCore.MarfaError, expected: Marfa.MarfaError
     ) async throws {
         let core = FakeCore.writer()
-        // The core expires the copy as its follow stops `copyExpired`.
         core.state.withLock { $0.hydration = .expired }
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true)
         let heard = Heard(copy.changes())
@@ -83,8 +82,6 @@ struct Changes {
         #expect(copy.feed.count == 0)
     }
 
-    /// The real core makes a follow on a store with no hydration wait for
-    /// one, asking the server nothing, so the streams hear no failure.
     @Test func aFollowBeforeTheFirstHydrationWaitsRatherThanFailing() async throws {
         let copy = try await WorkingCopy.open(
             store: temporaryStore(), server: try Server(url: URL(string: "http://127.0.0.1:9")!, key: "k"))
@@ -152,7 +149,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// What the place a key change replaced says late is not the stream's.
     @Test func whatAPlaceLetGoSaysLateIsIgnored() async throws {
         let core = FakeCore.writer()
         let feed = Feed(holder: CoreHolder(core), watched: true)
@@ -173,8 +169,6 @@ struct Changes {
         try await bounded("close") { await feed.close() }
     }
 
-    /// The new place is given what the stream was last told, so the core tells the
-    /// stream the server is back, and tells a stream it never told nothing.
     @Test func aNewPlaceIsGivenWhatTheStreamWasLastToldOfTheServer() async throws {
         let core = FakeCore.writer()
         let feed = Feed(holder: CoreHolder(core), watched: true)
@@ -219,7 +213,6 @@ struct Changes {
         try await bounded("close") { await feed.close() }
     }
 
-    /// A fault in the core is told to its stream, which then ends and is not revived.
     @Test func aFaultInTheCoreEndsTheStreamAfterTellingTheError() async throws {
         let core = FakeCore.writer()
         let next = FakeCore.writer()
@@ -248,7 +241,6 @@ struct Changes {
             core.state.withLock { $0.caughtUp.applied = 2 }
             _ = try await bounded("the catch-up") { try await copy.catchUp() }
             try await eventually("the hydration and the catch-up that applied events were told") {
-                // A reader's stream is also told the save it is given as it takes its place.
                 heard.all.filter { $0.origin != .saved(dataVersion: 0) } == [
                     refreshed(.hydrated), refreshed(.caughtUp),
                 ]
@@ -260,8 +252,6 @@ struct Changes {
         }
     }
 
-    /// A catch-up that moved only `read_only` applies no event, and a copy that was told nothing would show rows it
-    /// no longer holds.
     @Test func aCatchUpThatOnlyMovedReadOnlyRowsIsToldSoAndReportsThem() async throws {
         let core = FakeCore.writer()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -278,7 +268,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// The core tells rows a read of `read_only` moved as one `item.updated` that names no row.
     @Test func rowsAHeldStreamMovedForReadOnlyAreToldAsAServerChangeNamingNoRow() async throws {
         let core = FakeCore.writer()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true)
@@ -289,8 +278,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// A catch-up reads the catalog before it applies anything, and may
-    /// change it while applying no event.
     @Test func aCatchUpThatChangedTheCatalogIsToldSo() async throws {
         let core = FakeCore.writer()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -306,7 +293,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// The catalog is read and kept before a catch-up applies anything.
     @Test func aCatchUpThatChangedTheCatalogAndThenFailedIsToldBoth() async throws {
         let core = FakeCore.writer()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -324,8 +310,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// The witness for the test above: the same failure with the catalog
-    /// untouched tells nothing.
     @Test func aCatchUpThatFailedWithTheCatalogUntouchedTellsNothing() async throws {
         let core = FakeCore.writer()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -342,8 +326,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// The core told the failure typed, and the translated error and the
-    /// cancellation mapping hold on the error inside it.
     @Test(arguments: Errors.cases)
     func aFailedCatchUpThrowsTheErrorInsideItsFailure(coreError: MarfaCore.MarfaError, expected: Marfa.MarfaError)
         async throws
@@ -417,7 +399,6 @@ struct Changes {
                 refreshed(.drained),
                 Marfa.Change(origin: .queueDrained(told), itemId: nil, edgeId: nil),
             ])
-        // The witness: a drain that answered nothing tells only its report.
         let idle = MarfaCore.DrainReport(
             answered: 0, held: 0, undelivered: 0, unsent: 0, unmade: 0, unavailable: nil, verdicts: [], stopped: nil,
             unclaimedSources: [], retryAfterSeconds: nil)
@@ -475,7 +456,6 @@ struct Changes {
         #expect(try await copy.queue.forgetAnswered(ids: ["a", "absent"]) == 1)
         #expect(try await copy.queue.forgetAnswered() == 2)
         #expect(try await copy.queue.discard("r"))
-        // The same calls with nothing left to clear.
         #expect(try await copy.queue.forgetAnswered(ids: ["a"]) == 0)
         #expect(try await copy.queue.forgetAnswered() == 0)
         #expect(try await copy.queue.discard("r") == false)
@@ -497,8 +477,6 @@ struct Changes {
         withExtendedLifetime((first, second)) {}
     }
 
-    /// This fake keeps every listener for good, so a listener holding its
-    /// feed strongly would keep the core, and the store, past the copy.
     @Test func aClosedCopyLetGoIsNotHeldByItsListeners() async throws {
         let core = FakeCore.writer()
         weak var held: Feed?
@@ -528,8 +506,6 @@ struct Changes {
         try await bounded("close") { await copy.close() }
     }
 
-    /// The core reads a reader's baseline as the place is taken, which can wait
-    /// on the store.
     @Test func aStreamJoiningWhileTheStoreIsBusyHoldsNothingElse() async throws {
         let core = FakeCore.reader()
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false)
@@ -622,7 +598,6 @@ struct Changes {
     }
 }
 
-/// A follow the core stopped because the server's event log let the copy's cursor go.
 @Suite(.timeLimit(.minutes(1)))
 struct ARefill {
     static let pace = Feed.RefillPace(first: .milliseconds(100), most: .milliseconds(400), settle: .seconds(5))
@@ -645,11 +620,6 @@ struct ARefill {
         WorkingCopy(holder: CoreHolder(core), hasServer: true, refillPace: pace, refillClock: .init(clock))
     }
 
-    /// Ends each wait held on `clock`, in turn, until `done` holds.
-    ///
-    /// A wait asked for can end without the clock moving: while updates are followed, a fill's progress reading
-    /// waits on the same clock and is canceled when the fill ends. So this waits for a held wait or `done`, never
-    /// for a count of waits asked. Every wait is at most ``Lifecycle/longestWait``, so one advance ends all held.
     static func letWaitsPass(on clock: ManualClock, until done: @autoclosure () -> Bool) async throws {
         while !done() {
             try await eventually("a wait is held, or it is done") { clock.waiting > 0 || done() }
@@ -658,7 +628,6 @@ struct ARefill {
         }
     }
 
-    /// Holds the next hydration until the returned semaphore is signaled.
     static func gate(_ core: FakeCore) -> DispatchSemaphore {
         let gate = DispatchSemaphore(value: 0)
         core.state.withLock { $0.hydrateGate = gate }
@@ -759,7 +728,6 @@ struct ARefill {
         let heard = Heard(copy.changes())
         await core.change(0, .watchFailed(reason: Self.agedOut, cursor: "3"))
         try await eventually("the first refill was told") { heard.all.count == 1 }
-        // The refill tells the streams before it notes when the fill ended.
         try await eventually("the first refill ended") { !copy.feed.isRefilling }
         clock.advance(by: Self.pace.settle)
         core.state.withLock { $0.hydration = .stale }
@@ -774,17 +742,13 @@ struct ARefill {
         server: nil)
 
     static let needThePerson: [(MarfaCore.Hydration, MarfaCore.MarfaError?, Marfa.MarfaError)] = [
-        // An expired copy must be replaced, which is the app's decision.
         (.expired, nil, agedOutTold),
-        // The refill itself is refused: signed out.
         (
             .stale, .Unauthorized(code: "invalid_key", message: "no", server: nil),
             .unauthorized(
                 code: "invalid_key",
                 message: "no", server: nil)
         ),
-        // The core refuses to fill in place, before it changes anything, and says why, as for another instance at
-        // the address, a changed reach or slice, a server restored to an earlier point or a copy not waiting.
         (
             .stale, .CopyExpired(reason: "instance_changed", message: "another instance answers", server: nil),
             .instanceChanged(message: "another instance answers", server: nil)
@@ -822,8 +786,6 @@ struct ARefill {
         await copy.close()
     }
 
-    /// The core refuses a stale copy's follow with `catchup_too_old` before asking the server, as a store opened
-    /// stale, or a new key, does: nothing has shown the key still reads what the copy was built under.
     @Test func aStaleCopyTheServerHasNotJustAnsweredForIsLeftToTheApp() async throws {
         let core = Self.stale()
         let copy = Self.copy(core)
@@ -953,7 +915,6 @@ struct ARefill {
         await copy.close()
     }
 
-    /// A fill the app began and did not finish is the app's to carry on; the core's follow waits for it.
     @Test func aCopyBeingFilledIsNotStoppedOrFilledByTheRefill() async throws {
         let core = Self.stale()
         core.state.withLock { $0.hydration = .inProgress }

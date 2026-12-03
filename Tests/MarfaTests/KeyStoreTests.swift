@@ -6,7 +6,6 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct KeychainKeyStoreBehavior {
-    /// CI reads the service in `KeychainKeys` to compare the login keychain; this suite uses the same one.
     let service = "com.withmarfa.marfa-swift.tests"
     let address = URL(string: "https://\(UUID().uuidString.lowercased()).invalid")!
 
@@ -87,7 +86,6 @@ struct KeychainKeyStoreBehavior {
                 == "com.example.tool.marfa-key")
     }
 
-    /// With the Mac app's bundle identifier the service is the app's, and with none it is not.
     @Test(arguments: [nil, ""] as [String?], ["marfa", "Marfa CLI", "so.marfa.swift"])
     func aMissingBundleIdentifierUsesTheProcessName(bundleIdentifier: String?, processName: String) {
         let appService = KeychainKeyStore.service(bundleIdentifier: "com.withmarfa.marfa", processName: processName)
@@ -106,7 +104,6 @@ struct KeychainKeyStoreBehavior {
         #expect(KeychainKeyStore().service == KeychainKeyStore.defaultService)
     }
 
-    /// The keychain is refused before any item is read, so this reaches no keychain at all.
     @Test func aKeychainThatCannotBeReadThrowsRatherThanReadingAsNone() throws {
         let refused = Keychain { _, _ in throw Keychain.Failure(status: errSecAuthFailed) }
         let store = KeychainKeyStore(keychain: refused, service: service)

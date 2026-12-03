@@ -3,20 +3,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// How the queue shows a write that is waiting, in flight or held behind the write ahead of it, as the core does.
-///
-/// The core marks a write it holds behind another `awaiting_dependency`, which a copy shows as no verdict and
-/// `waiting` (`queue-and-verdicts/binding-shows-waiting`). A write it has sent and not heard back about keeps no
-/// verdict and is not held, so a copy shows it with no verdict and not waiting. A drain first puts what it held, and a
-/// write blocked `credential_refused`, back to no verdict. A write behind one with no verdict, or blocked
-/// `credential_refused`, is not sent (`queue-and-verdicts/held-behind-ahead`) until that one is answered
-/// (`queue-and-verdicts/answer-frees-follower`).
-///
-/// A copy with no server sends nothing, so only the fake can show a write in flight.
-///
-/// A write's queue number stays after a later write is cleared. An answer records the highest number given by then.
-/// A release, or the next drain's retry of a write blocked `credential_refused`, clears that recorded number and
-/// leaves the write's own number as it was.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeInFlight {
     static func entry(_ write: QueuedWrite, in copy: WorkingCopy) async throws -> QueuedWrite {

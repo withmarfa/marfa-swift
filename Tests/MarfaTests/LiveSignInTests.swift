@@ -5,11 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// Signs in to a server of its own with the device grant, as an app without a browser does, and follows the
-/// sign-in through an access token the server stops accepting, a renewal, and a grant the server ends.
-///
-/// The server is the release's own, with no test hooks: the owner revokes the access token to make the server
-/// refuse it, as it does once the token's hour has passed.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"),
@@ -103,7 +98,6 @@ struct LiveSignIn {
                 _ = try await authorization.signIn(browser: Self.browserApproval(on: own))
                 let browser = try #require(try authorization.place.read())
 
-                // The kept client is unknown to the new server, so the check registers another.
                 own = try await own.replaced()
                 current.withLock { [own] in $0 = own }
                 let credential = try await authorization.signIn(browser: Self.browserApproval(on: own))
@@ -117,7 +111,6 @@ struct LiveSignIn {
                 let device = try #require(try authorization.place.read())
                 own = try await own.replaced()
                 current.withLock { [own] in $0 = own }
-                // The device authorization refuses the kept client, so the sign-in registers another and asks again.
                 let replaced = try await Self.deviceSignIn(authorization, own)
                 let last = try #require(try authorization.place.read())
                 #expect(last.clientId != device.clientId)
@@ -140,7 +133,6 @@ struct LiveSignIn {
                 scopes: ["core.note:read"]),
             keychain: keychain, service: service)
 
-        // A device sign-in after a browser one registers another client, and so holds another grant.
         _ = try await authorization.signIn(browser: browserApproval(on: own))
         let browser = try #require(try authorization.place.read())
         #expect(try await grants(own) == [browser.clientId])
@@ -153,8 +145,6 @@ struct LiveSignIn {
         #expect(try await itemsStatus(browser.accessToken, own) == 401)
         #expect(try await itemsStatus(device.accessToken, own) == 200)
 
-        // Another device sign-in reuses the kept client, so the grant stays the one it was, and only the
-        // replaced access token ends.
         let grant = try await grantIDs(own)
         let again = try await authorization.startDeviceSignIn()
         try await approve(again.userCode, on: own)
@@ -174,18 +164,14 @@ struct LiveSignIn {
         #expect((renewed as? HTTPURLResponse)?.statusCode == 200)
     }
 
-    /// The client of every grant the owner approved, as `GET /grants` lists them.
     private static func grants(_ own: OwnServer) async throws -> [String] {
         try await listed("grants", own).compactMap { $0["client_id"] as? String }
     }
 
-    /// The ID and client of every grant the owner approved.
     private static func grantIDs(_ own: OwnServer) async throws -> [[String]] {
         try await listed("grants", own).map { [$0["id"] as? String ?? "", $0["client_id"] as? String ?? ""] }
     }
 
-    /// Each webhook on the server, as its ID and its maker's ID, listed with the server's own key, which reaches
-    /// every maker's.
     private static func webhooks(_ own: OwnServer) async throws -> [[String]] {
         try await listed("webhooks", own).map {
             [$0["id"] as? String ?? "", ($0["maker"] as? [String: Any])?["id"] as? String ?? ""]
@@ -201,7 +187,6 @@ struct LiveSignIn {
         return listed["data"] as? [[String: Any]] ?? []
     }
 
-    /// The status `GET /items` answers an access token, which shows whether it still works.
     private static func itemsStatus(_ accessToken: String, _ own: OwnServer) async throws -> Int {
         var request = URLRequest(
             url: own.url.appending(path: "items").appending(queryItems: [.init(name: "limit", value: "1")]))
@@ -210,8 +195,6 @@ struct LiveSignIn {
         return (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 
-    /// A browser that is the owner's: it approves every scope on the consent screen and answers the address the
-    /// server sends it back to.
     static func browserApproval(on own: OwnServer) -> @MainActor @Sendable (URL, String) async throws -> URL {
         { authorize, scheme in
             let origin = own.url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -246,7 +229,6 @@ struct LiveSignIn {
         }
     }
 
-    /// Where the server sends a browser: a redirect's `Location`, or the `url` it answers a program with.
     private static func sentTo(_ request: URLRequest, _ session: URLSession, _ own: OwnServer) async throws -> URL {
         let (body, response) = try await session.data(for: request, delegate: NoRedirect())
         let http = try #require(response as? HTTPURLResponse)
@@ -279,7 +261,6 @@ struct LiveSignIn {
         #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
         #expect(try await authorization.place.read()?.accessToken == signedIn.accessToken)
 
-        // The server stops accepting the access token, as it does after the token's hour.
         try await revoke(signedIn.accessToken, hint: "access_token", clientId: signedIn.clientId, own)
         #expect(try await itemsStatus(signedIn.accessToken, own) == 401)
         let after = try await copy.items.create(note("written after the access token expired"))
@@ -290,7 +271,6 @@ struct LiveSignIn {
         #expect(try await read(try #require(after.itemId), own) == 200)
         #expect(try await read(try #require(before.itemId), own) == 200)
 
-        // The owner revokes the app: the grant ends with its refresh token.
         try await revoke(try #require(renewed.refreshToken), hint: "refresh_token", clientId: renewed.clientId, own)
         _ = try await copy.items.create(note("written after the grant ended"))
         await #expect {
@@ -308,7 +288,6 @@ struct LiveSignIn {
         Draft(type: "core.note", properties: ["title": .string(title), "body": "b", "notes": "n"], tier: .library)
     }
 
-    /// The owner's session cookie, as a `Cookie` header, from the sign-in page's password form.
     private static func ownerCookie(_ own: OwnServer, _ session: URLSession) async throws -> String {
         let owner = try #require(own.owner, "the server printed no test owner")
         let origin = own.url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -335,16 +314,12 @@ struct LiveSignIn {
         return "\(cookie.name)=\(cookie.value)"
     }
 
-    /// The owner approves every scope the app asked for, through the server's own approval page, as
-    /// marfa's conformance suite does.
     private static func approve(_ userCode: String, on own: OwnServer) async throws {
         let origin = own.url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let header = try await ownerCookie(own, session)
 
-        // The owner first confirms the code matches the device's, which opens the approval page to this
-        // browser session only.
         var checked = URLComponents()
         checked.queryItems = [URLQueryItem(name: "user_code", value: userCode)]
         var check = URLRequest(url: try #require(URL(string: "\(origin)/auth/device/check")))
@@ -382,10 +357,6 @@ struct LiveSignIn {
         try #require((approved as? HTTPURLResponse)?.statusCode == 200, "the approval was refused")
     }
 
-    /// What an approval page's form posts when the owner changes nothing on it.
-    ///
-    /// That is each hidden field, and each pop-up at its selected option, or its first. The page starts every
-    /// choice at the most the request names, so this approves everything the app asked for.
     private static func asDrawn(_ html: String) -> [URLQueryItem] {
         let fields: Set = ["held", "scopes", "types", "admin", "powers"]
         var posted: [URLQueryItem] = []
@@ -420,7 +391,6 @@ struct LiveSignIn {
         try #require((response as? HTTPURLResponse)?.statusCode == 200, "the revocation was refused")
     }
 
-    /// The status the server answers for the item, read with the server's own key past the copy.
     private static func read(_ id: String, _ own: OwnServer) async throws -> Int {
         var request = URLRequest(url: own.url.appending(path: "items/\(id)"))
         request.setValue("Bearer \(own.key)", forHTTPHeaderField: "Authorization")
@@ -429,7 +399,6 @@ struct LiveSignIn {
     }
 }
 
-/// Hands a redirect back to the caller rather than following it.
 private final class NoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -439,7 +408,6 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
     }
 }
 
-/// What an open copy does when its sign-in changes under it.
 extension LiveSignIn {
     static func authorization(_ own: OwnServer, _ keychain: Keychain, service: String) throws -> Authorization {
         try Authorization(
@@ -474,7 +442,6 @@ extension LiveSignIn {
                 try await eventually("following") { updates.connection == .following }
                 try await Self.drained(copy, "written before the grant ended")
 
-                // The owner revokes the app: the grant ends with its refresh token.
                 let kept = try #require(try authorization.place.read())
                 try await Self.revoke(kept.accessToken, hint: "access_token", clientId: kept.clientId, own)
                 let refresh = try #require(kept.refreshToken)
@@ -490,13 +457,10 @@ extension LiveSignIn {
                     if case .keyRefused? = updates.connection { true } else { false }
                 }
 
-                // The app signs in again and hands the copy the new sign-in; the same copy goes on.
                 let left = try authorization.place.read()
-                // It is a separate sign-in, kept in its own keychain item, so a renewal can tell which one it read.
                 let replacement = try Self.authorization(own, keychain, service: Self.service + ".replacement")
                 let second = try await Self.deviceSignIn(replacement, own)
                 try await bounded("use") { try await copy.use(try Server(url: own.url, credential: second)) }
-                // A sign-in is a new reach, so the copy is filled again from the server and keeps its queue.
                 try await eventually("the copy asks to be hydrated") {
                     if case .needsHydration? = updates.connection { true } else { false }
                 }
@@ -505,7 +469,6 @@ extension LiveSignIn {
                 #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
                 #expect(try await Self.read(try #require(waiting.itemId), own) == 200)
 
-                // A renewal after the swap goes through the new sign-in.
                 let signedIn = try #require(try replacement.place.read())
                 try await Self.revoke(signedIn.accessToken, hint: "access_token", clientId: signedIn.clientId, own)
                 try await Self.drained(copy, "written after a renewal under the new sign-in")
@@ -540,7 +503,6 @@ extension LiveSignIn {
                 try await Self.drained(copy, "written after the sign-in renewed")
                 #expect(try authorization.place.read()?.accessToken != signedIn.accessToken)
 
-                // Back to a key: nothing renews, and the sign-in the copy left is not touched.
                 let left = try #require(try authorization.place.read())
                 try await copy.use(own.server)
                 _ = try await copy.hydrate(types: ["core.note"], tier: .library)
@@ -581,8 +543,6 @@ extension LiveSignIn {
         try await own.end()
     }
 
-    /// An owner who confirms a sign-in leaves the same credential holding new tokens; the open copy's renewal reads
-    /// them, so the app does nothing.
     @Test func aConfirmedSignInOfTheSameCredentialReachesAnOpenCopyWithoutUse() async throws {
         let own = try await OwnServer.boot()
         do {

@@ -62,7 +62,6 @@ struct SignInDiscoveryTransportTests {
     }
 }
 
-/// Answers discovery and registration as Marfa does, and hands every other request to `rest`.
 private func marfa(
     _ server: ScriptedAuthServer, issParameter: Bool? = nil,
     _ rest: @escaping @Sendable (ScriptedAuthServer.Request) -> ScriptedAuthServer.Reply
@@ -92,7 +91,6 @@ private func oauthError(_ code: String, status: Int = 400) -> ScriptedAuthServer
     .json(status, ["error": code, "error_description": "scripted \(code)"])
 }
 
-/// Keeps a sign-in as a finished sign-in would, without the round trips.
 private func signedIn(
     _ server: ScriptedAuthServer, _ keychain: Keychain, transport: SignInTransport, access: String = "at-1",
     refresh: String? = "rt-1"
@@ -131,15 +129,12 @@ extension KeptSignIn {
     }
 }
 
-/// Keychain errors a test turns on for one account's lookups, as a keychain that fails for a moment does.
 private final class KeychainFault: Sendable {
     private let counts = Mutex((left: 0, failed: 0))
 
-    /// Fails the next `count` lookups.
     func fail(_ count: Int = .max) { counts.withLock { $0.left = count } }
     func stop() { counts.withLock { $0.left = 0 } }
 
-    /// How many lookups have failed so far.
     var failed: Int { counts.withLock { $0.failed } }
 
     fileprivate func take() -> Bool {
@@ -151,9 +146,6 @@ private final class KeychainFault: Sendable {
         }
     }
 
-    /// `keychain`, the same place, failing lookups of `account` while the fault is on.
-    ///
-    /// Adding an item never fails.
     func on(_ keychain: Keychain, account: String) -> Keychain {
         keychain.inspecting { query, forNewItem in
             if !forNewItem, query[kSecAttrAccount] as? String == account, self.take() {
@@ -163,8 +155,6 @@ private final class KeychainFault: Sendable {
     }
 }
 
-/// A keychain in memory that can refuse to replace what an item holds, as one that is full or locked does, while
-/// it still reads, adds and deletes.
 private final class RefusesWrites: Sendable {
     private struct Key: Hashable {
         let service: String
@@ -251,8 +241,6 @@ private final class RefusesWrites: Sendable {
     func allow() { items.state.withLock { $0.refusing = false } }
 }
 
-/// A keychain in memory whose reads of an item's label, deletions by label, or additions fail as the file
-/// keychain's do when another keychain churns it, with `errSecInvalidRecord`.
 private final class FailsLabelCalls: KeychainBackend {
     private struct State {
         var reads = 0
@@ -272,15 +260,10 @@ private final class FailsLabelCalls: KeychainBackend {
 
     init(_ memory: MemoryKeychain) { inner = memory.keychain.backend! }
 
-    /// Fails the next `count` reads of a label.
     func failReads(_ count: Int = .max) { state.withLock { $0.failingReads = count } }
-    /// Fails the next `count` deletions by label.
     func failDeletions(_ count: Int = .max) { state.withLock { $0.failingDeletions = count } }
-    /// Fails every addition of an item until ``stop()``.
     func failAdds() { state.withLock { $0.failingAdds = true } }
-    /// Fails every write of an item's data until ``stop()``.
     func failPuts() { state.withLock { $0.failingPuts = true } }
-    /// Fails every relabeling of an item until ``stop()``.
     func failRelabels() { state.withLock { $0.failingRelabels = true } }
     func stop() {
         state.withLock {
@@ -292,9 +275,7 @@ private final class FailsLabelCalls: KeychainBackend {
         }
     }
 
-    /// How many reads of a label were asked, failed or not.
     var reads: Int { state.withLock { $0.reads } }
-    /// How many additions of an item were asked, failed or not.
     var adds: Int { state.withLock { $0.adds } }
     var failedReads: Int { state.withLock { $0.failedReads } }
     var failedDeletions: Int { state.withLock { $0.failedDeletions } }
@@ -347,8 +328,6 @@ private final class FailsLabelCalls: KeychainBackend {
     }
 }
 
-/// A keychain stand-in that counts the lookups of a lease and can hold back the next read of a sign-in until the
-/// test lets it go, as a keychain that is slow to answer does.
 private final class KeychainProbe: Sendable {
     private struct State {
         var leaseLookups = 0
@@ -359,15 +338,12 @@ private final class KeychainProbe: Sendable {
     private let state = Mutex(State())
     private let released = DispatchSemaphore(value: 0)
 
-    /// How many times a holder looked at the lease item, as one waiting for it does.
     var leaseLookups: Int { state.withLock { $0.leaseLookups } }
-    /// Whether a read of the sign-in is waiting for ``release()``.
     var holding: Bool { state.withLock { $0.holding } }
 
     func holdNextRead() { state.withLock { $0.holdNextRead = true } }
     func release() { released.signal() }
 
-    /// `keychain`, the same place, as seen by one sign-in at `account`.
     func on(_ keychain: Keychain, account: String) -> Keychain {
         keychain.inspecting { query, forNewItem in
             if !forNewItem {
@@ -390,16 +366,13 @@ private final class KeychainProbe: Sendable {
     }
 }
 
-/// Takes the lease on `place` as another process sharing its keychain would, sharing no lock of this one.
-///
-/// It stays held for as long as the test runs, since a test's leases lapse only when the test moves their clock.
+// The lease stays held for the whole test: leases lapse only when the test moves their clock.
 private func heldElsewhere(_ place: SignInPlace, _ transport: SignInTransport) async throws -> RenewalLease {
     let other = SignInPlace(
         keychain: place.keychain.another(), service: place.service, account: place.account)
     return try await background { try RenewalLease.take(other, transport) }
 }
 
-/// Runs `renew` off the main thread, as the core does.
 private func renew(_ credential: Credential, refused: String) async throws -> String {
     let renewer = TokenRenewer(credential)
     return try await background { try renewer.renew(refused: refused) }
@@ -439,7 +412,6 @@ struct BrowserSignIn {
             let registered = try #require(server.requests(to: "/oauth/register").first).json
             #expect(registered["application_type"] as? String == "native")
             #expect(registered["token_endpoint_auth_method"] as? String == "none")
-            // marfa lists a client that holds the device grant as a command-line tool.
             #expect(registered["grant_types"] as? [String] == ["authorization_code", "refresh_token"])
             #expect(registered["response_types"] as? [String] == ["code"])
             #expect(registered["redirect_uris"] as? [String] == ["so.marfa.tests:/signed-in"])
@@ -529,7 +501,6 @@ struct BrowserSignIn {
             _ = try await authorization.startDeviceSignIn().credential()
             #expect(server.requests(to: "/oauth/register").count == 2)
 
-            // The kept client holds the device grant, not the one a browser sign-in needs.
             _ = try await authorization.signIn(maxAge: 0, browser: approve)
             #expect(server.requests(to: "/oauth/register").count == 3)
         }
@@ -555,7 +526,6 @@ struct BrowserSignIn {
         }
     }
 
-    /// The address the browser returns to: `state` as the authorization address carried it, and `iss` when given.
     private static func returned(
         to authorize: URL, _ fields: [(String, String)], iss: String?
     ) -> URL {
@@ -921,7 +891,6 @@ struct TokenRenewal {
         }
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (_, credential) = try signedIn(server, keychain, transport: server.transport())
-            // Separate renewers, as two copies or a copy and a folder of one sign-in hold.
             let renewed = try await withThrowingTaskGroup(of: String.self) { group in
                 for _ in 0..<4 { group.addTask { try await renew(credential, refused: "at-1") } }
                 return try await group.reduce(into: []) { $0.append($1) }
@@ -947,7 +916,6 @@ struct TokenRenewal {
         }
     }
 
-    /// Keeps a sign-in made against the earlier token endpoint, which the server no longer serves.
     private func signedInAtEarlierEndpoint(
         _ server: ScriptedAuthServer, _ keychain: Keychain, transport: SignInTransport? = nil
     ) throws -> (Authorization, Credential) {
@@ -979,7 +947,6 @@ struct TokenRenewal {
             #expect(kept.refreshToken == "rt-2")
             #expect(kept.tokenEndpoint == "\(server.origin)/oauth/token")
             #expect(kept.revocationEndpoint == "\(server.origin)/oauth/revoke")
-            // The next renewal goes to the endpoint now kept and reads the metadata no more.
             server.answer { _ in tokens("at-3", "rt-3") }
             #expect(try await renew(credential, refused: "at-2") == "at-3")
             #expect(server.requests(to: "/auth/oauth2/token").count == 1)
@@ -999,7 +966,6 @@ struct TokenRenewal {
                 return !message.contains("rt-1") && !message.contains("at-1")
             }
             #expect(try authorization.place.read() == nil)
-            // The refresh token went to the earlier endpoint and to the advertised one, once each.
             #expect(server.requests(to: "/auth/oauth2/token").count == 1)
             #expect(server.requests(to: "/oauth/token").count == 1)
         }
@@ -1216,7 +1182,6 @@ struct TokenRenewal {
         #expect(try authorization.place.read()?.refreshToken == "rt-1", "the refresh token was never spent")
     }
 
-    /// Revoking the new refresh token would end the grant, which another sign-in on the client may share.
     @Test func aRenewedSignInThatCannotBeKeptEndsAndRevokesOnlyItsAccessTokenWhenTheServerSpentTheOldRefreshToken()
         async throws
     {
@@ -1325,7 +1290,6 @@ struct TokenRenewal {
             let metadata = server.discovery()
             server.answer { request in
                 guard request.path == "/.well-known/oauth-authorization-server" else { return .json(404, [:]) }
-                // Another process takes the lease and rotates the tokens while the metadata loads.
                 var rotated = try! place.read()!
                 rotated.accessToken = "at-other"
                 rotated.refreshToken = "rt-other"
@@ -1350,7 +1314,6 @@ struct TokenRenewal {
             let metadata = server.discovery()
             server.answer { request in
                 guard request.path == "/.well-known/oauth-authorization-server" else { return .json(404, [:]) }
-                // The lease is still this renewal's, but the kept sign-in was rotated under it.
                 var rotated = try! place.read()!
                 rotated.accessToken = "at-other"
                 rotated.refreshToken = "rt-other"
@@ -1377,7 +1340,6 @@ struct TokenRenewal {
                 guard case RenewalError.Refused(.refused, _) = error else { return false }
                 return true
             }
-            // A proxy's 403 or 404 on the metadata does not show that the grant ended.
             #expect(try authorization.place.read()?.refreshToken == "rt-1")
             #expect(server.requests(to: "/oauth/token").isEmpty)
         }
@@ -1429,7 +1391,6 @@ struct TokenRenewal {
             }
         }
         try await eventually("the renewal asks the server") { server.requests(to: "/oauth/token").count == 1 }
-        // The token endpoint answers after half the limit, and the metadata read that follows never does.
         try await Task.sleep(for: .seconds(3))
         let released = ContinuousClock.now
         first.release()
@@ -1440,14 +1401,10 @@ struct TokenRenewal {
             guard case RenewalError.Unavailable = error else { return false }
             return true
         }
-        // The metadata read is cut off at the limit of the whole renewal, at most 3 seconds on, not at a limit of
-        // its own, 6 seconds on.
         #expect(answered - released < .milliseconds(4500))
         #expect(try keychain.label(service: service, account: authorization.place.leaseAccount) == nil)
     }
 
-    /// The same keychain file as `keychain`, reached as another process reaches it: no lock of this process's
-    /// renewals is shared with it.
     private func anotherProcess(_ keychain: Keychain, _ server: ScriptedAuthServer, _ transport: SignInTransport)
         throws -> Credential
     {
@@ -1526,7 +1483,6 @@ struct TokenRenewal {
             try await eventually("the metadata is asked for") {
                 server.requests(to: "/.well-known/oauth-authorization-server").count == 1
             }
-            // Less than one request's time is left when the metadata arrives, so the retry cannot finish.
             try await Task.sleep(for: .milliseconds(1500))
             metadata.release()
             await #expect {
@@ -1555,7 +1511,6 @@ struct TokenRenewal {
             switch request.path {
             case "/.well-known/oauth-authorization-server": return discovery
             case "/oauth/token":
-                // The server rotates the grant, then its answer comes too late.
                 current.withLock { $0 = "rt-2" }
                 return .held(answer, tokens("at-2", "rt-2"))
             case "/oauth/revoke":
@@ -1642,7 +1597,6 @@ struct TokenRenewal {
             clientId: "client-1", grantTypes: ["authorization_code", "refresh_token"],
             redirect: client.redirect?.absoluteString, accessToken: "at-9", refreshToken: "rt-9", scope: nil,
             tokenEndpoint: "https://unused.example/token", revocationEndpoint: nil)
-        // While the request is out: another process renews, signs out, or takes the lease.
         let changes: [(String, @Sendable (SignInPlace) throws -> Void)] = [
             ("renewed", { try $0.keep(renewedElsewhere) }),
             ("signed out", { try $0.drop() }),
@@ -1680,13 +1634,11 @@ struct TokenRenewal {
                         #expect(renewed == "at-9", "\(change)")
                         #expect(try place.read() == renewedElsewhere, "\(change)")
                     default:
-                        // The refused token is never handed back as if it were renewed.
                         if case RenewalError.Unavailable? = failure as? RenewalError {
                         } else {
                             Issue.record(
                                 "\(change): renewed \(String(describing: renewed)), \(String(describing: failure))")
                         }
-                        // The mark set before the lease was lost stays, since the renewal may write nothing more.
                         var left = try #require(original)
                         left.renewing = true
                         #expect(try place.read() == left, "\(change)")
@@ -1694,7 +1646,6 @@ struct TokenRenewal {
                     if change == "lease taken" {
                         #expect(try keychain.label(service: service, account: place.leaseAccount) == "taken")
                     }
-                    // Only a 200 answer for a sign-in that is gone leaves a grant nothing holds, so only it is revoked.
                     let revoked = server.requests(to: "/oauth/revoke").map(\.form)
                     if change == "signed out", issuesTokens {
                         #expect(
@@ -1707,7 +1658,6 @@ struct TokenRenewal {
         }
     }
 
-    /// A sign-in whose lease is reached through `fault`, renewed by the credential it answers.
     private func faultyRenewal(
         _ server: ScriptedAuthServer, _ keychain: Keychain, _ transport: SignInTransport, _ fault: KeychainFault
     ) throws -> (SignInPlace, Credential) {
@@ -1752,7 +1702,6 @@ struct TokenRenewal {
             var transport = server.transport()
             transport.leaseLifetime = .milliseconds(300)
             let (place, credential) = try faultyRenewal(server, keychain, transport, fault)
-            // While the request is out, only the heartbeat moves the lease, and its next move fails once.
             marfa(server) { _ in
                 fault.fail(1)
                 return .held(answer, tokens("at-2", "rt-2"))
@@ -1769,7 +1718,6 @@ struct TokenRenewal {
         let server = ScriptedAuthServer()
         let fault = KeychainFault()
         try await inIsolatedKeychainAsync { keychain, _ async throws in
-            // No heartbeat falls due before the answer: the renewal's own move of the lapse meets the error.
             let (place, credential) = try faultyRenewal(server, keychain, server.transport(), fault)
             marfa(server) { _ in
                 fault.fail(1)
@@ -1794,8 +1742,6 @@ struct TokenRenewal {
                 fault.fail()
                 return .held(answer, tokens("at-2", "rt-2"))
             }
-            // Every move of the lapse while the request is out fails, until the lease has lapsed; the server has
-            // spent rt-1 by the time it answers.
             let renewed = Task { try await renew(credential, refused: "at-1") }
             try await eventually("two heartbeats meet keychain errors", within: 30) { fault.failed >= 2 }
             leases.advance(transport.leaseLifetime * 2)
@@ -1808,9 +1754,6 @@ struct TokenRenewal {
         }
     }
 
-    /// Takes a lease and lets it lapse while every move of the lapse fails.
-    ///
-    /// The moves fail as when a heartbeat cannot run in time, and keep failing until `body` stops `fault`.
     private func lapsedLease(
         _ keychain: Keychain,
         _ body: (RenewalLease, SignInPlace, SignInTransport, KeychainFault) async throws -> Void
@@ -1868,14 +1811,12 @@ struct TokenRenewal {
         #expect(try !other.add(label: "again", service: service, account: "lease"))
     }
 
-    /// A keychain that fails a read of the lease item for a moment proves nothing about who holds it.
     @Test func aKeychainErrorReadingTheHeldLeaseIsPolledAgain() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
         let account = "https://lease.example"
         let place = SignInPlace(keychain: Keychain(backend: flaky), service: service, account: account)
         let held = try await background { try RenewalLease.take(place, ScriptedAuthServer().transport()) }
         defer { held.release() }
-        // The holder lets go after the first pause, as another process would, once a read has failed.
         let waits = LeaseWaitClock { _ in held.release() }
         let transport = ScriptedAuthServer().transport().with(leaseWait: waits.wait)
         flaky.failReads(1)
@@ -1901,7 +1842,6 @@ struct TokenRenewal {
         #expect(waits.sleeps == 1)
     }
 
-    /// Retrying without a bound would hold a locked keychain's caller for two lifetimes.
     @Test func aKeychainThatKeepsFailingToReadTheLeaseEndsTheWaitWithItsErrorAtAThirdOfALifetime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
         let waits = LeaseWaitClock()
@@ -1924,8 +1864,6 @@ struct TokenRenewal {
         #expect(waits.elapsed < .seconds(2) + transport.leasePoll, "the retry ended at a third of a lifetime")
     }
 
-    /// When the errors start late, a third of a lifetime from the first would pass the end of the wait, so the
-    /// wait ends at the give-up time with the error, not with `Held`.
     @Test func aKeychainThatFailsToReadTheLeaseOnlyLateInTheWaitEndsItWithItsErrorAtTheGiveUpTime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
         // Two lifetimes is 12 s and a third of one is 2 s, so the bound alone ends the wait in time only for
@@ -1955,8 +1893,6 @@ struct TokenRenewal {
         #expect(waits.elapsed < .seconds(12) + transport.leasePoll, "the error wait did not run past it")
     }
 
-    /// A read that works shows the keychain is answering, so errors that alternate with answers are not a run of
-    /// errors in a row and never end the wait at a third of a lifetime.
     @Test func aKeychainThatFailsEveryOtherReadOfTheLeaseDoesNotEndTheWaitAtAThirdOfALifetime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
         let account = "https://lease.example"
@@ -1964,7 +1900,6 @@ struct TokenRenewal {
         let setup = ScriptedAuthServer().transport().with(leaseLifetime: .seconds(3))
         let held = try await background { try RenewalLease.take(place, setup) }
         defer { held.release() }
-        // A third of a lifetime is 1 s. Every second look fails, and the holder lets go at 1.8 s, past it.
         let waits = LeaseWaitClock { passed in
             if passed >= .milliseconds(1800) {
                 held.release()
@@ -1980,8 +1915,6 @@ struct TokenRenewal {
         #expect(waits.elapsed >= .milliseconds(1800), "the wait ran past a third of a lifetime")
     }
 
-    /// A move of the lapse that fails proves nothing, so it is tried again, but not for longer than the
-    /// heartbeat waits between beats.
     @Test func aKeychainThatKeepsFailingToMoveTheLapseOnEndsTheTriesWithItsErrorAtAThirdOfALifetime() async throws {
         let flaky = FailsLabelCalls(MemoryKeychain())
         let waits = LeaseWaitClock()
@@ -2083,8 +2016,6 @@ struct TokenRenewal {
             #expect(try held.whileHeld { true } == true)
             held.release()
 
-            // Lapsed on the shared clock; written before a restart, whose clock has started again; further ahead
-            // than any lease lasts, as one written before a restart whose boot could not be told apart; unreadable.
             for left in [
                 "dead \(boot) \(leases.now - 1_000_000_000)",
                 "before-restart 00000000-0000-0000-0000-000000000000 \(leases.now + 600_000_000_000)",
@@ -2104,7 +2035,6 @@ struct TokenRenewal {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let transport = SignInTransport.standard
             let place = SignInPlace(keychain: keychain, service: service, account: "https://lease.example")
-            // The clock the lease's heartbeat runs on, which stops while the device sleeps, as the heartbeat does.
             let before = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             let lease = try await background { try RenewalLease.take(place, transport) }
             defer { lease.release() }
@@ -2121,14 +2051,6 @@ struct TokenRenewal {
     }
 }
 
-/// A Marfa server whose registrations answer `client-2`, `client-3` and so on, whose token answers are `at-2`
-/// and `rt-2`, then `at-3` and `rt-3`, each with the scope `scope` gives its number, and whose revocations
-/// `revocation` answers.
-///
-/// With `forgetting`, it is a server replaced at the same address: it knows only the clients registered with it
-/// since, and refuses any other client as the real one does. `refresh` answers every refresh in place of new
-/// tokens. A request `holding` gives a hold for is answered,
-/// with what it issued already issued, only once the test lets the hold go.
 private func replacingServer(
     forgetting: Bool = false,
     refresh: ScriptedAuthServer.Reply? = nil,
@@ -2177,32 +2099,25 @@ private func replacingServer(
     return server
 }
 
-/// Holds the answer to a browser sign-in's code exchange: the server has issued its tokens, and the sign-in has
-/// them only once the test lets the hold go.
 private func holdingTheExchange(_ hold: Hold) -> @Sendable (ScriptedAuthServer.Request) -> Hold? {
     { request in
         request.path == "/oauth/token" && request.form["grant_type"] == "authorization_code" ? hold : nil
     }
 }
 
-/// The revocations a sign-in sent, each naming its token's kind: never the check of a kept client.
 private func revocations(_ server: ScriptedAuthServer) -> [[String: String]] {
     server.requests(to: "/oauth/revoke").map(\.form).filter { $0["token_type_hint"] != nil }
 }
 
-/// The client each check of a kept client named: a revocation of a value that is no token, so it names no hint.
 private func clientChecks(_ server: ScriptedAuthServer) -> [String?] {
     server.requests(to: "/oauth/revoke").map(\.form).filter { $0["token_type_hint"] == nil }.map { $0["client_id"] }
 }
 
-/// Whether a server replaced at the same address knows `clientId`, once it has registered `issued` clients.
 private func serverKnows(_ clientId: String, issued: Int) -> Bool {
     guard clientId.hasPrefix("client-"), let number = Int(clientId.dropFirst("client-".count)) else { return false }
     return number >= 2 && number <= issued
 }
 
-/// Approves a browser sign-in as a replaced server's authorize page does: a client it does not know leaves the
-/// person on the server's own error page, which they close.
 private func approveWhereKnown(_ server: ScriptedAuthServer) -> @MainActor @Sendable (URL, String) async throws -> URL {
     { url, scheme in
         let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "client_id" }?
@@ -2214,7 +2129,6 @@ private func approveWhereKnown(_ server: ScriptedAuthServer) -> @MainActor @Send
     }
 }
 
-/// Approves a browser sign-in at once, answering its state.
 private let approveAtOnce: @MainActor @Sendable (URL, String) async throws -> URL = { url, _ in
     let state = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value
     return URL(string: "so.marfa.tests:/signed-in?code=the-code&state=\(state ?? "")")!
@@ -2254,7 +2168,6 @@ struct SigningInAgain {
             #expect(!credential.replacedGrantStands)
             #expect(server.requests(to: "/oauth/register").isEmpty)
             #expect(try authorization.place.read()?.refreshToken == "rt-2")
-            // The server that challenges a confirmation holds its client, so no check is sent first.
             #expect(clientChecks(server).isEmpty)
             let revoked = server.requests(to: "/oauth/revoke").map(\.form)
             #expect(revoked == [["token": "at-1", "token_type_hint": "access_token", "client_id": "client-1"]])
@@ -2324,7 +2237,6 @@ struct SigningInAgain {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
             let started = try await authorization.startDeviceSignIn()
-            // Another process sharing the keychain signs in while this one waits for its approval.
             var meanwhile = try #require(try authorization.place.read())
             meanwhile.clientId = "client-9"
             meanwhile.refreshToken = "rt-9"
@@ -2400,7 +2312,6 @@ struct SigningInAgain {
     @Test func aBrowserSignInToAReplacedServerRegistersANewClientAndCompletes() async throws {
         let server = replacingServer(forgetting: true)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
-            // The kept sign-in names a client the server at this address has never heard of.
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
             let credential = try await authorization.signIn(browser: approveWhereKnown(server))
 
@@ -2409,9 +2320,7 @@ struct SigningInAgain {
             #expect(kept.clientId == "client-2")
             #expect(try authorization.credential() == credential)
             #expect(try #require(server.requests(to: "/oauth/token").first).form["client_id"] == "client-2")
-            // The check of the kept client is refused, so the browser opens only once a new client is registered.
             #expect(clientChecks(server) == ["client-1"])
-            // The replaced server holds no grant for the old client, which it says by refusing it.
             #expect(!credential.replacedGrantStands)
             #expect(
                 revocations(server) == [["token": "rt-1", "token_type_hint": "refresh_token", "client_id": "client-1"]])
@@ -2422,7 +2331,6 @@ struct SigningInAgain {
         let server = replacingServer(forgetting: true)
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, _) = try signedIn(server, keychain, transport: server.transport())
-            // The kept sign-in is a device one, on a client the server forgot.
             var kept = try #require(try authorization.place.read())
             kept.grantTypes = [deviceCodeGrant, "refresh_token"]
             kept.redirect = nil
@@ -2430,7 +2338,6 @@ struct SigningInAgain {
             let credential = try await authorization.startDeviceSignIn().credential()
 
             #expect(server.requests(to: "/oauth/register").count == 1)
-            // The kept client is asked first, and the request repeated once with the client registered for it.
             let asked = server.requests(to: "/oauth/device-authorization").map { $0.form["client_id"] }
             #expect(asked == ["client-1", "client-2"])
             #expect(try authorization.place.read()?.clientId == "client-2")
@@ -2469,8 +2376,6 @@ struct SigningInAgain {
         }
     }
 
-    /// Only a `400` or `401` `invalid_client` says the server does not hold the client; any other status names no
-    /// client the server forgot, so registering one would end the kept grant for nothing.
     @Test(arguments: [503, 500, 403])
     func aDeviceRequestRefusedAsAnUnknownClientWithAnotherStatusThrowsAndRegistersNothing(status: Int) async throws {
         let server = replacingServer()
@@ -2502,8 +2407,6 @@ struct SigningInAgain {
         }
     }
 
-    /// What a sign-in that cannot be kept revokes: on a new client, its refresh token, which ends its grant; on
-    /// the kept client it reused, only its access token, since its grant is the kept sign-in's too.
     private static func revokedWhenNotKept(forgotten: Bool) -> [[String: String]] {
         forgotten
             ? [["token": "rt-2", "token_type_hint": "refresh_token", "client_id": "client-2"]]
@@ -2522,7 +2425,6 @@ struct SigningInAgain {
             let transport = server.transport()
             let (authorization, _) = try signedIn(server, watched, transport: transport)
             let before = try authorization.place.read()
-            // The write waits for the lease, so the tokens are in hand and the write is still to come.
             let held = try await heldElsewhere(
                 SignInPlace(keychain: keychain, service: service, account: server.origin), transport)
             defer { held.release() }
@@ -2570,7 +2472,6 @@ struct SigningInAgain {
             let watched = probe.on(keychain, account: server.origin)
             let (authorization, _) = try signedIn(server, watched, transport: server.transport())
             let before = try authorization.place.read()
-            // The read held back is the one the write makes, after the browser answers.
             let signingIn = Task {
                 try await authorization.signIn { url, scheme in
                     probe.holdNextRead()
@@ -2591,7 +2492,6 @@ struct SigningInAgain {
         }
     }
 
-    /// A cancel recorded before the write is admitted wins over finding another client's sign-in in the slot.
     @Test(arguments: [false, true])
     func aCancelWhileTheKeychainReadsAnotherClientsSignInIsACancellationAndRevokesOnlyOurAccessToken(
         throughTheBrowser: Bool
@@ -2608,7 +2508,6 @@ struct SigningInAgain {
                 kept.redirect = nil
                 try authorization.place.keep(kept)
             }
-            // Another holder keeps a sign-in on another client, and the read the write makes is held back.
             @Sendable func anotherClientMeanwhile() throws -> KeptSignIn {
                 var other = try #require(try authorization.place.read())
                 other.clientId = "client-9"
@@ -2680,13 +2579,10 @@ struct SigningInAgain {
     }
 }
 
-/// The app's client asking for more than the kept sign-in holds.
 private let widerClient = Authorization.Client(
     name: "Sign-in tests", redirect: client.redirect, scopes: ["core.note:read", "core.note:write"],
     permissions: [.webhooksManage])
 
-/// A sign-in that replaces one kept for the same server, on a client the server still holds, keeps that client,
-/// so the grant it holds, and what the grant made, stand.
 @Suite(.timeLimit(.minutes(1)))
 struct SigningInAgainOnTheKeptClient {
     @Test func aBrowserSignInAskingForMoreReusesTheKeptClientOnceTheServerSaysItHoldsIt() async throws {
@@ -2720,7 +2616,6 @@ struct SigningInAgainOnTheKeptClient {
             #expect(query.queryItems?.first { $0.name == "scope" }?.value == wider)
             let exchanges = server.requests(to: "/oauth/token").map { $0.form["client_id"] }
             #expect(exchanges == ["client-2", "client-2"])
-            // The grant is the kept sign-in's too, so only the replaced access token is revoked.
             #expect(
                 revocations(server) == [["token": "at-2", "token_type_hint": "access_token", "client_id": "client-2"]])
             #expect(!credential.replacedGrantStands)
@@ -2756,8 +2651,6 @@ struct SigningInAgainOnTheKeptClient {
         }
     }
 
-    /// A check the server answers with neither a known nor an unknown client: unreachable, failing, refusing
-    /// otherwise, redirecting, or answering what its revocation endpoint never does.
     static let unclearChecks: [ScriptedAuthServer.Reply] = [
         .failure(.notConnectedToInternet), .failure(.timedOut), .json(503, [:]), .json(500, ["error": "server_error"]),
         .json(404, [:]), .json(400, ["error": "invalid_request"]), .json(401, [:]),
@@ -2767,7 +2660,6 @@ struct SigningInAgainOnTheKeptClient {
         .json(200, ["captive": true]), .raw(200, Data("[]".utf8), headers: ["Content-Type": "application/json"]),
     ]
 
-    /// Marfa's answer to a revocation it accepts: an empty object, or nothing, with or without whitespace.
     @Test(arguments: ["{}", " {\n} \n", "", " \n"])
     func aCheckAnsweredWithAnEmptyObjectOrNothingReusesTheKeptClient(body: String) async throws {
         let server = replacingServer { request in
@@ -2894,8 +2786,6 @@ struct SigningInAgainOnTheKeptClient {
             revocations(server) == [["token": "at-2", "token_type_hint": "access_token", "client_id": "client-1"]])
     }
 
-    /// The kept sign-in, as another holder sharing the keychain sees it, such as an app extension: it shares no
-    /// lock of this process.
     private static func anotherHolder(
         of authorization: Authorization, client: Authorization.Client, _ server: ScriptedAuthServer
     ) throws -> Authorization {
@@ -2916,8 +2806,6 @@ struct SigningInAgainOnTheKeptClient {
             try await eventually("the server has issued our tokens on the kept client") {
                 server.requests(to: "/oauth/token").count == 1
             }
-            // Its sign-in registers a client of its own, so keeping it ends the kept client's grant, our new tokens
-            // with it.
             let other = try Self.anotherHolder(of: authorization, client: deviceClient, server)
             let theirs = try await other.startDeviceSignIn().credential()
             #expect(!theirs.replacedGrantStands)
@@ -2936,10 +2824,6 @@ struct SigningInAgainOnTheKeptClient {
         }
     }
 
-    /// A sign-in on the kept client is kept when it finds the slot empty, which does not prove the grant ended.
-    ///
-    /// A renewal refused as `invalid_grant` empties the slot too, while the server's new chain stands. Where a
-    /// sign-out did end the grant, the kept tokens fail on first use and the sign-in ends as for any ended grant.
     @Test func anotherHolderSigningOutAfterOurExchangeLeavesOurSignInKeptAndWeRevokeNothing() async throws {
         let hold = Hold()
         let server = replacingServer(holding: holdingTheExchange(hold))
@@ -2957,7 +2841,6 @@ struct SigningInAgainOnTheKeptClient {
             #expect(!credential.replacedGrantStands)
             let kept = try #require(try authorization.place.read())
             #expect(kept.clientId == "client-1" && kept.refreshToken == "rt-2")
-            // Only the other holder's sign-out revoked anything.
             #expect(
                 revocations(server) == [["token": "rt-3", "token_type_hint": "refresh_token", "client_id": "client-1"]])
         }
@@ -2977,7 +2860,6 @@ struct SigningInAgainOnTheKeptClient {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let (authorization, credential) = try signedIn(server, keychain, transport: server.transport())
             let signedInAgain = try await authorization.signIn { url, scheme in
-                // A copy's renewal of the kept sign-in is refused while the owner approves, so it deletes it.
                 await #expect {
                     try await renew(credential, refused: "at-1")
                 } throws: { error in
@@ -2996,8 +2878,6 @@ struct SigningInAgainOnTheKeptClient {
         }
     }
 
-    /// A renewal whose tokens the keychain cannot keep ends the sign-in here, and leaves the grant standing for the
-    /// approval on the kept client that is under way.
     @Test func aRenewalThatCannotKeepItsTokensWhileASignInOnTheKeptClientIsUnderWayLeavesThatSignInKeptAndItsGrant()
         async throws
     {
@@ -3025,13 +2905,10 @@ struct SigningInAgainOnTheKeptClient {
         let kept = try #require(try authorization.place.read())
         #expect(kept.clientId == "client-1" && kept.accessToken == "at-2" && kept.refreshToken == "rt-2")
         #expect(server.requests(to: "/oauth/register").isEmpty)
-        // Revoking the renewal's refresh token, rt-3, would end the grant the kept sign-in holds.
         #expect(
             revocations(server) == [["token": "at-3", "token_type_hint": "access_token", "client_id": "client-1"]])
     }
 
-    /// Whatever the keychain holds when a sign-in on the kept client cannot be kept, another approval on that
-    /// client may share its grant, so only its own access token is revoked.
     @Test(arguments: [nil, "client-9"] as [String?])
     func aSignInOnTheKeptClientThatCannotBeKeptRevokesOnlyItsAccessTokenWhateverTheKeychainNowHolds(
         meanwhile: String?
@@ -3163,7 +3040,6 @@ struct SigningOut {
         }
     }
 
-    /// Keeps a sign-in whose revocation endpoint is one the server no longer serves.
     private func signedInAtEarlierEndpoint(
         _ server: ScriptedAuthServer, _ keychain: Keychain
     ) throws -> Authorization {
@@ -3329,7 +3205,6 @@ struct SigningOut {
             try await eventually("the renewal asks the server") { server.requests(to: "/oauth/token").count == 1 }
 
             let signingOut = Task { try await authorization.signOut() }
-            // The sign-out waits for the renewal, which holds the lease, so it has revoked nothing yet.
             try await Task.sleep(for: .milliseconds(300))
             #expect(server.requests(to: "/oauth/revoke").isEmpty)
             answer.release()
@@ -3352,7 +3227,6 @@ struct SigningOut {
             let (authorization, credential) = try signedIn(server, keychain, transport: transport)
             let held = try await heldElsewhere(authorization.place, transport)
             defer { held.release() }
-            // A renewal in this process holds the gate, waiting for the lease the other process holds.
             let renewing = Task { try await renew(credential, refused: "at-1") }
             try await Task.sleep(for: .milliseconds(200))
             await #expect(throws: SignInError.heldElsewhere) { try await authorization.signOut() }
@@ -3523,14 +3397,11 @@ struct SignInContractHeader {
     }
 }
 
-/// Two loopback servers on a plain session: `first` is the server a sign-in is addressed to, and answers
-/// `status` with a `Location` on `second` for each path in `redirected`. `second` answers 200 to anything.
 private struct Origins {
     let first: LocalServer
     let second: LocalServer
     let transport = SignInTransport(session: URLSession(configuration: .ephemeral))
 
-    /// `body` is what the redirect carries, which the package never reads for an error code.
     static func start(
         status: Int, redirected: Set<String>, body: String = "{}",
         rest: @escaping @Sendable (_ path: String, _ origin: String) -> LocalServer.Answer = { _, _ in
@@ -3581,7 +3452,6 @@ private struct Origins {
         }
     }
 
-    /// Nothing reached `second`, and `second` is reachable the same way: a request sent straight to it arrives.
     func expectUntouched() async throws {
         #expect(second.log.all.isEmpty)
         let request = try formRequest("\(second.url.absoluteString)/oauth/token", [("grant_type", "refresh_token")])
@@ -3620,7 +3490,6 @@ struct SignInRequestsRefuseRedirects {
                 return true
             }
             #expect(try authorization.place.read()?.refreshToken == "rt-1")
-            // A redirect is not a token endpoint that has gone, so the metadata is not read and nothing is retried.
             #expect(origins.first.log.all.count == 1)
         }
         try await origins.expectUntouched()
@@ -3698,7 +3567,6 @@ struct SignInRequestsRefuseRedirects {
                 try await started.credential()
             }
             #expect(try authorization.place.read() == nil)
-            // Refused at the first poll, not polled again as a pending or slowed grant.
             #expect(origins.first.log.all.filter { $0.hasPrefix("POST /oauth/token ") }.count == 1)
         }
         try await origins.expectUntouched()
@@ -3739,11 +3607,8 @@ struct SignInRequestsRefuseRedirects {
     }
 }
 
-/// What an app catches when the core asks the package's own renewer, through a working copy's call.
 @Suite(.timeLimit(.minutes(1)))
 struct RenewalRefusalReachesAnApp {
-    /// A copy opened on a server that answers, with the sign-in's token endpoint on `scripted`, whose next calls
-    /// the server then refuses with 401 to the drain of a queued write so the core asks the renewer.
     private func refusedCopy(
         _ scripted: ScriptedAuthServer, _ keychain: Keychain, fault: KeychainFault? = nil
     ) async throws -> (WorkingCopy, LocalServer) {
@@ -3834,7 +3699,6 @@ struct RenewalRefusalReachesAnApp {
             let (copy, local) = try await refusedCopy(scripted, keychain, fault: fault)
             defer { local.stop() }
             fault.fail()
-            // The core takes the renewer's `Unavailable` as a network failure, which a drain reports.
             let report = try await copy.queue.drain()
             #expect(report.unavailable != nil, "the drain reported nothing unavailable")
             #expect(fault.failed > 0)
@@ -3987,8 +3851,6 @@ struct SigningInAfterASignOut {
 
 @Suite(.timeLimit(.minutes(1)))
 struct ProvingASignOut {
-    /// A server answers the revocation of a refresh token it no longer holds `200`, as it does one that ends the
-    /// grant.
     @Test func aRefreshTokenTheServerNoLongerHoldsIsNotReportedAsEndingTheGrant() async throws {
         let server = ScriptedAuthServer()
         marfa(server) { request in
@@ -4104,7 +3966,6 @@ struct SigningOutBesideOtherWork {
         }
     }
 
-    /// The app quit before the server answered: the mark the sign-out left is all that remains.
     @Test(arguments: [(-86_400.0, true), (-1.0, true), (0.0, false), (299.0, false), (300.0, true)])
     func aClientLeftBeingSignedOutIsHeldBackOnlyForItsTime(after: Double, used: Bool) async throws {
         let server = replacingServer()
@@ -4120,7 +3981,6 @@ struct SigningOutBesideOtherWork {
         }
     }
 
-    /// A request can outlast the time on the clock, such as across sleep.
     @Test func aSignOutStillAskingHoldsItsClientBackHoweverLongItTakes() async throws {
         let hold = Hold()
         let server = replacingServer(holding: { request in request.path == "/oauth/token" ? hold : nil })
@@ -4193,8 +4053,6 @@ struct SigningOutBesideOtherWork {
         }
     }
 
-    /// The app quit after the server rotated the token and before the keychain kept the new one: an exchange would
-    /// be a replay, which ends only that chain, where the revocation ends the grant.
     @Test func aSignInLeftMarkedAsRenewingIsOnlyRevoked() async throws {
         let server = replacingServer()
         try await inIsolatedKeychainAsync { keychain, _ async throws in

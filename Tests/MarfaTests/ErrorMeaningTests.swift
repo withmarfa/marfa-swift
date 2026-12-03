@@ -4,8 +4,6 @@ import Testing
 
 @testable import Marfa
 
-/// What an error means for an app: offline, a refused key, a failure that passes by itself, or a copy that needs a
-/// hydration.
 @Suite struct ErrorMeaning {
     private struct Meaning: Equatable, CustomStringConvertible {
         var offline = false
@@ -24,7 +22,6 @@ import Testing
         }
     }
 
-    /// One example of every case, and some of them more than once where the values they carry change the answer.
     private static let meanings: [(Marfa.MarfaError, Meaning)] = [
         (.notFound(code: "item_not_found", message: "m", server: nil), .none),
         (.unauthorized(code: "unauthorized", message: "m", server: nil), .keyRefusal),
@@ -114,7 +111,6 @@ import Testing
                     details: nil, server: nil)
             }
         }
-        // Another conflict keeps its status and code.
         #expect(throws: Marfa.MarfaError.server(status: 409, code: "conflict", message: "m", details: nil, server: nil))
         {
             try translated {
@@ -150,7 +146,6 @@ import Testing
         }
     }
 
-    /// The typed cases keep the word the core and the command line name the error by, and the server's code.
     @Test func theTypedCasesKeepTheCoreNameAndTheServerCode() {
         #expect(Marfa.MarfaError.versionConflict(message: "m", server: nil).code() == "server")
         #expect(Marfa.MarfaError.versionConflict(message: "m", server: nil).fixedText.code == "version_conflict")

@@ -124,7 +124,6 @@ struct AFillThatEnds {
     static let unfinished = Marfa.Change(origin: .refreshed(.unfinished), itemId: nil, edgeId: nil)
 }
 
-/// A core whose list is partial while a fill runs and stale once a failed fill has left the rows it kept.
 final class FillingFailureCore: Core, @unchecked Sendable {
     private let finished = Mutex(false)
 
@@ -188,7 +187,6 @@ struct FileBudgetAndKeptAttachments {
     }
 }
 
-/// The real core, over a store in a temporary folder with no server.
 @Suite(.timeLimit(.minutes(1)))
 struct FileBudgetOnOpen {
     @Test func aBudgetGivenOnOpenIsInForceAndKeptForTheNextOpen() async throws {
@@ -225,7 +223,6 @@ struct FileBudgetOnOpen {
         await #expect {
             _ = try await WorkingCopy.open(store: store, fileBudget: .keepAll)
         } throws: { error in
-            // The second opener of a store is a reader, which the core refuses to change the budget.
             if case .readingHandle? = error as? Marfa.MarfaError { true } else { false }
         }
         #expect(try await writer.status().fileCache.setting == .default)

@@ -10,7 +10,6 @@ extension LiveWorkingCopies {
     struct LiveHeldFiles {
         let folders = FolderFixture.folders
 
-        /// Two folders on the computer, the first holding a note for each name, then each file deleted and held.
         private func holdingDeletes(
             _ names: [String]
         ) async throws -> (first: URL, second: URL, items: [String: String]) {
@@ -30,7 +29,6 @@ extension LiveWorkingCopies {
                 try FileManager.default.removeItem(at: first.appending(path: "\(name).md"))
             }
             _ = try await FolderFixture.sync(first)
-            // The rename grace is five seconds of the clock: a file missing for less is not decided yet.
             try await Task.sleep(for: .seconds(6))
             _ = try await FolderFixture.sync(first)
             return (first, second, items)

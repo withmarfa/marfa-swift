@@ -4,12 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What a stream of the copy hears when the queue is cleared.
-///
-/// A real copy with no server answers no write, so the tests that need an
-/// answered write run on it only where `MARFA_API_URL` and `MARFA_API_KEY` name
-/// a server, and the tests that need a refusal run on the fake alone. What
-/// clears nothing runs on both with no server.
 @MainActor @Suite(.timeLimit(.minutes(2)))
 struct QueueClearing {
     enum Clearing: CaseIterable, Sendable, CustomTestStringConvertible {
@@ -41,13 +35,11 @@ struct QueueClearing {
 
     static var forgotten: Change { Change(origin: .refreshed(.forgotten), itemId: nil, edgeId: nil) }
 
-    /// A copy where drains answer, and the answered write it queued.
     static func answered(_ kind: CopyKind) async throws -> (WorkingCopy, QueuedWrite)? {
         guard let (copy, writes) = try await answered(kind, count: 1) else { return nil }
         return (copy, writes[0])
     }
 
-    /// A copy where drains answer, and the `count` answered writes it queued.
     static func answered(_ kind: CopyKind, count: Int) async throws -> (WorkingCopy, [QueuedWrite])? {
         let copy: WorkingCopy
         switch kind {

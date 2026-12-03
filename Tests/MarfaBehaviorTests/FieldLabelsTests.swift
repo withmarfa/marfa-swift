@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// The label of each field and the plural of each type, which the copy always answers.
 @Suite(.timeLimit(.minutes(1)))
 struct FieldLabelsOffline {
     static let types: [JSONObject] = [

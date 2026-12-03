@@ -7,7 +7,6 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct ACoreQueue {
-    /// How many jobs run at once, and the most that did.
     final class Load: Sendable {
         private let counts = Mutex((now: 0, most: 0))
         var most: Int { counts.withLock { $0.most } }

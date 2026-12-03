@@ -9,12 +9,8 @@ func temporaryStore() -> URL {
     FileManager.default.temporaryDirectory.appending(path: "marfa-\(UUID()).sqlite")
 }
 
-/// Waits for `condition`, so `seconds` only bounds a failure.
-///
-/// The default is far beyond what a test needs: on a loaded machine a few seconds pass before a task or a queued
-/// job gets a turn, and a shorter bound fails with nothing wrong.
-///
-/// A missed bound ends the test, never lets it go on: the lines after a wait read what the wait was for.
+// A missed bound must end the test: the lines after a wait read what it waited for.
+// The default is long because a loaded machine stalls tasks for seconds.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool
@@ -58,8 +54,6 @@ final class Heard: Sendable {
     }
 }
 
-/// The two copies the behavior suite holds to the same tests: the real one,
-/// opened on a store in a temporary folder with no server, and the fake.
 enum CopyKind: CaseIterable, Sendable, CustomTestStringConvertible {
     case real
     case fake
@@ -71,7 +65,6 @@ enum CopyKind: CaseIterable, Sendable, CustomTestStringConvertible {
         }
     }
 
-    /// A copy that holds Marfa's built-in catalog and the types in `declaring`.
     func open(declaring: [JSONObject] = []) async throws -> WorkingCopy {
         let copy =
             switch self {
@@ -82,8 +75,6 @@ enum CopyKind: CaseIterable, Sendable, CustomTestStringConvertible {
         return copy
     }
 
-    /// The fake is given the catalog a real copy holds before any hydration, so
-    /// the two answer the same questions about the same types.
     static func makeFake() async throws -> FakeCopy {
         let (itemTypes, edgeTypes) = try await builtIn.value
         return WorkingCopy.fake(itemTypes: itemTypes, edgeTypes: edgeTypes)
@@ -101,7 +92,6 @@ enum CopyKind: CaseIterable, Sendable, CustomTestStringConvertible {
     }
 }
 
-/// The server the live tests run against, named as `MarfaTests` names it.
 enum LiveServer {
     static var server: Server? {
         let environment = ProcessInfo.processInfo.environment

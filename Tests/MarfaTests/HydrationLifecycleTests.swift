@@ -5,7 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// The real core over HTTP: the server controls page failures and the event log's retention boundary.
 @Suite(.timeLimit(.minutes(1)))
 struct HydrationLifecycle {
     @Test(arguments: [false, true])
@@ -196,7 +195,6 @@ struct HydrationLifecycle {
         try await Self.expectEdits(copy, queued: queued)
         #expect(!server.log.all.dropFirst(before).contains { $0.hasPrefix("GET /items?") }, "it read a page first")
 
-        // The same slice fills in place, and keeps the queue.
         let report = try await copy.hydrate(types: ["*"], tier: .library, inPlaceOnly: true)
         #expect(report.inPlace)
         #expect(try await copy.status().hydration == .complete)
@@ -249,7 +247,6 @@ struct HydrationLifecycle {
         _ = try await copy.hydrate(types: ["*"], tier: .library)
         let queued = try await Self.queueEdits(copy)
 
-        // The server is now another instance, so a fill that keeps the copy is refused, naming why.
         script.set("/", [.another])
         script.set("/events", [.stream(cursor: "60", instance: "another")])
         await #expect(
@@ -259,7 +256,6 @@ struct HydrationLifecycle {
             })
         #expect(try await copy.queue.all().map(\.id) == queued, "the refusal changed the queue")
 
-        // Hydrating afresh builds the copy from the other instance and holds the writes queued before it.
         script.set("/items", [.page(["held"])])
         _ = try await copy.hydrate(types: ["*"], tier: .library)
         let held = try await copy.queue.all()
@@ -272,7 +268,6 @@ struct HydrationLifecycle {
             #expect(try await copy.queue.release(queued[0], ifBlockedFor: .instanceChanged))
             #expect(try await copy.queue.all().first { $0.id == queued[1] } == held[1])
         }
-        // One held write is withdrawn, which reads its row from the server.
         let withdrawn = try await copy.queue.withdraw(queued[1])
         #expect(withdrawn == [queued[1]])
         if !selectByID {
@@ -306,7 +301,6 @@ private final class HydrationScript: Sendable {
 
     final class Gate: Sendable {
         let entered = Mutex(false)
-        /// Yields once when a request reaches the gate; iterating it ends on a cancel.
         let entries: AsyncStream<Void>
         private let entry: AsyncStream<Void>.Continuation
         private let ready = DispatchSemaphore(value: 0)

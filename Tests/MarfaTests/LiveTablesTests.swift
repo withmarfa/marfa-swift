@@ -49,7 +49,6 @@ extension LiveWorkingCopies {
             "019a0000-0000-7000-8000-\(suffix)"
         }
 
-        /// A copy that holds one item of a type declaring the table `steps`, with the table held whole.
         private func copyHoldingSteps(_ server: Server, type: String, item: String?) async throws -> (
             WorkingCopy, String
         ) {
@@ -78,7 +77,6 @@ extension LiveWorkingCopies {
             let (copy, item) = try await copyHoldingSteps(minted.server, type: type, item: nil)
             let first = row("0000000000a1")
             do {
-                // Before the hold, the server answers a read, and says so.
                 let asked = try await copy.tables.rows(of: item, in: "steps")
                 #expect(!asked.held && asked.value.rows.isEmpty)
 
@@ -94,7 +92,6 @@ extension LiveWorkingCopies {
                     [.put(id: first, values: ["count": 2, "note": "first"])], to: "steps", of: item)
                 #expect(written.kind == .writeRows && written.verdict == nil)
 
-                // Shown at once, from the copy, with the server not asked.
                 let shown = try await copy.tables.rows(of: item, in: "steps")
                 #expect(shown.held)
                 #expect(shown.value.rows.map(\.id) == [first])
@@ -141,7 +138,6 @@ extension LiveWorkingCopies {
             let (copy, item) = try await copyHoldingSteps(minted.server, type: type, item: nil)
             let heard = Heard(copy.changes())
             do {
-                // The follow holds the stream once it tells an event another writer made.
                 let witness = try await request(
                     "POST", "items", body: ["type": type, "properties": ["title": "Witness"], "tier": "library"])
                 let witnessId = try #require(witness["item"]?.object?["id"]?.string)
@@ -209,7 +205,6 @@ extension LiveWorkingCopies {
                 _ = try await theirs.catchUp()
                 #expect(try await theirs.tables.row(shared, of: item, in: "steps").value.values["count"] == 1)
 
-                // Another writer sets the cell, and this copy has not heard of it when its own write is made.
                 _ = try await theirs.tables.write([.patch(id: shared, values: ["count": 5])], to: "steps", of: item)
                 let theirAnswer = try await theirs.queue.drain()
                 #expect(theirAnswer.verdicts.allSatisfy { $0.verdict == .accepted }, "\(theirAnswer)")

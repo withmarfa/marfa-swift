@@ -5,8 +5,6 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct DeclaredTypeTextOffline {
-    /// A string of `count` Unicode code points that is half as many characters a person reads: each is a letter and
-    /// a combining accent.
     static func accented(_ count: Int) -> String {
         String(repeating: "e\u{301}", count: count / 2) + (count.isMultiple(of: 2) ? "" : "e")
     }

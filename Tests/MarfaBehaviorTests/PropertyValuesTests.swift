@@ -3,19 +3,12 @@ import Foundation
 import Marfa
 import Testing
 
-/// Properties cross the binding as values.
-///
-/// Every test works on a copy that has never reached a server, and none reads
-/// or writes the keychain. The tests that need a store reopened, damaged or
-/// read by search stay with the real copy in `PropertyValues`.
 @Suite(.timeLimit(.minutes(1)))
 struct PropertyValuesOffline {
     static let entry: JSONObject = [
         "id": "app.test.entry", "fields": ["title": ["type": "string"]],
     ]
 
-    /// A copy with an app type that declares one field, so a property it does
-    /// not declare is one the app has never seen.
     static func open(_ kind: CopyKind) async throws -> WorkingCopy {
         try await kind.open(declaring: [entry])
     }
@@ -148,11 +141,6 @@ struct PropertyValuesOffline {
         await copy.close()
     }
 
-    /// The server refuses a request body nested more than 64 levels.
-    ///
-    /// An item's or an edge's properties sit one level down in it, so a value
-    /// in a property may nest 62 levels; an extension's body is the object
-    /// itself.
     @Test(arguments: CopyKind.allCases)
     func aWriteNestedPastWhatTheServerReadsIsRefusedInvalidAndOneAtTheLimitIsQueued(kind: CopyKind) async throws {
         @Sendable func nested(_ levels: Int) -> JSONObject {
@@ -248,7 +236,6 @@ struct PropertyValuesOffline {
             }
         }
         #expect(try await copy.queue.all().count == queued)
-        // Witness: whole numbers that are served back as written, at the edge of the rule.
         let kept: JSONObject = [
             "safe": .integer(9_007_199_254_740_991), "sixteen": .integer(9_007_199_254_740_992),
             "exact": .integer(1_152_921_504_606_847_000), "float": .number(9_007_199_254_740_992.0),
@@ -286,8 +273,6 @@ struct PropertyValuesOffline {
         await copy.close()
     }
 
-    /// The core judges a whole number after the refusals that come before it in each
-    /// call, so a write that fails one of those is answered with that refusal.
     @Test(arguments: CopyKind.allCases)
     func aWholeNumberMarfaWouldServeBackWithOtherDigitsIsJudgedAfterTheRefusalsThatComeFirst(
         kind: CopyKind
@@ -329,9 +314,6 @@ struct PropertyValuesOffline {
         } throws: { error in
             if case MarfaError.validation("edge_cycle", _, _, _) = error { true } else { false }
         }
-        // The same write with nothing before it to fail is refused for the number, and
-        // where the core judges the number before it looks for the row, so is a write to a
-        // row the copy does not hold.
         let unobstructed: [@Sendable () async throws -> Void] = [
             { _ = try await copy.edges.update(edgeId, EdgeEdit(beyond, baseVersion: 0)) },
             { _ = try await copy.items.create(Draft(type: "app.test.entry", properties: beyond, tags: ["t"])) },

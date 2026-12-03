@@ -4,7 +4,6 @@ import Testing
 @testable import Marfa
 
 @Suite struct EventDatesReading {
-    /// Zones on either side of the date line and the one between them, which a device may keep.
     static let deviceZones = ["Europe/London", "Pacific/Kiritimati", "Pacific/Pago_Pago"]
 
     private func calendar(_ zone: String) throws -> Calendar {
@@ -121,7 +120,6 @@ import Testing
         #expect(dates.end.hasTime)
     }
 
-    /// An instant of 15:00 UTC on 11 March is 00:00 on 12 March in Tokyo, whichever zone the device keeps.
     @Test(arguments: deviceZones)
     func anAllDayInstantIsOnTheDayItFallsOnInTheEventsZone(device: String) throws {
         let calendar = try calendar(device)
@@ -137,7 +135,6 @@ import Testing
         #expect(ItemDate.day(tokyo.start.date, calendar: calendar) == "2026-03-12")
     }
 
-    /// With no zone the instant's day is its day in UTC: 11 March, on a device in Kiritimati (12 March there) too.
     @Test(arguments: deviceZones)
     func anAllDayInstantWithNoZoneIsOnItsUTCDay(device: String) throws {
         let calendar = try calendar(device)
@@ -149,7 +146,6 @@ import Testing
         #expect(ItemDate.day(dates.start.date, calendar: calendar) == "2026-03-11")
     }
 
-    /// 23:00 UTC is 13:00 the next day in Kiritimati (UTC+14) and 12:00 the same day in Pago Pago (UTC-11).
     @Test(arguments: [
         ("Pacific/Kiritimati", 12), ("Pacific/Pago_Pago", 11), ("Europe/London", 11), ("UTC", 11),
     ])
@@ -209,7 +205,6 @@ import Testing
         #expect(dates.end.day == day(2011, 12, 31))
     }
 
-    /// London's clocks go forward at 01:00 UTC on 29 March 2026 and back at 01:00 UTC on 25 October 2026.
     @Test(arguments: [
         ("2026-03-28T23:59:59Z", 28), ("2026-03-29T00:30:00Z", 29), ("2026-03-29T23:30:00Z", 30),
         ("2026-10-24T23:30:00Z", 25), ("2026-10-25T23:30:00Z", 25), ("2026-10-26T00:00:00Z", 26),

@@ -5,7 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// A core pass with nothing in it, for a test to set what it looks at.
 private func corePass(
     drain: MarfaCore.DrainReport = coreDrain(), flagged: [MarfaCore.FlaggedFile] = [], removed: UInt64 = 0,
     purged: UInt64 = 0, unchanged: UInt64 = 0, waiting: UInt64 = 0, busy: UInt64 = 0

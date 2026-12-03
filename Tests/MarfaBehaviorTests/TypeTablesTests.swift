@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// Which item types hold a table, read from the catalog alone.
 @Suite(.timeLimit(.minutes(1)))
 struct TypeTablesOffline {
     static let chat: JSONObject = ["id": "app.readinglist.chat", "parent": "core.conversation"]

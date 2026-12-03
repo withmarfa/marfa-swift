@@ -30,7 +30,6 @@ private func shippedArtwork(_ id: String) -> Bool {
 private let sourceRoot = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-/// The list marfa generates for an icon set at the pinned commit, from the checkout `MARFA_MONOREPO` names.
 private func pinnedList(_ prefix: String) throws -> (version: String, ids: [String])? {
     guard let checkout = ProcessInfo.processInfo.environment["MARFA_MONOREPO"] else { return nil }
     let file = URL(fileURLWithPath: checkout).appendingPathComponent("core/marfa-rules/icons/icon-set-\(prefix).json")
@@ -42,7 +41,6 @@ private func pinnedList(_ prefix: String) throws -> (version: String, ids: [Stri
     return (list.version, list.icons.map { "\(prefix):\($0)" })
 }
 
-/// Stands in for the brand product, which this target does not link.
 private let someBrandArtwork = BrandArtwork(
     bundle: .main, ids: ["simple-icons:github", "simple-icons:apple"])
 
@@ -133,7 +131,6 @@ private let someBrandArtwork = BrandArtwork(
         #expect(TypeIconArtwork(id: id, brand: nil) == .symbol(symbol))
     }
 
-    /// The `icon` of every type in marfa's `core/marfa-rules/types` at the pin.
     @Test(arguments: [
         "lucide:bookmark", "lucide:layers", "lucide:shapes", "lucide:user", "lucide:map-pin", "lucide:calendar",
         "lucide:file-music", "lucide:file-image", "lucide:file", "lucide:file-video-camera", "lucide:globe",
@@ -185,7 +182,6 @@ private let someBrandArtwork = BrandArtwork(
         return data
     }
 
-    /// The average color of the pixels that are mostly opaque.
     private func ink(_ data: [UInt8]) -> (red: Double, green: Double, blue: Double)? {
         var sum = (0.0, 0.0, 0.0)
         var count = 0.0

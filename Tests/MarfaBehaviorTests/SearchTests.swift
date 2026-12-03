@@ -4,12 +4,10 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// Search on a copy that never reached a server, on the real copy and the fake alike.
 @Suite(.timeLimit(.minutes(1)))
 struct SearchOffline {
     struct Held {
         let copy: WorkingCopy
-        /// An item's title by its ID, since the two copies make different IDs.
         var titles: [String: String] = [:]
 
         func titled(_ hits: Rows<SearchHit>) -> [String] { hits.map { titles[$0.item.id] ?? $0.item.id } }
@@ -185,7 +183,6 @@ struct SearchOffline {
             )
         )
         let id = try #require(made.itemId)
-        // An `app.*` item is hidden, so each search names the type.
         let entries = SearchFilters(types: ["app.test.entry"])
         #expect(try await copy.search("wombat", filters: entries).map(\.item.id) == [id])
         #expect(try await copy.search("quokka", filters: entries).isEmpty)

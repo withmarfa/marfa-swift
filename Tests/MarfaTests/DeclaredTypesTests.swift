@@ -3,9 +3,6 @@ import Testing
 
 @testable import Marfa
 
-/// The declarations that need a store reopened.
-///
-/// The rest are held to the fake copy as well, in `DeclaredTypesOffline`.
 @Suite(.timeLimit(.minutes(1)))
 struct DeclaredTypes {
     static let definition: JSONObject = [

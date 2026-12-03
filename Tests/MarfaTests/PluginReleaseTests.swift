@@ -11,7 +11,6 @@ private func digest(_ data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-/// A bundle written as a person might, with its keys in an order and spacing a decoder would not give back.
 private let bundleText = """
     {
        "format": 1,
@@ -55,7 +54,6 @@ private func indexText(for bundle: Data, sha256: String? = nil, name: String = "
     """
 }
 
-/// A release that serves `files` at its root and answers 404 for anything else.
 private func release(_ files: [String: Data], at scripted: ScriptedAuthServer) throws -> PluginRelease {
     scripted.answer { request in
         guard request.method == "GET", let file = files[String(request.path.dropFirst())] else {
@@ -149,7 +147,6 @@ struct PluginReleaseTests {
         let entry = try #require(try await source.index().first)
         let error = await failure { () async throws(PluginReleaseError) in try await source.bundle(for: entry) }
         #expect(error == .digestMismatch(file: "reading.plugin.json", found: digest(tampered), listed: digest(bundle)))
-        // The witness: the bytes the index lists are taken.
         let honest = try release(
             ["plugins.json": Data(indexText(for: bundle).utf8), "reading.plugin.json": bundle], at: scripted)
         #expect(try await honest.bundle(for: entry).bytes == bundle)
@@ -204,7 +201,6 @@ struct PluginReleaseTests {
         "https://example.test/releases?token=1", "https://example.test/releases#frag", "not an address", "",
     ]) func anAddressThatIsNotHttpWithAHostAndNoQueryOrFragmentIsRefused(address: String) async throws {
         if address.isEmpty {
-            // The witness: an empty address names no release and takes the default.
             let source = try PluginRelease(address: address)
             #expect(source.address == PluginRelease.latestAddress)
             return
@@ -250,8 +246,6 @@ struct PluginReleaseTests {
             }
             #expect(!reason.contains("pw"))
         }
-        // A scheme written in capitals is still https, so the downgrade is refused by name, not by running out of
-        // redirects.
         let shouting = "HTTPS" + scripted.origin.dropFirst("https".count)
         for origin in [scripted.origin, shouting] {
             let source = try PluginRelease(
@@ -264,7 +258,6 @@ struct PluginReleaseTests {
             }
             #expect(reason == "a redirect from https to http is refused", "\(origin)")
         }
-        // The witness: a redirect to the same release is followed, with a relative address too.
         scripted.answer { request in
             request.path == "/plugins.json"
                 ? .raw(302, Data(), headers: ["Location": "/moved/plugins.json"])

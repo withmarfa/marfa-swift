@@ -4,12 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What one drain does with a queue as long as a connector import or a bulk
-/// command leaves.
-///
-/// A real copy with no server answers no write, so it holds the same queue and
-/// reports no verdict; only the fake answers here, and the real copy runs where
-/// `MARFA_API_URL` and `MARFA_API_KEY` name a server.
 @Suite(.timeLimit(.minutes(5)))
 struct BulkDrain {
     static let count = 5_000

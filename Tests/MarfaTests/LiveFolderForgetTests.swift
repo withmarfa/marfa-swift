@@ -8,8 +8,6 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(3)))
     struct LiveFolderForget {
-        /// Every other folder listed or remembered also withholds a delete, so the scenario runs in a process of its
-        /// own, whose registry holds only its two folders.
         @Test func aDeleteHeldForAGoneFolderIsShownReleasedByForgettingItAndDecidedAgain() async {
             await #expect(processExitsWith: .success) {
                 try await forgettingAGoneFolder()
@@ -34,13 +32,11 @@ private func forgettingAGoneFolder() async throws {
     _ = try await FolderFixture.sync(second)
     let item = try #require(try await folders.status(of: first).files.first { $0.path == "Held.md" }?.itemId)
 
-    // A delete held while the second folder is listed makes the first remember it.
     try FileManager.default.removeItem(at: first.appending(path: "First.md"))
     try await deletedPastTheGrace(first)
     try #require(try await folders.heldFiles(in: first).map(\.path) == ["First.md"])
     try #require(try await folders.trashHeld(in: first, paths: ["First.md"]).trashed == ["First.md"])
 
-    // While the registry lists it, forgetting it changes nothing.
     let whileListed = try await folders.remembering(second)
     try #require(whileListed.listed && whileListed.folders.map(\.directory) == [first])
     let unchanged = try await folders.forget(whileListed)
@@ -63,7 +59,6 @@ private func forgettingAGoneFolder() async throws {
             WaitingHeldFile(path: "Held.md", item: item, missingSince: held.missingSince, reason: held.reason)
         ])
 
-    // Shown but not yet forgotten, the delete stays held.
     try #require(try await FolderFixture.sync(first).pass.scan.trashed.isEmpty)
     try #require(try await folders.heldFiles(in: first).map(\.path) == ["Held.md"])
 
@@ -76,7 +71,6 @@ private func forgettingAGoneFolder() async throws {
     try #require(try await folders.heldFiles(in: first).isEmpty)
     try #require(try await folders.list().map(\.directory) == [first])
 
-    // No folder is left that could hold the file, so the next sync sends its delete.
     try #require(try await FolderFixture.sync(first).pass.scan.trashed == ["Held.md"])
     let server: Server = try #require(Live.server)
     let copy = try await WorkingCopy.open(store: Live.store(), server: server)
@@ -86,7 +80,6 @@ private func forgettingAGoneFolder() async throws {
     try #require(binned)
 }
 
-/// Syncs once the file is found missing and again past the rename grace, five seconds of the clock.
 private func deletedPastTheGrace(_ directory: URL) async throws {
     _ = try await FolderFixture.sync(directory)
     try await Task.sleep(for: .seconds(6))

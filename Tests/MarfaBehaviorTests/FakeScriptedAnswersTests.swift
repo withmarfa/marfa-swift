@@ -3,7 +3,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// The calls that need the Rust core's rules: the fake answers them only as a test scripts.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeScriptedAnswersBehavior {
     static let note = Item(

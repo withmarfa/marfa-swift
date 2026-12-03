@@ -20,13 +20,11 @@ enum FolderRegistry {
         return Folders(server: server)
     }
 
-    /// Whether the registry the core reads is this one.
     static var isNamed: Bool {
         getenv("MARFA_FOLDER_REGISTRY").map { String(cString: $0) } == file.path(percentEncoded: false)
     }
 }
 
-/// Whether `error` is the refusal of a directory that isn't a folder.
 private func refusesAsNotAFolder(_ error: (any Error)?) -> Bool {
     if case .invalid = error as? MarfaError { true } else { false }
 }
@@ -192,7 +190,6 @@ struct FolderFileBehaviorTests {
         #expect(recorded.withLock { $0 } == ["remembering /Volumes/Old/Notes", "forget /Volumes/Old/Notes"])
     }
 
-    /// A gone directory no folder remembers is shown with nothing in it, and forgetting it changes nothing.
     @Test(arguments: CopyKind.allCases)
     func aDirectoryNoFolderRemembersIsShownEmptyAndForgettingItChangesNothing(kind: CopyKind) async throws {
         let gone = FileManager.default.temporaryDirectory.appending(
@@ -218,7 +215,6 @@ struct FolderFileBehaviorTests {
         #expect(try await folders.forget(shown) == Forgotten(directory: gone, listed: false, forgotten: []))
     }
 
-    /// Something standing at the path may still be the folder, or hold a file moved into it, so both calls refuse.
     @Test(arguments: CopyKind.allCases)
     func anOccupiedPathIsNeitherShownNorForgottenAndKeepsItsFile(kind: CopyKind) async throws {
         let occupied = FileManager.default.temporaryDirectory.appending(
@@ -298,8 +294,6 @@ struct FolderFileBehaviorTests {
         #expect(try Data(contentsOf: file) == bytes)
     }
 
-    /// Listing, trashing and keeping without write-back are local, so a locked keychain doesn't stop them;
-    /// write-back pulls, and so reads the sign-in.
     @Test func theLocalHeldCallsReadNoSignIn() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-held-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -331,10 +325,6 @@ struct FolderFileBehaviorTests {
         #expect(memory.reads > reads, "the count sees a read")
     }
 
-    /// The calls the core works locally read no sign-in, so a locked keychain doesn't stop them.
-    ///
-    /// Pause and resume try the sign-in, to tell the server, and go on without it. A sync reaches the server, and so
-    /// reads it.
     @Test func theLocalFolderCallsReadNoSignIn() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-local-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

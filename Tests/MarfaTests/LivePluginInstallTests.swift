@@ -5,9 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// Installing a plugin's bytes against a server of the test's own: the fingerprint the server records is the
-/// bundle's SHA-256, a plugin that needs a later Marfa is told apart, an app just signed in installs guidance, and a
-/// key an app made is refused a change to guidance.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"),
@@ -19,7 +16,6 @@ struct LivePluginInstall {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// A bundle in spacing a decoder would not write, so a re-encoded copy has another digest.
     private static func bundle(
         name: String, type: String, marfa: String = "0.0.1", guidance: String? = nil, version: String = "1.0.0"
     ) -> Data {
@@ -62,7 +58,6 @@ struct LivePluginInstall {
         let again = try await owner.install(pluginBundle: bytes)
         #expect(again.outcome == .unchanged && again.fingerprint == digest(bytes))
 
-        // The witness: the generated call decodes and encodes the bundle again, which changes its digest.
         let other = "live-\(part)-b"
         let spaced = bundle(name: other, type: "common.liveb\(part)")
         let decoded = try JSONDecoder().decode(Components.Schemas.PluginBundle.self, from: spaced)

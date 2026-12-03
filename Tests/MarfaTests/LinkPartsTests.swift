@@ -5,7 +5,6 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct LinkPartsOffline {
-    /// The text a range covers, counted as a text view counts.
     private func slice(_ text: String, _ range: NSRange) -> String {
         (text as NSString).substring(with: range)
     }

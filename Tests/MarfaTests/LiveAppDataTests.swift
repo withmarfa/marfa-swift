@@ -4,8 +4,6 @@ import Testing
 
 @testable import Marfa
 
-/// An app's own data against a server of the test's own: an app signs in and writes under its `app.<vendor>`
-/// namespace, and the owner lists that data, deletes it over more than one page, and removes it at disconnect.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"))
@@ -162,14 +160,12 @@ struct LiveAppData {
         let again = try await owner.removeAppData(vendor: vendor, .ownerConfirmed)
         #expect(again.isComplete && again.removedItems == 0)
 
-        // The vendor stays with the app, so it registers its type again and writes a little more.
         _ = try await Client(app).register(itemType: .init(fields: fields, id: type))
         try await bulkCreate(3, of: type, on: app)
         try await owner.disconnect(grant: grant.id)
         let kept = try await owner.appData(vendor: vendor)
         #expect(kept.types.first?.active == 3)
 
-        // Kept data alone is no grant to remove, so a second app signs in to be removed with its data.
         try await removedWithItsData(own, keychain, owner)
     }
 

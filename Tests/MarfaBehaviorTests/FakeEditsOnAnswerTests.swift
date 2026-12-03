@@ -4,21 +4,14 @@ import Marfa
 import Synchronization
 import Testing
 
-/// The version a waiting edit of an item is sent on, as the core does it (`queue-and-verdicts/edit-on-answer`).
-///
-/// A real copy has no server to answer a write, so only the fake can drain these. Where the real copy would not send
-/// the edit on that version, or would change it on the way, the fake throws `unsupported` instead, and the queue is
-/// left as the drain found it.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeEditsOnAnswer {
-    /// Answers each write as scripted, and any other as accepted, and notes the version each edit was offered on.
     final class Script: Sendable {
         private let answers = Mutex<[String: Verdict]>([:])
         private let offered = Mutex<[String: [Int64?]]>([:])
 
         func answer(_ write: QueuedWrite, with verdict: Verdict) { answers.withLock { $0[write.id] = verdict } }
 
-        /// The version the write was offered on, once for each drain that sent it.
         func versions(of write: QueuedWrite) -> [Int64?] { offered.withLock { $0[write.id] ?? [] } }
 
         func choose(_ write: QueuedWrite) -> Verdict? {
@@ -138,8 +131,6 @@ struct FakeEditsOnAnswer {
         await setup.copy.close()
     }
 
-    /// The version a later edit is sent on when the edit ahead of it is answered `verdict`: the item is at version 2,
-    /// the edit ahead read version 1, and both carry `title`.
     private func versionOfLaterEdit(behind verdict: Verdict) async throws -> [Int64?] {
         let setup = try await Setup()
         let dead = try await setup.edit(["title": "Z"])
@@ -210,8 +201,6 @@ struct FakeEditsOnAnswer {
         let setup = try await Setup()
         let first = try await setup.edit(["title": "B"])
         let delete = try await setup.copy.items.delete(setup.item)
-        // A second edit slipped in behind the delete would change the row the delete read; one ahead of it that is
-        // refused leaves the row as it was, so the answer to the first edit still matches.
         setup.script.answer(first, with: .refused(Refusal(reason: "no", code: "no")))
 
         _ = try await setup.copy.queue.drain()

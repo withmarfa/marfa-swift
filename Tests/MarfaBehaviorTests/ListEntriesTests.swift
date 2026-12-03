@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// A list field whose entries are objects, on both copies.
 @Suite(.timeLimit(.minutes(1)))
 struct ListEntries {
     static let contact: JSONObject = [

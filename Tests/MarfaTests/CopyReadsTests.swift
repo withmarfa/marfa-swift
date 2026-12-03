@@ -4,7 +4,6 @@ import Testing
 
 @testable import Marfa
 
-/// The reads an app makes of a whole copy and of what changed in it, on a copy that never reached a server.
 @Suite(.timeLimit(.minutes(1)))
 struct CopyReads {
     static func note(_ title: String, body: String = "", in copy: WorkingCopy) async throws -> String {
@@ -131,10 +130,8 @@ struct CopyReads {
     }
 }
 
-/// The listing a read of many items answers crosses from the core as one buffer the package reads back.
 @Suite(.timeLimit(.minutes(1)))
 struct PackedListing {
-    /// The bytes `the_layout_of_a_plain_item_is_the_one_the_swift_package_reads` in the core's `packed.rs` holds.
     static let agreed: [UInt8] = {
         var bytes: [UInt8] = [3, 0, 0, 0, 1, 0, 0, 0]
         bytes += [2, 0, 0, 0] + Array("id".utf8)
@@ -175,7 +172,6 @@ struct PackedListing {
         tags: ["x", ""], captureLatitude: 51.5, captureLongitude: -0.12, trashedAt: "2026-01-04T00:00:00Z",
         readOnly: true, title: "Title", body: "", unreadableProperties: "why")
 
-    /// The bytes `the_layout_of_a_full_item_is_the_one_the_swift_package_reads` in the core's `packed.rs` holds.
     static let fullBytes: [UInt8] = {
         func text(_ text: String) -> [UInt8] {
             withUnsafeBytes(of: UInt32(text.utf8.count).littleEndian, Array.init) + Array(text.utf8)
@@ -278,10 +274,8 @@ struct PackedListing {
     }
 
     @Test func aValueNestedBeyondTheLimitIsRefused() {
-        /// Properties nested `depth` arrays deep, inside the properties object.
         func nested(_ depth: Int) -> [UInt8] {
             var item = Array(PackedRows.pack([Self.plain]))
-            // The value of `k`, one integer, becomes `depth` arrays, each holding the next, around null.
             let at = 8 + 6 + 13 + 9
             var value: [UInt8] = []
             for _ in 0..<depth { value += [6, 1, 0, 0, 0] }

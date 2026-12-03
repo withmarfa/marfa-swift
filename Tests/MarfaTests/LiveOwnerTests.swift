@@ -4,11 +4,6 @@ import Testing
 
 @testable import Marfa
 
-/// The owner's calls against a server of the test's own: one call for each area, then an owner sign-in that asks
-/// for instance permissions by name.
-///
-/// The step-up test waits out the server's fifteen minutes after the sign-in, so it runs only where
-/// `MARFA_LIVE_WAIT` is set.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"))
@@ -63,7 +58,6 @@ struct LiveOwner {
                 let before = try #require(try authorization.place.read())
                 let server = try Server(url: own.url, credential: credential)
                     .confirming(LiveSignIn.browserApproval(on: own))
-                // The approval signs the owner in afresh, so a minute's age is met without asking twice.
                 try await server.confirmSignIn(maxAgeSeconds: 60)
 
                 let after = try #require(try authorization.place.read())
@@ -95,7 +89,6 @@ struct LiveOwner {
             return
         }
         #expect(try await api.changePassword(from: original, to: replaced) == .changed)
-        // The old password no longer proves right, and the new one does: changing back needs the new one.
         let stale = try await api.changePassword(from: original, to: original)
         guard case .currentPasswordWrong = stale else {
             Issue.record("the replaced password still proved right: \(stale)")
@@ -111,8 +104,6 @@ struct LiveOwner {
         #expect(scope == "sign_ins.manage")
     }
 
-    /// A key that may read notes and holds no instance permission, minted with the server's own key, which
-    /// holds every one.
     private static func keyWithoutInstancePermissions(_ own: OwnServer) async throws -> Server {
         var request = URLRequest(url: own.url.appending(path: "keys"))
         request.httpMethod = "POST"
@@ -153,7 +144,6 @@ struct LiveOwner {
         let api = Client(try Server(url: own.url, credential: credential))
         _ = try await api.getConfig()
         _ = try await api.listSettings()
-        // A server with nowhere to keep backups says so, in its own words.
         let none = await #expect(throws: MarfaError.self) { try await api.listBackups() }
         #expect(none?.server?.code == "no_backup_destination", "\(String(describing: none))")
         _ = try await api.listSignIns()

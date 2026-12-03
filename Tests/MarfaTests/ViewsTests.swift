@@ -142,9 +142,6 @@ import Testing
     }
 }
 
-/// A core whose reads answer from a copy a hydration is still filling, or from a whole one.
-///
-/// As the real core does, it refuses the reads of a view's items, groups and search hits unless the copy is whole.
 final class FillingCore: Core, @unchecked Sendable {
     let completeness: MarfaCore.Completeness
 
@@ -305,7 +302,6 @@ final class FillingCore: Core, @unchecked Sendable {
 }
 
 extension Live {
-    /// Creates a view through the server's view door, past the working copy.
     static func writeView(_ settings: JSONObject) async throws -> String {
         let server = try #require(server)
         var request = URLRequest(url: server.url.appending(path: "views"))
@@ -335,7 +331,6 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(2)))
     struct LiveViews {
-        /// Tasks a view lists by a tag of their own, so other suites' tasks never show in it.
         struct Board {
             let copy: WorkingCopy
             let tag: String

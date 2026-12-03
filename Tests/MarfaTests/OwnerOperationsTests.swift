@@ -39,7 +39,6 @@ private func tokens(_ access: String) -> ScriptedAuthServer.Reply {
         ])
 }
 
-/// Answers discovery, registration and the token endpoint, and hands the rest to `rest`.
 private func marfa(
     _ server: ScriptedAuthServer, _ rest: @escaping @Sendable (ScriptedAuthServer.Request) -> ScriptedAuthServer.Reply
 ) {
@@ -55,7 +54,6 @@ private func marfa(
     }
 }
 
-/// A browser that records the address it was sent to and approves at once, or does what `then` says.
 private final class Sheet: Sendable {
     private let shown = Mutex<[URL]>([])
     var urls: [URL] { shown.withLock { $0 } }
@@ -170,7 +168,6 @@ struct OwnerOperationsTests {
                 transport: scripted.transport())
             let sheet = Sheet()
             let server = try signedIn(scripted, keychain, nil).confirming { url, scheme in
-                // Another holder sharing the keychain keeps a sign-in on a client of its own meanwhile.
                 var other = try #require(try authorization.place.read())
                 other.clientId = "client-9"
                 other.accessToken = "at-9"
@@ -229,7 +226,6 @@ struct OwnerOperationsTests {
                 tokenEndpoint: "\(scripted.origin)/oauth/token", revocationEndpoint: "\(scripted.origin)/oauth/revoke")
             marfa(scripted) { request in
                 if request.headers["Authorization"] == "Bearer at-2" { return tags }
-                // Another call renews the token after this request was sent, which the server keeps challenging.
                 try? authorization.place.keep(renewed)
                 return challenge
             }
@@ -390,7 +386,6 @@ struct OwnerOperationsTests {
     @Test func permissionsAreAskedForByNameAndCheckedOnTheCredential() async throws {
         #expect(client.scopes == ["core.note:read", "backups.manage", "config.manage"])
         let named = Set(InstancePermission.allCases.map(\.rawValue))
-        // An app cannot ask for `connectors.host`: only a connector host's own key holds it.
         #expect(named == Set(Components.Schemas.Permission.allCases.map(\.rawValue)).subtracting(["connectors.host"]))
         #expect(named.count == 14 && !named.contains("profile.username:write"))
         try await inIsolatedKeychainAsync { keychain, _ async throws in
@@ -454,7 +449,6 @@ struct ConfirmingBeforeAWrite {
         }
     }
 
-    /// Only a sign-in the owner was asked for just now stands in for a challenged call's own sheet.
     @Test(arguments: [(UInt64(0), 1), (600, 2)])
     func aCallChallengedMeanwhileGoesOnWithoutASheetOnlyAfterANewSignIn(maxAge: UInt64, sheets: Int) async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in

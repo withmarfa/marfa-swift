@@ -6,7 +6,6 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct Waiting {
-    /// An empty `core.note` slice at cursor 10.
     static func hydrating(_ method: String, _ path: String) -> LocalServer.Answer {
         switch path {
         case "/events":
@@ -27,8 +26,6 @@ struct Waiting {
         }
     }
 
-    /// The server goes away after the hydration, so the drain leaves the
-    /// create unanswered, and the edit behind it waits.
     @Test func aWriteBehindAnUnansweredCreateWaitsWithNoVerdict() async throws {
         let server = try await LocalServer.start(contract: marfaContractVersion, answer: Self.hydrating)
         defer { server.stop() }

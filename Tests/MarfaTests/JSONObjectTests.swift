@@ -45,7 +45,6 @@ struct JSONObjectTests {
             #expect(object.values == ["two", 5, 6])
         }
 
-        /// A large object is built, and decoded, in time linear in its size.
         @Test func buildingAndDecodingALargeObjectIsLinear() throws {
             let count = 100_000
             let pairs = (0..<count).map { ("key\($0)", JSONValue.integer(Int64($0))) }
@@ -222,7 +221,7 @@ struct JSONObjectTests {
         @Test func keysThatDifferOnlyInNormalizationAreTwoKeys() throws {
             let composed = "caf\u{E9}"
             let decomposed = "cafe\u{301}"
-            // The witness: Swift takes the two as one string.
+            // Swift takes the two as one string.
             #expect(composed == decomposed)
             let read = try JSONObject(json: "{\"\(composed)\":1,\"\(decomposed)\":2}")
             #expect(read.count == 2)
@@ -231,7 +230,6 @@ struct JSONObjectTests {
             #expect(try JSONObject(json: read.json()) == read)
             let built: JSONObject = [composed: 1, decomposed: 2]
             #expect(built.count == 2)
-            // Equality compares keys as Swift strings, which the core's generated record does.
             #expect(JSONObject([(composed, JSONValue.integer(1))]) == JSONObject([(decomposed, JSONValue.integer(1))]))
         }
 
@@ -372,7 +370,6 @@ private func expectRefused(
     }
 }
 
-/// The keys an encodable hands its keyed container, in the order it hands them.
 private final class KeyRecorder: Encoder {
     final class Keys {
         var keys: [String] = []

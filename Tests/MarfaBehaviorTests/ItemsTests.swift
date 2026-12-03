@@ -4,8 +4,6 @@ import Marfa
 import SQLite3
 import Testing
 
-/// Items, tags and extensions on a copy that never reached a server, with the
-/// built-in catalog.
 @Suite(.timeLimit(.minutes(1)))
 struct ItemsOffline {
     static func note(
@@ -191,7 +189,6 @@ struct ItemsOffline {
         await copy.close()
     }
 
-    /// A row saved here and not yet sent has no answer from the server, so it holds `false`.
     @Test(arguments: CopyKind.allCases)
     func anItemNoServerHasAnsweredIsNotReadOnly(kind: CopyKind) async throws {
         let copy = try await kind.open()
@@ -214,7 +211,6 @@ struct ItemsOffline {
         #expect(try await copy.items.list(ListFilters(states: [.trashed])).first?.trashedAt != nil)
         #expect(try await copy.items.list(ListFilters(states: [.active])).allSatisfy { $0.trashedAt == nil })
 
-        // Sent to the bin in the reverse of the order they were made.
         _ = try await copy.items.delete(second)
         try await Task.sleep(for: .milliseconds(20))
         _ = try await copy.items.transition(first, to: .trashed)
@@ -226,7 +222,6 @@ struct ItemsOffline {
         let oldest = try await copy.items.list(ListFilters(states: [.trashed]), sort: Sort(direction: .ascending))
         #expect(oldest.map(\.id) == [third, second, first])
 
-        // A row already in the bin keeps its time; one that leaves it loses the time.
         let before = try #require(
             try await copy.items.list(ListFilters(states: [.trashed])).first { $0.id == second }?.trashedAt)
         _ = try await copy.items.transition(second, to: .trashed)
@@ -381,7 +376,6 @@ struct ItemsOffline {
             ).itemId)
         let ascending = Sort(field: .occurredAt, direction: .ascending)
 
-        // The memo is an `app.*` item, hidden unless a request names its type exactly.
         #expect(try await copy.items.list(sort: ascending).map(\.id) == [first, second, third, task])
         #expect(try await copy.items.list().map(\.id) == [task, third, second, first])
         #expect(
@@ -753,7 +747,6 @@ struct ItemsOffline {
         await copy.close()
     }
 
-    /// Sets the version of every row, as a server's answers would have left them.
     static func raise(_ store: URL, to version: Int) throws {
         var database: OpaquePointer?
         try #require(sqlite3_open(store.path, &database) == SQLITE_OK)
@@ -794,10 +787,6 @@ struct ItemsOffline {
         id: "core.note", fields: [TypeField(name: "body", type: "string", required: true, declaredBy: "core.note")],
         titleField: "title", bodyField: "body")
 
-    /// A copy that has had its own create of a note taken, and the note's id.
-    ///
-    /// A real copy has it taken only by a server, so it needs `MARFA_API_URL` and `MARFA_API_KEY`; the fake takes it
-    /// at a drain.
     static func copyThatTookItsOwnCreate(
         _ kind: CopyKind
     ) async throws -> (copy: WorkingCopy, id: String, taken: Verdict?) {
@@ -903,7 +892,6 @@ struct ItemsOffline {
         await copy.close()
     }
 
-    /// The real copy refuses or blocks a create only for a server's own reasons, so these two script the verdict.
     @Test(arguments: [
         Verdict.refused(Refusal(reason: "forbidden", code: "type_not_permitted")),
         Verdict.blocked(reason: .failingAlone),
@@ -928,7 +916,6 @@ struct ItemsOffline {
         await copy.close()
     }
 
-    /// The real copy blocks or kills a create only for a server's own reasons, so these script the verdict.
     @Test(arguments: [Verdict.blocked(reason: .failingAlone), Verdict.dead])
     func anEditReadAtVersionZeroWaitsBehindItsOwnCreateThatWasNotTaken(answer: Verdict) async throws {
         let fake = WorkingCopy.fake(itemTypes: [Self.noteType])

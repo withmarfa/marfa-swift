@@ -4,16 +4,10 @@ import MarfaTesting
 import Synchronization
 import Testing
 
-/// What clearing the answered writes does with a write the server refused, as the core does it
-/// (`queue-and-verdicts/clear-answered`, `clear-keeps-content`).
-///
-/// A refusal is kept by the kind of the write, never by what its body holds: a tag write carries no content even
-/// though its body names the tag. A real copy is refused a write only by a server, so the fake alone runs these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeClearRefused {
     static let refusal = Verdict.refused(Refusal(reason: "no", code: "no"))
 
-    /// A fake that refuses each write whose kind `refusing` names, and accepts the rest.
     static func fake(refusing kinds: Set<WriteKind>) async throws -> FakeCopy {
         let fake = try await CopyKind.makeFake()
         fake.verdict = { write in kinds.contains(write.kind) ? refusal : .accepted }
@@ -39,7 +33,6 @@ struct FakeClearRefused {
         await copy.close()
     }
 
-    /// An edge from `item` to a second item, taken by the server, then edited.
     static func editedEdge(of item: String, in copy: WorkingCopy) async throws -> QueuedWrite {
         let child = try await ItemsOffline.note("B", in: copy)
         let edge = try #require(try await copy.edges.create(from: item, to: child, type: "parent-of").edgeId)
@@ -48,7 +41,6 @@ struct FakeClearRefused {
         return try #require(try await copy.edges.update(edge, EdgeEdit(["note": "x"], baseVersion: held.version)))
     }
 
-    /// The kind `writeRows` is not here, because the fake cannot queue it.
     @Test(arguments: [
         WriteKind.updateItem, .replaceTags, .writeExtension, .createEdge, .updateEdge,
     ])
@@ -91,7 +83,6 @@ struct FakeClearRefused {
         let tag = try #require(queued.first { $0.kind == .addTag })
         #expect(tag.verdict != nil && tag.dependsOn == [create.id])
 
-        // The create is still queued, so a release could send the tag.
         #expect(try await copy.queue.forgetAnswered() == 0)
         #expect(try await copy.queue.all().count == 2)
 

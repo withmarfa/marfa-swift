@@ -5,7 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// The id the server answers a create with, which the test sets once its write is queued.
 private final class CreateAnswer: Sendable {
     let ids = Mutex<[String]>([])
     func set(_ id: String?) { ids.withLock { $0 = [id ?? "none"] } }
@@ -15,7 +14,6 @@ private func item(_ id: String) -> String {
     #"{"id":"\#(id)","type":"core.note","properties":{"title":"short"},"tier":"feed","version":1,"schema_version":1,"source":"app","occurred_at":"2026-11-17T12:00:00.000Z","state":"active","created_at":"2026-11-17T12:00:00.000Z","updated_at":"2026-11-17T12:00:00.000Z"}"#
 }
 
-/// A server whose root names a small `max_request_bytes`, and which answers every create it is sent.
 private func serverTaking(_ limit: Int, creating ids: CreateAnswer) async throws -> LocalServer {
     try await LocalServer.start(contract: marfaContractVersion) { method, path in
         switch (method, path) {
@@ -65,17 +63,13 @@ struct RequestLimitTests {
         }
         let limit = try #require(refusal.requestLimit)
         #expect(limit.limit == 1_500)
-        // 1,000 two-byte characters are under the limit as characters and over it as bytes.
         #expect(limit.size >= 2_000, "the size counts bytes, not characters: \(limit.size)")
         #expect(refusal.reason.hasPrefix("This write is "), "\(refusal.reason)")
-        // The code a direct write of that size is refused with.
         #expect(refusal.code == "over_request_limit")
 
-        // Only the small save reached the server.
         let posts = server.log.all.filter { $0.hasPrefix("POST /items ") }
         #expect(posts.count == 1, "\(posts)")
 
-        // It stays on the device with its reason, for the person to make smaller or discard.
         let queued = try await copy.queue.all()
         let held = try #require(queued.first { $0.id == large.id })
         guard case .refused(let kept)? = held.verdict else {
@@ -103,8 +97,6 @@ struct RequestLimitTests {
     }
 }
 
-/// A store removal is confirmed against the writes the person saw, so an answer that arrives after the list was read
-/// refuses it.
 @Suite(.timeLimit(.minutes(1)))
 struct RemovalAfterAnswers {
     private static func isUnsentDiffers(_ error: any Error, holding count: UInt64) -> Bool {
@@ -112,7 +104,6 @@ struct RemovalAfterAnswers {
         return unsent == count
     }
 
-    /// A store holding one unsent create of `title`, closed, and the list the person was shown of it.
     private static func storeShown(_ title: String, on server: LocalServer) async throws -> (
         store: URL, id: String, shown: UnsentWrites
     ) {
@@ -142,7 +133,6 @@ struct RemovalAfterAnswers {
         } throws: { Self.isUnsentDiffers($0, holding: 0) }
         #expect(FileManager.default.fileExists(atPath: store.path))
 
-        // The witness: what the store holds now, read again, is removed.
         try await WorkingCopy.remove(store: store, confirming: try await WorkingCopy.unsentWrites(in: store))
         #expect(!FileManager.default.fileExists(atPath: store.path))
     }
