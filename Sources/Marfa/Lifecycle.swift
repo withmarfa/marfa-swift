@@ -7,44 +7,33 @@ public enum CopyConnection: Sendable, Hashable {
     /// The copy has no server to follow: it was opened without one, or it is a reader, which hears the writer's
     /// saves instead.
     case local
-    /// The copy must be hydrated before it can follow its server, for this reason: an error with
-    /// ``MarfaError/isHydrationNeeded``, such as `copyExpired` or `instanceChanged`; for a copy that holds no
-    /// completed hydration, the error the app's own catch-up or hydration last failed with, such as `wrongServer`;
-    /// or `nil` for such a copy before one has failed. The copy tries nothing itself until a hydration completes:
-    /// the app hydrates.
+    /// The copy must be hydrated before it can follow, and the app hydrates; the copy tries nothing itself.
     ///
-    /// A failure of the app's own hydration or catch-up that may mend itself, such as the network, shows the copy
-    /// `.offline` instead, and when its wait ends the copy is `.needsHydration` again with the same reason, so the
-    /// app hydrates again. Only a hydration or a catch-up that succeeds shows it following.
+    /// The reason is an error with ``MarfaError/isHydrationNeeded``, such as `copyExpired` or `instanceChanged`;
+    /// for a copy with no completed hydration, the error the app's last catch-up or hydration failed with; or
+    /// `nil` before one has failed. A failure that may mend itself shows the copy `.offline` instead, and when its
+    /// wait ends the copy is `.needsHydration` again with the same reason.
     case needsHydration(MarfaError?)
-    /// The copy is asking its server: as updates begin, after ``WorkingCopy/use(_:)``, and while a refill fills
-    /// a stale copy again.
+    /// The copy is asking its server.
     case connecting
     /// The copy reached its server and follows its events.
     case following
     /// The server can't be reached for now, for this error. The copy tries again by itself, further apart each
     /// time, and never sooner than a rate limit asks.
-    ///
-    /// For a copy that must be hydrated first, the app's own hydration or catch-up failed this way. It is not
-    /// following whatever else the server tells it: only a hydration or a catch-up that succeeds changes that. When
-    /// the wait ends it is ``needsHydration(_:)`` again, since a catch-up cannot do what only a hydration does, and the
-    /// app hydrates again.
     case offline(MarfaError)
-    /// The follow, or the app's own ``WorkingCopy/catchUp()`` or ``WorkingCopy/hydrate(types:tier:edgeTypes:inPlaceOnly:)``,
-    /// stopped with an error that asking again may not clear, such as a refusal from the server, a fault in the
-    /// store, `noCatalog` or `wrongServer`. The copy tries again every five minutes, in case the server changed, and
-    /// follows again only once a catch-up or a hydration succeeds, the app's or the retry's. An error the app's own
-    /// arguments caused (`invalid`, `unknownType`, `validation`), a call canceled, a call made during a key
-    /// change, a call that began under a key since replaced, and a failure that may mend itself, such as the
-    /// network, of an app's call or of the retry itself, do not change it.
+    /// The follow, or the app's own ``WorkingCopy/catchUp()`` or
+    /// ``WorkingCopy/hydrate(types:tier:edgeTypes:inPlaceOnly:)``, stopped with an error that asking again may not
+    /// clear, such as a refusal from the server, a fault in the store, `noCatalog` or `wrongServer`.
     ///
-    /// For a reader, the core ended its watch of the writer's saves on a fault. The reader takes it again by itself,
-    /// further apart each time, and is `.local` once it has.
+    /// The copy tries again every five minutes, and follows again only once a catch-up or a hydration succeeds. An
+    /// error the app's own arguments caused, a canceled call and a failure that may mend itself do not change it.
+    /// For a reader, the core ended its watch of the writer's saves on a fault; the reader takes it again by
+    /// itself and is `.local` once it has.
     case stopped(MarfaError)
     /// The server refused the copy's key or sign-in. Nothing is tried again until ``WorkingCopy/use(_:)`` gives the
     /// copy a new one.
     case keyRefused(MarfaError)
-    /// The copy was closed. It is the last update.
+    /// The copy was closed, which is the last update.
     case closed
 
     /// Whether the copy follows its server now.
@@ -53,10 +42,8 @@ public enum CopyConnection: Sendable, Hashable {
 
 /// How far a hydration has got, as ``CopyUpdate/fill`` tells it while one runs.
 public struct FillProgress: Sendable, Hashable {
-    /// How many rows the hydration's listings have brought.
     public var listed: UInt64
-    /// How many items the slice held on the server when the hydration started; `nil` where the server didn't
-    /// count them.
+    /// The items the slice held on the server when the hydration started; `nil` where the server didn't count them.
     public var expected: UInt64?
 
     public init(listed: UInt64, expected: UInt64?) {
@@ -64,7 +51,7 @@ public struct FillProgress: Sendable, Hashable {
         self.expected = expected
     }
 
-    /// `listed` against `expected`, from 0 to 1; `nil` without an `expected` count.
+    /// `listed` against `expected`, from 0 to 1; `nil` without `expected`.
     public var fraction: Double? {
         guard let expected else { return nil }
         guard expected > 0 else { return 1 }
@@ -79,16 +66,13 @@ public enum Reread: Sendable, Hashable {
     /// Read these parts again; any part not named is unchanged.
     case parts(Parts)
 
-    /// The parts of a copy an update can name.
     public struct Parts: Sendable, Hashable {
         /// The items, edges, and held tables to read again.
         public var rows: ChangedRows
         /// Read ``Queue/all()`` again.
         public var queue: Bool
-        /// Read ``Items/views()`` again.
-        ///
-        /// Set when this copy writes a view; a view another device writes arrives in `rows` under the view's item
-        /// ID, as any item does.
+        /// Read ``Items/views()`` again, set when this copy writes a view; a view another device writes arrives in
+        /// `rows`.
         public var views: Bool
         /// Read ``WorkingCopy/catalog`` again.
         public var catalog: Bool
@@ -101,11 +85,10 @@ public enum Reread: Sendable, Hashable {
             self.catalog = catalog
         }
 
-        /// Nothing to read again.
         public var isEmpty: Bool { rows.isEmpty && !queue && !views && !catalog }
     }
 
-    /// Nothing to read again: the update only says something else, such as a new ``CopyUpdate/connection``.
+    /// Nothing to read again; the update only says something else, such as a new ``CopyUpdate/connection``.
     public var isEmpty: Bool {
         switch self {
         case .everything: false
@@ -116,13 +99,12 @@ public enum Reread: Sendable, Hashable {
 
 /// One update ``WorkingCopy/updates()`` delivers: what to read again, and the copy's state as the update was made.
 public struct CopyUpdate: Sendable, Hashable {
-    /// What changed since the update before, to read again.
+    /// What changed since the update before.
     public var reread: Reread
-    /// What the copy is doing with its server.
     public var connection: CopyConnection
-    /// How far a hydration has got while one runs, and `nil` otherwise.
+    /// `nil` unless a hydration runs.
     public var fill: FillProgress?
-    /// When the copy last finished a pull from its server, as ``Status/lastSynced`` says.
+    /// As ``Status/lastSynced`` says.
     public var lastSynced: Date?
 
     public init(reread: Reread, connection: CopyConnection, fill: FillProgress? = nil, lastSynced: Date? = nil) {
@@ -169,15 +151,10 @@ public struct CopyUpdates: AsyncSequence, Sendable {
     }
 }
 
-/// Keeps a writer's follow of its server going while ``WorkingCopy/updates()`` is iterated, and turns what the copy
-/// tells its streams into updates, each to read again by.
-///
-/// It holds one stream of the feed, so the core follows the server while any update sequence is held, and hears the
-/// copy's own announcements apart from that stream, so they arrive while the core has ended it. The core itself waits
-/// out failures of the network and the server while its follow has a stream; what it leaves to its caller, a follow
-/// it stopped, a stream it ended on a fault and a drain that left writes undelivered, is tried again here.
+// Holds one stream of the feed while any update sequence is held, so the core follows the server, and hears the
+// copy's own announcements apart from that stream. The core waits out network and server failures itself; a follow
+// it stopped, a stream it ended on a fault and a drain that left writes undelivered are retried here.
 final class Lifecycle: Sendable {
-    /// How soon the lifecycle tries again, and how often it reads the copy's status.
     struct Pace: Sendable {
         /// The first wait after a failure that may mend itself, doubling up to `most`.
         var first: Duration
@@ -186,9 +163,7 @@ final class Lifecycle: Sendable {
         var settle: Duration
         /// The wait after a failure that may not mend itself.
         var slow: Duration
-        /// How often a server event reads the copy's status for ``CopyUpdate/lastSynced``.
         var synced: Duration
-        /// How often a running hydration's progress is read.
         var progress: Duration
 
         static let standard = Pace(
@@ -196,9 +171,7 @@ final class Lifecycle: Sendable {
             progress: .milliseconds(500))
     }
 
-    /// More items or edges named in one update than this are delivered as ``Reread/everything``.
     static let rowLimit = 1_000
-    /// The longest wait a rate limit is taken at, against a server that names an absurd one.
     static let longestWait: Duration = .seconds(3600)
 
     enum Take {
@@ -207,14 +180,12 @@ final class Lifecycle: Sendable {
         case update(CopyUpdate)
     }
 
-    /// What one consumer has still to be told.
     private struct Pending {
         var everything = false
         var rows = false
         var queue = false
         var views = false
         var catalog = false
-        /// Read the copy's status for `lastSynced`.
         var synced = false
     }
 
@@ -225,7 +196,6 @@ final class Lifecycle: Sendable {
         var told: CopyUpdate?
         var finished = false
         #if DEBUG
-        /// Updates a test scripted, each delivered as it was given.
         var scripted: [CopyUpdate] = []
         #endif
     }
@@ -245,39 +215,26 @@ final class Lifecycle: Sendable {
         var lastSynced: Date?
         var syncedReadAt: Duration?
         var closed = false
-        /// At least one consumer is held, so the lifecycle holds a stream of the feed.
+        // At least one consumer is held, so the lifecycle holds a stream of the feed.
         var active = false
-        /// Moves each time the lifecycle starts or stops, so a stream of an earlier run is ignored.
+        // `run` moves each time the lifecycle starts or stops; `epoch` also moves with every key change; `keyEpoch`
+        // only with a key change. A result carrying an older value is ignored.
         var run = 0
-        /// Moves with `run` and with every key change, so a pull or a wait begun before either is ignored.
         var epoch = 0
-        /// Moves with every key change, so an app's call that began under an earlier key says nothing of the copy
-        /// the new key opened.
         var keyEpoch = 0
-        /// Whether only a catch-up or a hydration that succeeds may show the copy following again.
-        ///
-        /// Set whenever a follow stops or the copy needs a hydration, cleared by a pull that succeeds, by a key change
-        /// and by a new run, whose first status read decides again. A server event, a failure that may mend itself or
-        /// a status read never clear it.
+        // Only a catch-up or a hydration that succeeds may show the copy following again; a server event, a status
+        // read or a failure that may mend itself never clears it.
         var mustPull = false
-        /// Whether the copy needs a hydration, whatever it shows now.
-        ///
-        /// Set whenever it is told `.needsHydration`, and cleared, as `mustPull` is, by a pull that succeeds, a key
-        /// change and a new run. A failure that may mend itself shows such a copy `.offline` for a while, so the
-        /// connection alone can't say it.
+        // The copy needs a hydration whatever it shows: a failure that may mend itself shows it `.offline`.
         var needsHydration = false
-        /// Why the copy last needed a hydration, so the end of an `.offline` wait can say it again.
+        // Why the copy last needed a hydration, so the end of an `.offline` wait can say it again.
         var needed: MarfaError?
-        /// Counts the pulls that succeeded, so a first status read can tell that a hydration or a catch-up completed
-        /// while it was being taken, which makes what it read stale; a failure leaves the read as true as it was.
+        // Lets a first status read tell that a pull completed while it was being taken, which makes it stale.
         var pulls = 0
-        /// The stream the lifecycle holds or is taking, so no second one is taken beside it.
+        // The stream held or being taken, so no second one is taken beside it.
         var streamClaim: UUID?
-        /// Counts the claimed streams that ended, so a pull can tell whether the stream it found claimed had ended
-        /// before the pull began.
+        // `streamsLetGo` counts claimed streams that ended; `claimLetGo` is its value when the current claim ended.
         var streamsLetGo = 0
-        /// Where the claimed stream ended, its count in `streamsLetGo`; its task may still be reading what the core
-        /// told it before.
         var claimLetGo: Int?
         var stream: Task<Void, Never>?
         var retry: Task<Void, Never>?
@@ -285,12 +242,9 @@ final class Lifecycle: Sendable {
         var progress: Task<Void, Never>?
         var attempts = 0
         var drainAttempts = 0
-        /// The clock's reading when the copy last began following.
         var followingSince: Duration?
         var keyChanging = false
-        /// Hydrations running, the app's and refills alike.
         var fills = 0
-        /// Signaled once the lock is let go.
         var signals: [AsyncStream<Void>.Continuation] = []
         var canceled: [Task<Void, Never>] = []
     }
@@ -303,11 +257,10 @@ final class Lifecycle: Sendable {
     private let state = Mutex(State())
 
     #if DEBUG
-    /// Runs after a consumer starts a run and before the run's first step, so a test can hold that moment.
+    // Hooks that let a test hold the moment named: after a run starts, when a drain's result arrives, and when a
+    // leased drain asks for its key.
     let started = Mutex<(@Sendable () -> Void)?>(nil)
-    /// Runs when a drain's result reaches the lifecycle, before it is applied, so a test can hold that moment.
     let reporting = Mutex<(@Sendable () -> Void)?>(nil)
-    /// Runs when a drain that holds a lease asks for its key, before the answer, so a test can hold that moment.
     let leasing = Mutex<(@Sendable () -> Void)?>(nil)
     #endif
 
@@ -327,7 +280,7 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Runs `body` under the lock, then signals and cancels what it queued, outside the lock.
+    // Signals and cancels what `body` queued only after the lock is released.
     private func locked<T: Sendable>(_ body: (inout State) throws -> T) rethrows -> T {
         let (result, signals, canceled) = try state.withLock {
             state -> (T, [AsyncStream<Void>.Continuation], [Task<Void, Never>]) in
@@ -353,7 +306,6 @@ final class Lifecycle: Sendable {
             state.active = true
             state.run += 1
             state.epoch += 1
-            // Reset with the run, so no consumer reads the run before's connection.
             state.attempts = 0
             state.drainAttempts = 0
             state.followingSince = nil
@@ -373,17 +325,11 @@ final class Lifecycle: Sendable {
         return CopyUpdates(lifecycle: self, id: id, signals: signals)
     }
 
-    /// Read when an app's call begins, for ``pulled(epoch:keyEpoch:began:)`` and ``failed(_:epoch:keyEpoch:claim:)``.
-    ///
-    /// During a key change it is a value no result matches, since the call then leases the old core and says
-    /// nothing of the new key's copy.
+    // During a key change it is a value no result matches, since the call then leases the old core.
     var keyEpoch: Int { state.withLock { $0.keyChanging ? -1 : $0.keyEpoch } }
 
-    /// The key the core a call holds a lease on was opened with, read once the lease is held.
-    ///
-    /// The number changes in ``keyReplaced()``, which the key change calls once the old core is gone and before it
-    /// lets calls lease the new one. A lease on the old core ends before then, and one on the new core begins after,
-    /// so the value read under a lease is the key of the core the call runs on, however late it is read.
+    // Read under a lease: `keyReplaced()` runs after the old core's leases end and before any lease on the new core
+    // begins, so this is the key epoch of the core the call runs on, however late it is read.
     var leasedKeyEpoch: Int {
         #if DEBUG
         leasing.withLock { $0 }?()
@@ -391,14 +337,9 @@ final class Lifecycle: Sendable {
         return state.withLock { $0.keyEpoch }
     }
 
-    /// What the copy is doing with its server now.
     var connection: CopyConnection { state.withLock { $0.connection } }
 
     #if DEBUG
-    /// Delivers `update` as given to every sequence held now.
-    ///
-    /// Its connection, fill and `lastSynced` also become what later updates tell until something real changes them,
-    /// and a sequence asked for later is told them in its first update. A closed copy ignores it.
     func script(_ update: CopyUpdate) {
         locked { state in
             guard !state.closed else { return }
@@ -413,7 +354,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Holds the lifecycle's lock while `body` runs, so a test can make two reports wait for it at once.
     func whileLocked(_ body: () -> Void) { state.withLock { _ in body() } }
     #endif
 
@@ -438,7 +378,6 @@ final class Lifecycle: Sendable {
         state.claimLetGo = nil
     }
 
-    /// The next update for one consumer, read once the lock is let go.
     func take(_ id: UUID) async -> Take {
         enum Claim {
             case finished
@@ -452,7 +391,6 @@ final class Lifecycle: Sendable {
             consumer.pending = Pending()
             if state.closed {
                 consumer.finished = true
-                // Wakes the consumer once more, to end.
                 state.signals.append(consumer.signal)
                 state.consumers[id] = consumer
                 let reread: Reread = consumer.told == nil ? .everything : .parts(Reread.Parts())
@@ -463,15 +401,13 @@ final class Lifecycle: Sendable {
                 let update = consumer.scripted.removeFirst()
                 consumer.told = update
                 consumer.pending = pending
-                // What was pending, the initial update included, is still to be told.
                 state.signals.append(consumer.signal)
                 state.consumers[id] = consumer
                 return .scripted(update)
             }
             #endif
             state.consumers[id] = consumer
-            // What the update tells besides its reread is what held when its marks were claimed: a connection set
-            // after them marks the consumer again, so an update never tells a state ahead of the changes it names.
+            // Taken with the marks, so an update never tells a state ahead of the changes it names.
             let told = CopyUpdate(
                 reread: .everything, connection: state.connection, fill: state.fill, lastSynced: state.lastSynced)
             return .read(pending, consumer.cursor, told)
@@ -482,7 +418,7 @@ final class Lifecycle: Sendable {
         case .closed(let update), .scripted(let update): return .update(update)
         case .read(let marks, let held, let state): (pending, cursor, claimed) = (marks, held, state)
         }
-        // A reader's baseline is read as its place in the watch is taken, so a read before that could miss a save.
+        // A read before the reader has its place in the watch could miss a save.
         if reads { await feed.untilPlaced() }
 
         var reread = Reread.parts(
@@ -503,15 +439,13 @@ final class Lifecycle: Sendable {
                 reread = .everything
                 next = after
             case nil:
-                // A copy that is filling or stale names nothing until a hydration completes, which is told as
-                // everything.
+                // A copy that is filling or stale names nothing until a hydration completes.
                 reread = .everything
                 next = nil
             }
         }
         var synced: Date??
         if pending.synced {
-            // A failed read keeps the time already told rather than telling the copy never synced.
             if let status = try? await holder.run({ core in Status(try core.status()) }) {
                 synced = .some(status.lastSynced)
             }
@@ -543,7 +477,6 @@ final class Lifecycle: Sendable {
         try await CopyChanges.read(holder, since: cursor, most: most)
     }
 
-    /// Tells every consumer what `change` asks it to read again, and wakes it.
     private func mark(_ state: inout State, _ change: (inout Pending) -> Void) {
         for (id, var consumer) in state.consumers {
             change(&consumer.pending)
@@ -574,19 +507,13 @@ final class Lifecycle: Sendable {
         Task { [weak self] in await self?.begin(epoch) }
     }
 
-    /// A writer with a server follows it; a reader, or a copy without a server, has nothing to follow.
     private var follows: Bool { hasServer && holder.handle == .writer }
 
-    /// A reader watches the writer's saves through its stream.
     private var reads: Bool { holder.handle == .reader }
 
-    /// Claims the stream to take, unless one is held or being taken; the claim and the check are one step, so two
-    /// successes at once never take two streams.
-    ///
-    /// A pull that began once the claimed stream had ended, `began` being ``streamsLetGo()`` read before it, takes
-    /// the claim from it: that stream's task may not yet have read the stop the core told it, which would otherwise
-    /// show the copy stopped, with no stream, after the pull succeeded. A pull that began earlier proves nothing of
-    /// the server since that stop.
+    // A pull that began after the claimed stream ended (`began` is `streamsLetGo()` read before it) takes the claim:
+    // that stream's task may not have read its stop yet, which would show the copy stopped with no stream after the
+    // pull succeeded.
     private func claimStream(_ state: inout State, began: Int? = nil) -> UUID? {
         if state.streamClaim != nil {
             guard let letGo = state.claimLetGo, let began, letGo <= began else { return nil }
@@ -597,10 +524,8 @@ final class Lifecycle: Sendable {
         return claim
     }
 
-    /// How many claimed streams have ended, read before a pull begins.
     func streamsLetGo() -> Int { locked { $0.streamsLetGo } }
 
-    /// The stream of `claim` ended, and its place in the feed with it.
     private func letGo(_ claim: UUID) {
         locked { state in
             guard state.streamClaim == claim, state.claimLetGo == nil else { return }
@@ -609,12 +534,11 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Holds a stream of the feed under `claim`, so the core follows the server, and hears what the core tells it;
-    /// says whether the core gave the stream a place, or will once a key change ends.
+    // Says whether the core gave the stream a place, or will once a key change ends.
     @discardableResult
     private func takeStream(_ run: Int, _ claim: UUID) -> Bool {
         let (stream, continuation) = AsyncStream<Feed.Told>.makeStream()
-        // Noted before the feed lets the stream go, so a pull that begins once the feed has let it go sees it ended.
+        // Noted before the feed lets the stream go, so a later pull sees it ended.
         continuation.onTermination = { [feed, weak self] _ in
             self?.letGo(claim)
             feed.remove(claim)
@@ -638,15 +562,12 @@ final class Lifecycle: Sendable {
         return feed.add(.init(continuation), as: claim, announced: false, tellsSave: false) != nil && feed.holds(claim)
     }
 
-    /// The first step of a run: a copy that holds a completed hydration is caught up, which says whether the
-    /// server answers.
     private func begin(_ epoch: Int) async {
         let seen = locked { $0.pulls }
         let hydration = try? await holder.run { core in Hydration(try core.status().hydration) }
         switch hydration {
         case .never?, .inProgress?, .expired?:
-            // What the status said is as old as the read: a pull that succeeded since knows more, and the read leaves
-            // it be. A call that failed since is told as needing a hydration.
+            // A pull that succeeded since the read knows more.
             locked { state in
                 guard state.epoch == epoch, state.pulls == seen else { return }
                 state.mustPull = true
@@ -679,10 +600,7 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// A catch-up or a hydration succeeded, so the core follows the server again.
-    ///
-    /// `epoch` is `nil` for the app's own call, which gives `keyEpoch` instead, read when the call began, and a
-    /// result that finds the key changed since says nothing; `began` is ``streamsLetGo()`` read before the pull began.
+    // `epoch` is `nil` for the app's own call, which gives `keyEpoch` read when the call began.
     func pulled(epoch: Int? = nil, keyEpoch: Int? = nil, began: Int? = nil) {
         let retake = locked { state -> (run: Int, claim: UUID)? in
             guard state.active, !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
@@ -700,19 +618,10 @@ final class Lifecycle: Sendable {
         if let retake { takeStream(retake.run, retake.claim) }
     }
 
-    /// A catch-up, a hydration or the follow failed with `error`.
-    ///
-    /// The lifecycle is the one place that says the copy is stopped, so the app's own call (`epoch` is `nil`) counts
-    /// as the follow does for every error that proves something of the server or the copy: a following copy
-    /// becomes `.stopped` with the follow's slow retry, and a copy without a completed hydration becomes
-    /// `.needsHydration` with the error. A copy whose key the server refused stays so, and the end of the call or
-    /// an error the app's own arguments caused changes nothing. A stop the stream of `claim` told changes nothing
-    /// once another stream is claimed: a pull may have succeeded and taken one since the stop was heard. A call of
-    /// the app's that began under an earlier key (`keyEpoch`) changes nothing, a refusal of the old key included.
-    ///
-    /// A copy stopped or without a hydration must pull: only a catch-up or a hydration that succeeds follows again.
-    /// A failure that may mend itself leaves a stopped copy showing why it stopped (the retry asks again at the slow
-    /// pace), and shows a copy that needs a hydration `.offline` until the wait ends (see ``claimRetry(_:)``).
+    // The app's own call (`epoch` is `nil`) counts as the follow for every error that proves something of the
+    // server or the copy. A stop told by a stream of `claim` is ignored once another stream is claimed, since a pull
+    // may have succeeded and taken one after the stop was heard. A call that began under an earlier key (`keyEpoch`)
+    // changes nothing, a refusal of the old key included.
     func failed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, claim: UUID? = nil) {
         let error = error as? MarfaError ?? .store(message: "\(error)")
         locked { state in
@@ -720,7 +629,7 @@ final class Lifecycle: Sendable {
                 keyEpoch == nil || keyEpoch == state.keyEpoch, claim == nil || state.streamClaim == claim
             else { return }
             guard follows else {
-                // Only a reader's watch, ended on a fault, fails here; the app's own calls prove nothing of it.
+                // Only a reader's watch, ended on a fault, fails here.
                 guard epoch != nil, reads, Self.failure(error) != .ignored else { return }
                 set(&state, .stopped(error))
                 scheduleRetake(&state, after: backoff(&state, retryAfter: Self.retryAfter(error)))
@@ -747,9 +656,8 @@ final class Lifecycle: Sendable {
                     case .offline, .connecting:
                         break
                     default:
-                        // The copy keeps showing why it stopped, which a failure that may mend itself does not
-                        // change. Its own retry, which this one ended, is asked again at the slow pace, since the
-                        // fault that stopped it is not the network's.
+                        // A failure that may mend itself keeps showing why the copy stopped; the slow retry this one
+                        // ended is asked again.
                         if case .stopped = state.connection, state.retry == nil {
                             schedulePull(&state, after: max(pace.slow, Self.retryAfter(error)))
                         }
@@ -780,7 +688,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// An error that says the app's own arguments were wrong, which proves nothing of the server or the copy.
     private static func causedByCaller(_ error: MarfaError) -> Bool {
         switch error {
         case .invalid, .unknownType, .validation: true
@@ -793,7 +700,6 @@ final class Lifecycle: Sendable {
         return min(.seconds(seconds), longestWait)
     }
 
-    /// The wait before the next attempt, after a failure that may mend itself.
     private func backoff(_ state: inout State, retryAfter: Duration) -> Duration {
         if let since = state.followingSince, clock.now - since >= pace.settle { state.attempts = 0 }
         state.followingSince = nil
@@ -817,7 +723,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Takes a reader's stream again after `wait`, and shows it `.local` once the core gave it a place.
     private func scheduleRetake(_ state: inout State, after wait: Duration) {
         cancelRetry(&state)
         let (run, epoch) = (state.run, state.epoch)
@@ -825,7 +730,6 @@ final class Lifecycle: Sendable {
             do { try await clock.sleep(for: wait) } catch { return }
             guard let self, let claim = self.claimRetake(epoch), self.takeStream(run, claim) else { return }
             await self.feed.untilPlaced()
-            // The core refused the place, or ended it, which the stream's own stop tells.
             guard self.feed.holds(claim) else { return }
             self.locked { state in
                 guard state.active, state.run == run, state.streamClaim == claim else { return }
@@ -837,12 +741,8 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Lets the waiting retry go on, unless a stop or a key change came first; a later success then won't cancel
-    /// the pull it runs.
-    ///
-    /// A copy that needed a hydration and is `.offline` because the app's hydration could not reach the server is not
-    /// caught up: a catch-up on a copy without a completed hydration, or one that expired, only fails with the need
-    /// for a hydration. It is `.needsHydration` again, with the reason it had, so the app hydrates again.
+    // Clears `retry` so a success the pull reports does not cancel the task that runs it. A catch-up on a copy that
+    // needs a hydration only fails, so such a copy goes back to `.needsHydration` with its reason instead.
     private func claimRetry(_ epoch: Int) -> Bool {
         locked { state in
             guard state.epoch == epoch, state.active, !state.closed else { return false }
@@ -853,7 +753,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// ``claimRetry(_:)`` for a reader's retake, which also claims the stream it takes.
     private func claimRetake(_ epoch: Int) -> UUID? {
         locked { state in
             guard state.epoch == epoch, state.active, !state.closed else { return nil }
@@ -862,11 +761,8 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// What the core told the lifecycle's stream of `run` under `claim`, or, with neither, what the copy announced.
-    ///
-    /// `suspensions` is ``Feed/suspensionCount`` when the core told it. A change told before a key change that has
-    /// since begun still names rows and the queue to read again, but says nothing of the key that replaced the one it
-    /// was told under, so what it says of the connection is dropped.
+    // A change told before a key change that has since begun still names rows to read again, but its word on the
+    // connection is dropped (`suspensions` is `Feed.suspensionCount` when the core told it).
     private func heard(_ change: Change, run: Int? = nil, claim: UUID? = nil, suspensions: Int? = nil) {
         let stale = suspensions.map { $0 != feed.suspensionCount } ?? false
         var pulled = false
@@ -950,9 +846,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// The core's follow reached the server, which shows it follows only where it was offline or connecting, and
-    /// never while the copy must pull (``set(_:_:)`` holds that); a follow that stopped follows again only once a
-    /// catch-up or a hydration succeeds.
     private func reached(_ state: inout State) {
         switch state.connection {
         case .offline, .connecting: set(&state, .following)
@@ -960,11 +853,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// The stream ended.
-    ///
-    /// The copy closed, or the core ended it on a fault after telling it `.stopped`, which scheduled a catch-up
-    /// that takes a stream again when it succeeds, or, for a reader, a wait before it takes one again. A stream ended
-    /// with no reason told is taken again the same way. A stream that is no longer the one claimed changes nothing.
     private func streamEnded(_ claim: UUID) {
         locked { state in
             guard state.streamClaim == claim else { return }
@@ -987,14 +875,7 @@ final class Lifecycle: Sendable {
 
     // MARK: Draining
 
-    /// A drain, the app's or the follow's, ended with `report`.
-    ///
-    /// Writes it left undelivered are drained again while the copy follows; a copy that is offline drains them
-    /// when its server is back.
-    ///
-    /// A drain that began under an earlier key, or in an earlier run (`keyEpoch` is read when an app's drain began,
-    /// `epoch` when a retry was scheduled), says nothing of the copy the key opened: its refusal changes nothing, and
-    /// the writes it left are the new key's to send.
+    // A drain that began under an earlier key or in an earlier run says nothing of the copy the key opened.
     func drained(_ report: DrainReport, epoch: Int? = nil, keyEpoch: Int? = nil) {
         #if DEBUG
         reporting.withLock { $0 }?()
@@ -1019,7 +900,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// A drain failed with `error`; `epoch` and `keyEpoch` are as ``drained(_:epoch:keyEpoch:)`` has them.
     func drainFailed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil) {
         guard let error = error as? MarfaError else { return }
         #if DEBUG
@@ -1076,12 +956,10 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// The core now holds the new key and no call has leased it yet.
     func keyReplaced() {
         locked { $0.keyEpoch += 1 }
     }
 
-    /// The key change ended, with the new key or, where it failed, the old one: catch up at once.
     func keyChanged() {
         let epoch = locked { state -> Int? in
             state.keyChanging = false
@@ -1102,7 +980,6 @@ final class Lifecycle: Sendable {
         Task { [weak self] in await self?.pull(epoch) }
     }
 
-    /// Ends every update sequence with a last update saying `.closed`.
     func close() {
         locked { state in
             guard !state.closed else { return }
@@ -1132,7 +1009,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// A refill failed for now and waits to try again, so the copy cannot reach its server.
     private func refillFailed(_ error: MarfaError) {
         locked { state in
             guard state.active, !state.closed, !state.keyChanging else { return }
@@ -1155,7 +1031,6 @@ final class Lifecycle: Sendable {
         }
     }
 
-    /// Reads the copy's status while a hydration runs, since the core reports its progress nowhere else.
     private func startProgress(_ state: inout State) {
         guard state.progress == nil else { return }
         let run = state.run
@@ -1167,7 +1042,6 @@ final class Lifecycle: Sendable {
                     let goesOn = self.locked { state -> Bool in
                         guard state.run == run, state.active, state.fills > 0 else { return false }
                         guard progress != state.fill else { return true }
-                        // The rows arrive page by page, and a read while the copy fills answers those that have.
                         let arrived = progress.listed != (state.fill?.listed ?? 0)
                         state.fill = progress
                         mark(&state) { if arrived { $0.everything = true } }
