@@ -2,18 +2,13 @@ import Foundation
 package import MarfaCore
 import Synchronization
 
-/// The one place a working copy and all its parts reach the core, so the copy
-/// can let it go and, for a new sign-in or key, replace it.
-///
-/// A call holds a lease on the core while it runs. Closing or replacing waits
-/// for the leases, then drops the core, and a core's store is released when it
-/// is dropped. Closing reports done only once the drop is over, whichever
-/// caller dropped it.
+// The one place a working copy reaches the core, so the copy can let it go and, for a new sign-in or key, replace
+// it. A call holds a lease on the core while it runs; closing or replacing waits for the leases, then drops the
+// core, which releases its store. Closing reports done only once the drop is over, whichever caller dropped it.
 final class CoreHolder: Sendable {
     private enum Phase {
         case open
         case replacing
-        /// One caller has been chosen to drop the core, and has not finished.
         case dropping
         case released
     }
@@ -26,9 +21,7 @@ final class CoreHolder: Sendable {
         var drained: CheckedContinuation<Void, Never>?
         var closers: [CheckedContinuation<Void, Never>] = []
         var handle: Handle
-        /// Moves whenever a key change begins or ends, so a call can tell it spanned part of one.
         var epoch = 0
-        /// Key changes begun and not yet ended, counted from before the feed lets go of the store.
         var keyChanges = 0
         var settling: [UUID: CheckedContinuation<Void, Never>] = [:]
 
@@ -46,21 +39,17 @@ final class CoreHolder: Sendable {
     private let reopen: (@Sendable (Opening) throws -> any CoreProtocol)?
     /// The server address the copy was opened on, which a new server must share; `nil` where it is not checked.
     private let address: String?
-    /// Whether a long call gets a `Stop` to raise on cancellation.
-    ///
-    /// A core with no Rust behind it takes none, and so makes no call into the glue.
+    // A core with no Rust behind it takes no `Stop`, and so makes no call into the glue.
     private let stops: Bool
-    /// Where a call that can wait on the server runs.
     private let blocking: CoreQueue
 
-    /// What a core is opened with: the token to send and, for a sign-in, what renews it.
     struct Opening: Sendable {
         let key: String
         let renewer: TokenRenewer?
     }
 
-    /// `reopen` makes the core again from a new opening; `nil` where the copy has no server and so no key.
-    /// `address` is the server's address; a new server at another one is refused before anything changes.
+    // `reopen` makes the core again from a new opening; `nil` where the copy has no server and so no key. A new server
+    // at another `address` is refused before anything changes.
     init(
         _ core: any CoreProtocol, reopen: (@Sendable (Opening) throws -> any CoreProtocol)? = nil,
         address: String? = nil, stops: Bool = true, blocking: CoreQueue = .blocking
@@ -72,16 +61,10 @@ final class CoreHolder: Sendable {
         self.blocking = blocking
     }
 
-    /// What the copy held while it was open, and still the last thing it held
-    /// once closed.
     var handle: Handle { state.withLock { $0.handle } }
 
     var isClosed: Bool { state.withLock { $0.phase == .released } }
 
-    /// Marks a key change as begun, until `endKeyChange()`.
-    ///
-    /// Throws what `replace(_:)` would throw before it starts: `closed`, `noServer` where there is no key to
-    /// change, or `wrongServer` where `url` is not the address the copy was opened on.
     func beginKeyChange(to url: URL) throws {
         try state.withLock { state in
             if state.isClosing { throw MarfaError.closed(message: Self.closedMessage) }
@@ -98,7 +81,6 @@ final class CoreHolder: Sendable {
         }
     }
 
-    /// Whether no key change runs and none is replacing the core, or the copy is closing.
     var isSettled: Bool { state.withLock { $0.isSettled } }
 
     func endKeyChange() {
@@ -110,9 +92,6 @@ final class CoreHolder: Sendable {
         for waiter in settled { waiter.resume() }
     }
 
-    /// The epoch a call that must not span a key change starts from.
-    ///
-    /// Throws `closed` once the copy is closing, and `keyChanging` while a key change runs.
     func steadyEpoch() throws -> Int {
         try state.withLock { state in
             if state.isClosing { throw MarfaError.closed(message: Self.closedMessage) }
@@ -121,9 +100,6 @@ final class CoreHolder: Sendable {
         }
     }
 
-    /// Whether the open core of `epoch` still holds the same key, with no key change begun since.
-    ///
-    /// Throws `closed` once the copy is closing, or closed by a reopen that failed.
     func isSteady(since epoch: Int) throws -> Bool {
         try state.withLock { state in
             if state.isClosing { throw MarfaError.closed(message: Self.closedMessage) }
@@ -131,9 +107,6 @@ final class CoreHolder: Sendable {
         }
     }
 
-    /// Waits for every key change running to end, then gives the epoch to start again from.
-    ///
-    /// Throws `closed` once the copy is closing, and `canceled` for a canceled task.
     func steadyEpochAfterKeyChange() async throws -> Int {
         let waiter = UUID()
         await withTaskCancellationHandler {
@@ -155,18 +128,15 @@ final class CoreHolder: Sendable {
         }
     }
 
-    /// Runs `work` off the caller's thread against the core, on ``CoreQueue/calls`` at the caller's priority, never below utility.
     func run<T: Sendable>(_ work: @escaping @Sendable (any CoreProtocol) throws -> T) async throws -> T {
         try await queued(on: .calls) { [self] in try with(work) }
     }
 
-    /// Runs `work` as ``run(_:)`` does, on ``CoreQueue/blocking``, for a call that can wait on the server, so a few
-    /// slow transfers never fill the lane that reads and writes use.
     func runBlocking<T: Sendable>(_ work: @escaping @Sendable (any CoreProtocol) throws -> T) async throws -> T {
         try await queued(on: blocking) { [self] in try with(work) }
     }
 
-    /// A canceled call on a copy that is closing or closed reports `closed`, which stays true, rather than `canceled`.
+    // A canceled call on a copy that is closing or closed reports `closed`, which stays true, rather than `canceled`.
     private func queued<T: Sendable>(on queue: CoreQueue, _ work: @escaping @Sendable () throws -> T) async throws -> T
     {
         do {
@@ -188,20 +158,15 @@ final class CoreHolder: Sendable {
         }
     }
 
-    /// Runs `work` on this thread against the core, translating the core's errors.
     func with<T>(_ work: (any CoreProtocol) throws -> T) throws -> T {
         var core: (any CoreProtocol)? = try lease()
         let result = Result { try translated { try work(core.unsafelyUnwrapped) } }
-        // The lease ends only once this reference is gone, so the store is
-        // free the moment the last lease is.
+        // The lease ends only once this reference is gone, so the store is free the moment the last lease is.
         core = nil
         returnLease()
         return try result.get()
     }
 
-    /// Refuses every call that has not yet begun, at once.
-    ///
-    /// The calls running finish, and the core is dropped when the last of them returns or when `close()` runs.
     func refuseNewCalls() {
         let settled = state.withLock { state in
             state.closing = true
@@ -210,10 +175,6 @@ final class CoreHolder: Sendable {
         for waiter in settled { waiter.resume() }
     }
 
-    /// Refuses new calls and returns once the running ones are done and the
-    /// core is dropped, so it can take as long as the slowest running call.
-    ///
-    /// Every caller returns only after the drop, whichever of them did it.
     func close() async {
         let (elected, settled) = state.withLock { state in
             state.closing = true
@@ -238,12 +199,6 @@ final class CoreHolder: Sendable {
         URL(string: address).map(KeychainKeyStore.account(for:)) ?? address
     }
 
-    /// Waits for the running calls, closes the old core, then opens the store
-    /// again with `opening` and holds that.
-    ///
-    /// From the start until the new core is held, every call throws
-    /// `keyChanging`. When the store cannot be opened again the holder is closed,
-    /// and a `close()` that arrived meanwhile closes it: this throws `closed`.
     func replace(_ opening: Opening) async throws {
         try state.withLock { state in
             switch state.phase {
@@ -324,20 +279,17 @@ final class CoreHolder: Sendable {
         drained?.resume()
     }
 
-    /// Chooses the caller that drops the core: once a close was asked for,
-    /// nothing leases the core and nobody has been chosen yet.
     private func elect(_ state: inout State) -> Bool {
         guard state.closing, state.phase == .open, state.leases == 0 else { return false }
         state.phase = .dropping
         return true
     }
 
-    /// Releasing a store can block, so the cooperative pool is left free.
+    // Releasing a store can block, so the cooperative pool is left free.
     private func releaseOffThread() async {
         _ = try? await background { [self] in releaseNow() }
     }
 
-    /// Drops the core, and only then tells the closers waiting for the store.
     private func releaseNow() {
         _ = state.withLock { $0.core.take() }
         let closers = state.withLock { state in

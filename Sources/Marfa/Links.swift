@@ -51,8 +51,8 @@ public struct LinkParts: Sendable, Hashable {
 
 /// Every link in `text`, in order and repeats included, with each part's place in the text.
 ///
-/// This reads the text alone: it needs no working copy, so an editor can call it on every change. A backslash is part
-/// of the text, not an escape. To see what a link could name, ask ``Items/linkCandidates(of:in:)`` with its `target`.
+/// This reads the text alone, so an editor can call it on every change. A backslash is part of the text, not an
+/// escape.
 public func linkParts(in text: String) -> [LinkParts] {
     MarfaCore.linkParts(text: text).map(LinkParts.init)
 }
@@ -77,7 +77,6 @@ public enum LinkState: Sendable, Hashable, CaseIterable {
 
 /// The items a link's target could name, from the copy alone.
 public struct LinkCandidates: Sendable, Hashable {
-    /// The text between the link's brackets, as asked.
     public let target: String
     public let state: LinkState
     /// The item the link names, where ``state`` is ``LinkState/bound``.
@@ -101,13 +100,11 @@ public struct LinkCandidates: Sendable, Hashable {
 extension Items {
     /// What each of `targets` could name, in order, from the copy alone, with no request.
     ///
-    /// A target is the text between a link's brackets, as ``linkParts(in:)`` gives it. With `item`, each target is
-    /// read as a link in that item's body: ``LinkState/bound`` means saving it there makes its edge. Without `item`,
-    /// only an ID the copy holds is bound; a name that one item answers to is ``LinkState/unresolved`` with that
-    /// item among the ``LinkCandidates/candidates``. Throws `notFound` for an item the copy does not hold.
-    ///
-    /// ``links(in:)-(String)`` answers for the links in a body that is already saved, and this for a name that is
-    /// still being typed.
+    /// A target is the text between a link's brackets, as ``linkParts(in:)`` gives it. With `item`, each target is read
+    /// as a link in that item's body: ``LinkState/bound`` means saving it there makes its edge. Without `item`, only an
+    /// ID the copy holds is bound; a name that one item answers to is ``LinkState/unresolved`` with that item among the
+    /// ``LinkCandidates/candidates``. Throws `notFound` for an item the copy does not hold. ``links(in:)-(String)``
+    /// answers for a body that is already saved, and this for a name still being typed.
     public func linkCandidates(of targets: [String], in item: String? = nil) async throws -> [LinkCandidates] {
         try await holder.run { core in
             try core.linkCandidates(item: item, targets: targets).map(LinkCandidates.init)

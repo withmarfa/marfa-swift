@@ -1,20 +1,12 @@
 import Foundation
 import Synchronization
 
-/// Runs synchronous work, such as a call into the core, off the cooperative pool on at most `limit` threads at once,
-/// at the priority of the task that asked.
-///
-/// Work beyond the limit waits without holding a thread, and the highest priority waiting starts first, the earliest
-/// asked first among equals. A thread runs at the quality of service its job's priority maps to, but never below
-/// utility: every call into the core takes the store's connection lock, which does not pass its holder's priority to a
-/// waiter, so a call at background priority holding it could keep a call the person is waiting on waiting for as long
-/// as the system defers the thread. The core lowers its own watch threads to utility and no further for the same reason.
+// Runs synchronous work, such as a call into the core, off the cooperative pool on at most `limit` threads. A thread
+// never runs below utility: every call into the core takes the store's connection lock, which does not pass its
+// holder's priority to a waiter, so a background call holding it could keep a call the person waits on waiting.
 final class CoreQueue: Sendable {
-    /// Calls into the open core: reads, writes and the queue.
     static let calls = CoreQueue(limit: max(4, ProcessInfo.processInfo.activeProcessorCount))
 
-    /// Work that can block for a long time on the network, the keychain or a hydration, kept apart so it never
-    /// holds up ``calls``.
     static let blocking = CoreQueue(limit: max(8, ProcessInfo.processInfo.activeProcessorCount))
 
     private struct Pending {
@@ -24,13 +16,11 @@ final class CoreQueue: Sendable {
         let abandon: @Sendable () -> Void
     }
 
-    /// One call's side of a cancellation, so the cancel and the submit agree on who resumes the caller.
     private final class Ticket: Sendable {
         private let state = Mutex((canceled: false, sequence: UInt64?.none))
 
         var isCanceled: Bool { state.withLock { $0.canceled } }
 
-        /// Whether the call is still wanted, in which case `enqueue` has run under the ticket's lock.
         func admit(_ enqueue: () -> UInt64) -> Bool {
             state.withLock { state in
                 if state.canceled { return false }
@@ -39,7 +29,6 @@ final class CoreQueue: Sendable {
             }
         }
 
-        /// The sequence to take back out of the queue, if the call was queued.
         func cancel() -> UInt64? {
             state.withLock { state in
                 state.canceled = true
@@ -62,13 +51,8 @@ final class CoreQueue: Sendable {
         state = Mutex(State(limit: limit))
     }
 
-    /// How many jobs may run at once.
     var limit: Int { state.withLock { $0.limit } }
 
-    /// Makes room for at least `limit` jobs at once and starts any that were waiting for it.
-    ///
-    /// Tests that park core calls on gates use it: the queues are shared by every test in the process, and a few
-    /// parked calls from tests running side by side would otherwise fill a small machine's room and hold up all the rest.
     func allow(atLeast limit: Int) {
         let started = state.withLock { state -> [Pending] in
             state.limit = max(state.limit, limit)
@@ -79,14 +63,8 @@ final class CoreQueue: Sendable {
         for job in started { dispatch(job) }
     }
 
-    /// How many jobs wait for room.
     var waitingCount: Int { state.withLock { $0.pending.count } }
 
-    /// Runs `work` and returns what it returns, translating the core's errors.
-    ///
-    /// A task canceled while its job waits, or before it asks, leaves the queue and throws `canceled` without
-    /// running `work`. A job that has started runs to its end. `cancelable: false` is for work that must happen
-    /// whatever the task, such as releasing the store.
     func run<T: Sendable>(cancelable: Bool = true, _ work: @escaping @Sendable () throws -> T) async throws -> T {
         let priority = Task.currentPriority
         guard cancelable else { return try await enqueue(Ticket(), priority, work) }
@@ -98,7 +76,6 @@ final class CoreQueue: Sendable {
         }
     }
 
-    /// Runs `work` on the queue, at the priority of the caller, with no one waiting for it.
     func perform(_ work: @escaping @Sendable () -> Void) {
         _ = submit(Task.currentPriority, work, abandon: {})
     }
@@ -130,7 +107,6 @@ final class CoreQueue: Sendable {
 
     static let canceled = MarfaError.canceled(message: "the call was canceled")
 
-    /// Takes a job still waiting out of the queue and tells its caller; does nothing for a job that has started.
     private func abandon(_ sequence: UInt64) {
         let removed = state.withLock { state -> Pending? in
             guard let index = state.pending.firstIndex(where: { $0.sequence == sequence }) else { return nil }
@@ -152,7 +128,6 @@ final class CoreQueue: Sendable {
         return sequence
     }
 
-    /// The pending job to start now, if there is room for one.
     private func take(_ state: inout State) -> Pending? {
         guard state.running < state.limit else { return nil }
         guard
@@ -190,8 +165,7 @@ final class CoreQueue: Sendable {
     }
 }
 
-/// Releases the work before the caller resumes, so nothing it captured still
-/// holds the core, and with it the store, once the call has returned.
+// Releases the work before the caller resumes, so nothing it captured still holds the core, and with it the store.
 private final class Job<T: Sendable>: Sendable {
     private let work: Mutex<(@Sendable () throws -> T)?>
 
@@ -199,7 +173,6 @@ private final class Job<T: Sendable>: Sendable {
         self.work = Mutex(work)
     }
 
-    /// Drops the work of a job that will not run.
     func discard() { work.withLock { $0 = nil } }
 
     func run() -> Result<T, any Error> {

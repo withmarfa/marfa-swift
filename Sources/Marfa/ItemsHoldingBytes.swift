@@ -6,7 +6,6 @@ import Foundation
 public struct FileHolder: Sendable, Hashable {
     public let id: String
     public let type: String
-    /// The item's title, when the item has one.
     public let title: String?
 
     public init(id: String, type: String, title: String?) {
@@ -20,28 +19,22 @@ public struct FileHolder: Sendable, Hashable {
 public enum FileMatch: Sendable, Hashable {
     /// The file's SHA-256 and the items the key may list that hold those bytes.
     ///
-    /// `hash` is `sha256:` followed by 64 lowercase hexadecimal digits. `items` is empty when none of the items
-    /// the key can list hold the bytes. When more than 20 items match, `more` is true and `items` contains the
-    /// first 20 by item ID.
+    /// `hash` is `sha256:` followed by 64 lowercase hexadecimal digits. When more than 20 items match, `more` is true
+    /// and `items` contains the first 20 by item ID.
     case held(hash: String, items: [FileHolder], more: Bool)
     /// The file could not be read, so its bytes were not hashed.
     case unreadable
     /// The path is not a regular file, so its bytes were not hashed.
-    ///
-    /// Examples include directories, symbolic links, devices, and streams.
     case notAFile
 }
 
 extension Server {
     /// The items that hold each file's bytes, in the order of `files`.
     ///
-    /// Pass the URLs your app will upload. If it uploads the target of a symbolic link or Finder alias, pass the
-    /// resolved URL. Passing a Finder alias directly hashes the alias file's bytes. Keep security-scoped access
-    /// open for the duration of the call when a URL requires it.
-    ///
-    /// The method hashes regular files in pieces off the main actor and sends up to 200 hashes per request.
-    /// `timeout` applies to each request. Files marked ``FileMatch/unreadable`` or ``FileMatch/notAFile`` are
-    /// excluded from the request. A failed lookup throws. A canceled task stops hashing and skips remaining requests.
+    /// Pass the URLs your app will upload; pass the resolved URL of a symbolic link or Finder alias, since an alias
+    /// passed directly hashes the alias file's bytes. Keep security-scoped access open for the call when a URL requires
+    /// it. Files marked ``FileMatch/unreadable`` or ``FileMatch/notAFile`` are excluded from the request, `timeout`
+    /// applies to each request, a failed lookup throws, and a canceled task stops hashing and skips remaining requests.
     public func itemsHoldingBytes(of files: [URL], timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
         -> [FileMatch]
     {
@@ -111,9 +104,7 @@ enum FileDigest {
     /// `POST /items/blobs` refuses a list longer than this (`items/blobs-limits`).
     static let lookupLimit = 200
 
-    /// Runs `work` off the main actor, and cancels it when the caller is canceled.
-    ///
-    /// A detached task keeps running after its caller is canceled, so the cancellation is passed on.
+    // A detached task keeps running after its caller is canceled, so the cancellation is passed on.
     static func offMainActor<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
         let task = Task.detached(priority: .utility, operation: work)
         return try await withTaskCancellationHandler {

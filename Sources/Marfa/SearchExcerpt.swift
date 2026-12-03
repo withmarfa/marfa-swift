@@ -2,13 +2,12 @@
 ///
 /// The server and the copy write an excerpt as HTML in which the text is escaped and each match is wrapped in
 /// `<mark>` and `</mark>` (`search-and-filters/excerpt-escaped`, `-mark` and `-markup`). This reads that form, so an
-/// app draws the runs in its own style, never matches anything itself and never renders the HTML. Where the excerpt
-/// cuts the text, it holds `...` in the run beside the cut, as the contract writes it.
+/// app draws the runs in its own style and never renders the HTML. Where the excerpt cuts the text, it holds `...`
+/// in the run beside the cut.
 public struct SearchExcerpt: Sendable, Hashable {
     /// A stretch of the excerpt, all matched or all not.
     public struct Run: Sendable, Hashable {
         public var text: String
-        /// Whether the search matched this text.
         public var isMatch: Bool
 
         public init(text: String, isMatch: Bool) {
@@ -27,11 +26,10 @@ public struct SearchExcerpt: Sendable, Hashable {
         self.runs = runs
     }
 
-    /// Reads an excerpt in the server's HTML form.
+    /// Reads an excerpt in the server's HTML form: the five escapes the server writes, and any numeric character
+    /// reference, read as the character they stand for; an `&` that begins no reference stays as it is.
     ///
-    /// The five escapes the server writes, and any numeric character reference, read as the character they stand for;
-    /// an `&` that begins no reference stays as it is. A tag other than `<mark>` and `</mark>` is dropped, which the
-    /// contract never has the server write, and a `</mark>` with no `<mark>` before it marks nothing.
+    /// A tag other than `<mark>` and `</mark>` is dropped, and a `</mark>` with no `<mark>` before it marks nothing.
     public init(html: String) {
         var runs: [Run] = []
         var text = ""
@@ -71,7 +69,6 @@ public struct SearchExcerpt: Sendable, Hashable {
         self.runs = runs
     }
 
-    /// The character a reference names: the server's five escapes, or a decimal or hexadecimal one.
     private static func reference(_ name: Substring) -> String? {
         switch name {
         case "amp": return "&"

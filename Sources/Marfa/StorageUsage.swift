@@ -2,12 +2,9 @@
 public struct StorageUsage: Sendable, Hashable {
     /// The count and total size of a group of stored files.
     public struct FileUsage: Sendable, Hashable {
-        /// The number of stored files.
         public let count: Int
-        /// The total size in bytes.
         public let bytes: Int64
 
-        /// Creates a file usage reading with the given count and size.
         public init(count: Int, bytes: Int64) {
             self.count = count
             self.bytes = bytes
@@ -30,16 +27,11 @@ public struct StorageUsage: Sendable, Hashable {
 
     /// The usage of stored files grouped by media type.
     public struct FilesByKind: Sendable, Hashable {
-        /// The usage of image files.
         public let pictures: FileUsage
-        /// The usage of PDF files.
         public let pdfs: FileUsage
-        /// The combined usage of audio and video files.
         public let audioAndVideo: FileUsage
-        /// The usage of files outside the preceding kinds.
         public let other: FileUsage
 
-        /// The reading for the given kind of file.
         public subscript(kind: Kind) -> FileUsage {
             switch kind {
             case .pictures: pictures
@@ -49,7 +41,6 @@ public struct StorageUsage: Sendable, Hashable {
             }
         }
 
-        /// Creates a breakdown with a reading for each file kind.
         public init(pictures: FileUsage, pdfs: FileUsage, audioAndVideo: FileUsage, other: FileUsage) {
             self.pictures = pictures
             self.pdfs = pdfs
@@ -58,9 +49,7 @@ public struct StorageUsage: Sendable, Hashable {
         }
     }
 
-    /// The usage of all stored files.
     public let files: FileUsage
-    /// The usage of stored files broken down by kind.
     public let filesByKind: FilesByKind
     /// The database file's size in bytes, or `nil` when unavailable.
     public let databaseBytes: Int64?
@@ -71,7 +60,6 @@ public struct StorageUsage: Sendable, Hashable {
     /// The total capacity in bytes of the volume that holds the files, or `nil` when unavailable.
     public let diskSizeBytes: Int64?
 
-    /// Creates a storage reading from the file, database, and volume figures.
     public init(
         files: FileUsage, filesByKind: FilesByKind, databaseBytes: Int64?, writeAheadLogBytes: Int64?,
         freeBytes: Int64?, diskSizeBytes: Int64?

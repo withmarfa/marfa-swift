@@ -1,16 +1,11 @@
 import Foundation
 
-/// The two addresses the server gives one item.
-///
-/// The server works both out each time it answers the item and stores neither.
+/// The two addresses the server gives one item, worked out each time it answers and stored by neither.
 public struct ItemLinks: Sendable, Hashable {
-    /// The item's page at the instance's sign-in address, to share.
-    ///
-    /// It changes when the sign-in address moves.
+    /// The item's page at the instance's sign-in address, to share; it changes when the sign-in address moves.
     public let web: URL
-    /// The item's address for apps on one device.
-    ///
-    /// It is `marfa://`, the instance's ID, then the item's ID, and stays the same when the sign-in address moves.
+    /// The item's address for apps on one device: `marfa://`, the instance's ID, then the item's ID; it stays the same
+    /// when the sign-in address moves.
     public let app: URL
 
     public init(web: URL, app: URL) {
@@ -22,14 +17,11 @@ public struct ItemLinks: Sendable, Hashable {
 extension Server {
     /// The web and app links of the item `id`, as the server answers them now.
     ///
-    /// This only reads: it writes nothing, and the app and the working copy keep nothing from it. An item in Recently
-    /// Deleted answers too. `id` must be a lowercase UUIDv7, the form of an item's ID; any other text throws
-    /// ``MarfaError/invalid(message:)`` before a request is sent. The server answers an item it cannot read, or one
-    /// that does not exist, with ``MarfaError/notFound(code:message:server:)``. Calls read the key this server
-    /// holds, as a working copy does.
-    ///
-    /// An answer whose web link is not an `http` or `https` address with a host, or whose app link is not a `marfa://`
-    /// address, throws ``MarfaError/decoding(message:)``.
+    /// This only reads, and an item in Recently Deleted answers too. `id` must be a lowercase UUIDv7, else it throws
+    /// ``MarfaError/invalid(message:)`` before a request is sent. The server answers an item it cannot read, or one that
+    /// does not exist, with ``MarfaError/notFound(code:message:server:)``. An answer whose web link is not an `http` or
+    /// `https` address with a host, or whose app link is not a `marfa://` address, throws
+    /// ``MarfaError/decoding(message:)``.
     public func itemLinks(of id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
         -> ItemLinks
     {

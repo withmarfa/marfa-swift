@@ -106,7 +106,6 @@ public struct HeldTable: Sendable, Hashable {
     public var itemId: String
     public var table: String
     public var state: TableState
-    /// How many rows the copy holds of it.
     public var rows: UInt64
 
     public init(itemId: String, table: String, state: TableState, rows: UInt64) {
@@ -140,7 +139,6 @@ public struct HeldTables: Sendable, Hashable {
 public enum TableSort: Sendable, Hashable {
     case id
     case updatedAt
-    /// A column of the table, by its name.
     case column(String)
 
     var text: String {
@@ -216,7 +214,6 @@ public struct TableRowPage: Sendable, Hashable {
 
 /// The totals of a table's columns that add up, over the rows a filter selects.
 public struct TableTotals: Sendable, Hashable {
-    /// How many rows the filter selects.
     public var rowCount: Int64
     /// For each column that adds up, an object with the way it adds up (`sum`, `count`, `average`, `min` or
     /// `max`) as its one key.
@@ -228,10 +225,8 @@ public struct TableTotals: Sendable, Hashable {
     }
 }
 
-/// What a read of a table answered, and whether the copy answered it.
-///
-/// A table the copy holds whole is answered from the copy, with `held` set. Otherwise the copy asked the server,
-/// which needs it to be reachable, and `held` is not set.
+/// What a read of a table answered: from the copy with `held` set where it holds the table whole, otherwise from
+/// the server, which needs it to be reachable.
 public struct TableAnswer<Value: Sendable & Hashable>: Sendable, Hashable {
     public var value: Value
     public var held: Bool

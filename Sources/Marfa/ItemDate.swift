@@ -1,12 +1,10 @@
 import Foundation
 
-/// A value of a Marfa `date` or `datetime` field, read and written in the forms the contract allows
-/// (`types/datetime-value`): a calendar day, `YYYY-MM-DD`, or a day followed by `T`, a time of `HH:MM`, `HH:MM:SS`
-/// or `HH:MM:SS` with a fraction, and `Z` or a `±HH:MM` offset.
+/// A value of a Marfa `date` or `datetime` field, in the forms the contract allows (`types/datetime-value`): a
+/// calendar day, `YYYY-MM-DD`, or a day followed by `T`, a time and `Z` or a `±HH:MM` offset.
 ///
-/// A day names no moment, so ``hasTime`` is `false`, ``day`` holds the day as it was written, and ``date`` is the start
-/// of that day in the calendar's time zone; an app shows it as a day and writes it back with ``day(_:calendar:)``,
-/// never as an instant.
+/// A day names no moment: ``hasTime`` is `false`, ``day`` holds it as written, and ``date`` is its start in the
+/// calendar's time zone. Show it as a day and write it back with ``day(_:calendar:)``, never as an instant.
 public struct ItemDate: Hashable, Sendable {
     /// A calendar day of the proleptic Gregorian calendar, with no time and no time zone.
     public struct Day: Hashable, Sendable, Comparable {
@@ -40,9 +38,7 @@ public struct ItemDate: Hashable, Sendable {
         var epochDay: Int64 { ItemDate.epochDay(year, month, day) }
     }
 
-    /// The moment the value names.
-    ///
-    /// A day is its start in the calendar's time zone.
+    /// The moment the value names; a day is its start in the calendar's time zone.
     public let date: Date
     /// The day the value names, or `nil` where it names a time.
     public let day: Day?
@@ -58,13 +54,12 @@ public struct ItemDate: Hashable, Sendable {
         self.timeZone = timeZone
     }
 
-    /// Reads a value as Marfa writes it, or nil where it is not one of the contract's forms or names a day or time
+    /// Reads a value as Marfa writes it, or `nil` where it is not one of the contract's forms or names a day or time
     /// the calendar does not have.
     ///
-    /// A value with a time and no zone is refused, as the server refuses it. A day the time zone skipped whole, such
-    /// as 30 December 2011 in Samoa, reads as a moment outside that day, so `day(_:calendar:)` does not give it back.
+    /// A value with a time and no zone is refused, as the server refuses it. A day the time zone skipped whole, such as
+    /// 30 December 2011 in Samoa, reads as a moment outside that day, so `day(_:calendar:)` does not give it back.
     public static func parse(_ text: String, calendar: Calendar = .current) -> ItemDate? {
-        // Read from the bytes rather than with a pattern, which is far slower than this for a library of items.
         var reader = Reader(text)
         guard let year = reader.digits(4), reader.take("-"), let month = reader.digits(2), reader.take("-"),
             let dayOfMonth = reader.digits(2)
@@ -106,7 +101,6 @@ public struct ItemDate: Hashable, Sendable {
         return ItemDate(date: start.addingTimeInterval(interval), day: nil)
     }
 
-    /// Reads a value's ASCII parts in order.
     private struct Reader {
         private let bytes: String.UTF8View
         private var index: String.Index
@@ -131,7 +125,6 @@ public struct ItemDate: Hashable, Sendable {
             return true
         }
 
-        /// Exactly `count` digits, as a number.
         mutating func digits(_ count: Int) -> Int? {
             var value = 0
             for _ in 0..<count {
@@ -142,7 +135,6 @@ public struct ItemDate: Hashable, Sendable {
             return value
         }
 
-        /// One or more digits, as written.
         mutating func digitRun() -> String? {
             let start = index
             while digit != nil { bytes.formIndex(after: &index) }
@@ -150,10 +142,8 @@ public struct ItemDate: Hashable, Sendable {
         }
     }
 
-    /// The value for the day a picked date falls on in the calendar's time zone.
-    ///
-    /// The value is always a Gregorian day, as the contract's are, whatever calendar the person uses; only the
-    /// calendar's time zone decides which day the date falls on.
+    /// The value for the day a picked date falls on in the calendar's time zone, always a Gregorian day whatever
+    /// calendar the person uses.
     public static func day(_ date: Date, calendar: Calendar = .current) -> String {
         Day(of: date, in: calendar.timeZone).text
     }
@@ -170,7 +160,6 @@ public struct ItemDate: Hashable, Sendable {
             time % 60, milliseconds - seconds * 1000)
     }
 
-    /// The proleptic Gregorian day that is `days` after 1970-01-01, the reverse of ``epochDay(_:_:_:)``.
     fileprivate static func civil(_ days: Int64) -> (year: Int64, month: Int64, day: Int64) {
         let shifted = days + 719_468
         let era = shifted.floorDiv(146_097)
@@ -183,10 +172,8 @@ public struct ItemDate: Hashable, Sendable {
         return (yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day)
     }
 
-    /// The day's midnight in UTC.
-    ///
-    /// The contract's days are the proleptic Gregorian calendar of years 0000 to 9999, which Foundation's Gregorian
-    /// calendar is not (it counts the Julian calendar before 1582), so the day is checked and placed by arithmetic.
+    // The contract's days are proleptic Gregorian, years 0000 to 9999; Foundation's Gregorian calendar counts the
+    // Julian calendar before 1582, so the day is checked and placed by arithmetic.
     static func utcMidnight(_ year: Int, _ month: Int, _ day: Int) -> Date? {
         let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         let lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -194,8 +181,7 @@ public struct ItemDate: Hashable, Sendable {
         return Date(timeIntervalSince1970: TimeInterval(epochDay(year, month, day) * 86_400))
     }
 
-    /// Days since 1970-01-01 of a day already checked, counted from a year starting in March so that the leap day ends
-    /// its year.
+    // Counted from a year starting in March so that the leap day ends its year.
     fileprivate static func epochDay(_ year: Int, _ month: Int, _ day: Int) -> Int64 {
         let shifted = month <= 2 ? year - 1 : year
         let era = shifted >= 0 ? shifted / 400 : (shifted - 399) / 400
@@ -205,10 +191,8 @@ public struct ItemDate: Hashable, Sendable {
         return Int64(era * 146_097 + dayOfEra - 719_468)
     }
 
-    /// The start of a day on the clock of `zone`.
-    ///
-    /// Where the clocks go forward at midnight the day has no 00:00 and starts at the first time it does have, which
-    /// the calendar finds from the day's noon.
+    // Where the clocks go forward at midnight the day starts at the first time it has, which the calendar finds from
+    // the day's noon.
     static func startOfDay(_ year: Int, _ month: Int, _ day: Int, in zone: TimeZone) -> Date? {
         guard let midnight = utcMidnight(year, month, day) else { return nil }
         let utcNoon = midnight.addingTimeInterval(12 * 3600)
@@ -220,7 +204,6 @@ public struct ItemDate: Hashable, Sendable {
 }
 
 extension ItemDate.Day {
-    /// The day an instant falls on in `zone`.
     init(of date: Date, in zone: TimeZone) {
         let local = date.timeIntervalSince1970 + TimeInterval(zone.secondsFromGMT(for: date))
         self.init(epochDay: Int64((local / 86_400).rounded(.down)))
