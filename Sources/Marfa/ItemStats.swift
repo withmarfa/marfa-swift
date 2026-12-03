@@ -2,27 +2,22 @@ import Foundation
 
 /// The item property the server groups counts by.
 public enum ItemStatsGrouping: String, Sendable, Hashable, CaseIterable {
-    /// The item's lifecycle state.
     case state
-    /// The item's type identifier.
     case type
-    /// The item's source code.
     case source
 }
 
 /// Narrows which items the server counts.
 ///
-/// Time bounds accept an RFC 3339 timestamp or a date in `YYYY-MM-DD` form, which means midnight in UTC.
-/// Use ``ItemDate/instant(_:)`` to convert a `Date`. Occurrence bounds use the item's `occurred_at` or, when
-/// absent, its `created_at`.
+/// Time bounds accept an RFC 3339 timestamp or a date `YYYY-MM-DD`, which means midnight in UTC;
+/// ``ItemDate/instant(_:)`` converts a `Date`. Occurrence bounds use `occurred_at`, else `created_at`.
 public struct ItemStatsFilters: Sendable, Hashable {
-    /// Up to ten type identifiers or wildcard patterns, each including its subtypes.
-    ///
-    /// Use `nil` to omit the type filter. The server refuses an empty set.
+    /// Up to ten type identifiers or wildcard patterns, each including its subtypes; `nil` omits the filter, and the
+    /// server refuses an empty set.
     public var types: Set<String>?
-    /// The lifecycle states to count.
+    /// The lifecycle states to count; `nil` counts every state, including the bin.
     ///
-    /// Use `nil` to count every state, including the bin. The server refuses an empty set.
+    /// The server refuses an empty set.
     public var states: Set<ItemState>?
     /// The tier to count. `nil` counts both tiers.
     public var tier: Tier?
@@ -36,20 +31,14 @@ public struct ItemStatsFilters: Sendable, Hashable {
     public var updatedAfter: String?
     /// Exclusive upper bound on the time the item was last changed.
     public var updatedBefore: String?
-    /// An expression in the server's listing grammar.
-    ///
-    /// An `edge` or `backref` term requires read access to the edge type it names.
+    /// An expression in the server's listing grammar; an `edge` or `backref` term requires read access to the edge type
+    /// it names.
     public var filter: String?
-    /// The ID of an item to count along with its readable descendants.
-    ///
-    /// Requires read access to `parent-of` edges.
+    /// The ID of an item to count along with its readable descendants; requires read access to `parent-of` edges.
     public var beneath: String?
-    /// Whether to count readable hidden items.
-    ///
-    /// An exact hidden type filter also opts in to that type.
+    /// Whether to count readable hidden items; an exact hidden type filter also opts in to that type.
     public var includeHidden: Bool
 
-    /// Creates a set of filters for the server's counts.
     public init(
         types: Set<String>? = nil, states: Set<ItemState>? = nil, tier: Tier? = nil,
         occurredAfter: String? = nil, occurredBefore: String? = nil, source: String? = nil, updatedAfter: String? = nil,
@@ -74,10 +63,8 @@ public struct ItemStatsFilters: Sendable, Hashable {
 public struct ItemStatsGroup: Sendable, Hashable {
     /// The lifecycle state, type identifier, or source code, exactly as the server stored it.
     public let key: String
-    /// How many matching items the group holds.
     public let count: Int64
 
-    /// Creates a group with its key and count.
     public init(key: String, count: Int64) {
         self.key = key
         self.count = count
@@ -88,9 +75,9 @@ extension Server {
     /// Counts the readable items matching `filters`, one ``ItemStatsGroup`` per lifecycle state, type identifier, or
     /// source code, ordered by the key's UTF-8 bytes.
     ///
-    /// Keys are compared byte for byte, so two source codes that differ only in Unicode normalization stay separate
-    /// groups. Empty groups are omitted. An app needs read access to at least one item type, such as `core.note:read`.
-    /// The server applies the credential's reach to the counts and to type and relationship filters.
+    /// Keys are compared byte for byte, so source codes that differ only in Unicode normalization stay separate groups.
+    /// Empty groups are omitted. An app needs read access to at least one item type, such as `core.note:read`; the
+    /// server applies the credential's reach to the counts and to type and relationship filters.
     public func itemStats(
         by grouping: ItemStatsGrouping = .state, filters: ItemStatsFilters = .init(),
         timeout: Duration = Server.defaultTimeout

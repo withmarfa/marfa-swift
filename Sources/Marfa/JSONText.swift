@@ -1,7 +1,5 @@
-/// A strict RFC 8259 reader that keeps object key order.
-///
-/// It nests with an explicit stack rather than recursion, so hostile nesting
-/// meets the limit instead of the end of the thread's stack.
+// A strict RFC 8259 reader that keeps object key order. It nests with an explicit stack rather than recursion, so
+// hostile nesting meets the limit instead of the end of the thread's stack.
 struct JSONReader {
     private let bytes: UnsafeBufferPointer<UInt8>
     private var offset = 0
@@ -25,7 +23,6 @@ struct JSONReader {
         return object
     }
 
-    /// For bytes a `String` cannot hold, such as invalid UTF-8.
     static func value(bytes: [UInt8]) throws -> JSONValue {
         try bytes.withUnsafeBufferPointer { try read($0, object: false) }
     }
@@ -52,7 +49,6 @@ struct JSONReader {
 
     private var atEnd: Bool { offset >= bytes.count }
 
-    /// The byte at the offset, or 0 at the end, which no valid token starts with.
     private var byte: UInt8 { atEnd ? 0 : bytes[offset] }
 
     private mutating func document() throws -> JSONValue {
@@ -137,10 +133,7 @@ struct JSONReader {
         }
     }
 
-    /// A key and its colon.
-    ///
-    /// The core never writes a key twice in one object, so a repeated one
-    /// means the text is corrupt.
+    // The core never writes a key twice in one object, so a repeated one means the text is corrupt.
     private mutating func key(in seen: inout Set<JSONObject.Name>) throws -> String {
         guard byte == UInt8(ascii: "\"") else {
             throw failure(atEnd ? "unexpected end of input" : "expected a string key")
@@ -245,9 +238,8 @@ struct JSONReader {
         return value
     }
 
-    /// An integer `Int64` holds reads exact, whatever form the literal takes,
-    /// so `1.0`, `1e2` and `9007199254740993.0` are integers; anything else
-    /// is the nearest `Double`.
+    // An integer `Int64` holds reads exact, whatever form the literal takes (`1.0`, `1e2`, `9007199254740993.0`);
+    // anything else is the nearest `Double`.
     private mutating func number() throws -> JSONValue {
         let start = offset
         let negative = byte == UInt8(ascii: "-")
@@ -361,9 +353,6 @@ struct JSONReader {
     }
 }
 
-/// Compact JSON with object keys in order and strings escaped minimally.
-///
-/// Like the reader, it nests with an explicit stack rather than recursion.
 struct JSONWriter {
     private static let hexDigits = Array("0123456789abcdef".utf8)
     private var output: [UInt8] = []
@@ -377,7 +366,6 @@ struct JSONWriter {
         case array([JSONValue], next: Int)
         case object(JSONObject, next: Int)
 
-        /// The index or key of the member being written.
         var current: String {
             switch self {
             case .array(_, let next): String(next - 1)

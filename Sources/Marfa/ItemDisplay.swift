@@ -19,9 +19,8 @@ public struct ItemDisplayInput: Sendable, Hashable {
 
 /// The name and the preview text of an item, as the core works them out.
 public struct ItemDisplay: Sendable, Hashable {
-    /// The name the server gives the item, or `nil` where the server would say `Untitled`.
-    ///
-    /// The package makes up no placeholder: show your own words for an item with no name.
+    /// The name the server gives the item, or `nil` where the server would say `Untitled`; the package makes up no
+    /// placeholder.
     public let name: String?
     /// The text of the type's body field with its Markdown removed, at most 240 code points, or `nil` where it holds
     /// no text.
@@ -40,8 +39,8 @@ public struct ItemDisplay: Sendable, Hashable {
 extension Items {
     /// The name and preview of each of `inputs`, in order, from the copy's held catalog and items, with no request.
     ///
-    /// One call serves many items. A type the catalog does not hold is named by the same fallback fields the server
-    /// uses. An input with an ID can name a part after a host the copy holds.
+    /// A type the catalog does not hold is named by the fallback fields the server uses; an input with an ID can name a
+    /// part after a host the copy holds.
     public func displays(for inputs: [ItemDisplayInput]) async throws -> [ItemDisplay] {
         let inputs = inputs.map(\.core)
         return try await holder.run { core in try core.itemDisplays(items: inputs).map(ItemDisplay.init) }
@@ -49,8 +48,8 @@ extension Items {
 
     /// The name and preview of each of `items`, in order, as ``displays(for:)`` answers them.
     ///
-    /// An item whose stored properties the copy cannot read (`unreadableProperties`) has no preview, but a part
-    /// can still be named after its host.
+    /// An item whose stored properties the copy cannot read (`unreadableProperties`) has no preview, but a part can
+    /// still be named after its host.
     public func displays(of items: [Item]) async throws -> [ItemDisplay] {
         try await displays(for: items.map { ItemDisplayInput(type: $0.type, properties: $0.properties, id: $0.id) })
     }

@@ -2,8 +2,7 @@ import Foundation
 
 /// A source: the code that says what wrote an item, with the name and mark to show it by.
 ///
-/// A source's name and mark belong to the server, not to its items, so they are read and set with a connection and
-/// a working copy holds neither.
+/// They belong to the server, so are read and set with a connection; a working copy holds neither.
 public struct ItemSource: Sendable, Hashable, Identifiable {
     /// Where a source's ``name`` comes from.
     public enum NameOrigin: Sendable, Hashable {
@@ -28,7 +27,6 @@ public struct ItemSource: Sendable, Hashable, Identifiable {
             }
         }
 
-        /// The origin as the server names it.
         public var rawValue: String {
             switch self {
             case .set: "set"
@@ -45,9 +43,7 @@ public struct ItemSource: Sendable, Hashable, Identifiable {
     /// The name to show for the source; never empty.
     public let name: String
     public let nameOrigin: NameOrigin
-    /// The icon ID to draw beside the name, or `nil` where none is set.
-    ///
-    /// It comes from the sets a type's icon comes from (`lucide:` or `simple-icons:`); draw it with `TypeIcon(id:)`.
+    /// The icon ID to draw beside the name (`lucide:` or `simple-icons:`), or `nil`; draw it with `TypeIcon(id:)`.
     public let mark: String?
 
     public var id: String { code }
@@ -61,10 +57,8 @@ public struct ItemSource: Sendable, Hashable, Identifiable {
 }
 
 extension Server {
-    /// The sources this key can see, ordered by code.
-    ///
-    /// A key sees its own source, those it claims and those of items it can read. A key with `keys.manage` sees every
-    /// source the instance holds.
+    /// The sources this key can see, ordered by code: its own, those it claims and those of items it can read, or every
+    /// source the instance holds with `keys.manage`.
     public func sources(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [ItemSource] {
         let page: SourcePageWire = try decode(try await send("GET", "/sources", timeout: timeout))
         return page.data.map(ItemSource.init)
@@ -72,8 +66,8 @@ extension Server {
 
     /// The source `code`.
     ///
-    /// Throws ``MarfaError/notFound(code:message:server:)`` for a source this key cannot see: not its own, not one it
-    /// claims and carried by no item it can read, unless it holds `keys.manage`.
+    /// Throws ``MarfaError/notFound(code:message:server:)`` for a source this key cannot see, unless it holds
+    /// `keys.manage`.
     public func source(_ code: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> ItemSource
     {
         ItemSource(
@@ -84,14 +78,12 @@ extension Server {
 
     /// Changes the name or mark of the source `code` and answers the source as it now reads.
     ///
-    /// A change left `nil` is not sent, so the server keeps that field; ``SettingChange/clear`` removes it, so the
-    /// source shows the name its app or key gives it, or its code. A name is trimmed and is 1 to 200 UTF-16 code units
-    /// with no control or bidirectional formatting character; a mark is an Iconify ID from a set Marfa pins, as for ``setTypeIcon(_:ofType:expecting:timeout:)``.
-    /// The server refuses a name with ``MarfaError/validation(code:message:details:server:)`` and the code
-    /// `validation_error`, and a mark with `invalid_schema`, changing neither field.
-    ///
-    /// A key may change its own source and those it claims; any other needs `keys.manage`, else the call throws
-    /// ``MarfaError/forbidden(code:message:server:)``.
+    /// A change left `nil` is not sent; ``SettingChange/clear`` removes the field, so the source shows the name its app
+    /// or key gives it, or its code. A name is trimmed and is 1 to 200 UTF-16 code units with no control or
+    /// bidirectional formatting character; a mark is an Iconify ID from a set Marfa pins. The server refuses a name with
+    /// ``MarfaError/validation(code:message:details:server:)`` and the code `validation_error`, and a mark with
+    /// `invalid_schema`, changing neither field. Any source but the key's own and those it claims needs `keys.manage`,
+    /// else ``MarfaError/forbidden(code:message:server:)``.
     @discardableResult
     public func updateSource(
         _ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil,

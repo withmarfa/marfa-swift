@@ -3,12 +3,9 @@ package import MarfaCore
 /// One JSON value.
 ///
 /// An integer is kept exact, where a `Double` holds integers exactly only up to 2^53; an integer beyond `Int64`
-/// arrives as the nearest `number`.
-///
-/// Marfa holds a number as a 64-bit float, so a write refuses, as
-/// `MarfaError.validation` with the code `invalid_properties`, an integer
-/// with 16 or more digits that it would serve back with other digits, such as
-/// `9007199254740993`. Send such a number as a string.
+/// arrives as the nearest `number`. Marfa holds a number as a 64-bit float, so a write refuses, as
+/// `MarfaError.validation` with the code `invalid_properties`, an integer with 16 or more digits that it would serve
+/// back with other digits, such as `9007199254740993`. Send such a number as a string.
 public enum JSONValue: Sendable, Hashable {
     case null
     case bool(Bool)
@@ -61,15 +58,12 @@ public struct JSONMember: Sendable, Hashable {
     package var core: MarfaCore.JsonMember { MarfaCore.JsonMember(key: key, value: value.core) }
 }
 
-/// A JSON object that keeps its keys in order.
+/// A JSON object that keeps its keys in order, which is information: the server answers an item's properties in a
+/// defined order.
 ///
-/// The server answers an item's properties in a defined order, which a
-/// document laid out from them follows, so the order is information.
-/// Equality and hashing are order-sensitive: two objects with the same pairs
-/// in a different order are different. They compare keys as Swift compares
-/// strings, so two keys that differ only in Unicode normalization compare
-/// equal, though a lookup tells them apart by their UTF-8 bytes, as the core
-/// and the server do.
+/// Equality and hashing are order-sensitive. They compare keys as Swift compares strings, so keys that differ only in
+/// Unicode normalization compare equal, though a lookup tells them apart by their UTF-8 bytes, as the core and the
+/// server do.
 public struct JSONObject: Sendable, Hashable {
     public var members: [JSONMember]
 
@@ -85,17 +79,14 @@ public struct JSONObject: Sendable, Hashable {
 }
 
 extension JSONValue {
-    /// The deepest nesting of arrays and objects that ``init(json:)`` and
-    /// ``JSONObject/init(json:)`` read.
+    /// The deepest nesting of arrays and objects that ``init(json:)`` and ``JSONObject/init(json:)`` read.
     public static let nestingLimit = 512
 
     /// Reads strict RFC 8259 JSON text, keeping each object's keys in order.
     ///
-    /// Refuses, as `MarfaError.decoding`, anything else: comments, trailing
-    /// commas, a number JSON does not allow or a `Double` cannot hold, an
-    /// unescaped control character, a lone surrogate, invalid UTF-8, a key
-    /// repeated in one object, and nesting deeper than ``nestingLimit``. An
-    /// integer that `Int64` holds reads exact, whatever form the text gives
+    /// Refuses, as `MarfaError.decoding`, anything else: comments, trailing commas, a number JSON does not allow or a
+    /// `Double` cannot hold, an unescaped control character, a lone surrogate, invalid UTF-8, a repeated key, and
+    /// nesting deeper than ``nestingLimit``. An integer that `Int64` holds reads exact, whatever form the text gives
     /// it, so `1.0` and `1e2` are integers.
     public init(json: String) throws {
         self = try JSONReader.value(json)
@@ -139,8 +130,7 @@ extension JSONValue {
 }
 
 extension JSONValue: CustomStringConvertible {
-    /// JSON text, except that a number that is not finite shows as Swift
-    /// writes it.
+    /// JSON text, except that a number that is not finite shows as Swift writes it.
     public var description: String {
         JSONWriter.description(self)
     }

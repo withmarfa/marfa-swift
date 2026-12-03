@@ -1,7 +1,6 @@
 extension JSONObject {
-    /// A key by its bytes, as the core and the server tell keys apart: two
-    /// that differ only in Unicode normalization, which Swift compares as
-    /// equal strings, are two keys.
+    // A key by its bytes, as the core and the server tell keys apart: keys that differ only in Unicode normalization
+    // are two keys.
     struct Name: Hashable, Sendable {
         let bytes: [UInt8]
 
@@ -10,8 +9,7 @@ extension JSONObject {
         }
     }
 
-    /// The pairs in order; a repeated key keeps its first position and takes
-    /// its last value.
+    /// The pairs in order; a repeated key keeps its first position and takes its last value.
     public init(_ pairs: some Sequence<(String, JSONValue)>) {
         self.init()
         var positions: [Name: Int] = [:]
@@ -27,9 +25,8 @@ extension JSONObject {
 
     /// Reads JSON text that holds one object, keeping its keys in order.
     ///
-    /// Refuses, as `MarfaError.decoding`, text that is not strict RFC 8259
-    /// JSON, a value that is not an object, a key repeated in one object, and
-    /// nesting deeper than ``JSONValue/nestingLimit``.
+    /// Refuses, as `MarfaError.decoding`, text that is not strict RFC 8259 JSON, a value that is not an object, a
+    /// repeated key, and nesting deeper than ``JSONValue/nestingLimit``.
     public init(json: String) throws {
         self = try JSONReader.object(json)
     }
@@ -47,8 +44,7 @@ extension JSONObject {
 
     /// Looks a key up by its bytes, scanning the keys in order.
     ///
-    /// Setting a key that is there replaces its value in place, a new key goes
-    /// last, and `nil` removes it.
+    /// Setting a key that is there replaces its value in place, a new key goes last, and `nil` removes it.
     public subscript(key: String) -> JSONValue? {
         get { position(of: key).map { members[$0].value } }
         set {
@@ -93,16 +89,14 @@ extension JSONObject: ExpressibleByDictionaryLiteral {
 }
 
 extension JSONObject: CustomStringConvertible {
-    /// JSON text, except that a number that is not finite shows as Swift
-    /// writes it.
+    /// JSON text, except that a number that is not finite shows as Swift writes it.
     public var description: String {
         JSONWriter.description(.object(self))
     }
 }
 
-/// Encoding hands the keys to the encoder in order, though an encoder may not
-/// keep it: `JSONEncoder` does not, and ``json()`` does. A `Decoder` does not
-/// say what order its keys came in, so decoding sorts them; ``init(json:)``
+/// Encoding hands the keys to the encoder in order, though an encoder may not keep it: `JSONEncoder` does not, and
+/// ``json()`` does. A `Decoder` does not say what order its keys came in, so decoding sorts them; ``init(json:)``
 /// keeps the text's order.
 extension JSONObject: Codable {
     private struct CodingName: CodingKey {

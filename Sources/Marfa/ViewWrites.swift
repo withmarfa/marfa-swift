@@ -2,7 +2,6 @@ import Foundation
 
 /// What a change does to a view's grouping.
 public enum ViewGroupingChange: Sendable, Hashable {
-    /// Replaces the grouping whole.
     case set(ViewGrouping)
     /// Removes the grouping, which is the one setting a change can remove.
     case clear
@@ -40,7 +39,7 @@ public struct ViewSettingsChange: Sendable, Hashable {
 }
 
 extension ViewSettings {
-    /// A create names only the settings the view holds: the server refuses `null` and has no use for an empty sort.
+    // A create names only the settings the view holds: the server refuses `null` and has no use for an empty sort.
     package var json: JSONObject {
         var object = ViewSettingsChange(title: title, query: query).json
         if !sort.isEmpty { object["sort"] = .array(sort.map { .object($0.json) }) }
@@ -90,18 +89,13 @@ extension ViewGrouping {
 extension WorkingCopy {
     /// Creates a view through the server's view door, at once.
     ///
-    /// View writes are never queued: with no server, or none reachable, this throws and nothing waits to be sent.
-    /// `MarfaError.noServer` is thrown for a copy with no server, and `MarfaError.network` for one that cannot reach
-    /// it. The server's refusals are thrown as they are: `MarfaError.validation` with the code `validation_error` for
-    /// a query it does not accept, and `MarfaError.forbidden` with the code `type_not_permitted` for a key that may
-    /// not write `system.view`. The copy holds the new view at once where its slice or a pin takes it; where it
-    /// cannot read the row back, the row arrives at the next catch-up.
-    ///
-    /// Throws `MarfaError.invalid` for an answer this build cannot read as a view, which the server has accepted all
-    /// the same.
-    ///
-    /// A `network` failure after the request went out may follow a view the server made. Retry with the same
-    /// `idempotencyKey`, which answers the first view, rather than creating a second.
+    /// Never queued: with no server, or none reachable, it throws `MarfaError.noServer` or `MarfaError.network` and
+    /// nothing waits to be sent. The server's refusals are thrown as they are: `MarfaError.validation` with the code
+    /// `validation_error` for a query it does not accept, and `MarfaError.forbidden` with the code `type_not_permitted`
+    /// for a key that may not write `system.view`. The copy holds the new view at once where its slice or a pin takes
+    /// it; otherwise the row arrives at the next catch-up. Throws `MarfaError.invalid` for an answer this build cannot
+    /// read as a view, which the server has accepted all the same. A `network` failure after the request went out may
+    /// follow a view the server made: retry with the same `idempotencyKey`, which answers the first view.
     public func createView(_ settings: ViewSettings, idempotencyKey: String? = nil) async throws -> SavedView {
         let settings = settings.json.core
         let row = try await holder.run { core in
@@ -113,7 +107,7 @@ extension WorkingCopy {
 
     /// Replaces each setting `change` names, based on `baseVersion`, sent as ``createView(_:idempotencyKey:)`` is.
     ///
-    /// The server merges a change to settings nobody else changed since `baseVersion`. A setting changed since then
+    /// The server merges a change to settings nobody else changed since `baseVersion`; a setting changed since then
     /// throws `MarfaError.versionConflict`, and the copy keeps the view it held. A revoked view throws
     /// `MarfaError.validation` with the code `invalid_transition`, and a view the server does not have throws
     /// `MarfaError.notFound` with the code `item_not_found`.
@@ -130,9 +124,9 @@ extension WorkingCopy {
 
     /// Deletes a view for good, sent as ``createView(_:idempotencyKey:)`` is, and removes it from the copy.
     ///
-    /// A view the server no longer has throws `MarfaError.notFound` with the code `item_not_found`. Retry a delete
-    /// that failed with a `network` error with the same `idempotencyKey`, which answers the delete the server
-    /// accepted rather than refusing the view as gone. A revoked view can be deleted.
+    /// A view the server no longer has throws `MarfaError.notFound` with the code `item_not_found`. Retry a delete that
+    /// failed with a `network` error with the same `idempotencyKey`, which answers the delete the server accepted. A
+    /// revoked view can be deleted.
     public func deleteView(_ id: String, idempotencyKey: String? = nil) async throws {
         try await holder.run { core in try core.deleteView(id: id, idempotencyKey: idempotencyKey) }
         feed.announce(Change(origin: .refreshed(.purged), itemId: id, edgeId: nil))

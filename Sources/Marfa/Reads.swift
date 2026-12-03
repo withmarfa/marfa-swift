@@ -1,18 +1,15 @@
 extension Items {
     /// Each item the copy holds of `ids`, once each, in the order first named, read from one snapshot.
     ///
-    /// Each item is what ``get(_:)-(String)`` answers for it alone. An ID the copy doesn't hold is left out, and so
-    /// is an item in the bin unless `includingBin`. Unlike ``get(_:)-(String)``, which throws `hydrationIncomplete`
-    /// for an item that hasn't arrived, this answers the items that have arrived while a hydration fills the copy and
-    /// says `.partial`.
+    /// An ID the copy doesn't hold is left out, and so is an item in the bin unless `includingBin`. Unlike
+    /// ``get(_:)-(String)``, this answers while a hydration fills the copy, and says `.partial`.
     public func get(_ ids: [String], includingBin: Bool = false) async throws -> Rows<Item> {
         try await holder.run { core in try core.getItems(ids: ids, includeBin: includingBin).answer }
     }
 
     /// What ``links(in:)-(String)`` answers for each item of `ids`, by ID, read against one catalog.
     ///
-    /// An item the copy doesn't hold, holds in the bin, or whose stored properties it can't read is left out, so one
-    /// such item never fails the read of the rest.
+    /// An item the copy doesn't hold, holds in the bin, or whose stored properties it can't read is left out.
     public func links(in ids: [String]) async throws -> [String: BodyLinks] {
         try await holder.run { core in try core.bodyLinksOf(ids: ids).mapValues(BodyLinks.init) }
     }
@@ -21,14 +18,14 @@ extension Items {
 extension Edges {
     /// The edge the copy holds by `id`, at the ends and version it holds now, or `nil`.
     ///
-    /// Throws `hydrationIncomplete` until the copy is whole, as every read of edges does.
+    /// Throws `hydrationIncomplete` until the copy is whole.
     public func get(_ id: String) async throws -> Edge? {
         try await holder.run { core in try core.edge(id: id).map(Edge.init) }
     }
 
     /// Each edge the copy holds of `ids`, once each, in the order first named; an ID it doesn't hold is left out.
     ///
-    /// Throws `hydrationIncomplete` until the copy is whole, as every read of edges does.
+    /// Throws `hydrationIncomplete` until the copy is whole.
     public func get(_ ids: [String]) async throws -> [Edge] {
         try await holder.run { core in try core.getEdges(ids: ids).map(Edge.init) }
     }
@@ -37,31 +34,25 @@ extension Edges {
 extension WorkingCopy {
     /// The items, edges, and held tables that changed since `cursor`, and the cursor to pass next.
     ///
-    /// An app that keeps what it shows in memory reads it all once, then asks this after each change it hears on
-    /// ``changes()`` and rereads only the rows it names. The answer is ``CopyChanges/everything(next:)`` with no
-    /// cursor, with one from another store, from beyond what the copy recorded, from before a change to the types or
-    /// from before a removed edge the copy no longer records, or when the number of changed items, edges, or tables
-    /// exceeds `most` in any one category. In those cases, read the whole copy again.
+    /// The answer is ``CopyChanges/everything(next:)``, meaning read the whole copy again, with no cursor, with one from
+    /// another store, from beyond what the copy recorded or from before a change to the types or a removed edge, or
+    /// when more than `most` items, edges or tables changed in any one category.
     ///
-    /// An item is named where its row, its tags, an edge at either end of it, its pin or a write queued for it
-    /// changed, so a name may change nothing on screen. One limit: an item whose body links read differently only
-    /// because another item changed, such as a link that starts to resolve when its target arrives, is not named.
-    /// An app that shows links reads ``Items/links(in:)-([String])`` again for the rows it shows whenever an answer
-    /// names an item added, changed or removed.
+    /// An item is named where its row, tags, an edge at either end, its pin or a write queued for it changed. An item
+    /// whose body links read differently only because another item changed is not named: reread
+    /// ``Items/links(in:)-([String])`` for the rows shown when an answer names an item added, changed or removed.
     ///
-    /// Throws `hydrationIncomplete` while a hydration is part way or the copy is stale, as every read of edges does,
-    /// and `invalid` for text that isn't a cursor. Keep the cursor you passed until you have read what the
-    /// answer names: a read refused `hydrationIncomplete` meanwhile is made again from that cursor once the copy is
-    /// whole, which ``changes()`` tells as `.refreshed(.hydrated)`.
+    /// Throws `hydrationIncomplete` while a hydration is part way or the copy is stale, and `invalid` for text that
+    /// isn't a cursor. Keep the cursor you passed until you have read what the answer names: a read refused
+    /// `hydrationIncomplete` meanwhile is made again from it once the copy is whole.
     public func changes(since cursor: ChangeCursor?, most: Int = 1_000) async throws -> CopyChanges {
         try await CopyChanges.read(holder, since: cursor, most: most)
     }
 }
 
-/// Where ``WorkingCopy/changes(since:most:)`` starts from: the point the answer that gave it was read at.
+/// Where ``WorkingCopy/changes(since:most:)`` starts from; meaningful only to the store that answered it.
 ///
-/// It has meaning only to the store that answered it. Keep it across launches as its `rawValue`; a cursor from
-/// another store answers ``CopyChanges/everything(next:)``.
+/// Keep it across launches as its `rawValue`.
 public struct ChangeCursor: RawRepresentable, Sendable, Hashable, Codable {
     public let rawValue: String
 
@@ -70,10 +61,7 @@ public struct ChangeCursor: RawRepresentable, Sendable, Hashable, Codable {
     }
 }
 
-/// What changed in a copy since a ``ChangeCursor``.
-///
-/// Switch over it: ``everything(next:)`` asks for the whole copy to be read again, and can't be read as an empty
-/// set of changes.
+/// What changed in a copy since a ``ChangeCursor``; ``everything(next:)`` can't be read as an empty set of changes.
 public enum CopyChanges: Sendable, Hashable {
     /// The changes can't be named one by one: read the whole copy again, then pass `next`.
     case everything(next: ChangeCursor)
@@ -104,16 +92,12 @@ public enum CopyChanges: Sendable, Hashable {
 
 /// Changed items and edges by ID, and changed tables by item ID and table name.
 public struct ChangedRows: Sendable, Hashable {
-    /// Each changed item the copy holds, in the bin or out.
-    ///
-    /// Read them with ``Items/get(_:includingBin:)``; one the read leaves out has gone to the bin, unless the answer is
-    /// `.partial`, when a hydration that started since may not have brought it back yet.
+    /// Each changed item the copy holds, in the bin or out; one a read leaves out has gone to the bin, unless the
+    /// answer is `.partial`.
     public var items: [String]
     /// Each changed item the copy no longer holds.
     public var removedItems: [String]
     /// Each changed edge the copy holds.
-    ///
-    /// Read them with ``Edges/get(_:)-([String])``.
     public var edges: [String]
     /// Each changed edge the copy no longer holds.
     public var removedEdges: [String]

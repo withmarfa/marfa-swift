@@ -3,11 +3,11 @@ internal import MarfaCore
 
 /// The links or table rows to count for each item.
 public enum Counted: Sendable, Hashable {
-    /// Active items at the other end of outgoing edges, as selected by `backref[<edge type>]`.
-    /// For example, `parent-of` counts children.
+    /// Active items at the other end of outgoing edges, as selected by `backref[<edge type>]`, such as `parent-of` for
+    /// children.
     case backref(edgeType: String)
-    /// Active items at the other end of incoming edges, as selected by `edge[<edge type>]`.
-    /// For example, `in-collection` counts a collection's members.
+    /// Active items at the other end of incoming edges, as selected by `edge[<edge type>]`, such as `in-collection` for
+    /// a collection's members.
     case edge(edgeType: String)
     /// The rows each item holds in the table.
     case rows(table: String)
@@ -35,7 +35,6 @@ public struct StatusGroupCounts: Sendable, Hashable {
         self.canceled = canceled
     }
 
-    /// The count for one group.
     public subscript(group: StatusGroup) -> Int {
         switch group {
         case .notStarted: notStarted
@@ -48,15 +47,13 @@ public struct StatusGroupCounts: Sendable, Hashable {
 
 /// A count for one item and the source of that count.
 public struct ItemCount: Sendable, Hashable, Identifiable {
-    /// The item counted for.
     public var id: String
     /// The number of matching items or rows.
     ///
-    /// Incoming edges can contribute to the total even when the key cannot read their target.
+    /// Incoming edges can contribute even when the key cannot read their target.
     public var total: Int
-    /// The counted items in each status group, or `nil` for table rows.
-    ///
-    /// An item with an absent or undeclared status contributes only to `total`.
+    /// The counted items in each status group, or `nil` for table rows; an item with an absent or undeclared status
+    /// contributes only to `total`.
     public var statusGroups: StatusGroupCounts?
     /// `true` when the copy supplied this count from local data, including queued changes.
     public var held: Bool
@@ -83,9 +80,8 @@ public struct ItemCount: Sendable, Hashable, Identifiable {
 ///
 /// Show "no count", never zero.
 public enum CountError: Error, Sendable, Hashable, LocalizedError {
-    /// The copy could not answer, and it has no server or could not reach it. `cause` is ``MarfaError/noServer(message:)``,
-    /// ``MarfaError/noConnection(message:)`` or ``MarfaError/network(message:)``; asking again once the server can be
-    /// reached may succeed.
+    /// The copy could not answer, and it has no server or could not reach it. `cause` is
+    /// ``MarfaError/noServer(message:)``, ``MarfaError/noConnection(message:)`` or ``MarfaError/network(message:)``.
     case unavailable(cause: MarfaError)
 
     public var errorDescription: String? {
@@ -101,19 +97,13 @@ extension WorkingCopy {
 
     /// How many items an edge type links to each of `ids`, by status group, or how many rows each holds in a table.
     ///
-    /// Answers every id once, in the order they first appear, and counts only active items: what a list of the same
-    /// items, naming no state, would show. The copy answers links where it can be sure of the number; where it
-    /// cannot, it asks the server it was opened with, under the key it holds now, and ``ItemCount/held`` says which
-    /// answered. Rows come from the copy for a table it holds whole, and from the server otherwise. More than 100 ids
-    /// go in batches of 100, and a canceled task asks for no further batch. Every count returned was answered by the
-    /// open copy under the key it holds when it returns, with no key change begun since the call began. Where
-    /// ``use(_:)`` began during the call, the counts are asked again once it ends, under the sign-in it leaves.
-    /// A call made while the key is changing throws `keyChanging`, and a call on a copy that is closing, or that
-    /// closed because ``use(_:)`` could not open its store again, throws `closed`, whatever the ids.
+    /// Answers every id once, in the order they first appear, and counts only active items. The copy answers where it
+    /// can be sure of the number and otherwise asks its server; ``ItemCount/held`` says which. Where ``use(_:)`` began
+    /// during the call, the counts are asked again once it ends. Throws `keyChanging` while the key is changing, and
+    /// `closed` on a copy that is closing or that closed because ``use(_:)`` could not open its store again.
     ///
-    /// Throws ``CountError/unavailable(cause:)`` where the copy could not answer and has no server or cannot reach it,
-    /// and the app shows no count rather than 0. Any other failure, such as a server's refusal or a failed renewal of
-    /// the key, is the ``MarfaError`` itself.
+    /// Throws ``CountError/unavailable(cause:)`` where the copy could not answer and has no server or cannot reach it;
+    /// show no count rather than 0. Any other failure, such as a server's refusal, is the ``MarfaError`` itself.
     public func counts(of ids: [String], _ counted: Counted) async throws -> [ItemCount] {
         var seen = Set<String>()
         let unique = ids.filter { seen.insert($0).inserted }
@@ -125,7 +115,6 @@ extension WorkingCopy {
         do {
             asking: while true {
                 var counts: [ItemCount] = []
-                // One call per batch, so a canceled task stops before the next batch.
                 for batch in batches {
                     let answer = try await holder.runBlocking { core in
                         do {
@@ -158,14 +147,14 @@ extension MarfaError {
 }
 
 extension Server {
-    /// How many items an edge type links to each of `ids`, by status group, or how many rows each holds in a table,
-    /// as `POST /items/counts` counts them.
+    /// How many items an edge type links to each of `ids`, by status group, or how many rows each holds in a table, as
+    /// `POST /items/counts` counts them.
     ///
-    /// For up to 100 ids; the server answers each once, in the order they first appear. Every ``ItemCount/held`` is
-    /// `false`. A working copy's ``WorkingCopy/counts(of:_:)`` asks its own server for what it cannot answer, so call
-    /// this only without a copy. Throws ``MarfaError/decoding(message:)`` for an answer that is not the asked ids
-    /// once each in that order, a negative count, a link count without its four status groups or with groups that
-    /// are negative or add up to more than its total, or a count of rows with `status_groups`, `null` included.
+    /// For up to 100 ids; every ``ItemCount/held`` is `false`. A working copy's ``WorkingCopy/counts(of:_:)`` asks its
+    /// own server for what it cannot answer, so call this only without a copy. Throws ``MarfaError/decoding(message:)``
+    /// for an answer that is not the asked ids once each in that order, a negative count, a link count without its four
+    /// status groups or with groups that are negative or add up to more than its total, or a count of rows with
+    /// `status_groups`, `null` included.
     public func itemCounts(
         of ids: [String], _ counted: Counted, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [ItemCount] {

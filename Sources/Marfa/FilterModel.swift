@@ -3,10 +3,10 @@ internal import MarfaCore
 
 /// A listing's `filter`, as typed values: one or more conditions joined by `all` or `any`.
 ///
-/// The core writes and reads the grammar, so an app quotes nothing, counts no length and parses no saved filter. Put
-/// the text ``encoded()`` gives in a `filter` field, such as ``ListFilters/filter``, and read a saved one back with
-/// ``init(decoding:)``. The `filter` fields stay text because a saved view or folder holds the text it was saved with,
-/// and reading one must not fail for a filter this build cannot parse.
+/// The core writes and reads the grammar, so an app quotes nothing and parses no saved filter. Put the text
+/// ``encoded()`` gives in a `filter` field, such as ``ListFilters/filter``, and read a saved one back with
+/// ``init(decoding:)``. The `filter` fields stay text so that reading one never fails for a filter this build cannot
+/// parse.
 public struct FilterExpression: Sendable, Hashable {
     public var join: FilterJoin
     public var conditions: [FilterCondition]
@@ -18,16 +18,16 @@ public struct FilterExpression: Sendable, Hashable {
 
     /// The expression a filter text holds.
     ///
-    /// Throws `validation` with the server's code and message for a text the server refuses. A single condition
-    /// reads back with the join ``FilterJoin/all``, whichever join wrote it.
+    /// Throws `validation` with the server's code and message for a text the server refuses. A single condition reads
+    /// back with the join ``FilterJoin/all``, whichever join wrote it.
     public init(decoding text: String) throws {
         self.init(try translated { try MarfaCore.decodeFilter(text: text) })
     }
 
     /// The expression's text in the listing grammar.
     ///
-    /// Throws `validation` with the server's code and message where the server would refuse the text, such as for one
-    /// over 2,048 UTF-16 code units.
+    /// Throws `validation` with the server's code and message where the server would refuse the text, such as one over
+    /// 2,048 UTF-16 code units.
     public func encoded() throws -> String {
         try translated { try MarfaCore.encodeFilter(expression: core) }
     }
@@ -90,16 +90,13 @@ public struct FilterCondition: Sendable, Hashable {
 /// What a condition tests.
 public enum FilterField: Sendable, Hashable {
     case system(SystemField)
-    /// An item property, by name.
     case property(String)
     /// A member of a property that holds an object, such as a field's `amount`.
     case member(field: String, member: String)
     case tags
-    /// The group of an item's status word.
     case statusGroup
     /// Whether the item is a part of a host outside the bin.
     case part
-    /// The items at the other end of an edge of one type.
     case edge(type: String, direction: EdgeDirection)
 
     /// The operators the grammar takes on this field.
@@ -178,9 +175,7 @@ public enum SystemField: Sendable, Hashable, CaseIterable {
 
 /// Which end of an edge the filtered item stands at.
 public enum EdgeDirection: Sendable, Hashable, CaseIterable {
-    /// The item is the edge's from end.
     case outbound
-    /// The item is the edge's to end.
     case backref
 
     init(_ core: MarfaCore.EdgeDirection) {
@@ -207,9 +202,7 @@ public enum FilterOperator: Sendable, Hashable, CaseIterable {
     case lte
     case contains
     case startsWith
-    /// Takes no value.
     case exists
-    /// Takes no value.
     case notExists
 
     init(_ core: MarfaCore.FilterOperator) {

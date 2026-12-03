@@ -16,8 +16,7 @@ extension Item {
     /// The value of the property `name` as a date or an instant, or `nil` where the item holds no such property, it
     /// holds something other than text, or the text is not one of the forms of a `date` or `datetime` value.
     ///
-    /// ``ItemDate/hasTime`` tells a `date` field's day from a `datetime` field's instant, so an app shows and edits
-    /// each as what it is. A day is read on `calendar`.
+    /// ``ItemDate/hasTime`` tells a day from an instant. A day is read on `calendar`.
     public func date(forProperty name: String, calendar: Calendar = .current) -> ItemDate? {
         guard case .string(let text)? = properties[name] else { return nil }
         return ItemDate.parse(text, calendar: calendar)
@@ -46,17 +45,16 @@ public struct EventDates: Hashable, Sendable {
 
 extension Item {
     /// The event's start and end, or `nil` where the item holds no `starts_at` that is a date or a datetime, or the
-    /// event is a whole-day one whose `timezone` names no zone this device knows, so its days are not known.
+    /// event is a whole-day one whose `timezone` names no zone this device knows.
     ///
-    /// An event occupies whole days when its `all_day` is `true` or its `starts_at` is a day with no time. A day belongs
-    /// to the event's `timezone`, or to UTC where it has none, so a `starts_at` that is an instant falls on the day it
-    /// has in that zone, whatever zone the device keeps. The end is the day of `ends_at` read the same way, else the
-    /// days `duration` covers, rounded up, else one day; an end on the start's day or before it is one day long.
+    /// An event occupies whole days when its `all_day` is `true` or its `starts_at` is a day with no time. A day
+    /// belongs to the event's `timezone`, or to UTC where it has none, whatever zone the device keeps. The end is the
+    /// day of `ends_at`, else the days `duration` covers, rounded up, else one day; an end on the start's day or before
+    /// it is one day long.
     ///
-    /// A timed event keeps its instants. Its start is shown in `timezone` and its end in `end_timezone`, or `timezone`
-    /// where it has none; a zone name this device does not know leaves the instant as it is and the zone `nil`. The end
-    /// is `ends_at`, else the start plus `duration`, else the start. `calendar` places a day that is no instant, as in
-    /// ``date(forProperty:calendar:)``; repeating events are not expanded.
+    /// A timed event keeps its instants. The end is `ends_at`, else the start plus `duration`, else the start; a zone
+    /// name this device does not know leaves the instant as it is and the zone `nil`. Repeating events are not
+    /// expanded.
     public func eventDates(calendar: Calendar = .current) -> EventDates? {
         guard case .string(let startText)? = properties["starts_at"],
             let start = ItemDate.parse(startText, calendar: calendar)
@@ -102,7 +100,6 @@ extension Item {
         return EventDates(start: ItemDate(date: startDate, day: first), end: ItemDate(date: endDate, day: after))
     }
 
-    /// A `duration` in seconds, or nil where it is absent or outside the contract's range.
     private static func duration(_ value: JSONValue?) -> TimeInterval? {
         let seconds: Double
         switch value {
@@ -114,11 +111,8 @@ extension Item {
     }
 }
 
-/// What an event's `timezone` or `end_timezone` property names.
 private struct ZoneName {
-    /// The zone, or nil where the property is absent, not text, or a name this device does not know.
     let zone: TimeZone?
-    /// Whether the property names a zone at all, so that a name this device does not know is told from none.
     let isNamed: Bool
 
     init(_ value: JSONValue?) {
@@ -131,20 +125,16 @@ private struct ZoneName {
         isNamed = true
     }
 
-    /// The zone whole days are read in: the named one, UTC where none is named, nil where the name is unknown.
     var dayZone: TimeZone? { isNamed ? zone : .gmt }
 }
 
 extension ListFilters {
-    /// ``occurredAfter`` as a `Date`; setting it writes the instant the core and the server read.
-    ///
-    /// A bound given as a day reads as the start of that day in UTC, as the core reads it.
+    /// ``occurredAfter`` as a `Date`; a bound given as a day reads as the start of that day in UTC.
     public var occurredAfterDate: Date? {
         get { occurredAfter.flatMap(ItemDate.utcInstant) }
         set { occurredAfter = newValue.map(ItemDate.instant) }
     }
 
-    /// ``occurredBefore`` as a `Date`.
     public var occurredBeforeDate: Date? {
         get { occurredBefore.flatMap(ItemDate.utcInstant) }
         set { occurredBefore = newValue.map(ItemDate.instant) }
@@ -156,7 +146,6 @@ extension ListFilters {
         set { updatedAfter = newValue.map(ItemDate.instant) }
     }
 
-    /// ``updatedBefore`` as a `Date`.
     public var updatedBeforeDate: Date? {
         get { updatedBefore.flatMap(ItemDate.utcInstant) }
         set { updatedBefore = newValue.map(ItemDate.instant) }
@@ -164,15 +153,12 @@ extension ListFilters {
 }
 
 extension SearchFilters {
-    /// ``occurredAfter`` as a `Date`; setting it writes the instant the core and the server read.
-    ///
-    /// A bound given as a day reads as the start of that day in UTC, as the core reads it.
+    /// ``occurredAfter`` as a `Date`; a bound given as a day reads as the start of that day in UTC.
     public var occurredAfterDate: Date? {
         get { occurredAfter.flatMap(ItemDate.utcInstant) }
         set { occurredAfter = newValue.map(ItemDate.instant) }
     }
 
-    /// ``occurredBefore`` as a `Date`.
     public var occurredBeforeDate: Date? {
         get { occurredBefore.flatMap(ItemDate.utcInstant) }
         set { occurredBefore = newValue.map(ItemDate.instant) }
@@ -186,12 +172,10 @@ extension ItemDate {
         return calendar
     }()
 
-    /// The instant a filter bound names, where a day is the start of that day in UTC.
     static func utcInstant(_ text: String) -> Date? {
         parse(text, calendar: utc)?.date
     }
 
-    /// The instant a value with a time names, or nil for a day alone.
     static func utcTime(_ text: String) -> Date? {
         parse(text, calendar: utc).flatMap { $0.hasTime ? $0.date : nil }
     }
