@@ -24,6 +24,12 @@ import Synchronization
 /// write is refused unsent. An item or edge is at version 0 until a drain takes its create. A drain throws
 /// ``FakeCopyError/unsupported(call:)`` where the real copy would change a queued edit on the way.
 ///
+/// Four things differ from a real copy without throwing. An extension write takes a `readRevision` and compares none,
+/// so only ``verdict`` can conflict it. `tables.held()` answers none and `tables.letGo` answers `false`. A write's
+/// ``QueuedWrite/answer`` holds no `web_url`, `app_url` or `last_activity_at`. Each search indexes the rows again,
+/// which costs a pass over them and needs a SQLite built with FTS5. A view's `filter` is stored, and listing, grouping
+/// or searching that view throws.
+///
 /// The module compiles only in a debug build.
 public final class FakeCopy: Sendable {
     /// The copy to hand to the code under test.

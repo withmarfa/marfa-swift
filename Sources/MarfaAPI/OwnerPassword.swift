@@ -4,7 +4,8 @@ import MarfaTypes
 
 /// How the server answered a request to change the owner's password.
 ///
-/// Every other failure is thrown by ``Client/changePassword(from:to:)`` as a ``MarfaError``.
+/// Every case but ``changed`` leaves the password as it was. Every other failure is thrown by
+/// ``Client/changePassword(from:to:)`` as a ``MarfaError``.
 public enum PasswordChangeOutcome: Sendable, Hashable {
     /// The new password is in force. Every browser sign-in has ended; keys and apps keep their access.
     case changed

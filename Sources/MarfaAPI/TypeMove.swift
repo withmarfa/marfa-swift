@@ -9,6 +9,9 @@ import MarfaTypes
 /// and `settingsRewritten` whether folders, views and webhooks now name the new type.
 extension Client {
     /// What a move would do, writing nothing.
+    ///
+    /// Throws what ``startMove(ofType:to:properties:)`` throws, such as `type_move_blocked`, apart from the refusals
+    /// that come from running it.
     public func previewMove(ofType id: String, to target: String, properties: JSONObject? = nil) async throws
         -> Components.Schemas.TypeMoveDryRun
     {
@@ -32,7 +35,7 @@ extension Client {
 
     /// Polls the move job `id` every `interval` until it ends, and answers it.
     ///
-    /// Cancelling the waiting task stops the wait, not the job; use ``cancel(moveJob:)`` for that.
+    /// A job that ended `failed` or `canceled` is answered, not thrown. Cancelling the waiting task stops the wait, not the job; use ``cancel(moveJob:)`` for that.
     public func follow(moveJob id: String, every interval: Duration = .milliseconds(250)) async throws
         -> Components.Schemas.BulkActionJob
     {

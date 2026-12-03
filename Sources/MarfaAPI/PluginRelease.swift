@@ -175,7 +175,7 @@ public struct PluginRelease: Sendable {
     ///
     /// `timeout` is how long a request waits for the server to send more. Throws ``PluginReleaseError`` for an
     /// address that carries a user name or password, or is not `http` or `https` with a host and no query or
-    /// fragment.
+    /// fragment; neither error carries the address.
     public init(address: String? = nil, timeout: Duration = .seconds(30)) throws(PluginReleaseError) {
         try self.init(address: address, through: nil, timeout: timeout)
     }
