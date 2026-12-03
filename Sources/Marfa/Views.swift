@@ -2,8 +2,6 @@ import Foundation
 internal import MarfaCore
 
 /// A `system.view`: a saved list of items, with the order and grouping every app shows them in.
-///
-/// It is not called `View`, which would be ambiguous with SwiftUI's.
 public struct SavedView: Sendable, Hashable, Identifiable {
     public let id: String
     public let version: Int64
@@ -135,9 +133,8 @@ public struct ViewGrouping: Sendable, Hashable {
     public var bucket: Bucket?
     /// The keys whose groups come first, in this order.
     public var order: [JSONValue]
-    /// The keys whose groups the view leaves out; it still lists their items.
-    ///
-    /// A group by ``Bucket/presence`` has the keys `true` and `false`.
+    /// The keys whose groups the view leaves out, which it still lists; a ``Bucket/presence`` group has the keys `true`
+    /// and `false`.
     public var hidden: [JSONValue]
 
     /// A span, or another way Marfa buckets a value; one this build does not name is kept as read.
@@ -254,7 +251,7 @@ extension Items {
     /// - `MarfaError.invalid`, naming the reason, where the copy cannot answer the whole view: a type or tier the query
     ///   lists that the slice does not hold, `beneath` without `parent-of` held whole, a `backref` in the filter of an
     ///   edge type the slice does not hold whole, a revoked view, or an item that is not a `system.view`.
-    /// - `MarfaError.hydrationIncomplete` while the copy is filling or stale, since it never answers in part.
+    /// - `MarfaError.hydrationIncomplete` while the copy is filling or stale.
     /// - `MarfaError.notFound` with the code `not_held` for a view the copy does not hold.
     public func list(inView id: String, limit: UInt32? = nil, offset: UInt32? = nil) async throws -> Rows<Item> {
         try await holder.run { core in

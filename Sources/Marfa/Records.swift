@@ -17,27 +17,20 @@ public struct Item: Sendable, Hashable {
     public var createdAt: String
     public var updatedAt: String
     public var tags: [String]
-    /// Where the item was captured, in degrees, as sent.
     public var captureLatitude: Double?
     public var captureLongitude: Double?
     /// When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
     public var trashedAt: String?
     /// Whether a person's connector holds the item read only, as the server last answered it.
     ///
-    /// Advice for showing the item as not editable: neither the server nor the copy refuses a write to it. The copy
-    /// asks the server again only at the end of a catch-up and when a held stream reaches the head, never within 15
-    /// minutes of its last ask, and a change to the connector sends no event, so the value can be older. An item the
-    /// server has not answered yet holds `false`.
+    /// Advice for showing the item as not editable: neither the server nor the copy refuses a write to it. A change to
+    /// the connector sends no event, so the value can be older. An item the server has not answered yet holds `false`.
     public var readOnly: Bool
-    /// The text under the property the type's display hints name as its title, or `title` where they name none;
-    /// none where that holds no string.
+    /// The text under the type's display-hint title property, or `title`; none where that holds no string.
     public var title: String?
-    /// The text under the property the type's display hints name as its body, or `body` where they name none;
-    /// none where that holds no string.
+    /// The text under the type's display-hint body property, or `body`; none where that holds no string.
     public var body: String?
-    /// Why `properties` is empty where the copy holds the item but cannot read its stored properties.
-    ///
-    /// A store written to by something else can cause it. A hydration replaces them from the server.
+    /// Why `properties` is empty where the copy cannot read the item's stored properties; a hydration replaces them.
     public var unreadableProperties: String?
 
     public init(
@@ -191,11 +184,10 @@ public struct Draft: Sendable, Hashable {
     public var captureLongitude: Double?
     /// Edge type to the ids of the items it points at.
     ///
-    /// They are queued and sent with the create as one write: if the server refuses any, it makes none and the create
-    /// stays in the queue as refused.
+    /// Sent with the create as one write: if the server refuses any edge, it makes none and the create stays queued as
+    /// refused.
     public var edges: [String: [String]]
-    /// The version this create is conditional on, where its natural key
-    /// resolves a row the server holds.
+    /// The version this create is conditional on where its natural key resolves a row the server holds.
     public var baseVersion: Int64?
 
     public init(
@@ -266,11 +258,10 @@ public struct Edit: Sendable, Hashable {
     /// Sent at a version older than the one the copy holds, through ``Items/updateAsRead(_:_:)``, it is merged as a
     /// merge is.
     public var replaceProperties: Bool
-    /// The properties to remove from the item.
+    /// The properties to remove from the item, leaving every other, one the app cannot read included.
     ///
-    /// Every other property stays, one the app cannot read included, so a removal needs no `replaceProperties`. A name
-    /// the item lacks is not an error. A name also in `properties`, an empty name, or a field the item's type requires
-    /// is refused before anything is queued.
+    /// A name also in `properties`, an empty name, or a field the item's type requires is refused before anything is
+    /// queued.
     public var clearProperties: Set<String>
     public var baseVersion: Int64
     /// The natural key to move the row to.
@@ -288,10 +279,10 @@ public struct Edit: Sendable, Hashable {
     public var clearOccurredAt: Bool
     /// The server refuses the change, merging none of it, where the item has moved past `baseVersion`.
     ///
-    /// Use it for a change a person made to what they saw, such as a move to another tier, where a merge onto a later
-    /// version would act on something they never saw.
-    /// - The queued write is refused with the reason `version_conflict` and not sent again, and the copy shows the item
-    ///   as the server holds it.
+    /// Use it for a change a person made to what they saw, where a merge onto a later version would act on something
+    /// they never saw.
+    /// - The queued write is refused with the reason `version_conflict` and not sent again; the copy shows the item as
+    ///   the server holds it.
     /// - A `baseVersion` older than the copy holds throws ``MarfaError/versionConflict(message:server:)`` and queues
     ///   nothing, through ``Items/updateAsRead(_:_:)`` too, except `0` read behind this copy's own create that the
     ///   server has yet to answer.
@@ -348,11 +339,9 @@ public struct Edit: Sendable, Hashable {
 ///
 /// A named `state` beside `allStates` is refused `validation_error`.
 ///
-/// `filter` is an expression in the server's listing grammar. Its `status_group` term selects items by the group of the
-/// word their status field holds, as their own type declares it:
-/// - `eq` and `neq` take a ``StatusGroup`` raw value, and `exists` and `not_exists` take none.
-/// - An item whose type has no status field, or that holds no word or one its type does not declare, is in no group, so
-///   only `not_exists` selects it. Match a type's own word with `properties.<field> eq`.
+/// A `status_group` term in `filter` takes a ``StatusGroup`` raw value with `eq` and `neq`, and none with `exists`
+/// and `not_exists`. An item whose type has no status field, or that holds no word or one its type does not declare,
+/// is in no group, so only `not_exists` selects it.
 public struct ListFilters: Sendable, Hashable {
     /// The types to answer, each with its subtree: up to ten. `nil` narrows nothing.
     ///
@@ -369,7 +358,6 @@ public struct ListFilters: Sendable, Hashable {
     public var tags: [String]
     public var occurredAfter: String?
     public var occurredBefore: String?
-    /// Only the items stamped with this source.
     public var source: String?
     /// Inclusive lower bound on the time the item was last changed.
     ///
@@ -378,8 +366,7 @@ public struct ListFilters: Sendable, Hashable {
     public var updatedAfter: String?
     /// Exclusive upper bound on the time the item was last changed.
     public var updatedBefore: String?
-    /// An expression in the server's listing grammar, answered as the server answers `filter` and refused
-    /// `validation_error` where it refuses it.
+    /// An expression in the server's listing grammar, refused `validation_error` where the server refuses it.
     ///
     /// A `backref` condition is answered where the copy holds that edge type whole, and refused `invalid` where it
     /// does not.
@@ -464,13 +451,9 @@ public struct SearchFilters: Sendable, Hashable {
     public var occurredAfter: String?
     /// Exclusive upper bound on the item's own time.
     public var occurredBefore: String?
-    /// An expression in the server's listing grammar, answered as the server answers `filter` and refused
-    /// `validation_error` where it refuses it.
-    ///
-    /// A `backref` condition is answered where the copy holds that edge type whole, and refused `invalid` where it
-    /// does not.
+    /// As in ``ListFilters/filter``.
     public var filter: String?
-    /// An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
+    /// As in ``ListFilters/beneath``.
     public var beneath: String?
 
     public init(
@@ -595,8 +578,7 @@ public struct ViewGroup: Sendable, Hashable {
     }
 }
 
-/// The cache of fetched files: its setting, the budget in force and the bytes held, and the attachments kept
-/// outside the budget.
+/// The cache of fetched files: its budget, the bytes held and the attachments kept outside the budget.
 public struct FileCache: Sendable, Hashable {
     public var setting: FileBudget
     /// The budget in force, in bytes; none while every file fetched is kept.
@@ -649,16 +631,13 @@ public struct FileCache: Sendable, Hashable {
     }
 }
 
-/// The files attached to items the copy holds, which stay on the device outside the file budget: how many are held
-/// whole, and how many are not, by reason.
+/// The files attached to items the copy holds, which stay on the device outside the file budget.
 public struct KeptAttachments: Sendable, Hashable {
     /// The file items whose bytes the cache holds whole.
     public var held: UInt64
     /// Their bytes, counted once for files that share them.
     public var heldBytes: UInt64
-    /// The bytes of partial files of attachments.
     public var partialBytes: UInt64
-    /// The attachments whose bytes the cache does not hold whole.
     public var notHeld: UInt64
     /// The bytes they state, counted once for files that share them.
     public var notHeldBytes: UInt64
@@ -735,7 +714,6 @@ public struct KeptFetch: Sendable, Hashable {
     /// The files whose bytes it fetched, counted once for files that share them.
     public var fetched: UInt64
     public var fetchedBytes: UInt64
-    /// The attachments after it, as the state report gives them.
     public var attachments: KeptAttachments?
 
     public init(fetched: UInt64, fetchedBytes: UInt64, attachments: KeptAttachments?) {
@@ -805,9 +783,8 @@ public enum ItemState: Sendable, Hashable, CaseIterable {
     }
 }
 
-/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), which holds only the
-/// rows that have arrived, or from one the server's event log no longer reaches (`.stale`), whose rows may have
-/// since changed or gone on the server until a hydration has filled it again.
+/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), or from one the
+/// server's event log no longer reaches (`.stale`), whose rows may have since changed or gone on the server.
 public enum Completeness: Sendable, Hashable, CaseIterable {
     case complete
     case partial
@@ -832,9 +809,7 @@ public enum Completeness: Sendable, Hashable, CaseIterable {
 
 /// How the cache of fetched files chooses its budget.
 public enum FileBudget: Sendable, Hashable {
-    /// The larger of 2 GiB and a tenth of the volume, held to what leaves a twentieth of the volume free once the
-    /// cache's files other than attachments count as free, and never below 256 MiB; 2 GiB where the volume's size
-    /// cannot be read.
+    /// Sized to the volume, never below 256 MiB; 2 GiB where the volume's size cannot be read.
     case `default`
     case bytes(bytes: UInt64)
     /// No budget: every file fetched stays.
@@ -861,12 +836,11 @@ public enum FileBudget: Sendable, Hashable {
 public enum NotHeldReason: Sendable, Hashable, CaseIterable {
     /// No fetch of them has been asked for since they became an attachment.
     case notFetched
-    /// The volume had no room for them, or for an attachment before them in the same fetch.
+    /// The volume had no room for them.
     case noRoom
     /// The server, or the link it gave, could not be reached, or the link stopped sending part way.
     case unreachable
-    /// The server asked for a wait longer than a fetch of attachments makes, for them or an attachment before them
-    /// in the same fetch.
+    /// The server asked for a wait longer than a fetch of attachments makes.
     case rateLimited
     /// The server holds no bytes by that hash.
     case absent

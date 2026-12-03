@@ -12,7 +12,6 @@ public enum PermanentDeletion: Sendable, Hashable {
 
 /// What happens to an app's data when the app is disconnected.
 public enum AppDataOnDisconnect: Sendable, Hashable {
-    /// The app's items and types stay.
     case keep
     /// The items and types of every `app.<vendor>` namespace the app holds are deleted in the same write.
     case remove(PermanentDeletion)
@@ -23,7 +22,6 @@ public struct AppDataRemoval: Sendable {
     public let vendor: String
     /// How many items the server answered as deleted, over every call.
     public let removedItems: Int
-    /// How many types the server answered as deleted, over every call.
     public let removedTypes: Int
     /// How many items the last answer said are left.
     public let remainingItems: Int
@@ -37,13 +35,13 @@ public struct AppDataRemoval: Sendable {
 }
 
 extension Client {
-    /// A page of what an app keeps under the namespace `vendor` (`app.<vendor>`): its types with item counts by
-    /// state, and its items in every state, the trash included, oldest first.
+    /// A page of what an app keeps under the namespace `vendor` (`app.<vendor>`): its types with item counts by state,
+    /// and its items in every state, oldest first.
     ///
-    /// Send the page's `nextCursor` as `cursor` for the next page. Needs `grants.manage`, or the owner's browser
-    /// session; an app's own sign-in reads only its own namespaces. Throws ``MarfaError/notFound(code:message:server:)``
-    /// for a namespace no app or owner holds, and ``MarfaError/validation(code:message:details:server:)`` for a name
-    /// that is not an `app.<vendor>` namespace.
+    /// Send `nextCursor` as `cursor` for the next page. Needs `grants.manage`, or the owner's browser session; an app's
+    /// own sign-in reads only its own namespaces. Throws ``MarfaError/notFound(code:message:server:)`` for a namespace no
+    /// app or owner holds, and ``MarfaError/validation(code:message:details:server:)`` for a name that is not an
+    /// `app.<vendor>` namespace.
     public func appData(
         vendor: String, limit: Int? = nil, cursor: String? = nil
     ) async throws(MarfaError) -> Components.Schemas.AppVendorDataPage {
@@ -55,8 +53,8 @@ extension Client {
 
     /// Deletes for good every item and type under the namespace `vendor`, in every state, the trash included.
     ///
-    /// Items outside the namespace stay; an edge from one of them to a deleted item goes. The server deletes up to
-    /// 1,000 items a call, so this repeats until nothing is left.
+    /// Items outside the namespace stay; an edge from one of them to a deleted item goes. It repeats until nothing is
+    /// left, the server deleting 1,000 items a call.
     ///
     /// Throws when the first call fails, such as:
     /// - ``MarfaError/forbidden(code:message:server:)`` naming `items.purge`, `grants.manage` or `schema.write` as the
@@ -67,7 +65,7 @@ extension Client {
     /// ``AppDataRemoval/stoppedBy``.
     ///
     /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
-    /// now answers at this address.
+    /// answers here.
     public func removeAppData(
         vendor: String, _ confirmation: PermanentDeletion, expecting instanceID: String? = nil
     ) async throws(MarfaError) -> AppDataRemoval {

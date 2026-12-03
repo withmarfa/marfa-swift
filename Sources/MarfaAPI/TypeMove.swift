@@ -22,8 +22,9 @@ extension Client {
     /// Starts moving every item of `id`, in any state the credential can see, to `target`, and answers the job.
     ///
     /// `properties` merge into each item as it moves; a `null` value removes a property. The job runs on the server
-    /// whatever happens to this call. Throws `MarfaError.server` with the code `type_move_blocked` when a setting
-    /// names the type in a way a move cannot rewrite, and moves nothing.
+    /// whatever happens to this call. Throws `MarfaError.server` with the code `type_move_blocked`, and moves nothing,
+    /// when a setting names the type in a way a move cannot rewrite or an item holds rows in a table `target` does not
+    /// declare.
     public func startMove(ofType id: String, to target: String, properties: JSONObject? = nil) async throws
         -> Components.Schemas.BulkActionJob
     {

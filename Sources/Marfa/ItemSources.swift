@@ -85,8 +85,8 @@ extension Server {
     /// Throws:
     /// - ``MarfaError/validation(code:message:details:server:)`` with the code `validation_error` for a name, and with
     ///   `invalid_schema` for a mark, changing neither field.
-    /// - ``MarfaError/forbidden(code:message:server:)`` for any source but the key's own and those it claims, without
-    ///   `keys.manage`.
+    /// - ``MarfaError/forbidden(code:message:server:)`` for a source other than the key's own and those it claims,
+    ///   without `keys.manage`.
     @discardableResult
     public func updateSource(
         _ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil,

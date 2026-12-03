@@ -11,10 +11,9 @@ extension Server {
     /// Sets this server to sign the owner in again when the server asks, and to send the call once more.
     ///
     /// Restoring a backup, moving the sign-in address and turning on `allow_private_addresses` need a sign-in from the
-    /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470):
-    /// - the system's web authentication session shows over `anchor` with the `max_age` the server names, the new
-    ///   sign-in is kept, and the call is sent once more with it, with its whole `timeout` again;
-    /// - only one sheet shows at a time, and a call that waited sends again with the sign-in the first one made.
+    /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470), the
+    /// system's web authentication session shows over `anchor` with the `max_age` the server names, the new sign-in is
+    /// kept, and the call is sent once more with it. Only one sheet shows at a time.
     ///
     /// Throws:
     /// - ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` for a second challenge for the same call,
@@ -60,10 +59,9 @@ extension Server {
 
     /// Has the owner confirm a recent sign-in now, through the sheet this server was set up with, and sends no call.
     ///
-    /// The new sign-in is kept, and calls through this server, or any other made from the same credential, send it.
-    /// With `maxAgeSeconds` of `0`, the owner signs in again however recently they did; a larger value lets the server
-    /// accept a browser sign-in no older than that. The server challenges a call once the sign-in is more than 900
-    /// seconds old, so a value near 900 can be challenged again at once.
+    /// The new sign-in is kept, and calls through this server, or any other made from the same credential, send it. With
+    /// `maxAgeSeconds` of `0`, the owner signs in again however recently they did. The server challenges a call once the
+    /// sign-in is more than 900 seconds old, so a larger value near 900 can be challenged again at once.
     ///
     /// Throws:
     /// - ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key.

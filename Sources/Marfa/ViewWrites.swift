@@ -89,8 +89,8 @@ extension ViewGrouping {
 extension WorkingCopy {
     /// Creates a view through the server's view door, at once.
     ///
-    /// Never queued, so nothing waits to be sent. The copy holds the new view at once where its slice or a pin takes
-    /// it; otherwise the row arrives at the next catch-up.
+    /// Never queued. The copy holds the new view at once where its slice or a pin takes it; otherwise the row arrives at
+    /// the next catch-up.
     ///
     /// Throws:
     /// - `MarfaError.noServer` or `MarfaError.network` with no server, or none reachable.
@@ -129,9 +129,8 @@ extension WorkingCopy {
 
     /// Deletes a view for good, sent as ``createView(_:idempotencyKey:)`` is, and removes it from the copy.
     ///
-    /// A view the server no longer has throws `MarfaError.notFound` with the code `item_not_found`. Retry a delete that
-    /// failed with a `network` error with the same `idempotencyKey`, which answers the delete the server accepted. A
-    /// revoked view can be deleted.
+    /// A view the server no longer has throws `MarfaError.notFound` with the code `item_not_found`. A revoked view can be
+    /// deleted.
     public func deleteView(_ id: String, idempotencyKey: String? = nil) async throws {
         try await holder.run { core in try core.deleteView(id: id, idempotencyKey: idempotencyKey) }
         feed.announce(Change(origin: .refreshed(.purged), itemId: id, edgeId: nil))

@@ -12,9 +12,11 @@ public struct Tables: Sendable {
     /// and a write to them shows at once.
     ///
     /// `type` is a type, or a pattern of types as ``WorkingCopy/hydrate(types:tier:edgeTypes:inPlaceOnly:)`` takes it;
-    /// the copy holds the table of an item that arrives later. The fill needs the server and runs where no other call
-    /// holds the copy's stream and its hydration is complete; otherwise `fill` is `nil` and the table stays owed for
-    /// the next follow, catch-up or ``fill()``. Throws `invalid` for a table that no type `type` names declares.
+    /// the copy holds the table of an item that arrives later.
+    ///
+    /// The fill needs the server and runs only where no other call holds the copy's stream and its hydration is
+    /// complete; otherwise `fill` is `nil` and the table stays owed for the next fill. Throws `invalid` for a table that
+    /// no type `type` names declares.
     public func hold(_ table: String, ofType type: String) async throws -> TableHold {
         let hold = try await holder.runUntilCanceled { core, stop in
             TableHold(try core.holdTable(typeId: type, table: table, stop: stop))
@@ -42,10 +44,9 @@ public struct Tables: Sendable {
 
     /// Fills each table the copy holds that is not whole yet, from the server.
     ///
-    /// The call never waits for the copy's stream: where a hydration, a catch-up, a follow or another fill holds it, it
-    /// answers `nil` at once, having filled and told nothing. A writer with a server follows while a
-    /// ``WorkingCopy/changes()`` stream or ``WorkingCopy/updates()`` sequence is held, so `nil` is the usual answer
-    /// there; each table not whole stays owed for the next follow, catch-up or fill.
+    /// It never waits for the copy's stream: where a hydration, a catch-up, a follow or another fill holds it, it
+    /// answers `nil` at once, having filled nothing, and each table not whole stays owed. While a
+    /// ``WorkingCopy/changes()`` stream or ``WorkingCopy/updates()`` sequence is held, `nil` is the usual answer.
     public func fill() async throws -> TableFill? {
         let fill = try await holder.runUntilCanceled { core, stop in
             try core.fillTables(stop: stop).map { TableFill($0) }
@@ -89,10 +90,9 @@ public struct Tables: Sendable {
 
     /// Queues one batch of changes to the rows of `table` of `item`, and shows it over the rows the copy holds at once.
     ///
-    /// The server takes all of a batch or none of it. A drain sends consecutive batches to one table in one request and
-    /// gives each its own verdict: `accepted`, `conflicted` (naming in
-    /// ``Verdict/conflicted(siblingId:fields:conflicts:)`` the cells it replaced that the copy had not shown), or
-    /// `refused`.
+    /// The server takes all of a batch or none of it, and gives each batch its own verdict: `accepted`, `conflicted`
+    /// (naming in ``Verdict/conflicted(siblingId:fields:conflicts:)`` the cells it replaced that the copy had not shown),
+    /// or `refused`.
     ///
     /// Throws, with nothing queued:
     /// - `notFound` for an item the copy does not hold (`item_not_found`) and a table the item does not have

@@ -65,11 +65,6 @@ public final class FakeCopy: Sendable {
     /// Delivers `update` on every ``WorkingCopy/updates()`` sequence now held.
     ///
     /// Call it after `copy.updates()`, which resets the connection as its first sequence begins.
-    ///
-    /// ```swift
-    /// var updates = fake.copy.updates().makeAsyncIterator()
-    /// fake.sendUpdate(CopyUpdate(reread: .everything, connection: .offline(.noConnection(message: "off"))))
-    /// ```
     public func sendUpdate(_ update: CopyUpdate) {
         copy.script(update)
     }
@@ -88,13 +83,6 @@ public final class FakeCopy: Sendable {
     /// Scripts the answer of `copy.items.displays(for:)` and `displays(of:)`, once for each input.
     ///
     /// Without one, both calls throw ``FakeCopyError/unsupported(call:)``.
-    ///
-    /// ```swift
-    /// fake.displays = { input in
-    ///     ItemDisplay(name: input.properties["title"]?.string, preview: nil)
-    /// }
-    /// let shown = try await fake.copy.items.displays(of: [note])
-    /// ```
     public var displays: (@Sendable (Marfa.ItemDisplayInput) -> Marfa.ItemDisplay)? {
         get { scripted.withLock { $0.displays } }
         set { script { $0.displays = newValue } }
@@ -104,12 +92,6 @@ public final class FakeCopy: Sendable {
     ///
     /// The returned ``LinkCandidates/target`` is replaced by the one asked. Without a closure, the call throws
     /// ``FakeCopyError/unsupported(call:)``.
-    ///
-    /// ```swift
-    /// fake.linkCandidates = { target, _ in
-    ///     LinkCandidates(target: target, state: .bound, item: "item-1", candidates: ["item-1"])
-    /// }
-    /// ```
     public var linkCandidates: (@Sendable (_ target: String, _ item: String?) -> Marfa.LinkCandidates)? {
         get { scripted.withLock { $0.linkCandidates } }
         set { script { $0.linkCandidates = newValue } }
