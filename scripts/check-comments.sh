@@ -7,6 +7,7 @@
 # Banned: our own issue or pull request numbers, the two upper-case markers for work left undone, the two
 # phrases for what the code did before, and a DocC paragraph of more than four `///` lines. The cases are
 # in `check-comments.test.sh`. A phrase such as "no longer" is not banned: it often states current behavior.
+# Only whole-line comments are read (`//` in Swift and scripts, `#` in shell and YAML); a trailing comment is not.
 # Generated sources, Markdown and agent files are not checked.
 set -euo pipefail
 
@@ -16,79 +17,6 @@ suffix="Put the reason in the pull request or an issue, or delete the comment."
 # awk program for one file: -v kind=swift|sh|yml|js, -v path=<path>, -v added=all or ",3,4,9,".
 read -r -d '' program <<'AWK' || true
 function is_added(n) { return added == "all" || index(added, "," n ",") > 0 }
-
-# Each finder returns the column where a comment starts, or 0, and carries string state across lines.
-function swift_find(line,   i, n, c) {
-  n = length(line); i = 1
-  while (i <= n) {
-    c = substr(line, i, 1)
-    if (ml) {
-      if (substr(line, i, 3) == "\"\"\"") { ml = 0; i += 3 } else if (c == "\\") i += 2; else i++
-      continue
-    }
-    if (str) {
-      if (raw) { if (substr(line, i, 2) == "\"#") { str = 0; raw = 0; i += 2 } else i++; continue }
-      if (c == "\\") { i += 2; continue }
-      if (c == "\"") str = 0
-      i++; continue
-    }
-    if (substr(line, i, 3) == "\"\"\"") { ml = 1; i += 3; continue }
-    if (substr(line, i, 2) == "#\"") { str = 1; raw = 1; i += 2; continue }
-    if (c == "\"") { str = 1; i++; continue }
-    if (substr(line, i, 2) == "//") return i
-    i++
-  }
-  if (!ml) { str = 0; raw = 0 }
-  return 0
-}
-
-function sh_find(line,   i, n, c) {
-  n = length(line); i = 1
-  while (i <= n) {
-    c = substr(line, i, 1)
-    if (q == "'") {
-      if (c == "'") q = ""
-      else if (ansi && c == "\\") i++
-      i++; continue
-    }
-    if (q == "\"") {
-      if (c == "\\") { i += 2; continue }
-      if (c == "\"") q = ""
-      i++; continue
-    }
-    if (c == "\\") { i += 2; continue }
-    if (c == "'") { q = "'"; ansi = (i > 1 && substr(line, i - 1, 1) == "$"); i++; continue }
-    if (c == "\"") { q = "\""; i++; continue }
-    if (c == "#" && (i == 1 || substr(line, i - 1, 1) ~ /[ \t]/)) return i
-    i++
-  }
-  if (kind == "yml") q = ""
-  return 0
-}
-
-function js_find(line,   i, n, c) {
-  n = length(line); i = 1
-  while (i <= n) {
-    c = substr(line, i, 1)
-    if (tpl) {
-      if (c == "\\") { i += 2; continue }
-      if (c == "`") tpl = 0
-      i++; continue
-    }
-    if (q != "") {
-      if (c == "\\") { i += 2; continue }
-      if (c == q) q = ""
-      i++; continue
-    }
-    if (c == "\\") { i += 2; continue }
-    if (c == "`") { tpl = 1; i++; continue }
-    if (c == "\"" || c == "'") { q = c; i++; continue }
-    if (c == "/" && substr(line, i + 1, 1) == "/") return i
-    i++
-  }
-  q = ""
-  return 0
-}
 
 function report(n, reason) {
   printf "::error file=%s,line=%d::%s %s\n", path, n, reason, suffix
@@ -101,27 +29,29 @@ function end_paragraph() {
   plen = 0; pfirst = 0
 }
 
+# A paragraph is consecutive prose lines: an empty line, a list line, a continuation of a list item,
+# a fence and any line that is not a `///` line end it, and lines inside a fence do not count.
+function doc_line(n, body,   s) {
+  s = body; sub(/^[ \t]+/, "", s)
+  if (s == "") { end_paragraph(); inlist = 0; return }
+  if (s ~ /^```/) { end_paragraph(); inlist = 0; fence = !fence; return }
+  if (fence) return
+  if (s ~ /^([-*+]|[0-9]+[.)])([ \t]|$)/) { end_paragraph(); inlist = 1; return }
+  if (inlist && body ~ /^[ \t][ \t]+/) return
+  inlist = 0
+  plen++
+  if (pfirst == 0 && is_added(n)) pfirst = n
+}
+
 {
-  line = $0
-  if (hd != "") {
-    s = line; sub(/^[ \t]+/, "", s)
-    if (s == hd) hd = ""
-    next
-  }
-  if (kind == "swift") ci = swift_find(line)
-  else if (kind == "js") ci = js_find(line)
-  else ci = sh_find(line)
+  s = $0; sub(/^[ \t]+/, "", s)
+  if (kind == "swift" || kind == "js") whole = substr(s, 1, 2) == "//"
+  else whole = substr(s, 1, 1) == "#" && !(NR == 1 && substr(s, 1, 2) == "#!")
 
-  code = ci > 0 ? substr(line, 1, ci - 1) : line
-  if (kind == "sh" || kind == "yml") {
-    if (match(code, /<<-?[ \t]*["']?[A-Za-z_][A-Za-z0-9_]*["']?/) && (RSTART == 1 || substr(code, RSTART - 1, 1) != "<")) {
-      word = substr(code, RSTART, RLENGTH); sub(/^<<-?[ \t]*["']?/, "", word); sub(/["']$/, "", word)
-      hd = word
-    }
-  }
+  if (!whole) { end_paragraph(); inlist = 0; fence = 0; next }
 
-  if (ci > 0 && is_added(NR)) {
-    text = substr(line, ci)
+  if (is_added(NR)) {
+    text = s
     sub(/^(\/+|#+)/, "", text)
     lower = tolower(text)
     if (text ~ /(^|[^A-Za-z0-9_.\/-])#[0-9][0-9]?[0-9]?[0-9]?[0-9]?([^0-9A-Za-z_]|$)/ ||
@@ -134,16 +64,8 @@ function end_paragraph() {
       report(NR, "This comment says what the code did before.")
   }
 
-  if (kind == "swift") {
-    if (ci > 0 && substr(line, ci, 3) == "///" && substr(line, 1, ci - 1) ~ /^[ \t]*$/) {
-      body = substr(line, ci + 3); gsub(/[ \t]/, "", body)
-      if (body == "") end_paragraph()
-      else {
-        plen++
-        if (pfirst == 0 && is_added(NR)) pfirst = NR
-      }
-    } else end_paragraph()
-  }
+  if (kind == "swift" && substr(s, 1, 3) == "///") doc_line(NR, substr(s, 4))
+  else { end_paragraph(); inlist = 0; fence = 0 }
 }
 
 END {
@@ -171,10 +93,13 @@ checked() {
   kind_of "$1" >/dev/null
 }
 
-# Prints "<path><TAB>,<line>,<line>,": the lines each file gains from base to head.
+# Prints the unified diff from base to head, or stops the check: an unreadable diff must not pass.
 added_lines() {
   git -c core.quotePath=false diff -U0 --no-color "$1...$2" -- 2>/dev/null ||
-    git -c core.quotePath=false diff -U0 --no-color "$1" "$2" --
+    git -c core.quotePath=false diff -U0 --no-color "$1" "$2" -- 2>/dev/null || {
+    echo "check-comments: cannot read the diff from $1 to $2, so no added line was checked." >&2
+    return 2
+  }
 }
 
 group_added() {
@@ -206,16 +131,17 @@ status=0
 scan() {
   local path="$1" added="$2" kind
   kind="$(kind_of "${path}")"
-  git show "${head}:${path}" 2>/dev/null |
+  git show "${head}:${path}" |
     awk -v kind="${kind}" -v path="${path}" -v added="${added}" -v limit="${limit}" -v suffix="${suffix}" "${program}" || status=1
 }
 
 head="${HEAD:-HEAD}"
 
 if [[ "${1:-}" == "--all" ]]; then
-  while IFS= read -r -d '' path; do
-    checked "${path}" && scan "${path}" all
-  done < <(git ls-tree -r -z --name-only "${head}")
+  paths="$(git -c core.quotePath=false ls-tree -r --name-only "${head}")"
+  while IFS= read -r path; do
+    [[ -n "${path}" ]] && checked "${path}" && scan "${path}" all
+  done <<<"${paths}"
 else
   base="${BASE:-}"
   if [[ -z "${base}" || "${base}" =~ ^0+$ ]]; then
@@ -229,9 +155,11 @@ else
     echo "check-comments: the base commit ${base} is not available, so no added line was checked."
     exit 0
   fi
+  diff="$(added_lines "${base}" "${head}")" || exit 2
+  grouped="$(group_added <<<"${diff}")"
   while IFS=$'\t' read -r path added; do
-    checked "${path}" && scan "${path}" "${added}"
-  done < <(added_lines "${base}" "${head}" | group_added)
+    [[ -n "${path}" ]] && checked "${path}" && scan "${path}" "${added}"
+  done <<<"${grouped}"
 fi
 
 exit "${status}"
