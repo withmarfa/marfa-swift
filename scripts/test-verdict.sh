@@ -6,7 +6,7 @@
 # A test fails when its last repetition failed, and is flaky when an earlier one did and the last did
 # not. A failure outside any test, or a stream that never ends (a crash), fails the run too.
 #
-# Prints `failed <test>` and `flaky <test>` lines, sorted.
+# Prints `failed <test>` and `flaky <test>` lines, sorted, and exits 1 when anything failed.
 #
 #   scripts/test-verdict.sh events.jsonl
 set -euo pipefail

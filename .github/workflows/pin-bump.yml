@@ -1,6 +1,6 @@
 name: Bump the core pin
 
-# Moves `core.pin` to the commit of marfa's newest published release.
+# Moves `core.pin` to the commit of marfa's newest published release (the API's `latest`: no draft, no prerelease).
 #
 # The build runs code this repository does not control, so it holds no secret and saves nothing to the
 # Actions cache, which every pull request reads. It hands the change to a second job as a patch, and

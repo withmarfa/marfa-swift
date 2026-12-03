@@ -1,4 +1,5 @@
-# One exact path per line, a tab, then why. check-vendor.sh does not read this file.
+# One exact path per line, a tab, then why. check-vendor.sh fails when a listed path is gone, and does not
+# scan this file for the vendor.
 Sources/MarfaBrandIcons/SimpleIcons.xcassets/simple-icons-posthog.imageset/Contents.json	a brand icon an item can show, not telemetry
 Sources/MarfaBrandIcons/SimpleIcons.xcassets/simple-icons-posthog.imageset/posthog.svg	the artwork of that brand icon, not telemetry
 Sources/MarfaBrandIcons/SimpleIconsIconSet.swift	the list of those brand icons, not telemetry

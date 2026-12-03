@@ -4,8 +4,9 @@
 #   BASE=<commit> HEAD=<commit> scripts/check-comments.sh   # in CI: the lines added from BASE to HEAD
 #   scripts/check-comments.sh --all                         # every line of the checked files counts as added
 #
-# Banned: our own issue or pull request numbers, TODO and FIXME, "previously" and "used to be", and a DocC
-# paragraph of more than four `///` lines. "No longer" is not banned: it often states current behavior.
+# Banned: our own issue or pull request numbers, the two upper-case markers for work left undone, the two
+# phrases for what the code did before, and a DocC paragraph of more than four `///` lines. The cases are
+# in `check-comments.test.sh`. A phrase such as "no longer" is not banned: it often states current behavior.
 # Generated sources, Markdown and agent files are not checked.
 set -euo pipefail
 

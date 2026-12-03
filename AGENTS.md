@@ -34,7 +34,7 @@ The package exposes every operation an app may be granted, owner tasks included.
 ## Writing
 
 - Public prose (README, docs, issues, pull requests) follows the Google developer documentation style guide, in American English, with docs organized by Diátaxis: tutorials, how-to guides, reference and explanation kept apart.
-- Code comments follow the language's own conventions. A comment stays only if it says what the code cannot: a constraint from outside, a non-obvious reason, a trap. Never what the code does, history, a ticket or a person. When in doubt, it goes.
+- Code comments follow the language's own conventions. A comment stays only if it says what the code cannot: a constraint from outside, a non-obvious reason, a trap. Never what the code does, history, a ticket or a person. When in doubt, it goes. `scripts/check-comments.sh`, run by `ci.yml`'s `Lint workflows`, fails a change whose added lines carry one of our issue or pull request numbers, `TODO` or `FIXME`, "previously" or "used to be", or a DocC paragraph of more than four `///` lines (generated sources, Markdown and agent files are not checked); `scripts/check-comments.test.sh` pins it.
 - Words people read in an app follow the Writing section of Apple's Human Interface Guidelines, with the Apple Style Guide for terms.
 
 ## Working here
