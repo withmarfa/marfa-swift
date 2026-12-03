@@ -49,6 +49,9 @@ public struct SetAside: Sendable, Hashable {
     /// The id of each unread write whose id could be read.
     public var unreadIds: [String]
     /// Whether the old queue was read whole, every write found and every record that decides how a write is sent.
+    ///
+    /// Where not, the set-aside store may hold more, and every file the cache held stays until that store is removed
+    /// or moved from where the set-aside put it.
     public var whole: Bool
     /// The carried writes held blocked ``BlockedReason/recordUnread``.
     public var recordUnread: UInt64
@@ -79,7 +82,8 @@ extension WorkingCopy {
     ///
     /// Throws ``MarfaError/storeDamaged(path:reason:unsent:setAsideStopped:message:)`` where SQLite cannot read it,
     /// ``MarfaError/wrongSchema(path:reason:unsent:message:)`` where another build made it, and
-    /// ``MarfaError/readingHandle(message:)`` while another process writes it.
+    /// ``MarfaError/readingHandle(message:)`` while another process writes it. A damaged store met part way through
+    /// another call is refused with an empty path; this names it. It reads the whole file.
     public static func check(store: URL) async throws {
         let path = store.path
         try await background { try checkStore(path: path) }

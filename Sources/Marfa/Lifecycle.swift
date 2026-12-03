@@ -25,7 +25,8 @@ public enum CopyConnection: Sendable, Hashable {
     /// ``WorkingCopy/hydrate(types:tier:edgeTypes:inPlaceOnly:)``, stopped with an error that asking again may not
     /// clear, such as a refusal from the server, a fault in the store, `noCatalog` or `wrongServer`.
     ///
-    /// The copy tries again every five minutes, and follows again only once a catch-up or a hydration succeeds.
+    /// The copy tries again every five minutes, and follows again only once a catch-up or a hydration succeeds. An
+    /// error the app's own arguments caused, a canceled call and a failure that may mend itself do not change it.
     /// For a reader, the core ended its watch of the writer's saves on a fault; the reader takes it again by
     /// itself and is `.local` once it has.
     case stopped(MarfaError)
@@ -533,6 +534,7 @@ final class Lifecycle: Sendable {
         }
     }
 
+    // Says whether the core gave the stream a place, or will once a key change ends.
     @discardableResult
     private func takeStream(_ run: Int, _ claim: UUID) -> Bool {
         let (stream, continuation) = AsyncStream<Feed.Told>.makeStream()
@@ -617,8 +619,9 @@ final class Lifecycle: Sendable {
     }
 
     // The app's own call (`epoch` is `nil`) counts as the follow for every error that proves something of the
-    // server or the copy. A stop told by a stream of `claim` is ignored once another stream is claimed, and a call
-    // that began under an earlier key (`keyEpoch`) changes nothing, a refusal of the old key included.
+    // server or the copy. A stop told by a stream of `claim` is ignored once another stream is claimed, since a pull
+    // may have succeeded and taken one after the stop was heard. A call that began under an earlier key (`keyEpoch`)
+    // changes nothing, a refusal of the old key included.
     func failed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, claim: UUID? = nil) {
         let error = error as? MarfaError ?? .store(message: "\(error)")
         locked { state in
@@ -738,8 +741,8 @@ final class Lifecycle: Sendable {
         }
     }
 
-    // A catch-up on a copy that needs a hydration only fails, so such a copy goes back to `.needsHydration`
-    // with its reason instead.
+    // Clears `retry` so a success the pull reports does not cancel the task that runs it. A catch-up on a copy that
+    // needs a hydration only fails, so such a copy goes back to `.needsHydration` with its reason instead.
     private func claimRetry(_ epoch: Int) -> Bool {
         locked { state in
             guard state.epoch == epoch, state.active, !state.closed else { return false }

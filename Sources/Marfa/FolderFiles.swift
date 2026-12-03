@@ -343,6 +343,7 @@ func folderPath(_ path: String) -> URL {
     path.withCString { URL(fileURLWithFileSystemRepresentation: $0, isDirectory: true, relativeTo: nil) }
 }
 
+// The slash is dropped as a scalar: after a Prepend character such as U+0600 it shares one grapheme with it.
 private func corePath(_ url: URL) -> String {
     var path = url.path(percentEncoded: false).unicodeScalars
     if path.count > 1 && path.last == "/" { path.removeLast() }

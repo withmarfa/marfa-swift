@@ -284,7 +284,8 @@ extension WorkingCopy {
     ///
     /// Folder writes are never queued: with no reachable server this throws and nothing waits to be sent. Throws
     /// `MarfaError.invalid` for settings no folder follows, and `MarfaError.validation` for a filter that does not
-    /// parse or a default tag or property name the server refuses.
+    /// parse or a default tag or property name the server refuses. The copy holds the new folder at once where its
+    /// slice or a pin takes it; otherwise the row arrives at the next catch-up.
     ///
     /// A `network` failure after the request went out may follow a folder the server made. Retry with the same
     /// `idempotencyKey`, which answers the first folder, rather than creating a second.

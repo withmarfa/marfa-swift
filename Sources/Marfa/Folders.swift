@@ -17,8 +17,8 @@ import Synchronization
 /// command line's, to let it go, and waits up to 10 seconds. A watch of this app tells ``FolderEvent/handedOver``,
 /// and ``FolderEvent/takenBack`` once the call ends. If the watch keeps the folder, `forget(_:)` reports it in
 /// ``Forgotten/notChanged`` and the other calls throw `MarfaError.readingHandle`. `watch(_:)` throws
-/// `readingHandle` at once while another process holds the folder, and `status(of:)` still answers. Every call
-/// runs off the caller's thread.
+/// `readingHandle` at once while another process holds the folder. `status(of:)`, `keptFiles(in:)`,
+/// `heldFiles(in:)` and `remembering(_:)` ask no watch and still answer. Every call runs off the caller's thread.
 ///
 /// A call sends the path of a `URL` byte for byte, and a folder is found by exactly those bytes. `URL(filePath:)`
 /// decomposes a precomposed name such as `Café`, so make a URL from a path string with
@@ -29,7 +29,7 @@ public struct Folders: FolderFileManaging {
     /// to when the credential is available.
     public let server: Server?
 
-    /// Without a server, the calls that name one in ``server`` throw; the rest work.
+    /// Without a server, the calls ``server`` says reach one throw; the rest work.
     public init(server: Server? = nil) {
         self.server = server
     }
@@ -114,8 +114,8 @@ public struct Folders: FolderFileManaging {
     /// forgetting it would release or keep held.
     ///
     /// A held file whose ``WaitingHeldFile/stillWaitsOn`` is empty is decided again at its folder's next sync once
-    /// the directory is forgotten, which can send its item to the bin. Unless the registry lists the directory,
-    /// this throws `MarfaError.invalid` if the path exists and is anything other than a readable empty directory,
+    /// the directory is forgotten, which can send its item to the bin. The directory is matched as a folder records
+    /// it, made absolute without following symbolic links. Unless the registry lists the directory, this throws `MarfaError.invalid` if the path exists and is anything other than a readable empty directory,
     /// ignoring system names such as `.DS_Store`. Only reads, and needs no server or sign-in.
     public func remembering(_ directory: URL) async throws -> Remembered {
         let dir = directory.path(percentEncoded: false)
@@ -195,7 +195,8 @@ public struct Folders: FolderFileManaging {
     /// not send. A folder whose directory is gone is only taken off the registry. Also throws `invalid` for a path
     /// that passes through a symbolic link, unless it is the path the registry lists, which the error names.
     ///
-    /// Reads no sign-in; where another instance answered at the server, it asks that server, with no credential,
+    /// Changes to changed, new and moved files stay in the directory; a deleted or moved file's change is in no file
+    /// of the folder. Reads no sign-in; where another instance answered at the server, it asks that server, with no credential,
     /// which instance answers now.
     public func remove(_ directory: URL) async throws -> FolderRemoval {
         let dir = directory.path(percentEncoded: false)
