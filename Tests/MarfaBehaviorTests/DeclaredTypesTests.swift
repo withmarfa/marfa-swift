@@ -134,6 +134,15 @@ struct DeclaredTypesOffline {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func anAppTypeIsNotOfferedToCreateAndAShippedTypeIs(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        try await copy.declareTypes([["id": "app.notes.memo", "parent": "core.note"]])
+        #expect(try await copy.catalog.itemType("app.notes.memo").creatable == false, "hidden types are made by apps")
+        #expect(try await copy.catalog.itemType("core.note").creatable == true, "a shipped type is the owner's own")
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func aTypeIsNamedFromItsBodyUnlessTheNearestTypeThatSaysSaysNot(kind: CopyKind) async throws {
         let copy = try await kind.open()
         try await copy.declareTypes([

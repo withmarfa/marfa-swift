@@ -296,7 +296,7 @@ enum Declaring {
                 ?? DerivedNames.plural(
                     fromLabel: label.flatMap { $0.isEmpty ? nil : $0 } ?? DerivedNames.label(fromID: id)),
             description: Properties.string(row, "description"),
-            parent: parent, version: version,
+            parent: parent, version: version, revision: nil,
             fields: fields.values.sorted { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) },
             tables: inherited?.tables ?? JsonObject(members: []),
             titleField: hints.flatMap { Properties.string($0, "title_field") } ?? inherited?.titleField,
@@ -304,7 +304,9 @@ enum Declaring {
             nameFromBody: hints.flatMap { Properties.bool($0, "name_from_body") } ?? inherited?.nameFromBody ?? true,
             icon: hints.flatMap { Properties.string($0, "icon") } ?? inherited?.icon,
             linkField: Properties.string(row, "link_field"), roles: Properties.strings(row, "roles"),
-            feedDays: inherited?.feedDays, origin: .registered, plugin: nil)
+            feedDays: inherited?.feedDays, origin: .registered, plugin: nil,
+            creatable: !(id.hasPrefix("system.") || id.hasPrefix("app."))
+                && Properties.bool(row, "creatable") != false)
     }
 }
 #endif

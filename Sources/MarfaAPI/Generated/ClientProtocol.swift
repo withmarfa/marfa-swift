@@ -110,6 +110,13 @@ public protocol ClientProtocol: Sendable {
     /// - Remark: HTTP `GET /items/{id}/tables/{table}/totals`.
     /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/totals/get(getTableTotals)`.
     func getTableTotals(_ input: Operations.GetTableTotals.Input) async throws -> Operations.GetTableTotals.Output
+    /// Get table totals by group
+    ///
+    /// Returns the totals `/totals` returns, and the same totals for each group of rows that share a column's value or the start of a date's day, week, month or year.
+    ///
+    /// - Remark: HTTP `POST /items/{id}/tables/{table}/groups`.
+    /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/groups/post(getTableGroups)`.
+    func getTableGroups(_ input: Operations.GetTableGroups.Input) async throws -> Operations.GetTableGroups.Output
     /// List table batches
     ///
     /// Returns the batches the table's change log holds, newest first, so you can find one to undo. The log keeps a batch for `row_log_retention_days`.
@@ -462,7 +469,7 @@ public protocol ClientProtocol: Sendable {
     func getWebhook(_ input: Operations.GetWebhook.Input) async throws -> Operations.GetWebhook.Output
     /// Update a webhook
     ///
-    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, set `active` to `false`, or change `events` or `type_filter` to exclude it. To change the secret, create a new webhook.
+    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, turn `active` off, or change `events` or `type_filter` to exclude it. `POST /webhooks/{id}/secret` replaces its secret.
     ///
     /// - Remark: HTTP `PATCH /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/patch(updateWebhook)`.
@@ -474,6 +481,13 @@ public protocol ClientProtocol: Sendable {
     /// - Remark: HTTP `DELETE /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/delete(deleteWebhook)`.
     func deleteWebhook(_ input: Operations.DeleteWebhook.Input) async throws -> Operations.DeleteWebhook.Output
+    /// Replace a webhook's secret
+    ///
+    /// Replaces your webhook's signing secret and returns the webhook with it. Marfa signs what it sends afterwards with the new one, retries included, so update your receiver. If you lose the answer, replace it again.
+    ///
+    /// - Remark: HTTP `POST /webhooks/{id}/secret`.
+    /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)`.
+    func replaceWebhookSecret(_ input: Operations.ReplaceWebhookSecret.Input) async throws -> Operations.ReplaceWebhookSecret.Output
     /// List webhook deliveries
     ///
     /// Returns delivery metadata without event payloads, newest first. A key or app inspects only its own webhooks, unless it also holds `keys.manage`: then, as the local command does, it inspects any.
@@ -728,7 +742,7 @@ public protocol ClientProtocol: Sendable {
     func getPasskeyAddUrl(_ input: Operations.GetPasskeyAddUrl.Input) async throws -> Operations.GetPasskeyAddUrl.Output
     /// Get an overview
     ///
-    /// Returns what the instance holds that your credential can reach: types with item counts, edge types, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
+    /// Returns what the instance holds that your credential can reach: types with item counts, edge types with edge counts, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
     ///
     /// - Remark: HTTP `GET /overview`.
     /// - Remark: Generated from `#/paths//overview/get(getOverview)`.
@@ -840,7 +854,7 @@ public protocol ClientProtocol: Sendable {
     func getUpdate(_ input: Operations.GetUpdate.Input) async throws -> Operations.GetUpdate.Output
     /// Start an update
     ///
-    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
+    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks who made the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
     ///
     /// - Remark: HTTP `POST /update`.
     /// - Remark: Generated from `#/paths//update/post(startUpdate)`.
@@ -1062,10 +1076,12 @@ extension ClientProtocol {
     /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/rows/{row}/get(getTableRow)`.
     public func getTableRow(
         path: Operations.GetTableRow.Input.Path,
+        query: Operations.GetTableRow.Input.Query = .init(),
         headers: Operations.GetTableRow.Input.Headers = .init()
     ) async throws -> Operations.GetTableRow.Output {
         try await getTableRow(Operations.GetTableRow.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
@@ -1099,6 +1115,23 @@ extension ClientProtocol {
             path: path,
             query: query,
             headers: headers
+        ))
+    }
+    /// Get table totals by group
+    ///
+    /// Returns the totals `/totals` returns, and the same totals for each group of rows that share a column's value or the start of a date's day, week, month or year.
+    ///
+    /// - Remark: HTTP `POST /items/{id}/tables/{table}/groups`.
+    /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/groups/post(getTableGroups)`.
+    public func getTableGroups(
+        path: Operations.GetTableGroups.Input.Path,
+        headers: Operations.GetTableGroups.Input.Headers = .init(),
+        body: Operations.GetTableGroups.Input.Body
+    ) async throws -> Operations.GetTableGroups.Output {
+        try await getTableGroups(Operations.GetTableGroups.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List table batches
@@ -1683,8 +1716,14 @@ extension ClientProtocol {
     ///
     /// - Remark: HTTP `GET /edge-types`.
     /// - Remark: Generated from `#/paths//edge-types/get(listEdgeTypes)`.
-    public func listEdgeTypes(headers: Operations.ListEdgeTypes.Input.Headers = .init()) async throws -> Operations.ListEdgeTypes.Output {
-        try await listEdgeTypes(Operations.ListEdgeTypes.Input(headers: headers))
+    public func listEdgeTypes(
+        query: Operations.ListEdgeTypes.Input.Query = .init(),
+        headers: Operations.ListEdgeTypes.Input.Headers = .init()
+    ) async throws -> Operations.ListEdgeTypes.Output {
+        try await listEdgeTypes(Operations.ListEdgeTypes.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Register an edge type
     ///
@@ -1833,7 +1872,7 @@ extension ClientProtocol {
     }
     /// Update a webhook
     ///
-    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, set `active` to `false`, or change `events` or `type_filter` to exclude it. To change the secret, create a new webhook.
+    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, turn `active` off, or change `events` or `type_filter` to exclude it. `POST /webhooks/{id}/secret` replaces its secret.
     ///
     /// - Remark: HTTP `PATCH /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/patch(updateWebhook)`.
@@ -1861,6 +1900,23 @@ extension ClientProtocol {
         try await deleteWebhook(Operations.DeleteWebhook.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Replace a webhook's secret
+    ///
+    /// Replaces your webhook's signing secret and returns the webhook with it. Marfa signs what it sends afterwards with the new one, retries included, so update your receiver. If you lose the answer, replace it again.
+    ///
+    /// - Remark: HTTP `POST /webhooks/{id}/secret`.
+    /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)`.
+    public func replaceWebhookSecret(
+        path: Operations.ReplaceWebhookSecret.Input.Path,
+        headers: Operations.ReplaceWebhookSecret.Input.Headers = .init(),
+        body: Operations.ReplaceWebhookSecret.Input.Body
+    ) async throws -> Operations.ReplaceWebhookSecret.Output {
+        try await replaceWebhookSecret(Operations.ReplaceWebhookSecret.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List webhook deliveries
@@ -2369,7 +2425,7 @@ extension ClientProtocol {
     }
     /// Get an overview
     ///
-    /// Returns what the instance holds that your credential can reach: types with item counts, edge types, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
+    /// Returns what the instance holds that your credential can reach: types with item counts, edge types with edge counts, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
     ///
     /// - Remark: HTTP `GET /overview`.
     /// - Remark: Generated from `#/paths//overview/get(getOverview)`.
@@ -2555,7 +2611,7 @@ extension ClientProtocol {
     }
     /// Start an update
     ///
-    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
+    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks who made the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
     ///
     /// - Remark: HTTP `POST /update`.
     /// - Remark: Generated from `#/paths//update/post(startUpdate)`.
