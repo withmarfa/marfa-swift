@@ -67,6 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       # actionlint checks each `run:` with the runner's shellcheck.
       - name: Lint workflows and scripts
@@ -80,12 +81,18 @@ jobs:
           shellcheck scripts/*.sh
       - name: Check shipped code names no analytics vendor
         run: scripts/check-vendor.sh
-      - name: Test the retry, failure, release archive and vendor scripts
+      - name: Check added comments
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: scripts/check-comments.sh
+      - name: Test the retry, failure, release archive, vendor and comment scripts
         run: |
           scripts/test-verdict.test.sh
           scripts/report-pin-bump-failure.test.sh
           scripts/release-archive.test.sh
           scripts/check-vendor.test.sh
+          scripts/check-comments.test.sh
 
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong.
   validate:
