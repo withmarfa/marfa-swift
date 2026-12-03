@@ -472,7 +472,7 @@ struct CatalogTypes {
     @Test func anItemTypeArrivesWithEachFieldAndWhereItIsDeclared() {
         let core = MarfaCore.ItemType(
             id: "user.recipe", label: "Recipe", plural: "Recipes to cook", description: "A dish", parent: "user.dish",
-            version: 3,
+            version: 3, revision: nil,
             fields: [
                 Self.field(
                     "serves", declaredBy: "user.dish", definition: ["type": "string", "required": true, "x": [1, 2]]),
@@ -480,7 +480,8 @@ struct CatalogTypes {
             ],
             tables: JsonObject(members: []),
             titleField: "title", bodyField: "method", nameFromBody: false, icon: "lucide:chef-hat",
-            linkField: "vendor_id", roles: ["container"], feedDays: 90, origin: .registered, plugin: nil)
+            linkField: "vendor_id", roles: ["container"], feedDays: 90, origin: .registered, plugin: nil,
+            creatable: false)
         let type = Marfa.ItemType(core)
         #expect(
             type
@@ -496,16 +497,17 @@ struct CatalogTypes {
                             declaredBy: "user.recipe", definition: ["type": "string"]),
                     ],
                     titleField: "title", bodyField: "method", nameFromBody: false, icon: "lucide:chef-hat",
-                    linkField: "vendor_id", roles: ["container"], feedDays: 90, origin: .registered))
+                    linkField: "vendor_id", roles: ["container"], feedDays: 90, origin: .registered, creatable: false))
         #expect(type.feedDays == 90)
     }
 
     @Test func anItemTypeWithNoFeedWindowArrivesWithNone() {
         let core = MarfaCore.ItemType(
-            id: "user.recipe", label: nil, plural: "Recipes", description: nil, parent: nil, version: 1, fields: [],
-            tables: JsonObject(members: []), titleField: nil, bodyField: nil, nameFromBody: true, icon: nil,
-            linkField: nil, roles: [], feedDays: nil, origin: .registered, plugin: nil)
+            id: "user.recipe", label: nil, plural: "Recipes", description: nil, parent: nil, version: 1, revision: nil,
+            fields: [], tables: JsonObject(members: []), titleField: nil, bodyField: nil, nameFromBody: true, icon: nil,
+            linkField: nil, roles: [], feedDays: nil, origin: .registered, plugin: nil, creatable: true)
         #expect(Marfa.ItemType(core).feedDays == nil)
+        #expect(Marfa.ItemType(core).creatable)
     }
 
     @Test func anEdgeTypeArrivesWithItsReverseNameAndTheEndThatWritesIt() {

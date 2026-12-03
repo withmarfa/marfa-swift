@@ -15,7 +15,7 @@ private func conflict(_ details: [String: any Sendable]) -> ScriptedAuthServer.R
 
 private let storedType: [String: any Sendable] = [
     "id": "app.test.entry", "label": "Entry", "fields": [String: String](), "version": 1, "revision": "rev-2",
-    "plural": "Entries", "provenance": ["origin": "registered"] as [String: String],
+    "plural": "Entries", "creatable": true, "provenance": ["origin": "registered"] as [String: String],
 ]
 
 private func client(_ scripted: ScriptedAuthServer) -> Client {

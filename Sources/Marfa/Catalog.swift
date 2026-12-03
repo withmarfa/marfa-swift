@@ -129,6 +129,13 @@ public struct ItemType: Sendable, Hashable, Identifiable {
     /// The core has resolved it, so a subtype that sets none holds its ancestors'. Once more days than this have
     /// passed, Marfa moves a feed item to the bin. Library items never expire.
     public let feedDays: Int?
+    /// Whether a person can create an item of this type, so an app's New item menu offers only types where this is
+    /// `true`.
+    ///
+    /// `false` for a `system.*` type, for an `app.*` type, and for a type that only read-only connectors write. A type
+    /// a two-way connector carries back to its service stays `true`. A server that does not say reads as `true`,
+    /// except for the hidden types. It says nothing of what the caller may write.
+    public let creatable: Bool
 
     /// For an app's previews and tests.
     public init(
@@ -137,7 +144,7 @@ public struct ItemType: Sendable, Hashable, Identifiable {
         bodyField: String? = nil,
         nameFromBody: Bool = true, icon: String? = nil,
         linkField: String? = nil, roles: [String] = [], feedDays: Int? = nil,
-        origin: TypeOrigin = .unknown, plugin: TypePlugin? = nil
+        origin: TypeOrigin = .unknown, plugin: TypePlugin? = nil, creatable: Bool = true
     ) {
         // An empty label or plural names nothing, as the core reads one.
         let label = label.flatMap { $0.isEmpty ? nil : $0 }
@@ -160,6 +167,7 @@ public struct ItemType: Sendable, Hashable, Identifiable {
         self.linkField = linkField
         self.roles = roles
         self.feedDays = feedDays
+        self.creatable = creatable
         let status = fields.first { $0.type == "status" }
         statusField = status?.name
         statusWords = status.map { StatusWord.words(in: $0.definition) } ?? []
@@ -172,7 +180,7 @@ public struct ItemType: Sendable, Hashable, Identifiable {
             tables: JSONObject(core.tables), titleField: core.titleField,
             bodyField: core.bodyField, nameFromBody: core.nameFromBody, icon: core.icon, linkField: core.linkField,
             roles: core.roles, feedDays: core.feedDays.map(Int.init), origin: TypeOrigin(core.origin),
-            plugin: core.plugin.map { TypePlugin(name: $0.name, version: $0.version) })
+            plugin: core.plugin.map { TypePlugin(name: $0.name, version: $0.version) }, creatable: core.creatable)
     }
 }
 

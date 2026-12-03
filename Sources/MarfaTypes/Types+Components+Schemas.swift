@@ -118,6 +118,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeType/flat`.
             public var flat: Swift.Bool
+            /// How many edges of the type you can read. Only with `include=counts`, only for an edge type you can read, and only if your type permissions or mapping reach a type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EdgeType/count`.
+            public var count: Swift.Int?
             /// Creates a new `EdgeType`.
             ///
             /// - Parameters:
@@ -135,6 +139,7 @@ extension Components {
             ///   - shipped: `true` if Marfa ships the edge type: it exists on every instance, and you can't register or delete it. `false` for one registered through `POST /edge-types`.
             ///   - acyclic: `true` if the server refuses an edge of this type that closes a cycle through other edges of the type. Every edge type refuses an edge from an item to itself.
             ///   - flat: `true` if the server refuses an edge of this type from an item whose type its `to_type_constraints` admit, so an item that an edge of the type can point to never points from one.
+            ///   - count: How many edges of the type you can read. Only with `include=counts`, only for an edge type you can read, and only if your type permissions or mapping reach a type.
             public init(
                 id: Swift.String,
                 label: Swift.String,
@@ -149,7 +154,8 @@ extension Components {
                 writtenFrom: Components.Schemas.EdgeType.WrittenFromPayload,
                 shipped: Swift.Bool,
                 acyclic: Swift.Bool,
-                flat: Swift.Bool
+                flat: Swift.Bool,
+                count: Swift.Int? = nil
             ) {
                 self.id = id
                 self.label = label
@@ -165,6 +171,7 @@ extension Components {
                 self.shipped = shipped
                 self.acyclic = acyclic
                 self.flat = flat
+                self.count = count
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -181,6 +188,7 @@ extension Components {
                 case shipped
                 case acyclic
                 case flat
+                case count
             }
         }
         /// One property an edge of an edge type can carry.
@@ -758,7 +766,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/schema_version`.
             public var schemaVersion: Swift.Int
-            /// The source the item was written under: the writer's own, or one its key claims. It never changes.
+            /// The source the item was written under: the writer's own, one its key claims, or an import source of the item's type. It never changes.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/source`.
             public var source: Swift.String
@@ -898,7 +906,7 @@ extension Components {
             ///   - tier: The item's tier. It doesn't apply to `system.*` items, which carry `library`.
             ///   - version: The item's version. It starts at 1 and goes up by one on each update to the item's properties, `tier`, `occurred_at`, `source_id` or type. A change to its state, tags, extensions or edges leaves it as it is.
             ///   - schemaVersion: The `version` the item's type had when the item was created. Marfa never changes it, even when the item moves to another type, and doesn't act on it.
-            ///   - source: The source the item was written under: the writer's own, or one its key claims. It never changes.
+            ///   - source: The source the item was written under: the writer's own, one its key claims, or an import source of the item's type. It never changes.
             ///   - sourceId: The item's identifier at its source. With `source`, it is the item's natural key. Absent if the writer set none.
             ///   - readOnly: `true` if every connector with a live write key for the item's type that owns or claims its `source` lists the type in `read_only_types`, so it puts back an edit made in Marfa on its next run. Marfa doesn't refuse the edit.
             ///   - webUrl: The item's page at this instance's sign-in address, then `/i/` and the item's ID. Marfa builds it when it answers the item, so it changes when the sign-in address moves.
@@ -2481,6 +2489,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceDescription/max_request_bytes`.
             public var maxRequestBytes: Swift.Int
+            /// The MIME types this build reads no text from, because it has no PDF or picture reader. A picture among them still gets its size. Empty on a release build.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceDescription/unread_types`.
+            public var unreadTypes: [Swift.String]
             /// Creates a new `InstanceDescription`.
             ///
             /// - Parameters:
@@ -2490,13 +2502,15 @@ extension Components {
             ///   - contract: The contract version, the same number as this document's `info.version`. It stays at `0` until the first public release.
             ///   - features: The features the instance serves, such as `items` and `webhooks`.
             ///   - maxRequestBytes: The largest body, in bytes, the instance takes in an ordinary JSON request. A larger one is answered `413 request_too_large`. Bulk writes, blob uploads and a few other operations have their own limits.
+            ///   - unreadTypes: The MIME types this build reads no text from, because it has no PDF or picture reader. A picture among them still gets its size. Empty on a release build.
             public init(
                 name: Swift.String,
                 version: Swift.String,
                 instanceId: Swift.String,
                 contract: Swift.Int,
                 features: [Swift.String],
-                maxRequestBytes: Swift.Int
+                maxRequestBytes: Swift.Int,
+                unreadTypes: [Swift.String]
             ) {
                 self.name = name
                 self.version = version
@@ -2504,6 +2518,7 @@ extension Components {
                 self.contract = contract
                 self.features = features
                 self.maxRequestBytes = maxRequestBytes
+                self.unreadTypes = unreadTypes
             }
             public enum CodingKeys: String, CodingKey {
                 case name
@@ -2512,6 +2527,7 @@ extension Components {
                 case contract
                 case features
                 case maxRequestBytes = "max_request_bytes"
+                case unreadTypes = "unread_types"
             }
         }
         /// An error response.
@@ -2966,6 +2982,14 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/damaged_parts`.
                 public var damagedParts: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011?
+                /// How many file copies the last check found the object store keeping archived, which no read answers until they are restored, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
+                ///
+                /// - Remark: Generated from `#/components/schemas/Health/backups/archived_files`.
+                public var archivedFiles: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011?
+                /// The name of each backup whose manifest the last clean-up of parts found archived, or `null` when unknown. No part is deleted while one is listed. Present only for a caller that holds `instance.read`, and only when a destination is set.
+                ///
+                /// - Remark: Generated from `#/components/schemas/Health/backups/archived_backups`.
+                public var archivedBackups: Components.Schemas.MarfaNullableMarfaInline681004346c78d5f3?
                 /// Creates a new `BackupsPayload`.
                 ///
                 /// - Parameters:
@@ -2981,6 +3005,8 @@ extension Components {
                 ///   - lastBackupFilesWaiting: How many files the last backup names with no recorded copy in the destination, or `null` when unknown. `blob-integrity` keeps the record true. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - storeError: Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there and a destination that can't be used. Present only for a caller that holds `instance.read`.
                 ///   - damagedParts: How many parts a check found altered or, in a backup folder, unreadable, and not since stored again or found whole, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
+                ///   - archivedFiles: How many file copies the last check found the object store keeping archived, which no read answers until they are restored, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
+                ///   - archivedBackups: The name of each backup whose manifest the last clean-up of parts found archived, or `null` when unknown. No part is deleted while one is listed. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 public init(
                     status: Components.Schemas.Health.BackupsPayload.StatusPayload,
                     reason: Components.Schemas.Health.BackupsPayload.ReasonPayload? = nil,
@@ -2993,7 +3019,9 @@ extension Components {
                     copiesWaiting: Swift.Int? = nil,
                     lastBackupFilesWaiting: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
                     storeError: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
-                    damagedParts: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil
+                    damagedParts: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
+                    archivedFiles: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
+                    archivedBackups: Components.Schemas.MarfaNullableMarfaInline681004346c78d5f3? = nil
                 ) {
                     self.status = status
                     self.reason = reason
@@ -3007,6 +3035,8 @@ extension Components {
                     self.lastBackupFilesWaiting = lastBackupFilesWaiting
                     self.storeError = storeError
                     self.damagedParts = damagedParts
+                    self.archivedFiles = archivedFiles
+                    self.archivedBackups = archivedBackups
                 }
                 public enum CodingKeys: String, CodingKey {
                     case status
@@ -3021,6 +3051,8 @@ extension Components {
                     case lastBackupFilesWaiting = "last_backup_files_waiting"
                     case storeError = "store_error"
                     case damagedParts = "damaged_parts"
+                    case archivedFiles = "archived_files"
+                    case archivedBackups = "archived_backups"
                 }
             }
             /// Whether Marfa backs itself up to its backup folder or object store, how the last backup went, and whether the place it backs up to is taking copies.
@@ -4859,6 +4891,74 @@ extension Components {
                 case error
             }
         }
+        /// What became of the bytes a file item's `blob_ref` names.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FileReading`.
+        public struct FileReading: Codable, Hashable, Sendable {
+            /// `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/state`.
+            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case waiting = "waiting"
+                case read = "read"
+                case filled = "filled"
+                case notRead = "not_read"
+            }
+            /// `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/state`.
+            public var state: Components.Schemas.FileReading.StatePayload
+            /// With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/reason`.
+            @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case unsupported = "unsupported"
+                case encrypted = "encrypted"
+                case overLimit = "over_limit"
+                case ocr = "ocr"
+                case missing = "missing"
+                case failed = "failed"
+                case disabled = "disabled"
+                case notLent = "not_lent"
+            }
+            /// With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/reason`.
+            public var reason: Components.Schemas.FileReading.ReasonPayload?
+            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/limit`.
+            @frozen public enum LimitPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case blob = "blob"
+                case inflated = "inflated"
+                case memory = "memory"
+                case fixed = "fixed"
+            }
+            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileReading/limit`.
+            public var limit: Components.Schemas.FileReading.LimitPayload?
+            /// Creates a new `FileReading`.
+            ///
+            /// - Parameters:
+            ///   - state: `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
+            ///   - reason: With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
+            ///   - limit: With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            public init(
+                state: Components.Schemas.FileReading.StatePayload,
+                reason: Components.Schemas.FileReading.ReasonPayload? = nil,
+                limit: Components.Schemas.FileReading.LimitPayload? = nil
+            ) {
+                self.state = state
+                self.reason = reason
+                self.limit = limit
+            }
+            public enum CodingKeys: String, CodingKey {
+                case state
+                case reason
+                case limit
+            }
+        }
         /// An item as `GET /items/{id}` returns it: the item, its metadata, and the extras `include` asks for.
         ///
         /// - Remark: Generated from `#/components/schemas/ItemDetail`.
@@ -4915,6 +5015,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ItemDetail/versions`.
             public var versions: Components.Schemas.VersionPage?
+            /// What became of the file's bytes. Present with `include=reading`, for a file item whose `blob_ref` names bytes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ItemDetail/reading`.
+            public var reading: Components.Schemas.FileReading?
             /// Creates a new `ItemDetail`.
             ///
             /// - Parameters:
@@ -4926,6 +5030,7 @@ extension Components {
             ///   - neighborsTruncated: `true` if this answer's edges reach more than 100 items, so `neighbors` leaves some out. Page `GET /items/{id}/edges` and `GET /items/{id}/backrefs` for the rest. Present with `include=neighbors`.
             ///   - neighborsOmitted: How many neighbors `neighbors` leaves out because you can't read their type. Present with `include=neighbors`.
             ///   - versions: The first page of the item's version snapshots you can read, oldest first, which `GET /items/{id}/versions` continues. Present with `include=versions`.
+            ///   - reading: What became of the file's bytes. Present with `include=reading`, for a file item whose `blob_ref` names bytes.
             public init(
                 item: Components.Schemas.Item,
                 metadata: Components.Schemas.Metadata,
@@ -4934,7 +5039,8 @@ extension Components {
                 neighbors: [Components.Schemas.ItemReadWithMetadata]? = nil,
                 neighborsTruncated: Swift.Bool? = nil,
                 neighborsOmitted: Swift.Int? = nil,
-                versions: Components.Schemas.VersionPage? = nil
+                versions: Components.Schemas.VersionPage? = nil,
+                reading: Components.Schemas.FileReading? = nil
             ) {
                 self.item = item
                 self.metadata = metadata
@@ -4944,6 +5050,7 @@ extension Components {
                 self.neighborsTruncated = neighborsTruncated
                 self.neighborsOmitted = neighborsOmitted
                 self.versions = versions
+                self.reading = reading
             }
             public enum CodingKeys: String, CodingKey {
                 case item
@@ -4954,6 +5061,7 @@ extension Components {
                 case neighborsTruncated = "neighbors_truncated"
                 case neighborsOmitted = "neighbors_omitted"
                 case versions
+                case reading
             }
         }
         /// An error response.
@@ -6299,6 +6407,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.ForbiddenOrTypeNotPermittedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal`.
+        public struct ForbiddenOrPluginInstallRequiredRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case forbidden = "forbidden"
+                    case pluginInstallRequired = "plugin_install_required"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error/code`.
+                public var code: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error/details`.
+                public var details: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ForbiddenOrPluginInstallRequiredRefusal/error`.
+            public var error: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload
+            /// Creates a new `ForbiddenOrPluginInstallRequiredRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ForbiddenOrPluginInstallRequiredRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -8782,6 +8973,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ListedType/value2/revision`.
                 public var revision: Swift.String?
+                /// `true` if a person can create items of the type: `false` for a `system.*` or `app.*` type, and for a type connectors hold read only. It says what to offer in a New menu: it restricts no write, and says nothing of what your permissions let you write.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ListedType/value2/creatable`.
+                public var creatable: Swift.Bool
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
@@ -8789,22 +8984,26 @@ extension Components {
                 ///   - conflicts: The fields this type declares in another shape than a type above it. Present only while there are some, and it clears once the type declares the shape above. Items of the type stay readable.
                 ///   - ownRoles: The structural roles the type declares itself, without those it only inherits. Empty if it declares none.
                 ///   - revision: The type's `revision`, as `GET /types/{id}` answers it. Left out when the type's parent chain does not resolve.
+                ///   - creatable: `true` if a person can create items of the type: `false` for a `system.*` or `app.*` type, and for a type connectors hold read only. It says what to offer in a New menu: it restricts no write, and says nothing of what your permissions let you write.
                 public init(
                     provenance: Components.Schemas.TypeProvenance,
                     conflicts: [Components.Schemas.TypeConflict]? = nil,
                     ownRoles: [Components.Schemas.TypeRole],
-                    revision: Swift.String? = nil
+                    revision: Swift.String? = nil,
+                    creatable: Swift.Bool
                 ) {
                     self.provenance = provenance
                     self.conflicts = conflicts
                     self.ownRoles = ownRoles
                     self.revision = revision
+                    self.creatable = creatable
                 }
                 public enum CodingKeys: String, CodingKey {
                     case provenance
                     case conflicts
                     case ownRoles = "own_roles"
                     case revision
+                    case creatable
                 }
             }
             /// - Remark: Generated from `#/components/schemas/ListedType/value2`.
@@ -9659,6 +9858,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RegisteredType/value2/revision`.
                 public var revision: Swift.String
+                /// `true` if a person can create items of the type: `false` for a `system.*` or `app.*` type, and for a type connectors hold read only. It says what to offer in a New menu: it restricts no write, and says nothing of what your permissions let you write.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RegisteredType/value2/creatable`.
+                public var creatable: Swift.Bool
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
@@ -9666,22 +9869,26 @@ extension Components {
                 ///   - provenance: The type's recorded origin and creator.
                 ///   - ancestorGuidance: The guidance of the types above this one, nearest first. Present only where one of them carries some. The type's own guidance is `guidance`.
                 ///   - revision: An opaque string for what is stored for the type: its definition, owner's icon, provenance, and its ancestors' definitions and icons. Send it as `revision` on `PUT` or `DELETE /types/{id}` to refuse a stale write.
+                ///   - creatable: `true` if a person can create items of the type: `false` for a `system.*` or `app.*` type, and for a type connectors hold read only. It says what to offer in a New menu: it restricts no write, and says nothing of what your permissions let you write.
                 public init(
                     plural: Swift.String,
                     provenance: Components.Schemas.TypeProvenance,
                     ancestorGuidance: [Components.Schemas.TypeGuidance]? = nil,
-                    revision: Swift.String
+                    revision: Swift.String,
+                    creatable: Swift.Bool
                 ) {
                     self.plural = plural
                     self.provenance = provenance
                     self.ancestorGuidance = ancestorGuidance
                     self.revision = revision
+                    self.creatable = creatable
                 }
                 public enum CodingKeys: String, CodingKey {
                     case plural
                     case provenance
                     case ancestorGuidance = "ancestor_guidance"
                     case revision
+                    case creatable
                 }
             }
             /// - Remark: Generated from `#/components/schemas/RegisteredType/value2`.
@@ -10131,6 +10338,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeDefinitionInput/id`.
             public var id: Swift.String
+            /// Taken so you can send a type back as you read it. Marfa works `creatable` out itself and reads the definition as if you sent none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TypeDefinitionInput/creatable`.
+            public var creatable: Swift.Bool?
             /// Creates a new `TypeDefinitionInput`.
             ///
             /// - Parameters:
@@ -10150,6 +10361,7 @@ extension Components {
             ///   - mergePolicy: How Marfa merges conflicting edits to the type's items.
             ///   - retentionPolicy: How long Marfa keeps the type's items in the feed tier.
             ///   - id: The type's identifier, such as `acme.deal` or `user.recipe`.
+            ///   - creatable: Taken so you can send a type back as you read it. Marfa works `creatable` out itself and reads the definition as if you sent none.
             public init(
                 fields: Components.Schemas.TypeDefinitionInput.FieldsPayload,
                 tables: Components.Schemas.TypeDefinitionInput.TablesPayload? = nil,
@@ -10166,7 +10378,8 @@ extension Components {
                 versionPolicy: Components.Schemas.VersionPolicy? = nil,
                 mergePolicy: Components.Schemas.MergePolicy? = nil,
                 retentionPolicy: Components.Schemas.RetentionPolicy? = nil,
-                id: Swift.String
+                id: Swift.String,
+                creatable: Swift.Bool? = nil
             ) {
                 self.fields = fields
                 self.tables = tables
@@ -10184,6 +10397,7 @@ extension Components {
                 self.mergePolicy = mergePolicy
                 self.retentionPolicy = retentionPolicy
                 self.id = id
+                self.creatable = creatable
             }
             public enum CodingKeys: String, CodingKey {
                 case fields
@@ -10202,6 +10416,7 @@ extension Components {
                 case mergePolicy = "merge_policy"
                 case retentionPolicy = "retention_policy"
                 case id
+                case creatable
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -10269,6 +10484,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .id
                 )
+                self.creatable = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .creatable
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "fields",
                     "tables",
@@ -10285,7 +10504,8 @@ extension Components {
                     "version_policy",
                     "merge_policy",
                     "retention_policy",
-                    "id"
+                    "id",
+                    "creatable"
                 ])
             }
         }
@@ -10658,6 +10878,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeDefinitionUpdate/revision`.
             public var revision: Swift.String?
+            /// Taken so you can send a type back as you read it. Marfa works `creatable` out itself and stores nothing you send.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TypeDefinitionUpdate/creatable`.
+            public var creatable: Swift.Bool?
             /// Creates a new `TypeDefinitionUpdate`.
             ///
             /// - Parameters:
@@ -10680,6 +10904,7 @@ extension Components {
             ///   - id: The type's identifier, as `GET /types/{id}` returns it. The path names the type, so an identifier here changes nothing.
             ///   - ancestorGuidance: The guidance of the types above, accepted when replacing a read response. This field changes nothing.
             ///   - revision: The `revision` you read. If the type changed since, Marfa returns `409 version_conflict` and writes nothing, even with `force=true`. Marfa never stores it. Leave it out to replace whatever the type holds.
+            ///   - creatable: Taken so you can send a type back as you read it. Marfa works `creatable` out itself and stores nothing you send.
             public init(
                 fields: Components.Schemas.TypeDefinitionUpdate.FieldsPayload,
                 tables: Components.Schemas.TypeDefinitionUpdate.TablesPayload? = nil,
@@ -10699,7 +10924,8 @@ extension Components {
                 provenance: Components.Schemas.TypeProvenance? = nil,
                 id: Swift.String? = nil,
                 ancestorGuidance: [Components.Schemas.TypeGuidance]? = nil,
-                revision: Swift.String? = nil
+                revision: Swift.String? = nil,
+                creatable: Swift.Bool? = nil
             ) {
                 self.fields = fields
                 self.tables = tables
@@ -10720,6 +10946,7 @@ extension Components {
                 self.id = id
                 self.ancestorGuidance = ancestorGuidance
                 self.revision = revision
+                self.creatable = creatable
             }
             public enum CodingKeys: String, CodingKey {
                 case fields
@@ -10741,6 +10968,7 @@ extension Components {
                 case id
                 case ancestorGuidance = "ancestor_guidance"
                 case revision
+                case creatable
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -10820,6 +11048,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .revision
                 )
+                self.creatable = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .creatable
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "fields",
                     "tables",
@@ -10839,7 +11071,8 @@ extension Components {
                     "provenance",
                     "id",
                     "ancestor_guidance",
-                    "revision"
+                    "revision",
+                    "creatable"
                 ])
             }
         }
@@ -12000,6 +12233,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/OverviewEdgeType/id`.
             public var id: Swift.String
+            /// The name the edge goes by when read from its to end. Absent when it has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverviewEdgeType/reverse_name`.
+            public var reverseName: Swift.String?
             /// What the edge type means, cut at 200 characters. Absent when it has none.
             ///
             /// - Remark: Generated from `#/components/schemas/OverviewEdgeType/description`.
@@ -12008,25 +12245,37 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/OverviewEdgeType/access`.
             public var access: Components.Schemas.PermissionLevel
+            /// How many edges of the type you can read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/OverviewEdgeType/count`.
+            public var count: Swift.Int
             /// Creates a new `OverviewEdgeType`.
             ///
             /// - Parameters:
             ///   - id: The edge type's identifier.
+            ///   - reverseName: The name the edge goes by when read from its to end. Absent when it has none.
             ///   - description: What the edge type means, cut at 200 characters. Absent when it has none.
             ///   - access: `write` where your edge permissions cover writing edges of the type, otherwise `read`. Creating an edge also needs write access to the type of the item it points from.
+            ///   - count: How many edges of the type you can read.
             public init(
                 id: Swift.String,
+                reverseName: Swift.String? = nil,
                 description: Swift.String? = nil,
-                access: Components.Schemas.PermissionLevel
+                access: Components.Schemas.PermissionLevel,
+                count: Swift.Int
             ) {
                 self.id = id
+                self.reverseName = reverseName
                 self.description = description
                 self.access = access
+                self.count = count
             }
             public enum CodingKeys: String, CodingKey {
                 case id
+                case reverseName = "reverse_name"
                 case description
                 case access
+                case count
             }
         }
         /// A view you can read.
@@ -13284,7 +13533,7 @@ extension Components {
                 case error
             }
         }
-        /// A connector is a program outside Marfa that registers under an API key of its own, sends heartbeats and reports its runs.
+        /// A connector is a program outside Marfa that runs a plugin's connector, registers under the key its connector host mints, sends heartbeats and reports its runs.
         ///
         /// - Remark: Generated from `#/components/schemas/Connector`.
         public struct Connector: Codable, Hashable, Sendable {
@@ -15552,6 +15801,54 @@ extension Components {
                 case nextCursor = "next_cursor"
             }
         }
+        /// The groups of the items a view lists.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ViewGroupCounts`.
+        public struct ViewGroupCounts: Codable, Hashable, Sendable {
+            /// The view's groups, in its group order, leaving out the groups `group.hidden` names.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ViewGroupCounts/groups`.
+            public var groups: [Components.Schemas.ViewGroupCount]
+            /// Creates a new `ViewGroupCounts`.
+            ///
+            /// - Parameters:
+            ///   - groups: The view's groups, in its group order, leaving out the groups `group.hidden` names.
+            public init(groups: [Components.Schemas.ViewGroupCount]) {
+                self.groups = groups
+            }
+            public enum CodingKeys: String, CodingKey {
+                case groups
+            }
+        }
+        /// One group of the items a view lists.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ViewGroupCount`.
+        public struct ViewGroupCount: Codable, Hashable, Sendable {
+            /// The value the group's items share: a field or property value, a tag, a status group, the ID at the far end of an edge, `true` or `false` for a `presence` bucket, or the first date of a date bucket as `YYYY-MM-DD`. `null` for items with no value.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ViewGroupCount/key`.
+            public var key: OpenAPIRuntime.OpenAPIValueContainer
+            /// The number of items in the group.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ViewGroupCount/count`.
+            public var count: Swift.Int
+            /// Creates a new `ViewGroupCount`.
+            ///
+            /// - Parameters:
+            ///   - key: The value the group's items share: a field or property value, a tag, a status group, the ID at the far end of an edge, `true` or `false` for a `presence` bucket, or the first date of a date bucket as `YYYY-MM-DD`. `null` for items with no value.
+            ///   - count: The number of items in the group.
+            public init(
+                key: OpenAPIRuntime.OpenAPIValueContainer,
+                count: Swift.Int
+            ) {
+                self.key = key
+                self.count = count
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case count
+            }
+        }
         /// An error response.
         ///
         /// - Remark: Generated from `#/components/schemas/InvalidIdOrInvalidTransitionOrMissingRequiredFieldOrUnknownTypeOrValidationErrorRefusal`.
@@ -15654,7 +15951,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/KeyResponse/label`.
             public var label: Swift.String
-            /// The key's own source, stamped on the items it writes unless a write names a source it claims. No other key that hasn't been revoked or expired has it as its own, and it can't change.
+            /// The key's own source, stamped on the items it writes unless a write names a source it claims or an import source. No other key that hasn't been revoked or expired has it as its own, and it can't change.
             ///
             /// - Remark: Generated from `#/components/schemas/KeyResponse/source`.
             public var source: Swift.String
@@ -15796,7 +16093,7 @@ extension Components {
             ///   - id: Unique identifier for the key.
             ///   - key: The plaintext key, which you send as a bearer token. Save it: no other response shows it.
             ///   - label: A name for the key, to tell it apart from your other keys.
-            ///   - source: The key's own source, stamped on the items it writes unless a write names a source it claims. No other key that hasn't been revoked or expired has it as its own, and it can't change.
+            ///   - source: The key's own source, stamped on the items it writes unless a write names a source it claims or an import source. No other key that hasn't been revoked or expired has it as its own, and it can't change.
             ///   - sources: Sources the key may also write under, besides its own `source`. Several keys may claim one source, so their writes share natural keys. Empty if the key claims none.
             ///   - permissions: The permissions the key holds, such as `audit.read`. Empty if it holds none.
             ///   - oauthClientId: The app origin client ID, inherited by every descendant key but an owner's key (`owner_key`). Absent when no app is in the key's origin, and on an owner's key.
@@ -15916,7 +16213,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ApiKey/label`.
             public var label: Swift.String
-            /// The key's own source, stamped on the items it writes unless a write names a source it claims. No other key that hasn't been revoked or expired has it as its own, and it can't change.
+            /// The key's own source, stamped on the items it writes unless a write names a source it claims or an import source. No other key that hasn't been revoked or expired has it as its own, and it can't change.
             ///
             /// - Remark: Generated from `#/components/schemas/ApiKey/source`.
             public var source: Swift.String
@@ -16057,7 +16354,7 @@ extension Components {
             /// - Parameters:
             ///   - id: Unique identifier for the key.
             ///   - label: A name for the key, to tell it apart from your other keys.
-            ///   - source: The key's own source, stamped on the items it writes unless a write names a source it claims. No other key that hasn't been revoked or expired has it as its own, and it can't change.
+            ///   - source: The key's own source, stamped on the items it writes unless a write names a source it claims or an import source. No other key that hasn't been revoked or expired has it as its own, and it can't change.
             ///   - sources: Sources the key may also write under, besides its own `source`. Several keys may claim one source, so their writes share natural keys. Empty if the key claims none.
             ///   - permissions: The permissions the key holds, such as `audit.read`. Empty if it holds none.
             ///   - oauthClientId: The app origin client ID, inherited by every descendant key but an owner's key (`owner_key`). Absent when no app is in the key's origin, and on an owner's key.
@@ -18727,7 +19024,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/type_filter`.
             public var typeFilter: Swift.String?
-            /// The key Marfa signs each delivery with. Only `POST /webhooks` returns it whole; other responses show `****` and its last four characters.
+            /// The key Marfa signs each delivery with. Only `POST /webhooks` and `POST /webhooks/{id}/secret` return it whole; other responses show `****` and its last four characters.
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/secret`.
             public var secret: Swift.String
@@ -18735,7 +19032,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/active`.
             public var active: Swift.Bool
-            /// The webhook's version. It starts at 1 and goes up by 1 each time `url`, `events`, `type_filter` or `active` changes.
+            /// The webhook's version. It starts at 1 and goes up by 1 each time `url`, `events`, `type_filter`, `active` or `secret` changes.
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/version`.
             public var version: Swift.Int
@@ -18754,9 +19051,9 @@ extension Components {
             ///   - url: The URL Marfa posts events to.
             ///   - events: The events Marfa sends, such as `item.created`.
             ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends. `null` when Marfa sends item events of every type. Edge events aren't filtered.
-            ///   - secret: The key Marfa signs each delivery with. Only `POST /webhooks` returns it whole; other responses show `****` and its last four characters.
+            ///   - secret: The key Marfa signs each delivery with. Only `POST /webhooks` and `POST /webhooks/{id}/secret` return it whole; other responses show `****` and its last four characters.
             ///   - active: `true` if Marfa sends events to the webhook.
-            ///   - version: The webhook's version. It starts at 1 and goes up by 1 each time `url`, `events`, `type_filter` or `active` changes.
+            ///   - version: The webhook's version. It starts at 1 and goes up by 1 each time `url`, `events`, `type_filter`, `active` or `secret` changes.
             ///   - createdAt: When the webhook was created, in UTC.
             ///   - updatedAt: When the webhook last changed, in UTC.
             public init(
@@ -20872,15 +21169,25 @@ extension Components {
                     ///
                     /// - Remark: Generated from `#/components/schemas/BackupFilesMissingRefusal/error/details/missing_blobs`.
                     public var missingBlobs: [Swift.String]
+                    /// Of those files, the hash of each that the object store keeps archived, which must be restored there before a restore can read it. Present only when there is one.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/BackupFilesMissingRefusal/error/details/archived_blobs`.
+                    public var archivedBlobs: [Swift.String]?
                     /// Creates a new `DetailsPayload`.
                     ///
                     /// - Parameters:
                     ///   - missingBlobs: The hash of each file the backup names that neither the backup folder nor this instance holds whole.
-                    public init(missingBlobs: [Swift.String]) {
+                    ///   - archivedBlobs: Of those files, the hash of each that the object store keeps archived, which must be restored there before a restore can read it. Present only when there is one.
+                    public init(
+                        missingBlobs: [Swift.String],
+                        archivedBlobs: [Swift.String]? = nil
+                    ) {
                         self.missingBlobs = missingBlobs
+                        self.archivedBlobs = archivedBlobs
                     }
                     public enum CodingKeys: String, CodingKey {
                         case missingBlobs = "missing_blobs"
+                        case archivedBlobs = "archived_blobs"
                     }
                 }
                 /// Names the files the restore could not find.
@@ -22146,25 +22453,53 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RowOperation/values`.
             public var values: Components.Schemas.RowOperation.ValuesPayload?
+            /// The values you read, keyed by column, for a `patch` or `delete`. `null` expects no value. If the row holds another value, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` takes none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowOperation/expect`.
+            public struct ExpectPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                /// Creates a new `ExpectPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The values you read, keyed by column, for a `patch` or `delete`. `null` expects no value. If the row holds another value, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` takes none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowOperation/expect`.
+            public var expect: Components.Schemas.RowOperation.ExpectPayload?
             /// Creates a new `RowOperation`.
             ///
             /// - Parameters:
             ///   - op: `put` writes the whole row, `patch` sets only the columns in `values`, and `delete` removes the row.
             ///   - id: The ID of the row, a UUIDv7 in lowercase. Required for `patch` and `delete`. Leave it out of a `put` for Marfa to create one.
             ///   - values: The values, keyed by column. The row an operation leaves holds at most 65536 bytes (64 KiB) of values as JSON. On a `patch`, `null` clears a column. A `put` keeps each value that names an item you can't read. A `delete` takes none.
+            ///   - expect: The values you read, keyed by column, for a `patch` or `delete`. `null` expects no value. If the row holds another value, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` takes none.
             public init(
                 op: Components.Schemas.RowOperation.OpPayload,
                 id: Swift.String? = nil,
-                values: Components.Schemas.RowOperation.ValuesPayload? = nil
+                values: Components.Schemas.RowOperation.ValuesPayload? = nil,
+                expect: Components.Schemas.RowOperation.ExpectPayload? = nil
             ) {
                 self.op = op
                 self.id = id
                 self.values = values
+                self.expect = expect
             }
             public enum CodingKeys: String, CodingKey {
                 case op
                 case id
                 case values
+                case expect
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -22180,10 +22515,15 @@ extension Components {
                     Components.Schemas.RowOperation.ValuesPayload.self,
                     forKey: .values
                 )
+                self.expect = try container.decodeIfPresent(
+                    Components.Schemas.RowOperation.ExpectPayload.self,
+                    forKey: .expect
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "op",
                     "id",
-                    "values"
+                    "values",
+                    "expect"
                 ])
             }
         }
@@ -22333,6 +22673,245 @@ extension Components {
                 self.totals = totals
             }
             public enum CodingKeys: String, CodingKey {
+                case rowCount = "row_count"
+                case totals
+            }
+        }
+        /// The rows that share one key, and their totals.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RowGroup`.
+        public struct RowGroup: Codable, Hashable, Sendable {
+            /// The value the rows share: the column's value, a `datetime` as its UTC instant or its date alone, or a `bucket`'s first date (`YYYY-MM-DD`). `null` groups rows with no value of the column's type and item IDs you can't read or weren't written as IDs.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroup/key`.
+            public var key: Swift.String?
+            /// How many rows the group holds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroup/row_count`.
+            public var rowCount: Swift.Int
+            /// Each column's total over the group's rows, as `totals` at the top of the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroup/totals`.
+            public struct TotalsPayload: Codable, Hashable, Sendable {
+                /// The column's total, under its `adds_up`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowGroup/totals/additionalProperties`.
+                public struct AdditionalPropertiesPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: Swift.Double?]
+                    /// Creates a new `AdditionalPropertiesPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: Swift.Double?] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Components.Schemas.RowGroup.TotalsPayload.AdditionalPropertiesPayload]
+                /// Creates a new `TotalsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Components.Schemas.RowGroup.TotalsPayload.AdditionalPropertiesPayload] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Each column's total over the group's rows, as `totals` at the top of the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroup/totals`.
+            public var totals: Components.Schemas.RowGroup.TotalsPayload
+            /// With two groupings, the groups of the second over this group's rows, in the same order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroup/groups`.
+            public var groups: [Components.Schemas.RowSubgroup]?
+            /// Creates a new `RowGroup`.
+            ///
+            /// - Parameters:
+            ///   - key: The value the rows share: the column's value, a `datetime` as its UTC instant or its date alone, or a `bucket`'s first date (`YYYY-MM-DD`). `null` groups rows with no value of the column's type and item IDs you can't read or weren't written as IDs.
+            ///   - rowCount: How many rows the group holds.
+            ///   - totals: Each column's total over the group's rows, as `totals` at the top of the answer.
+            ///   - groups: With two groupings, the groups of the second over this group's rows, in the same order.
+            public init(
+                key: Swift.String? = nil,
+                rowCount: Swift.Int,
+                totals: Components.Schemas.RowGroup.TotalsPayload,
+                groups: [Components.Schemas.RowSubgroup]? = nil
+            ) {
+                self.key = key
+                self.rowCount = rowCount
+                self.totals = totals
+                self.groups = groups
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
+                case rowCount = "row_count"
+                case totals
+                case groups
+            }
+        }
+        /// The totals of a table's columns that add up, over the rows a filter selects and over each group of them.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RowGroups`.
+        public struct RowGroups: Codable, Hashable, Sendable {
+            /// How many rows the filter selects.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroups/row_count`.
+            public var rowCount: Swift.Int
+            /// For each column that names `adds_up`, an object with that way as its one key: `sum` and `count` are `0` over no values, and `average`, `min` and `max` are `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroups/totals`.
+            public struct TotalsPayload: Codable, Hashable, Sendable {
+                /// The column's total, under its `adds_up`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowGroups/totals/additionalProperties`.
+                public struct AdditionalPropertiesPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: Swift.Double?]
+                    /// Creates a new `AdditionalPropertiesPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: Swift.Double?] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Components.Schemas.RowGroups.TotalsPayload.AdditionalPropertiesPayload]
+                /// Creates a new `TotalsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Components.Schemas.RowGroups.TotalsPayload.AdditionalPropertiesPayload] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// For each column that names `adds_up`, an object with that way as its one key: `sum` and `count` are `0` over no values, and `average`, `min` and `max` are `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroups/totals`.
+            public var totals: Components.Schemas.RowGroups.TotalsPayload
+            /// The groups of the first grouping, ordered by key: `false` before `true`, numbers by value, text by its bytes, and `null` last.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowGroups/groups`.
+            public var groups: [Components.Schemas.RowGroup]
+            /// Creates a new `RowGroups`.
+            ///
+            /// - Parameters:
+            ///   - rowCount: How many rows the filter selects.
+            ///   - totals: For each column that names `adds_up`, an object with that way as its one key: `sum` and `count` are `0` over no values, and `average`, `min` and `max` are `null`.
+            ///   - groups: The groups of the first grouping, ordered by key: `false` before `true`, numbers by value, text by its bytes, and `null` last.
+            public init(
+                rowCount: Swift.Int,
+                totals: Components.Schemas.RowGroups.TotalsPayload,
+                groups: [Components.Schemas.RowGroup]
+            ) {
+                self.rowCount = rowCount
+                self.totals = totals
+                self.groups = groups
+            }
+            public enum CodingKeys: String, CodingKey {
+                case rowCount = "row_count"
+                case totals
+                case groups
+            }
+        }
+        /// The rows of a group that share one key of the second grouping, and their totals.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RowSubgroup`.
+        public struct RowSubgroup: Codable, Hashable, Sendable {
+            /// The value the rows share, as a group's `key`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowSubgroup/key`.
+            public var key: Swift.String?
+            /// How many rows the group holds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowSubgroup/row_count`.
+            public var rowCount: Swift.Int
+            /// Each column's total over the group's rows, as `totals` at the top of the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowSubgroup/totals`.
+            public struct TotalsPayload: Codable, Hashable, Sendable {
+                /// The column's total, under its `adds_up`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowSubgroup/totals/additionalProperties`.
+                public struct AdditionalPropertiesPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: Swift.Double?]
+                    /// Creates a new `AdditionalPropertiesPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: Swift.Double?] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Components.Schemas.RowSubgroup.TotalsPayload.AdditionalPropertiesPayload]
+                /// Creates a new `TotalsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Components.Schemas.RowSubgroup.TotalsPayload.AdditionalPropertiesPayload] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Each column's total over the group's rows, as `totals` at the top of the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowSubgroup/totals`.
+            public var totals: Components.Schemas.RowSubgroup.TotalsPayload
+            /// Creates a new `RowSubgroup`.
+            ///
+            /// - Parameters:
+            ///   - key: The value the rows share, as a group's `key`.
+            ///   - rowCount: How many rows the group holds.
+            ///   - totals: Each column's total over the group's rows, as `totals` at the top of the answer.
+            public init(
+                key: Swift.String? = nil,
+                rowCount: Swift.Int,
+                totals: Components.Schemas.RowSubgroup.TotalsPayload
+            ) {
+                self.key = key
+                self.rowCount = rowCount
+                self.totals = totals
+            }
+            public enum CodingKeys: String, CodingKey {
+                case key
                 case rowCount = "row_count"
                 case totals
             }
@@ -23001,6 +23580,88 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.UndoConflictRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RowChangedRefusal`.
+        public struct RowChangedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case rowChanged = "row_changed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error/code`.
+                public var code: Components.Schemas.RowChangedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error/details`.
+                public var details: Components.Schemas.RowChangedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.RowChangedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.RowChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowChangedRefusal/error`.
+            public var error: Components.Schemas.RowChangedRefusal._ErrorPayload
+            /// Creates a new `RowChangedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.RowChangedRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -27228,7 +27889,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/PluginConnector`.
         public struct PluginConnector: Codable, Hashable, Sendable {
-            /// The source the connector writes under, which its key holds. No space at either end, not `.` or `..`, and not starting with `oauth:`, `restored:` or `connector-host:`.
+            /// The source the connector writes under, which its key holds. No space at either end, not `.` or `..`, and not starting with `oauth:`, `restored:`, `connector-host:` or `import:`.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnector/source`.
             public var source: Swift.String
@@ -27327,7 +27988,7 @@ extension Components {
             /// Creates a new `PluginConnector`.
             ///
             /// - Parameters:
-            ///   - source: The source the connector writes under, which its key holds. No space at either end, not `.` or `..`, and not starting with `oauth:`, `restored:` or `connector-host:`.
+            ///   - source: The source the connector writes under, which its key holds. No space at either end, not `.` or `..`, and not starting with `oauth:`, `restored:`, `connector-host:` or `import:`.
             ///   - sourceName: The name people see for the source.
             ///   - sourceMark: The icon the source is shown by, an Iconify icon ID.
             ///   - kinds: The kinds of record the connector brings.
@@ -28998,6 +29659,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/ended_at`.
             public var endedAt: Foundation.Date?
+            /// Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, or `null` while it has not. Marfa asks the provider again only after a new sign-in finishes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/refused_reason`.
+            public var refusedReason: Swift.String?
+            /// When the provider refused the stored sign-in, in UTC, or `null` while it has not.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/refused_at`.
+            public var refusedAt: Foundation.Date?
             /// Creates a new `PluginConnectorSignInStatus`.
             ///
             /// - Parameters:
@@ -29008,6 +29677,8 @@ extension Components {
             ///   - startedAt: When the latest sign-in started, in UTC, or `null` if none was started.
             ///   - expiresAt: When the latest sign-in ends if the owner's browser doesn't come back, in UTC, or `null` if none was started.
             ///   - endedAt: When the owner's browser came back and ended the latest sign-in, in UTC, or `null` while it is pending, once it expired, or if none was started.
+            ///   - refusedReason: Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, or `null` while it has not. Marfa asks the provider again only after a new sign-in finishes.
+            ///   - refusedAt: When the provider refused the stored sign-in, in UTC, or `null` while it has not.
             public init(
                 plugin: Swift.String,
                 status: Components.Schemas.PluginConnectorSignInStatus.StatusPayload,
@@ -29015,7 +29686,9 @@ extension Components {
                 id: Swift.String? = nil,
                 startedAt: Foundation.Date? = nil,
                 expiresAt: Foundation.Date? = nil,
-                endedAt: Foundation.Date? = nil
+                endedAt: Foundation.Date? = nil,
+                refusedReason: Swift.String? = nil,
+                refusedAt: Foundation.Date? = nil
             ) {
                 self.plugin = plugin
                 self.status = status
@@ -29024,6 +29697,8 @@ extension Components {
                 self.startedAt = startedAt
                 self.expiresAt = expiresAt
                 self.endedAt = endedAt
+                self.refusedReason = refusedReason
+                self.refusedAt = refusedAt
             }
             public enum CodingKeys: String, CodingKey {
                 case plugin
@@ -29033,6 +29708,8 @@ extension Components {
                 case startedAt = "started_at"
                 case expiresAt = "expires_at"
                 case endedAt = "ended_at"
+                case refusedReason = "refused_reason"
+                case refusedAt = "refused_at"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -29064,6 +29741,14 @@ extension Components {
                     Foundation.Date.self,
                     forKey: .endedAt
                 )
+                self.refusedReason = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .refusedReason
+                )
+                self.refusedAt = try container.decodeIfPresent(
+                    Foundation.Date.self,
+                    forKey: .refusedAt
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "plugin",
                     "status",
@@ -29071,7 +29756,9 @@ extension Components {
                     "id",
                     "started_at",
                     "expires_at",
-                    "ended_at"
+                    "ended_at",
+                    "refused_reason",
+                    "refused_at"
                 ])
             }
         }
@@ -31975,6 +32662,231 @@ extension Components {
                     "unreadable_placements",
                     "directories"
                 ])
+            }
+        }
+        /// A short-lived access token for the provider a plugin's connector signed in to.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConnectorAccessToken`.
+        public struct ConnectorAccessToken: Codable, Hashable, Sendable {
+            /// The provider's access token for the connector's sign-in. Send it to the provider as a bearer token. Don't keep it past `expires_at`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorAccessToken/access_token`.
+            public var accessToken: Swift.String
+            /// When the access token stops working, in UTC. It is at least five minutes after the answer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorAccessToken/expires_at`.
+            public var expiresAt: Foundation.Date
+            /// The scopes the provider reported for the access token. Empty when the provider reported none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorAccessToken/scopes`.
+            public var scopes: [Swift.String]
+            /// Creates a new `ConnectorAccessToken`.
+            ///
+            /// - Parameters:
+            ///   - accessToken: The provider's access token for the connector's sign-in. Send it to the provider as a bearer token. Don't keep it past `expires_at`.
+            ///   - expiresAt: When the access token stops working, in UTC. It is at least five minutes after the answer.
+            ///   - scopes: The scopes the provider reported for the access token. Empty when the provider reported none.
+            public init(
+                accessToken: Swift.String,
+                expiresAt: Foundation.Date,
+                scopes: [Swift.String]
+            ) {
+                self.accessToken = accessToken
+                self.expiresAt = expiresAt
+                self.scopes = scopes
+            }
+            public enum CodingKeys: String, CodingKey {
+                case accessToken = "access_token"
+                case expiresAt = "expires_at"
+                case scopes
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.accessToken = try container.decode(
+                    Swift.String.self,
+                    forKey: .accessToken
+                )
+                self.expiresAt = try container.decode(
+                    Foundation.Date.self,
+                    forKey: .expiresAt
+                )
+                self.scopes = try container.decode(
+                    [Swift.String].self,
+                    forKey: .scopes
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "access_token",
+                    "expires_at",
+                    "scopes"
+                ])
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal`.
+        public struct ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case connectorNotSignedIn = "connector_not_signed_in"
+                    case connectorSignInNotDeclared = "connector_sign_in_not_declared"
+                    case connectorSignInRequired = "connector_sign_in_required"
+                    case connectorSignInSettingsMissing = "connector_sign_in_settings_missing"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error/code`.
+                public var code: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error/details`.
+                public var details: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal/error`.
+            public var error: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload
+            /// Creates a new `ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConnectorNotSignedInOrConnectorSignInNotDeclaredOrConnectorSignInRequiredOrConnectorSignInSettingsMissingRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal`.
+        public struct ConnectorSignInUnavailableOrWriteContentionRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case connectorSignInUnavailable = "connector_sign_in_unavailable"
+                    case writeContention = "write_contention"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error/code`.
+                public var code: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error/details`.
+                public var details: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorSignInUnavailableOrWriteContentionRefusal/error`.
+            public var error: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload
+            /// Creates a new `ConnectorSignInUnavailableOrWriteContentionRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConnectorSignInUnavailableOrWriteContentionRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
             }
         }
         /// - Remark: Generated from `#/components/schemas/MarfaNull`.

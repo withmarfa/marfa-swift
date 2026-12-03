@@ -88,7 +88,7 @@ public struct Tables: Sendable {
     /// Throws `notFound` for a row the table does not hold.
     public func row(_ id: String, of item: String, in table: String) async throws -> TableAnswer<TableRow> {
         try await holder.runBlocking { core in
-            try TableAnswer(row: try core.tableRow(itemId: item, table: table, row: id))
+            try TableAnswer(row: try core.tableRow(itemId: item, table: table, row: id, columns: nil))
         }
     }
 

@@ -937,6 +937,13 @@ public struct Client: ClientProtocol {
                     name: "direction",
                     value: input.query.direction
                 )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "columns",
+                    value: input.query.columns
+                )
                 try converter.setHeaderFieldAsURI(
                     in: &request.headerFields,
                     name: "X-Marfa-Reach",
@@ -1127,6 +1134,13 @@ public struct Client: ClientProtocol {
                     method: .get
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "columns",
+                    value: input.query.columns
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept
@@ -1336,6 +1350,95 @@ public struct Client: ClientProtocol {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
                             Components.Schemas.RowTotals.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(
+                        headers: headers,
+                        body: body
+                    ))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Get table totals by group
+    ///
+    /// Returns the totals `/totals` returns, and the same totals for each group of rows that share a column's value or the start of a date's day, week, month or year.
+    ///
+    /// - Remark: HTTP `POST /items/{id}/tables/{table}/groups`.
+    /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/groups/post(getTableGroups)`.
+    public func getTableGroups(_ input: Operations.GetTableGroups.Input) async throws -> Operations.GetTableGroups.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.GetTableGroups.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/items/{}/tables/{}/groups",
+                    parameters: [
+                        input.path.id,
+                        input.path.table
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let headers: Operations.GetTableGroups.Output.Ok.Headers = .init(
+                        xMarfaContract: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Marfa-Contract",
+                            as: Components.Headers.XMarfaContract.self
+                        ),
+                        xRequestID: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Request-ID",
+                            as: Components.Headers.XRequestID.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.GetTableGroups.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.RowGroups.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)
@@ -4757,6 +4860,13 @@ public struct Client: ClientProtocol {
                     method: .get
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "include",
+                    value: input.query.include
+                )
                 try converter.setHeaderFieldAsURI(
                     in: &request.headerFields,
                     name: "X-Marfa-Reach",
@@ -5807,7 +5917,7 @@ public struct Client: ClientProtocol {
     }
     /// Update a webhook
     ///
-    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, set `active` to `false`, or change `events` or `type_filter` to exclude it. To change the secret, create a new webhook.
+    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, turn `active` off, or change `events` or `type_filter` to exclude it. `POST /webhooks/{id}/secret` replaces its secret.
     ///
     /// - Remark: HTTP `PATCH /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/patch(updateWebhook)`.
@@ -5958,6 +6068,99 @@ public struct Client: ClientProtocol {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
                             Components.Schemas.Ok.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(
+                        headers: headers,
+                        body: body
+                    ))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Replace a webhook's secret
+    ///
+    /// Replaces your webhook's signing secret and returns the webhook with it. Marfa signs what it sends afterwards with the new one, retries included, so update your receiver. If you lose the answer, replace it again.
+    ///
+    /// - Remark: HTTP `POST /webhooks/{id}/secret`.
+    /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)`.
+    public func replaceWebhookSecret(_ input: Operations.ReplaceWebhookSecret.Input) async throws -> Operations.ReplaceWebhookSecret.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ReplaceWebhookSecret.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/webhooks/{}/secret",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Marfa-Instance-Id",
+                    value: input.headers.xMarfaInstanceId
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let headers: Operations.ReplaceWebhookSecret.Output.Ok.Headers = .init(
+                        xMarfaContract: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Marfa-Contract",
+                            as: Components.Headers.XMarfaContract.self
+                        ),
+                        xRequestID: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Request-ID",
+                            as: Components.Headers.XRequestID.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ReplaceWebhookSecret.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Webhook.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)
@@ -9106,7 +9309,7 @@ public struct Client: ClientProtocol {
     }
     /// Get an overview
     ///
-    /// Returns what the instance holds that your credential can reach: types with item counts, edge types, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
+    /// Returns what the instance holds that your credential can reach: types with item counts, edge types with edge counts, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
     ///
     /// - Remark: HTTP `GET /overview`.
     /// - Remark: Generated from `#/paths//overview/get(getOverview)`.
@@ -10471,7 +10674,7 @@ public struct Client: ClientProtocol {
     }
     /// Start an update
     ///
-    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
+    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks who made the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
     ///
     /// - Remark: HTTP `POST /update`.
     /// - Remark: Generated from `#/paths//update/post(startUpdate)`.

@@ -11,6 +11,7 @@ func instanceDescriptionPreservesConfiguredName(name: String) throws {
         "contract": 0,
         "features": ["items"],
         "max_request_bytes": 1_048_576,
+        "unread_types": ["application/pdf"],
     ])
     let instance = try JSONDecoder().decode(Components.Schemas.InstanceDescription.self, from: body)
     let encoded = try JSONEncoder().encode(instance)

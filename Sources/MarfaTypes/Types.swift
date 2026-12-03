@@ -284,6 +284,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /items/{id}/tables/{table}/totals`.
     /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/totals/get(getTableTotals)`.
     func getTableTotals(_ input: Operations.GetTableTotals.Input) async throws -> Operations.GetTableTotals.Output
+    /// Get table totals by group
+    ///
+    /// Returns the totals `/totals` returns, and the same totals for each group of rows that share a column's value or the start of a date's day, week, month or year.
+    ///
+    /// - Remark: HTTP `POST /items/{id}/tables/{table}/groups`.
+    /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/groups/post(getTableGroups)`.
+    func getTableGroups(_ input: Operations.GetTableGroups.Input) async throws -> Operations.GetTableGroups.Output
     /// List table batches
     ///
     /// Returns the batches the table's change log holds, newest first, so you can find one to undo. The log keeps a batch for `row_log_retention_days`.
@@ -741,7 +748,7 @@ public protocol APIProtocol: Sendable {
     func getWebhook(_ input: Operations.GetWebhook.Input) async throws -> Operations.GetWebhook.Output
     /// Update a webhook
     ///
-    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, set `active` to `false`, or change `events` or `type_filter` to exclude it. To change the secret, create a new webhook.
+    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, turn `active` off, or change `events` or `type_filter` to exclude it. `POST /webhooks/{id}/secret` replaces its secret.
     ///
     /// - Remark: HTTP `PATCH /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/patch(updateWebhook)`.
@@ -753,6 +760,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/delete(deleteWebhook)`.
     func deleteWebhook(_ input: Operations.DeleteWebhook.Input) async throws -> Operations.DeleteWebhook.Output
+    /// Replace a webhook's secret
+    ///
+    /// Replaces your webhook's signing secret and returns the webhook with it. Marfa signs what it sends afterwards with the new one, retries included, so update your receiver. If you lose the answer, replace it again.
+    ///
+    /// - Remark: HTTP `POST /webhooks/{id}/secret`.
+    /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)`.
+    func replaceWebhookSecret(_ input: Operations.ReplaceWebhookSecret.Input) async throws -> Operations.ReplaceWebhookSecret.Output
     /// List webhook deliveries
     ///
     /// Returns delivery metadata without event payloads, newest first. A key or app inspects only its own webhooks, unless it also holds `keys.manage`: then, as the local command does, it inspects any.
@@ -830,6 +844,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /views/{id}/items`.
     /// - Remark: Generated from `#/paths//views/{id}/items/get(listViewItems)`.
     func listViewItems(_ input: Operations.ListViewItems.Input) async throws -> Operations.ListViewItems.Output
+    /// List a view's groups
+    ///
+    /// Returns each group of the items a view lists, with how many items it holds, in the view's group order. A view with no `group.by` that lists at least one item returns one group whose `key` is `null`; a view that lists nothing returns no group.
+    ///
+    /// - Remark: HTTP `GET /views/{id}/groups`.
+    /// - Remark: Generated from `#/paths//views/{id}/groups/get(listViewGroups)`.
+    func listViewGroups(_ input: Operations.ListViewGroups.Input) async throws -> Operations.ListViewGroups.Output
     /// Update a view
     ///
     /// Updates a view's title, query, sort or group. Each one you send replaces the current value whole, and those you leave out stay as they are. Send `group: null` to remove the grouping. Send the `version` you read.
@@ -853,7 +874,7 @@ public protocol APIProtocol: Sendable {
     func listConnectors(_ input: Operations.ListConnectors.Input) async throws -> Operations.ListConnectors.Output
     /// Register a connector
     ///
-    /// Registers your key as a connector and returns it. Repeating registration replaces its name, description and `read_only_types` and keeps its ID. A successor key inherits its own source's inbound endpoints and retained deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -914,6 +935,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /connectors/{id}/settings`.
     /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)`.
     func getConnectorSettings(_ input: Operations.GetConnectorSettings.Input) async throws -> Operations.GetConnectorSettings.Output
+    /// Get a connector's access token
+    ///
+    /// Returns an access token for the provider the connector signed in to, good for at least five minutes, with its expiry and scopes. Only the key its connector host minted gets an answer.
+    ///
+    /// - Remark: HTTP `POST /connectors/{id}/access-token`.
+    /// - Remark: Generated from `#/paths//connectors/{id}/access-token/post(getConnectorAccessToken)`.
+    func getConnectorAccessToken(_ input: Operations.GetConnectorAccessToken.Input) async throws -> Operations.GetConnectorAccessToken.Output
     /// Get a connector's state
     ///
     /// Returns the state document of the connector's source. A later key with the same source reads the same document.
@@ -1238,7 +1266,7 @@ public protocol APIProtocol: Sendable {
     func getInstance(_ input: Operations.GetInstance.Input) async throws -> Operations.GetInstance.Output
     /// Get an overview
     ///
-    /// Returns what the instance holds that your credential can reach: types with item counts, edge types, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
+    /// Returns what the instance holds that your credential can reach: types with item counts, edge types with edge counts, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
     ///
     /// - Remark: HTTP `GET /overview`.
     /// - Remark: Generated from `#/paths//overview/get(getOverview)`.
@@ -1357,7 +1385,7 @@ public protocol APIProtocol: Sendable {
     func getUpdate(_ input: Operations.GetUpdate.Input) async throws -> Operations.GetUpdate.Output
     /// Start an update
     ///
-    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
+    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks who made the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
     ///
     /// - Remark: HTTP `POST /update`.
     /// - Remark: Generated from `#/paths//update/post(startUpdate)`.
@@ -1986,10 +2014,12 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/rows/{row}/get(getTableRow)`.
     public func getTableRow(
         path: Operations.GetTableRow.Input.Path,
+        query: Operations.GetTableRow.Input.Query = .init(),
         headers: Operations.GetTableRow.Input.Headers = .init()
     ) async throws -> Operations.GetTableRow.Output {
         try await getTableRow(Operations.GetTableRow.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
@@ -2023,6 +2053,23 @@ extension APIProtocol {
             path: path,
             query: query,
             headers: headers
+        ))
+    }
+    /// Get table totals by group
+    ///
+    /// Returns the totals `/totals` returns, and the same totals for each group of rows that share a column's value or the start of a date's day, week, month or year.
+    ///
+    /// - Remark: HTTP `POST /items/{id}/tables/{table}/groups`.
+    /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/groups/post(getTableGroups)`.
+    public func getTableGroups(
+        path: Operations.GetTableGroups.Input.Path,
+        headers: Operations.GetTableGroups.Input.Headers = .init(),
+        body: Operations.GetTableGroups.Input.Body
+    ) async throws -> Operations.GetTableGroups.Output {
+        try await getTableGroups(Operations.GetTableGroups.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List table batches
@@ -2799,8 +2846,14 @@ extension APIProtocol {
     ///
     /// - Remark: HTTP `GET /edge-types`.
     /// - Remark: Generated from `#/paths//edge-types/get(listEdgeTypes)`.
-    public func listEdgeTypes(headers: Operations.ListEdgeTypes.Input.Headers = .init()) async throws -> Operations.ListEdgeTypes.Output {
-        try await listEdgeTypes(Operations.ListEdgeTypes.Input(headers: headers))
+    public func listEdgeTypes(
+        query: Operations.ListEdgeTypes.Input.Query = .init(),
+        headers: Operations.ListEdgeTypes.Input.Headers = .init()
+    ) async throws -> Operations.ListEdgeTypes.Output {
+        try await listEdgeTypes(Operations.ListEdgeTypes.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Register an edge type
     ///
@@ -2994,7 +3047,7 @@ extension APIProtocol {
     }
     /// Update a webhook
     ///
-    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, set `active` to `false`, or change `events` or `type_filter` to exclude it. To change the secret, create a new webhook.
+    /// Updates your webhook and returns it. Fields you leave out keep their values. Marfa cancels a pending delivery if you change `url`, turn `active` off, or change `events` or `type_filter` to exclude it. `POST /webhooks/{id}/secret` replaces its secret.
     ///
     /// - Remark: HTTP `PATCH /webhooks/{id}`.
     /// - Remark: Generated from `#/paths//webhooks/{id}/patch(updateWebhook)`.
@@ -3022,6 +3075,23 @@ extension APIProtocol {
         try await deleteWebhook(Operations.DeleteWebhook.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Replace a webhook's secret
+    ///
+    /// Replaces your webhook's signing secret and returns the webhook with it. Marfa signs what it sends afterwards with the new one, retries included, so update your receiver. If you lose the answer, replace it again.
+    ///
+    /// - Remark: HTTP `POST /webhooks/{id}/secret`.
+    /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)`.
+    public func replaceWebhookSecret(
+        path: Operations.ReplaceWebhookSecret.Input.Path,
+        headers: Operations.ReplaceWebhookSecret.Input.Headers = .init(),
+        body: Operations.ReplaceWebhookSecret.Input.Body
+    ) async throws -> Operations.ReplaceWebhookSecret.Output {
+        try await replaceWebhookSecret(Operations.ReplaceWebhookSecret.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// List webhook deliveries
@@ -3199,6 +3269,23 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// List a view's groups
+    ///
+    /// Returns each group of the items a view lists, with how many items it holds, in the view's group order. A view with no `group.by` that lists at least one item returns one group whose `key` is `null`; a view that lists nothing returns no group.
+    ///
+    /// - Remark: HTTP `GET /views/{id}/groups`.
+    /// - Remark: Generated from `#/paths//views/{id}/groups/get(listViewGroups)`.
+    public func listViewGroups(
+        path: Operations.ListViewGroups.Input.Path,
+        query: Operations.ListViewGroups.Input.Query = .init(),
+        headers: Operations.ListViewGroups.Input.Headers = .init()
+    ) async throws -> Operations.ListViewGroups.Output {
+        try await listViewGroups(Operations.ListViewGroups.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
     /// Update a view
     ///
     /// Updates a view's title, query, sort or group. Each one you send replaces the current value whole, and those you leave out stay as they are. Send `group: null` to remove the grouping. Send the `version` you read.
@@ -3242,7 +3329,7 @@ extension APIProtocol {
     }
     /// Register a connector
     ///
-    /// Registers your key as a connector and returns it. Repeating registration replaces its name, description and `read_only_types` and keeps its ID. A successor key inherits its own source's inbound endpoints and retained deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -3379,6 +3466,21 @@ extension APIProtocol {
         headers: Operations.GetConnectorSettings.Input.Headers = .init()
     ) async throws -> Operations.GetConnectorSettings.Output {
         try await getConnectorSettings(Operations.GetConnectorSettings.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Get a connector's access token
+    ///
+    /// Returns an access token for the provider the connector signed in to, good for at least five minutes, with its expiry and scopes. Only the key its connector host minted gets an answer.
+    ///
+    /// - Remark: HTTP `POST /connectors/{id}/access-token`.
+    /// - Remark: Generated from `#/paths//connectors/{id}/access-token/post(getConnectorAccessToken)`.
+    public func getConnectorAccessToken(
+        path: Operations.GetConnectorAccessToken.Input.Path,
+        headers: Operations.GetConnectorAccessToken.Input.Headers = .init()
+    ) async throws -> Operations.GetConnectorAccessToken.Output {
+        try await getConnectorAccessToken(Operations.GetConnectorAccessToken.Input(
             path: path,
             headers: headers
         ))
@@ -4041,7 +4143,7 @@ extension APIProtocol {
     }
     /// Get an overview
     ///
-    /// Returns what the instance holds that your credential can reach: types with item counts, edge types, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
+    /// Returns what the instance holds that your credential can reach: types with item counts, edge types with edge counts, top tags, views and folders, and what your credential may do. Every list is capped. Needs no type access.
     ///
     /// - Remark: HTTP `GET /overview`.
     /// - Remark: Generated from `#/paths//overview/get(getOverview)`.
@@ -4236,7 +4338,7 @@ extension APIProtocol {
     }
     /// Start an update
     ///
-    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
+    /// Starts an update to the newest release where Marfa installed this server as a service, and returns the update status. Marfa checks who made the download, swaps the programs, and restarts the server. Requires `instance.maintain`.
     ///
     /// - Remark: HTTP `POST /update`.
     /// - Remark: Generated from `#/paths//update/post(startUpdate)`.

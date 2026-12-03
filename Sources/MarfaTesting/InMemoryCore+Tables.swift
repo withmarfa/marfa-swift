@@ -28,8 +28,12 @@ extension InMemoryCore {
         try unsupported("tables.rows")
     }
 
-    func tableRow(itemId: String, table: String, row: String) throws -> JsonObject {
+    func tableRow(itemId: String, table: String, row: String, columns: [String]?) throws -> JsonObject {
         try unsupported("tables.row")
+    }
+
+    func tableGroups(itemId: String, table: String, asked: GroupsAsked) throws -> JsonObject {
+        try unsupported("tables.groups")
     }
 
     func counts(ids: [String], counted: Counted) throws -> [ItemCount] {

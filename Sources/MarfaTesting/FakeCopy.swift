@@ -430,10 +430,11 @@ extension Marfa.ItemType {
             }
         return MarfaCore.ItemType(
             id: id, label: label, plural: plural, description: description, parent: parent, version: version,
-            fields: fields.map(\.held), tables: tables.core, titleField: titleField,
+            revision: nil, fields: fields.map(\.held), tables: tables.core, titleField: titleField,
             bodyField: bodyField, nameFromBody: nameFromBody,
             icon: icon, linkField: linkField, roles: roles, feedDays: feedDays.map(Int64.init),
-            origin: source, plugin: plugin.map { MarfaCore.TypePlugin(name: $0.name, version: $0.version) })
+            origin: source, plugin: plugin.map { MarfaCore.TypePlugin(name: $0.name, version: $0.version) },
+            creatable: creatable)
     }
 }
 
