@@ -1,17 +1,12 @@
 name: CodeQL Swift
 
-# Swift is analyzed on macOS, where the runner is scarce, so the whole tree is
-# analyzed once a week and by hand, never on a pull request or a push. On a
-# pull request it ran beside `ci.yml` and rebuilt the core that run was still
-# building. Monday's run comes after the daily pin bump, which keeps the core
-# for the pin on `main`, so it builds none. `codeql.yml` analyzes the
-# workflows.
+# Runs weekly and by hand, never on a pull request or a push, where it would build the core beside `ci.yml`.
+# Monday's run comes after the daily pin bump, so the core for the pin is cached.
 on:
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
 
-# One run at a time, and a run is never cancelled for a later one.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -20,9 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  # CodeQL reads Swift from a build it watches, and the package builds only
-  # beside the core's framework: the one `ci.yml` keeps on `main` for
-  # this pin, or one built here when that has gone.
+  # CodeQL reads Swift from a build it watches, and the package builds only beside the core's
+  # framework: the one `ci.yml` caches for this pin, or one built here.
   swift:
     name: Analyze (swift)
     runs-on: xcode-27
@@ -57,18 +51,17 @@ jobs:
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
           scripts/core.sh
 
-      # Before CodeQL watches, so only the build is traced. Outside the
-      # checkout, so the dependencies' sources are not reported as its own.
+      # Before CodeQL watches, so only the build is traced, and outside the checkout, so the
+      # dependencies' sources are not reported as its own.
       - name: Resolve the dependencies
         run: swift package resolve --scratch-path "${RUNNER_TEMP}/swift-build"
       - uses: github/codeql-action/init@v4
         with:
           languages: swift
           build-mode: manual
-      # The library targets alone. Traced, a build that does not name its
-      # architecture picks no slice of the core's framework and cannot import
-      # it; CodeQL advises one architecture. On macOS 27 the tracer cannot
-      # start `sandbox-exec` ("Bad CPU type"), so the manifest runs unsandboxed.
+      # Traced, a build that does not name its architecture picks no slice of the core's framework;
+      # CodeQL advises one. On macOS 27 the tracer cannot start `sandbox-exec` ("Bad CPU type"), so the
+      # manifest runs unsandboxed.
       - name: Build the package
         run: swift build --arch arm64 --disable-sandbox --scratch-path "${RUNNER_TEMP}/swift-build"
       - uses: github/codeql-action/analyze@v4

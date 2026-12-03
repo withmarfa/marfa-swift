@@ -2,8 +2,7 @@ generate:
   - types
 accessModifier: public
 namingStrategy: idiomatic
-# The pinned generator emits code that does not compile for a map whose
-# values are any of several scalars or null.
+# The pinned generator emits code that does not compile for a map whose values are several scalars or null.
 typeOverrides:
   schemas:
     HousekeepingReport: OpenAPIRuntime.OpenAPIObjectContainer

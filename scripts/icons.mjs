@@ -1,14 +1,7 @@
-// Regenerates what the type icons ship from one pin: for each Iconify set marfa accepts, the icon list at marfa's
-// pinned commit, and the SVG of every icon the package draws itself, taken from the `@iconify-json` package at the
-// version that list names.
+// Regenerates the type icon sets and their artwork from one pin.
 //
-//   scripts/icons.mjs                                  # reads .build/marfa, the checkout scripts/core.sh makes
-//   MARFA_MONOREPO=<checkout> scripts/icons.mjs        # a clean checkout already at the pin
-//
-// Lucide: Sources/MarfaIcons/LucideIconSet.swift and Sources/MarfaIcons/Lucide.xcassets, with an image only for an
-// icon that Sources/MarfaIcons/LucideSymbols.swift gives no SF Symbol.
-// Simple Icons: Sources/MarfaBrandIcons/SimpleIconsIconSet.swift and Sources/MarfaBrandIcons/SimpleIcons.xcassets,
-// with an image for every icon.
+//   scripts/icons.mjs                             # reads .build/marfa, the checkout scripts/core.sh makes
+//   MARFA_MONOREPO=<checkout> scripts/icons.mjs   # a clean checkout already at the pin
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

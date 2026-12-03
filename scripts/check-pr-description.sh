@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Whether a pull request's description follows the organization's template
-# (`.github/PULL_REQUEST_TEMPLATE.md` in withmarfa/.github).
+# Whether a pull request's description follows the organization's template.
 #
 #   scripts/check-pr-description.sh     # in CI: reads the body from the event file
 #   scripts/check-pr-description.sh -   # reads the body from stdin
 #
-# A pull request opened from the command line with `--body` skips the
-# template, and GitHub cannot require one, so `pr-description.yml` runs this
-# and fails the check. The body is untrusted input: it is read from the event
-# file or stdin and never reaches a shell. `scripts/check-pr-description.test.sh`
-# pins the rules.
+# The body is untrusted input: it never reaches a shell.
 set -euo pipefail
 
 body() {
@@ -20,9 +15,7 @@ body() {
   fi
 }
 
-# Prints one problem per line, and nothing for a description that follows the
-# template. Comments are dropped first, an unclosed one to the end, as GitHub
-# hides the rest of the page behind it.
+# Comments are dropped first, an unclosed one to the end, as GitHub hides the rest of the page behind it.
 problems() {
   awk '
     function strip(line,   out, start, stop) {

@@ -1,9 +1,8 @@
 name: Release
 
-# SwiftPM reads a binary target's URL and checksum from the manifest at the
-# tagged commit, and main keeps the local path for building the core. So the
-# tag points at one commit on top of main that changes only the binary target,
-# and that commit is on no branch.
+# SwiftPM reads a binary target's URL and checksum from the manifest at the tagged commit, and main keeps
+# the local path for building the core, so the tag points at one commit on top of main that changes only
+# the binary target, on no branch.
 on:
   workflow_dispatch:
     inputs:
@@ -38,7 +37,6 @@ jobs:
             exit 1
           fi
 
-      # Every tag, to name the next version.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -87,8 +85,6 @@ jobs:
             Frameworks/MarfaCoreFFI.xcframework "${RUNNER_TEMP}/MarfaCoreFFI.xcframework.zip"
           echo "checksum=$(swift package compute-checksum "${RUNNER_TEMP}/MarfaCoreFFI.xcframework.zip")" >> "$GITHUB_OUTPUT"
 
-      # The package with its binary target at the archive itself, so SwiftPM
-      # unpacks the zip a release would publish.
       - name: Build an app on the archive, without Rust
         run: |
           copy="${RUNNER_TEMP}/archived/marfa-swift"
@@ -119,7 +115,6 @@ jobs:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Only main can deploy to this environment.
     environment: release
     permissions:
       contents: write

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Decides which tests failed and which were flaky, from the event stream that
 # `swift test --repeat-until pass --maximum-repetitions 2 --event-stream-output-path <file>` writes.
-# The exit status of `swift test` cannot decide this: it is 1 when any repetition failed, even when
-# the test passed on the next one.
+# `swift test` exits 1 when any repetition failed, even when the test passed on the next one.
 #
-# A test fails when its last repetition recorded a failure. It is flaky when an earlier repetition
-# failed and the last did not. A failure recorded outside any test, or a stream that never reaches
-# the end of the run (a crash), fails the run too.
+# A test fails when its last repetition failed, and is flaky when an earlier one did and the last did
+# not. A failure outside any test, or a stream that never ends (a crash), fails the run too.
 #
 # Prints `failed <test>` and `flaky <test>` lines, sorted, and exits 1 when anything failed.
 #

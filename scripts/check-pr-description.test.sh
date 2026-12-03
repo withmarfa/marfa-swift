@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/check-pr-description.sh: what counts as a description that
-# follows the pull request template, and that the workflow runs it on a
-# description edit without any other workflow doing so.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,7 +14,6 @@ check() {
   fi
 }
 
-# verdict <body> prints "pass" or the problems the checker names, one per line.
 verdict() {
   local out
   if out="$(printf '%s' "$1" | "${checker}" - 2>/dev/null)"; then
@@ -123,13 +119,11 @@ check "an unclosed comment hiding the rest of the page" \
   'The "## Notes for reviewers" heading is missing.
 The "## Checklist" heading is missing.'
 
-# A body is data: nothing in it runs.
 marker="$(mktemp -u)"
 verdict "\$(touch ${marker}) \`touch ${marker}\`
 ${filled}" >/dev/null
 check "a body with command syntax runs nothing" "$([[ -e "${marker}" ]] && echo ran || echo clean)" clean
 
-# The event file, as the workflow supplies it.
 event="$(mktemp)"
 trap 'rm -f "${event}" "${marker}"' EXIT
 jq -n --arg body "${filled}" '{pull_request: {body: $body}}' >"${event}"
@@ -139,7 +133,6 @@ jq -n '{pull_request: {body: null}}' >"${event}"
 check "the event file with a null body" \
   "$(GITHUB_EVENT_PATH="${event}" "${checker}" >/dev/null 2>&1 && echo pass || echo fail)" fail
 
-# The workflow: only this one runs on an edit, and it skips bots.
 workflows="${root}/.github/workflows"
 check "only the description workflow runs on an edit" \
   "$(grep -lE 'types:.*\bedited\b' "${workflows}"/*.yml | xargs -n1 basename)" pr-description.yml

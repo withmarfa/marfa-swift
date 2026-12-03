@@ -4,34 +4,20 @@
 #   scripts/ci-changes.sh     # in CI: writes validate=true|false to GITHUB_OUTPUT
 #   scripts/ci-changes.sh -   # prints the answer for NUL-separated paths on stdin
 #
-# A skipped job satisfies a required check, where a workflow filtered out by
-# `paths` would leave it pending. A pull request is classified by its diff
-# against its base, and a push to main by its diff against the commit it
-# follows, but only when that commit had a green run of `ci.yml`: otherwise a
-# commit that touches nothing the job reads would show green on top of a
-# commit that was never checked or was red. An empty diff, one that cannot be
-# read, a push that is not a fast-forward, a schedule and a manual run all
-# answer true. A draft is classified like any other pull request: the job
-# never starts for one, and the last job of `ci.yml` keeps a draft from merging.
-# `scripts/ci-changes.test.sh` pins the rules.
+# A push to main is classified only when the commit before it had a green `ci.yml` run, so a commit
+# that touches nothing the job reads never shows green on top of one that was red or unchecked.
 set -euo pipefail
 
-# Whether one changed path can affect the job. A path no rule names can.
 affects() {
   case "$1" in
-    # A change to a workflow or to this classifier runs everything.
     scripts/ci-changes.sh | .github/workflows/*) return 0 ;;
     .github/*) return 1 ;;
-    # A fixture is test input, whatever its extension.
     fixtures/* | */fixtures/*) return 0 ;;
-    # Nothing builds, tests or lints Markdown, wherever it is, or the
-    # instructions for agents, in whatever format.
     *.md | LICENSE | .claude/* | .codex/* | .githooks/*) return 1 ;;
     *) return 0 ;;
   esac
 }
 
-# Reads NUL-separated paths and prints true when any can affect the job.
 answer() {
   local path seen=false
   while IFS= read -r -d '' path; do
@@ -41,19 +27,16 @@ answer() {
       return
     fi
   done
-  # An empty diff cannot be told apart from one that was not read.
+  # An empty diff cannot be told apart from an unread one.
   if [[ "${seen}" == true ]]; then echo false; else echo true; fi
 }
 
-# Whether the commit a push follows had a green run of `ci.yml` on main.
 previous_green() {
   local count
   count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${BASE}&event=push&branch=main&status=success&per_page=1" --jq .total_count)" || return 1
   [[ "${count}" =~ ^[0-9]+$ ]] && ((count > 0))
 }
 
-# Prints the answer for the event's diff, or fails when the change cannot be
-# classified safely.
 classify() {
   local list
   [[ "${BASE:-}" =~ ^[0-9a-f]{40}$ && "${HEAD:-}" =~ ^[0-9a-f]{40}$ ]] || return 1

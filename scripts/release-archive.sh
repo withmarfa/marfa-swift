@@ -1,20 +1,15 @@
 #!/usr/bin/env bash
-# Fetches the marfa release that `core.pin` names and puts its `marfa-server` and `marfa` in a directory, so
-# the live tests boot the server marfa shipped and use the command line marfa shipped, not ones built here.
+# Fetches the marfa release that `core.pin` names and puts its `marfa-server` and `marfa` in a directory.
 #
 #   scripts/release-archive.sh <directory>                     # download, verify and unpack the pin's macOS archive
 #   scripts/release-archive.sh --tag <sha> < ls-remote-output  # the release tag that points at <sha>
 #   scripts/release-archive.sh --check <archive> <checksums>   # fails unless the archive matches its line
 #
-# The release is the one whose tag points at the pin. The archive is
-# `marfa-<version>-darwin-arm64.tar.gz`, checked against the release's `marfa-<version>-checksums.txt` before
-# anything in it is unpacked. It holds `marfa`, `marfa-server` and `NOTICES.txt`.
 set -euo pipefail
 
 repository="withmarfa/marfa"
 
-# `git ls-remote --tags` output in, the one `v<version>` tag at <sha> out. An annotated tag lists its commit on
-# the `^{}` line, and a lightweight one on its own.
+# An annotated tag lists its commit on the `^{}` line, and a lightweight one on its own.
 tag_for() {
   local sha="$1" tags
   tags="$(awk -v sha="${sha}" '

@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Pins scripts/ci-changes.sh: which changes run `Build + test`, that the job
-# reads the answer, and that only a readable diff can skip it: a pull
-# request's, or a push's after a commit with a green run. Also pins the last
-# job of ci.yml, `Full CI`, that a draft starts no Mac job and passes, and that
-# a run Dependabot starts skips every job.
-# The workflow expressions below are matched literally, not expanded.
+# The workflow expressions below are matched literally.
 # shellcheck disable=SC2016
 set -euo pipefail
 
@@ -21,7 +16,6 @@ check() {
   fi
 }
 
-# runs <description> <expected> <path>...
 runs() {
   local what="$1" want="$2"
   shift 2
@@ -60,7 +54,6 @@ runs "a path no rule names" true Tools/new.swift
 runs "documentation beside Swift" true README.md Sources/Marfa/Server.swift
 runs "an empty change" true
 
-# The job reads the answer, and runs when the classification itself failed.
 workflow="${root}/.github/workflows/ci.yml"
 validate_if="$(sed -n '/^  validate:$/,/^    runs-on:/p' "${workflow}")"
 check "Build + test runs when the classification failed, or says it can be affected" \
@@ -80,8 +73,6 @@ check "the release fetch is handed a token" \
 check "no other step is handed a token" "$(grep -cF 'GH_TOKEN' "${workflow}")" 2
 check "the classifier asks about the workflow it is in" "$(grep -cF 'workflows/ci.yml/runs' "${classifier}")" 1
 
-# A draft starts no Mac job, so no step of `Build + test` needs to skip itself for one. On a pull request
-# the job waits for the Linux lint and starts only when it passed; on a push it runs whatever the lint said.
 job_steps() { awk -v job="$1" '
   $0 ~ "^  " job ":$" { injob = 1; next }
   injob && /^  [A-Za-z0-9_-]+:$/ { injob = 0 }
@@ -97,9 +88,6 @@ check "the Linux lint runs on Linux, in a container, and leaves out the rule tha
   "$(sed -n '/^  lint:$/,/^  lint-workflows:$/p' "${workflow}" | grep -cE 'runs-on: ubuntu-latest|container: swift:|scripts/lint.sh --portable')" 3
 check "the Mac job runs every rule" "$(job_steps validate | grep -cF 'run: scripts/lint.sh')" 1
 
-# The last job, `Full CI`, is the required check. It waits for every job, is
-# named Draft CI for a draft so that `Full CI` stays expected, and fails only
-# when a job it waited for failed or was cancelled.
 held="github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'"
 check "the last job is named Full CI, Draft CI for a draft, or Held CI for a held run" \
   "$(grep -cF "name: \${{ ${held} && 'Held CI' || (github.event.pull_request.draft && 'Draft CI' || 'Full CI') }}" "${workflow}")" 1
@@ -109,15 +97,12 @@ check "Full CI waits for every other job" "${needs}" "${jobs}"
 check "Full CI runs after a failed job, and is skipped when the run is cancelled or held" \
   "$(sed -n '/^  gate:$/,$p' "${workflow}" | grep -cF "if: \${{ !cancelled() && !(${held}) }}")" 1
 
-# A run Dependabot starts skips every job of every workflow a pull request starts. The description check
-# already skips a bot's pull request.
 check "the workflows a pull request starts" \
   "$(cd "${root}/.github/workflows" && grep -lE '^  pull_request:' ./*.yml | sed 's|^\./||' | sort | tr '\n' ' ')" \
   "ci.yml codeql.yml pin-bump-release.yml pr-description.yml "
 for flow in ci codeql pin-bump-release; do
   file="${root}/.github/workflows/${flow}.yml"
   count="$(sed -n '/^jobs:$/,$p' "${file}" | grep -cE '^  [A-Za-z0-9_-]+:$')"
-  # A job's `if`, on its line or folded below it, ends before its next key.
   guarded="$(sed -n '/^jobs:$/,$p' "${file}" | awk '
     /^    if:/ { on = 1; print; next }
     on && /^      / { print; next }
@@ -134,21 +119,17 @@ check "Full CI fails when a job failed" "$(gate_passes 'success failure success'
 check "Full CI fails when a job was cancelled" "$(gate_passes 'success success cancelled')" fail
 check "Full CI fails when the first job failed" "$(gate_passes 'failure skipped skipped')" fail
 
-# CodeQL starts no run for a change to instructions alone, on a pull request or a push.
 codeql="${root}/.github/workflows/codeql.yml"
 for directory in .codex .githooks .claude; do
   check "CodeQL ignores ${directory} on a pull request and on a push" "$(grep -cF -e "- \"${directory}/**\"" "${codeql}")" 2
 done
 check "CodeQL ignores Markdown on a pull request and on a push" "$(grep -cF -e '- "**/*.md"' "${codeql}")" 2
 
-# The Swift analysis runs on macOS, where the runner is scarce, so it runs weekly and by hand: never on a
-# pull request or a push, where it raced `ci.yml` to build the core.
 codeql_swift="${root}/.github/workflows/codeql-swift.yml"
 check "CodeQL Swift runs weekly" "$(grep -cE '^  schedule:$' "${codeql_swift}")" 1
 check "CodeQL Swift runs by hand" "$(grep -cE '^  workflow_dispatch:' "${codeql_swift}")" 1
 check "CodeQL Swift does not run on a pull request or a push" "$(grep -cE '^  (pull_request|push):' "${codeql_swift}")" 0
 
-# A draft and a ready pull request never share a group, and a push to main is never cancelled.
 for flow in ci codeql; do
   workflow="${root}/.github/workflows/${flow}.yml"
   check "${flow} separates a draft pull request from a ready one" "$(grep -cF "github.event.pull_request.draft && 'draft' || 'ready'" "${workflow}")" 1
@@ -156,7 +137,6 @@ for flow in ci codeql; do
   check "${flow} cancels only a pull request's run" "$(grep -cF "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" "${workflow}")" 1
 done
 
-# As CI runs it, against a repository whose history holds each kind of change.
 repo="$(mktemp -d)"
 bin="$(mktemp -d)"
 trap 'rm -rf "${repo}" "${bin}"' EXIT
@@ -165,8 +145,6 @@ git_in_repo() {
   git -C "${repo}" -c user.email=fixture@example.invalid -c user.name=Fixture -c commit.gpgsign=false "$@"
 }
 
-# commit <message> <path>...: writes each path (a path in the working tree that
-# exists is moved when its name is `from=>to`) and commits the lot.
 commit() {
   local message="$1" path
   shift
@@ -196,8 +174,6 @@ into="$(commit "move into an agent directory" Sources/Marfa/Server.swift=\>.clau
 git_in_repo checkout -q -b elsewhere "${base}"
 elsewhere="$(commit "documentation on a line of history without the Swift change" NOTES.md)"
 
-# A stand-in for the API: FAKE_RUNS is the count of green runs it reports, and
-# the stub records what it was asked.
 cat >"${bin}/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"${FAKE_GH_LOG}"
@@ -206,7 +182,6 @@ echo "${FAKE_RUNS}"
 STUB
 chmod +x "${bin}/gh"
 
-# ci <event> <base> <head> [draft] [green runs the API reports for the base]
 ci() {
   local output="${repo}/output"
   : >"${output}"
@@ -232,7 +207,6 @@ check "a documentation-only draft skips it, as any pull request does" "$(ci pull
 check "a draft with a Swift change runs it, to the lint" "$(ci pull_request "${agents}" "${swift}" true)" validate=true
 check "a documentation-only pull request that is no draft skips it" "$(ci pull_request "${base}" "${docs}" false)" validate=false
 
-# A push to main is classified too, but only on top of a commit that went green.
 check "documentation alone, on a green commit, skips the push" "$(ci push "${base}" "${docs}" "" 1)" validate=false
 check "agent files alone, on a green commit, skip the push" "$(ci push "${docs}" "${agents}" "" 3)" validate=false
 check "documentation on a commit with no green run runs the push" "$(ci push "${base}" "${docs}" "" 0)" validate=true
@@ -247,14 +221,12 @@ check "a push that does not descend from the commit before it runs it" "$(ci pus
 check "a push with an unreadable diff runs it" "$(ci push invalid "${docs}" "" 1)" validate=true
 check "an empty push runs it" "$(ci push "${docs}" "${docs}" "" 1)" validate=true
 
-# The question asked of the API names the commit before the push, a push run on main.
 ci push "${base}" "${docs}" "" 1 >/dev/null
 asked="$(cat "${bin}/log")"
 check "the push asks about the commit before it" "$([[ "${asked}" == *"head_sha=${base}&"* ]] && echo yes)" yes
 check "the push asks about push runs on main that succeeded" \
   "$([[ "${asked}" == *"event=push&branch=main&status=success"* ]] && echo yes)" yes
 
-# Nothing else asks the API, and nothing but a pull request or a push is classified.
 ci pull_request "${base}" "${docs}" >/dev/null
 check "a pull request does not ask the API" "$(wc -c <"${bin}/log" | tr -d ' ')" 0
 check "a scheduled run runs the job" "$(ci schedule "${base}" "${docs}")" validate=true

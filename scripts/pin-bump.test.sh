@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/pin-bump.sh: when a run moves the pin to marfa's newest release and when it leaves it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

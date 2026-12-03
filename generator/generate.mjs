@@ -48,7 +48,6 @@ export function prepare(document) {
     "then",
     "else",
   ]);
-  // A schema with no name of its own becomes a component named by its content.
   const inlineSchema = (target) => {
     const hash = createHash("sha256")
       .update(JSON.stringify(canonical(target)))
@@ -362,10 +361,8 @@ export function prepare(document) {
   return { document: result, nullable, usesNull };
 }
 
-// A connector calls these with a key of its own, through the TypeScript SDK or HTTP. The owner's side of them stays in
-// the client: today those are exactly the ones the server's own socket takes, which it marks `x-marfa-local-command`.
+// A connector calls these with its own key; only the operations marked `x-marfa-local-command` stay in the client.
 const connectorTags = new Set(["Connectors", "Connector state", "Inbound webhooks"]);
-// A working copy reads and writes these itself, offline, so the client leaves them out.
 const copyTags = new Set([
   "Items",
   "Metadata",
@@ -376,7 +373,6 @@ const copyTags = new Set([
   "Folders",
   "Views",
 ]);
-// What the server answers from those areas and a copy does not hold.
 const serverOnly = new Set([
   "getItemStats",
   "listOccurrences",
@@ -389,9 +385,7 @@ const serverOnly = new Set([
   "countItemLinks",
   "findItemsByBlob",
 ]);
-// A copy uploads a blob's bytes and fetches them itself.
 const copyBlobs = new Set(["uploadBlob", "downloadBlob"]);
-// `Server` in the Marfa module makes these itself, so an app has one way to call each.
 const serverCalls = new Set([
   "listItemVersions", "setTypeIcon", "clearTypeIcon", "listSources", "getSource", "updateSource", "getItemStats",
   "countItemLinks", "findItemsByBlob",
@@ -404,8 +398,6 @@ function* operations(document) {
       if (item[method]?.operationId) yield { path, method, operation: item[method] };
 }
 
-// The operations the client makes: those an app's key or access token may call, less what a connector calls with
-// its own key, what a working copy does and what `Server` calls.
 export function clientOperations(document) {
   const kept = [];
   for (const { operation } of operations(document)) {
@@ -421,8 +413,7 @@ export function clientOperations(document) {
   return kept.sort();
 }
 
-// The document with only `kept` operations, each answering only its successes: the client throws a refusal
-// before it would read one.
+// Each kept operation answers only its successes: the client throws a refusal before it would read one.
 function clientDocument(document, kept) {
   const result = structuredClone(document);
   for (const [path, item] of Object.entries(result.paths ?? {})) {
@@ -479,8 +470,7 @@ function run(binary, scratch, name, document, config) {
   return output;
 }
 
-// Publish only a complete generation, so a skipped schema leaves the last good output available for
-// inspection.
+// Published only when the generation is complete, so a skipped schema leaves the last good output.
 function publish(output, destination) {
   rmSync(destination, { recursive: true, force: true });
   mkdirSync(destination, { recursive: true });

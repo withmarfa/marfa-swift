@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Pins scripts/report-pin-bump-failure.sh against a stand-in for `gh`: the first failure opens one issue,
-# a later one comments on it, and a report that cannot be made fails.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,7 +16,6 @@ check() {
   fi
 }
 
-# FAKE_OPEN is the number of the open issue with the title, if any; FAKE_FAIL names the `gh` call that fails.
 cat >"${bin}/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"${FAKE_GH_LOG}"
