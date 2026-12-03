@@ -2,9 +2,6 @@
 import Foundation
 
 extension Credential {
-    /// The credential for a sign-in kept in `keychain` as an approval would have kept it, for `MarfaTesting`.
-    ///
-    /// The sign-in is written and read back by the code a real one uses, and renews through `session`.
     package static func keeping(
         accessToken: String, refreshToken: String?, scopes: [String], server: URL, keychain: Keychain, service: String,
         session: URLSession, clientID: String = "marfa-testing"

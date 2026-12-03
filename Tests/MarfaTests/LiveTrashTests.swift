@@ -88,7 +88,8 @@ extension LiveWorkingCopies {
             await #expect {
                 _ = try await copy.items.trash(preview)
             } throws: { error in
-                guard case .invalid(let message)? = error as? MarfaError else { return false }
+                guard case .validation("writes_waiting", let message, _, nil)? = error as? MarfaError
+                else { return false }
                 return message.contains(waiting.id)
             }
             let unanswered = try await copy.queue.all().filter { $0.verdict == nil }

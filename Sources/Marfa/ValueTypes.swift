@@ -3,9 +3,8 @@ package import MarfaCore
 
 /// The tiers a working copy's slice holds: one ``Tier``, or both.
 ///
-/// An item is in exactly one tier, so an item's `tier` is a ``Tier``. A slice
-/// of both keeps an item whose tier moves, so an inbox at `feed` and the record
-/// at `library` can be read from one copy, offline as well.
+/// A slice of both keeps an item whose tier moves, so one copy can read an inbox at `feed` and the record at
+/// `library`.
 public enum SliceTier: Sendable, Hashable, CaseIterable {
     case library
     case feed
@@ -107,9 +106,8 @@ public enum BlockedReason: Sendable, Hashable, CaseIterable {
     case keySpent
     case ancestorUnavailable
     case conflictUnresolved
-    /// The write was set aside because it keeps meeting a failure that is no
-    /// answer to it while the server answers other writes. `QueuedWrite.lastFailure`
-    /// says what it met. Release it to send it again, or withdraw it.
+    /// The write was set aside because it keeps meeting a failure that is no answer to it while the server answers
+    /// other writes. `QueuedWrite.lastFailure` says what it met. Release it to send it again, or withdraw it.
     case failingAlone
     /// The write was queued against an instance other than the one the copy has been built from since, and is sent
     /// only once released.
@@ -150,9 +148,7 @@ public enum BlockedReason: Sendable, Hashable, CaseIterable {
 
 /// The server's answer to a queued write.
 ///
-/// A write the queue holds behind another that has no answer yet has no
-/// verdict: `QueuedWrite.waiting` says so. `blocked` is a write stopped until
-/// something outside the queue changes, which an app may need to act on.
+/// A write the queue holds behind another that has no answer yet has no verdict: `QueuedWrite.waiting` says so.
 public enum Verdict: Sendable, Hashable {
     case accepted
     /// The server applied the write over changes made since, field by field.
@@ -364,9 +360,8 @@ public enum Hydration: Sendable, Hashable, CaseIterable {
     case inProgress
     case complete
     case expired
-    /// The server's event log let the copy's cursor go. The copy answers reads with what it held, marked
-    /// `.stale`, and takes writes but edge writes, until a hydration has filled it again in place. A held
-    /// `changes()` stream starts that hydration by itself when its follow finds the cursor aged out.
+    /// The server's event log let the copy's cursor go. The copy answers reads with what it held, marked `.stale`,
+    /// and takes writes but edge writes, until a hydration has filled it again in place.
     case stale
 
     init(_ core: MarfaCore.Hydration) {
@@ -473,38 +468,30 @@ public struct QueuedWrite: Sendable, Hashable {
     public var idempotencyKey: String
     /// The writes this one cannot go without, and is refused with.
     public var dependsOn: [String]
-    /// The write ahead of this one to the same row or edge, which it goes
-    /// out after and is not refused with.
+    /// The write ahead of this one to the same row or edge, which it goes out after and is not refused with.
     public var follows: String?
     /// `nil` while the server has not answered it.
     public var verdict: Verdict?
-    /// Held behind a write that has no answer yet, named in `dependsOn` or
-    /// `follows`; it goes once that write is answered, with nothing for the
-    /// app to do, and has no verdict meanwhile.
+    /// Held behind a write that has no answer yet, named in `dependsOn` or `follows`; it goes once that write is
+    /// answered, with nothing for the app to do, and has no verdict meanwhile.
     public var waiting: Bool
-    /// What the write sends, or sent; a refused write that carried content
-    /// keeps it here, through `forgetAnswered()` and `takeAnswered()`, until `discard(_:)`.
+    /// What the write sends, or sent; a refused write that carried content keeps it here, through `forgetAnswered()`
+    /// and `takeAnswered()`, until `discard(_:)`.
     public var body: JSONObject
-    /// The server's answer, whole, as it arrived: the JSON it held, or, for
-    /// an answer that was not JSON, its text as a string.
+    /// The server's answer, whole, as it arrived: its JSON, or its text as a string for an answer that was not JSON.
     public var answer: JSONValue?
     public var refusals: Int64
-    /// The drains in a row in which the write met a failure that was no
-    /// answer to it.
+    /// The drains in a row in which the write met a failure that was no answer to it.
     ///
-    /// A `429` adds nothing, and a run starts again at 1 when
-    /// the previous failure was more than 15 minutes earlier. An answer to the
-    /// write, a refusal and a release set it back to 0.
+    /// A `429` adds nothing, and a run starts again at 1 when the previous failure was more than 15 minutes earlier.
+    /// An answer to the write, a refusal and a release set it back to 0.
     public var environmentalStreak: Int64
-    /// The last failure the write met that was no answer to it.
+    /// The last failure the write met that was no answer to it; `nil` when it has met none since.
     ///
-    /// A `429` updates this and leaves `environmentalStreak` as it was. A
-    /// failure that came before the server could answer, from renewing
-    /// the credential or the device's own storage, leaves it as it was. An
-    /// answer to the write and a refusal clear it, except the block that sets
-    /// the write aside `failingAlone`, which keeps it for the app to show.
-    /// Releasing the write clears it at once, before the write is answered
-    /// again. `nil` when the write has met none since.
+    /// A `429` updates this and leaves `environmentalStreak` as it was, as does a failure that came before the server
+    /// could answer, from renewing the credential or the device's own storage. An answer to the write, a refusal and
+    /// releasing the write clear it, except the block that sets the write aside `failingAlone`, which keeps it for the
+    /// app to show.
     public var lastFailure: LastFailure?
     /// The write's queue number, given when it was queued.
     ///
@@ -577,13 +564,11 @@ public struct QueuedWrite: Sendable, Hashable {
 
 /// What a write met that was no answer to it.
 public struct LastFailure: Sendable, Hashable {
-    /// The HTTP status the server gave, a `429` and a gateway's included.
-    /// `nil` means no status was kept, not that nothing answered: the headers
-    /// can arrive and the body then fail to read.
+    /// The HTTP status the server gave, a `429` and a gateway's included; `nil` means no status was kept, not that
+    /// nothing answered.
     public var status: UInt16?
-    /// The start of the answer's body when it was text, with its whitespace
-    /// collapsed, truncated to 200 Unicode scalar values, with `...` appended
-    /// when truncated; `nil` for a body that was empty or not text.
+    /// The start of the answer's body when it was text, whitespace collapsed, truncated to 200 Unicode scalar values
+    /// with `...` appended; `nil` for a body that was empty or not text.
     public var text: String?
 
     public init(status: UInt16?, text: String? = nil) {
@@ -607,8 +592,7 @@ public struct DrainVerdict: Sendable, Hashable {
     public var edgeId: String?
     public var verdict: Verdict?
     public var refusals: Int64
-    /// The server answered from its record of this idempotency key rather
-    /// than writing again.
+    /// The server answered from its record of this idempotency key rather than writing again.
     public var replayed: Bool
 
     public init(
@@ -725,10 +709,10 @@ public struct HydrateReport: Sendable, Hashable {
     /// Why an interrupted hydration was filled again from the first page rather than resumed, such as
     /// `slice_changed` or `head_aged_out`.
     public var restarted: String?
-    /// Whether the copy was filled again over the rows it held.
+    /// Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile.
     ///
-    /// It answered those rows marked stale meanwhile, rather than clearing them first. That happens when the event
-    /// log let the cursor go and the instance, the reach and the slice are those the copy was built under.
+    /// That happens when the event log let the cursor go and the instance, the reach and the slice are those the copy
+    /// was built under.
     public var inPlace: Bool
     public var cursor: String
     public var registeredTypes: [String]
@@ -821,18 +805,16 @@ public struct CatchUpReport: Sendable, Hashable {
     public var catalogChanged: Bool
     /// What the catch-up's fill of the tables the copy holds that were not whole did.
     ///
-    /// A fill that cannot reach the server once the events have committed does not fail the catch-up: the call
-    /// answers success, ``TableFill/failure`` names why and ``TableFill/unfilled`` counts the tables left owed, which
-    /// the next catch-up or follow fills.
+    /// A fill that cannot reach the server once the events have committed does not fail the catch-up:
+    /// ``TableFill/failure`` names why and ``TableFill/unfilled`` counts the tables left owed, which the next
+    /// catch-up or follow fills.
     public var tables: TableFill
     /// The rows whose ``Item/readOnly`` the catch-up changed, which no event brought and `applied` does not count.
     ///
-    /// A catch-up with `applied` of 0 can still have changed the copy through these, such as the first one after an
-    /// upgrade. Read the copy again; ``Change`` names no row for them.
+    /// A catch-up with `applied` of 0 can still have changed the copy through these. Read the copy again; ``Change``
+    /// names no row for them.
     public var readOnlyHeld: UInt64
     /// The tables whose state or rows the catch-up changed, fills included, so a table view reads them again.
-    ///
-    /// A catch-up with `applied` of 0 can still list a table, when it filled one the copy holds.
     public var changedTables: [ChangedTable]
 
     public init(
@@ -879,12 +861,10 @@ public struct Status: Sendable, Hashable {
     /// ``itemsExpected``.
     public var itemsListed: UInt64?
     public var edges: UInt64
-    /// Moves each time a refresh changes the server's item type or edge type
-    /// catalog; `nil` until the copy first holds the server's catalog.
+    /// Moves each time a refresh changes the server's item type or edge type catalog.
     ///
-    /// Local built-in and declared types do not assign a version.
+    /// `nil` until the copy first holds the catalog. Local built-in and declared types do not assign a version.
     public var catalogVersion: UInt64?
-    /// The cache of fetched files: its setting, the budget in force and the bytes held.
     public var fileCache: FileCache
     /// When the copy last finished a pull from its server without error, by the device's clock; `nil` where it has
     /// not since the store was made or a hydration last cleared it.
@@ -959,9 +939,8 @@ public struct Attached: Sendable, Hashable {
     public var upload: QueuedWrite
     public var item: QueuedWrite
     public var edge: QueuedWrite
-    /// The text that embeds the file in the item's body, `![[title]]`, which
-    /// the body reads back as a `references` edge from the item to the file; `nil` where the
-    /// file's title cannot name it alone in an embed.
+    /// The text that embeds the file in the item's body, `![[title]]`; `nil` where the file's title cannot name it
+    /// alone in an embed.
     public var embed: String?
 
     public init(upload: QueuedWrite, item: QueuedWrite, edge: QueuedWrite, embed: String? = nil) {
