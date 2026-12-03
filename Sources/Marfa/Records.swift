@@ -2,15 +2,10 @@ import Foundation
 package import MarfaCore
 
 /// An item as the copy holds it.
-///
-/// `properties` holds the item's properties in the order the server answers them, and is empty where
-/// `unreadableProperties` says the stored properties could not be read.
 public struct Item: Sendable, Hashable {
     public var id: String
     public var type: String
-    /// The item's properties, in the order the server answers them.
-    ///
-    /// Empty where `unreadableProperties` is set.
+    /// In the order the server answers them; empty where `unreadableProperties` is set.
     public var properties: JSONObject
     public var state: ItemState
     public var tier: Tier?
@@ -29,24 +24,20 @@ public struct Item: Sendable, Hashable {
     public var trashedAt: String?
     /// Whether a person's connector holds the item read only, as the server last answered it.
     ///
-    /// This is advice from the server, so an app can show the item as not editable. The server does not refuse a
-    /// write to the item, and neither does the copy. The value can be older than 15 minutes: the copy asks the server
-    /// again only at the end of a catch-up and when a held stream reaches the head, and not within 15 minutes of its
-    /// last ask, and a change to the connector sends no event. An item the server has not answered yet, such as one
-    /// saved here and not yet sent, holds `false`.
+    /// Advice for showing the item as not editable: neither the server nor the copy refuses a write to it. The copy
+    /// asks the server again only at the end of a catch-up and when a held stream reaches the head, never within 15
+    /// minutes of its last ask, and a change to the connector sends no event, so the value can be older. An item the
+    /// server has not answered yet holds `false`.
     public var readOnly: Bool
-    /// The text under the property the type's display hints name as its
-    /// title, or `title` where they name none; none where that holds no
-    /// string.
+    /// The text under the property the type's display hints name as its title, or `title` where they name none;
+    /// none where that holds no string.
     public var title: String?
-    /// The text under the property the type's display hints name as its
-    /// body, or `body` where they name none; none where that holds no
-    /// string.
+    /// The text under the property the type's display hints name as its body, or `body` where they name none;
+    /// none where that holds no string.
     public var body: String?
-    /// Why `properties` is empty where the copy holds the item but its stored properties cannot be read, such as a
-    /// store written to by something else.
+    /// Why `properties` is empty where the copy holds the item but cannot read its stored properties.
     ///
-    /// Every other field is as the copy holds it. A hydration replaces the stored properties from the server.
+    /// A store written to by something else can cause it. A hydration replaces them from the server.
     public var unreadableProperties: String?
 
     public init(
@@ -133,13 +124,11 @@ public struct Edge: Sendable, Hashable {
     public var fromId: String
     public var toId: String
     public var edgeType: String
-    /// Empty where `unreadableProperties` is set.
     public var properties: JSONObject
     public var version: Int64
     public var createdAt: String
     public var updatedAt: String
-    /// Why `properties` is empty where the copy holds the edge but its stored
-    /// properties cannot be read.
+    /// Why `properties` is empty where the copy holds the edge but cannot read its stored properties.
     public var unreadableProperties: String?
 
     public init(
@@ -185,8 +174,6 @@ public struct Edge: Sendable, Hashable {
 }
 
 /// A create, before it is queued.
-///
-/// The tags are queued as writes of their own. See the core's documentation of each field.
 public struct Draft: Sendable, Hashable {
     public var type: String
     public var properties: JSONObject
@@ -199,9 +186,7 @@ public struct Draft: Sendable, Hashable {
     public var source: String?
     public var sourceId: String?
     public var occurredAt: String?
-    /// Where it was captured, in degrees.
-    ///
-    /// Both or neither.
+    /// Where it was captured, in degrees; both or neither.
     public var captureLatitude: Double?
     public var captureLongitude: Double?
     /// Edge type to the ids of the items it points at.
@@ -273,9 +258,8 @@ public struct Draft: Sendable, Hashable {
 public struct Edit: Sendable, Hashable {
     /// Whole field values; a device never merges inside a field.
     ///
-    /// Unless `replaceProperties` is set, each property given replaces its value and the rest stay, and a `null`
-    /// clears nothing: the server drops it, and so does the copy, so the property keeps its value. To remove a
-    /// property, name it in `clearProperties`.
+    /// Unless `replaceProperties` is set, each property given replaces its value and the rest stay. A `null` clears
+    /// nothing: the server drops it, and so does the copy. To remove a property, name it in `clearProperties`.
     public var properties: JSONObject
     /// The properties are the item's whole properties: one left out is cleared.
     ///
@@ -284,11 +268,10 @@ public struct Edit: Sendable, Hashable {
     public var replaceProperties: Bool
     /// The properties to remove from the item.
     ///
-    /// Every other property stays as the item holds it, one the app cannot read included, so a removal needs no
-    /// `replaceProperties`. A name the item lacks is not an error. A name also in `properties`, an empty name, or a
-    /// field the item's type requires is refused before anything is queued.
+    /// Every other property stays, one the app cannot read included, so a removal needs no `replaceProperties`. A name
+    /// the item lacks is not an error. A name also in `properties`, an empty name, or a field the item's type requires
+    /// is refused before anything is queued.
     public var clearProperties: Set<String>
-    /// The version the change was made against.
     public var baseVersion: Int64
     /// The natural key to move the row to.
     public var sourceId: String?
@@ -296,7 +279,6 @@ public struct Edit: Sendable, Hashable {
     ///
     /// The properties it ends up with are held to that type.
     public var type: String?
-    /// The tier to move the row to.
     public var tier: Tier?
     /// When the item's content happened.
     public var occurredAt: String?
@@ -307,9 +289,9 @@ public struct Edit: Sendable, Hashable {
     /// The server refuses the change, merging none of it, where the item has moved past `baseVersion`.
     ///
     /// Use it for a change a person made to what they saw, such as a move to another tier, where a merge onto a later
-    /// version would act on something they never saw. The queued write's verdict is refused with the reason
-    /// `version_conflict`, it is not sent again, and the copy shows the item as the server holds it. A `baseVersion`
-    /// older than the copy holds throws ``MarfaError/versionConflict(message:server:)`` and queues nothing, through
+    /// version would act on something they never saw. The queued write is refused with the reason `version_conflict`
+    /// and not sent again, and the copy shows the item as the server holds it. A `baseVersion` older than the copy
+    /// holds throws ``MarfaError/versionConflict(message:server:)`` and queues nothing, through
     /// ``Items/updateAsRead(_:_:)`` too, except `0` read behind this copy's own create that the server has yet to
     /// answer.
     public var exact: Bool
@@ -366,11 +348,10 @@ public struct Edit: Sendable, Hashable {
 /// A named `state` beside `allStates` is refused `validation_error`.
 ///
 /// `filter` is an expression in the server's listing grammar. Its `status_group` term selects items by the group of
-/// the word their status field holds, as their own type declares it: `eq` and `neq` take a ``StatusGroup`` raw
-/// value, and `exists` and `not_exists` take none. An item whose type has no status field, or that holds no word or
-/// one its type does not declare, is in no group, so only `not_exists` selects it. The open items of every type
-/// with a status field are `status_group neq "completed" AND status_group neq "canceled"`. Match a type's own word
-/// with `properties.<field> eq`.
+/// the word their status field holds, as their own type declares it: `eq` and `neq` take a ``StatusGroup`` raw value,
+/// and `exists` and `not_exists` take none. An item whose type has no status field, or that holds no word or one its
+/// type does not declare, is in no group, so only `not_exists` selects it. Match a type's own word with
+/// `properties.<field> eq`.
 public struct ListFilters: Sendable, Hashable {
     /// The types to answer, each with its subtree: up to ten. `nil` narrows nothing.
     ///
@@ -399,10 +380,10 @@ public struct ListFilters: Sendable, Hashable {
     /// An expression in the server's listing grammar, answered as the server answers `filter` and refused
     /// `validation_error` where it refuses it.
     ///
-    /// A `backref` condition is refused `invalid`.
+    /// A `backref` condition is answered where the copy holds that edge type whole, and refused `invalid` where it
+    /// does not.
     public var filter: String?
-    /// An item id: that item and every item it reaches along `parent-of`
-    /// edges, as far as the copy holds them.
+    /// An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
     public var beneath: String?
     public var limit: UInt32?
     public var offset: UInt32?
@@ -469,36 +450,26 @@ public struct ListFilters: Sendable, Hashable {
 
 /// A search narrowed by type, state, tag and time.
 ///
-/// `states` and `allStates` work as in ``ListFilters``. Each of `types` includes its
-/// subtree, and every tag given must be present.
+/// `types`, `states` and `allStates` work as in ``ListFilters``, except that a search never matches the bin, even
+/// where `states` names it. Every tag given must be present.
 public struct SearchFilters: Sendable, Hashable {
-    /// The types to answer, each with its subtree: up to ten. `nil` narrows nothing.
-    ///
-    /// An empty set, more than ten types, or a type the copy does not hold is refused, as `unknownType` or
-    /// `validation_error`.
     public var types: Set<String>?
-    /// The states to answer. `nil` is the active state alone, unless `allStates` is set.
-    ///
-    /// An empty set is refused `validation_error`, and so is a set beside `allStates`. A search never matches
-    /// the bin, even where the set names it.
     public var states: Set<ItemState>?
     public var allStates: Bool
     /// One tier; none answers both.
     public var tier: Tier?
     public var tags: [String]
-    /// Exclusive lower bound on the item's own time.
-    ///
-    /// Either end alone works.
+    /// Exclusive lower bound on the item's own time; either end alone works.
     public var occurredAfter: String?
     /// Exclusive upper bound on the item's own time.
     public var occurredBefore: String?
     /// An expression in the server's listing grammar, answered as the server answers `filter` and refused
     /// `validation_error` where it refuses it.
     ///
-    /// A `backref` condition is refused `invalid`.
+    /// A `backref` condition is answered where the copy holds that edge type whole, and refused `invalid` where it
+    /// does not.
     public var filter: String?
-    /// An item id: that item and every item it reaches along `parent-of`
-    /// edges, as far as the copy holds them.
+    /// An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
     public var beneath: String?
 
     public init(
@@ -625,27 +596,20 @@ public struct ViewGroup: Sendable, Hashable {
 
 /// The cache of fetched files: its setting, the budget in force and the bytes held, and the attachments kept
 /// outside the budget.
-///
-/// `heldUnreadable` and `volumeUnreadable` say why `held` or `budget` could not be worked out, and
-/// `backupMarkFailure` why the files fetched last could not be kept out of backups.
 public struct FileCache: Sendable, Hashable {
-    /// What was chosen.
     public var setting: FileBudget
     /// The budget in force, in bytes; none while every file fetched is kept.
     public var budget: UInt64?
-    /// The bytes of the files kept now; none where the cache could not be
-    /// read.
+    /// The bytes of the files kept now; none where the cache could not be read.
     public var held: UInt64?
     /// Why `held` is unknown; none when it is known.
     public var heldUnreadable: String?
     /// The default budget is 2 GiB because the disk could not be read.
     public var volumeUnreadable: Bool
-    /// Why the files fetched last could not be kept out of backups; none
-    /// once a fetched file is marked.
+    /// Why the files fetched last could not be kept out of backups; none once a fetched file is marked.
     public var backupMarkFailure: String?
-    /// The files attached to items the copy holds, which stay on the device
-    /// outside the budget; none from the start of a hydration until one
-    /// completes, for a folder's copy, and where the cache could not be read.
+    /// The files attached to items the copy holds, which stay on the device outside the budget; none from the start
+    /// of a hydration until one completes, for a folder's copy, and where the cache could not be read.
     public var attachments: KeptAttachments?
 
     public init(
@@ -767,8 +731,7 @@ public struct NotHeldAttachments: Sendable, Hashable {
 
 /// What a fetch of the attachments did.
 public struct KeptFetch: Sendable, Hashable {
-    /// The files whose bytes it fetched, counted once for files that share
-    /// them.
+    /// The files whose bytes it fetched, counted once for files that share them.
     public var fetched: UInt64
     public var fetchedBytes: UInt64
     /// The attachments after it, as the state report gives them.
@@ -795,8 +758,7 @@ public struct KeptFetch: Sendable, Hashable {
     }
 }
 
-/// The tier an item is in: `library` for lasting material, `feed` for an
-/// incoming stream.
+/// The tier an item is in: `library` for lasting material, `feed` for an incoming stream.
 public enum Tier: Sendable, Hashable, CaseIterable {
     case library
     case feed
@@ -842,9 +804,9 @@ public enum ItemState: Sendable, Hashable, CaseIterable {
     }
 }
 
-/// Whether a read was answered from a whole copy; from one a hydration is still filling, which holds only the rows
-/// that have arrived (`.partial`); or from one the server's event log no longer reaches, which holds the rows it
-/// held then, some since changed or gone on the server, until a hydration has filled it again (`.stale`).
+/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), which holds only the
+/// rows that have arrived, or from one the server's event log no longer reaches (`.stale`), whose rows may have
+/// since changed or gone on the server until a hydration has filled it again.
 public enum Completeness: Sendable, Hashable, CaseIterable {
     case complete
     case partial
@@ -869,10 +831,10 @@ public enum Completeness: Sendable, Hashable, CaseIterable {
 
 /// How the cache of fetched files chooses its budget.
 public enum FileBudget: Sendable, Hashable {
-    /// The larger of 2 GiB and a tenth of the volume, held to what leaves a
-    /// twentieth of the volume free.
+    /// The larger of 2 GiB and a tenth of the volume, held to what leaves a twentieth of the volume free once the
+    /// cache's files other than attachments count as free, and never below 256 MiB; 2 GiB where the volume's size
+    /// cannot be read.
     case `default`
-    /// This many bytes.
     case bytes(bytes: UInt64)
     /// No budget: every file fetched stays.
     case keepAll
@@ -898,14 +860,12 @@ public enum FileBudget: Sendable, Hashable {
 public enum NotHeldReason: Sendable, Hashable, CaseIterable {
     /// No fetch of them has been asked for since they became an attachment.
     case notFetched
-    /// The volume had no room for them, or for an attachment before them in
-    /// the same fetch.
+    /// The volume had no room for them, or for an attachment before them in the same fetch.
     case noRoom
-    /// The server, or the link it gave, could not be reached, or the link
-    /// stopped sending part way.
+    /// The server, or the link it gave, could not be reached, or the link stopped sending part way.
     case unreachable
-    /// The server asked for a wait longer than a fetch of attachments
-    /// makes, before them or an attachment before them in the same fetch.
+    /// The server asked for a wait longer than a fetch of attachments makes, for them or an attachment before them
+    /// in the same fetch.
     case rateLimited
     /// The server holds no bytes by that hash.
     case absent

@@ -3,21 +3,9 @@ internal import MarfaCore
 
 /// Every way the working copy refuses or fails. `code` is the server's refusal code, where the server answered.
 ///
-/// Four properties say what an error means for an app, so that it needs no list of cases of its own:
-///
-/// - ``isOffline``: the server could not be reached, or its answer did not arrive. A write may still have reached
-///   the server.
-/// - ``isKeyRefusal``: the key or sign-in no longer works. Asking again cannot clear it; the person signs in
-///   again or the app gets a new key. It is `true` for `unauthorized`, `signedOut`, and a `copyExpired` or
-///   `streamIncomplete` whose reason is `credential_ended`. It is never `true` for `forbidden`: the server answers
-///   a revoked or expired key with 401, and every 403 means the key is valid but lacks a permission.
-/// - ``isTransient``: asking again later can clear it, with nothing changed. It is the rule the core's own
-///   follow waits out, with `noConnection`, `keyChanging` and `storeBusy` added. No error is both a key refusal and transient,
-///   and every offline error is transient.
-/// - ``isHydrationNeeded``: the copy must be hydrated before it can be caught up or followed. Asking again cannot
-///   clear it. It is `true` for `copyExpired` (unless its reason is `credential_ended`, which is a key refusal),
-///   `instanceChanged`, `noCursor`, `hydrationIncomplete` and `firstSyncWaiting`, and never for a key refusal or
-///   a transient error.
+/// ``isOffline``, ``isKeyRefusal``, ``isTransient`` and ``isHydrationNeeded`` say what an error means for an app, so it
+/// needs no list of cases of its own. Every offline error is transient, and no error is both a key refusal and
+/// transient.
 public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// The server has no such row, route or name (404).
     case notFound(code: String, message: String, server: ServerAnswer?)
@@ -25,12 +13,13 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case unauthorized(code: String, message: String, server: ServerAnswer?)
     /// The key is valid but lacks the permission the call needs (403), such as `type_not_permitted`.
     case forbidden(code: String, message: String, server: ServerAnswer?)
-    /// The server refused the values sent (400 or 422) or the expected item state (409), or the copy refused the write locally.
+    /// The server refused the values sent (400 or 422) or the expected item state (409), or the copy refused the
+    /// write locally.
     ///
-    /// `details` holds what the server's `error.details` holds for the same refusal, for each
-    /// `edge_constraint_violation` and `edge_cycle` the copy gives itself (an edge check, an edge write, a move
-    /// check, an item create naming edges, and a type change that an edge the item holds would not fit), so an app
-    /// reads it one way whichever refused:
+    /// For each `edge_constraint_violation` and `edge_cycle` the copy gives itself (an edge check, an edge write, a
+    /// move check, an item create naming edges, and a type change that an edge the item holds would not fit),
+    /// `details` holds what the server's `error.details` holds for the same refusal, so an app reads it one way
+    /// whichever refused:
     ///
     /// - `edge_constraint_violation` for an end of a type the edge type does not admit: `edge_type`,
     ///   `from_type` or `to_type`, and `allowed`, the type constraints of that end.
@@ -64,16 +53,16 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case store(message: String)
     /// Another process holds the store while this call needed it.
     case storeBusy(message: String)
-    /// SQLite cannot read the store at `path`, or a set-aside of it stopped part way. `path` is empty where the
-    /// damage was met part way through a call, which does not know the path: ``WorkingCopy/check(store:)`` names it.
-    /// `unsent` counts the writes the server has not taken, `nil` where the queue cannot be read whole.
-    /// ``WorkingCopy/setAsideDamaged(store:)`` keeps the store and carries the writes it can read, and
-    /// ``WorkingCopy/unsentWrites(in:)`` lists them so the person can see what a removal would lose.
+    /// SQLite cannot read the store at `path`, or a set-aside of it stopped part way.
     ///
-    /// `setAsideStopped` is `true` while a file stands where a set-aside carries the store, so the app offers no
-    /// removal or replacement: ``WorkingCopy/removeLosingAll(store:)``, ``WorkingCopy/remove(store:confirming:)`` and
-    /// replacing the store refuse until ``WorkingCopy/setAsideDamaged(store:)`` is called again and finishes it. It is
-    /// `false` for any other damage. Test it, never the text of `reason`.
+    /// `path` is empty where the damage was met part way through a call, which does not know the path:
+    /// ``WorkingCopy/check(store:)`` names it. `unsent` counts the writes the server has not taken, `nil` where the
+    /// queue cannot be read whole. ``WorkingCopy/setAsideDamaged(store:)`` keeps the store and carries the writes it
+    /// can read, and ``WorkingCopy/unsentWrites(in:)`` lists them.
+    ///
+    /// `setAsideStopped` is `true` while a file stands where a set-aside carries the store. Until
+    /// ``WorkingCopy/setAsideDamaged(store:)`` is called again and finishes it, ``WorkingCopy/removeLosingAll(store:)``,
+    /// ``WorkingCopy/remove(store:confirming:)`` and replacing the store refuse. Test it, never the text of `reason`.
     case storeDamaged(path: String, reason: String, unsent: UInt64?, setAsideStopped: Bool, message: String)
     /// The device has no room left to write the store.
     case storageFull(message: String)
@@ -87,11 +76,13 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case noServer(message: String)
     /// The copy holds no position in the server's events; hydrate first.
     case noCursor(message: String)
-    /// A read by id asked for a row this copy does not hold while a hydration is still filling it, so the row may
-    /// yet arrive. Reads that list or search answer the rows that have arrived and say `.partial` instead, except reads
-    /// of a view's items, groups or search hits, which throw it while a hydration fills the copy and while the copy
-    /// is stale. An edge write throws it too until the copy is whole, as does an item write to a row the copy does
-    /// not hold.
+    /// A read by id asked for a row this copy does not hold while a hydration is still filling it, so the row may yet
+    /// arrive.
+    ///
+    /// Reads that list or search answer the rows that have arrived and say `.partial` instead, except reads of a
+    /// view's items, groups or search hits, which throw this while a hydration fills the copy and while the copy is
+    /// stale. An edge write throws it too until the copy is whole, as does an item write to a row the copy does not
+    /// hold.
     case hydrationIncomplete(message: String)
     /// The copy holds no type catalog; a hydration reads the server's catalog.
     case noCatalog(message: String)
@@ -102,17 +93,18 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// read.
     case readingHandle(message: String)
     /// ``WorkingCopy/remove(store:confirming:)`` found a store whose unsent writes are not the ones the person was
-    /// shown, in any field, and left it as it was. `unsent` is how many the store holds now, `nil` where they
-    /// cannot be read, and such a store is never removed. Read them again with ``WorkingCopy/unsentWrites(in:)``,
-    /// show them to the person and ask again.
+    /// shown, in any field, and left it as it was.
+    ///
+    /// `unsent` is how many the store holds now, `nil` where they cannot be read, and such a store is never removed.
+    /// Read them again with ``WorkingCopy/unsentWrites(in:)`` and ask again.
     case unsentDiffers(path: String, unsent: UInt64?, message: String)
-    /// Hydration is needed to make the copy current; its queue is kept. `reason`
-    /// is an open string, such as `reach_changed`, `credential_ended` or `catchup_too_old`; another instance at
-    /// the server's address is ``instanceChanged(message:server:)`` instead. A stale copy
-    /// (`catchup_too_old`) refuses a drain and a catch-up this way until a hydration has filled it again.
-    /// The catch-up that first detects an aged-out cursor gives a descriptive reason; read `status().hydration`
-    /// to distinguish `.stale` from other expired copies. A held `changes()` stream fills a stale copy again by
-    /// itself when its follow finds the cursor aged out, and is told this error where it does not.
+    /// Hydration is needed to make the copy current; its queue is kept.
+    ///
+    /// `reason` is an open string, such as `reach_changed`, `credential_ended` or `catchup_too_old`; another instance
+    /// at the server's address is ``instanceChanged(message:server:)`` instead. A stale copy (`catchup_too_old`)
+    /// refuses a drain and a catch-up this way until a hydration has filled it again. The catch-up that first detects
+    /// an aged-out cursor gives a descriptive reason; read `status().hydration` to tell `.stale` from other expired
+    /// copies.
     case copyExpired(reason: String, message: String, server: ServerAnswer?)
     /// The server ended the event stream early, for `reason`, such as `credential_ended`.
     case streamIncomplete(reason: String, message: String, server: ServerAnswer?)
@@ -122,12 +114,11 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case bytesAbsent(hash: String, reason: String, message: String)
     /// The volume holding the file cache has less room than a fetch still has to receive.
     case noRoom(hash: String, size: UInt64, free: UInt64, message: String)
-    /// The server speaks a contract this build was not made for, and its
-    /// answer was not read. `served` is the contract the answer named, or nil
-    /// where a success named none. Where `writeSent`, the answer was to a
-    /// write, which may have taken effect: it stays queued, and goes again
-    /// under its idempotency key once the app speaks the server's contract.
-    /// `status` is nil when the failure carries no HTTP status.
+    /// The server speaks a contract this build was not made for, and its answer was not read.
+    ///
+    /// `served` is the contract the answer named, or `nil` where a success named none. Where `writeSent`, the answer
+    /// was to a write, which may have taken effect: it stays queued, and goes again under its idempotency key once
+    /// the app speaks the server's contract. `status` is `nil` when the failure carries no HTTP status.
     case contractMismatch(
         served: String?, expected: UInt64, status: UInt16?, writeSent: Bool, message: String, server: ServerAnswer?)
     /// The server's release is older than the oldest this build works with, so nothing was asked of it beyond
@@ -157,8 +148,8 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case invalid(message: String)
     /// The app's renewer could not renew the sign-in, and the sign-in is kept. ``RenewalRefusalReason`` says why.
     ///
-    /// Queued writes stay queued, and the renewer is asked again on the next attempt. Use `reason` to choose text
-    /// for people. `message` is diagnostic and can include an address.
+    /// Queued writes stay queued, and the renewer is asked again on the next attempt. Use `reason` to choose text for
+    /// people; `message` is diagnostic and can include an address.
     case renewalRefused(reason: RenewalRefusalReason, message: String)
     /// The copy lacks data needed for a local count. ``WorkingCopy/counts(of:_:)`` handles this error by asking
     /// the copy's server.
@@ -186,16 +177,16 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     case closed(message: String)
     /// A call that needs the server found the device offline, so nothing was sent.
     case noConnection(message: String)
-    /// The server wants the owner to confirm it is them before it acts: the owner signed in longer ago than the
-    /// act allows (401 `insufficient_user_authentication`, RFC 9470), and `maxAgeSeconds` is how recently they must
-    /// have signed in.
+    /// The server wants the owner to confirm it is them before it acts: the owner signed in longer ago than the act
+    /// allows (401 `insufficient_user_authentication`, RFC 9470), and `maxAgeSeconds` is how recently they must have
+    /// signed in.
     ///
-    /// A ``Server`` that was told how to show the sign-in with ``Server/confirming(from:prefersEphemeralWebBrowserSession:)``
-    /// signs the owner in again and sends the call once more, so an app sees this only when it gave no way to show
-    /// the sheet, when the sign-in has no browser redirect, or when the server asks again after the owner confirmed.
-    /// Asking again with nothing changed does not clear it. It also comes when a sign-in on another client was kept
-    /// for the server while the sheet showed, so the confirmation was not kept; asking again confirms once more,
-    /// with the sign-in kept now. A person who cancels the sheet gets ``canceled(message:)`` instead.
+    /// A ``Server`` told how to show the sign-in with
+    /// ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs the owner in again and sends the call once
+    /// more, so an app sees this only when it gave no way to show the sheet, when the sign-in has no browser
+    /// redirect, or when the server asks again after the owner confirmed. It also comes when a sign-in on another
+    /// client was kept for the server while the sheet showed; asking again confirms once more. A person who cancels
+    /// the sheet gets ``canceled(message:)`` instead.
     case confirmationRequired(maxAgeSeconds: UInt64?, message: String, server: ServerAnswer?)
     /// An API key made a call that only an app the owner signed in to can make (403 `app_sign_in_required`), such as
     /// restoring a backup or moving the sign-in address.
@@ -214,10 +205,12 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         }
     }
 
-    /// The key or sign-in no longer works, and asking again cannot clear it.
+    /// The key or sign-in no longer works, and asking again cannot clear it: the person signs in again or the app
+    /// gets a new key.
     ///
-    /// `forbidden` is never a key refusal: the server answers a revoked or expired key with 401, and every 403
-    /// means the key is valid but lacks a permission.
+    /// It is `true` for `unauthorized`, `signedOut`, and a `copyExpired` or `streamIncomplete` whose reason is
+    /// `credential_ended`. It is never `true` for `forbidden`: the server answers a revoked or expired key with 401,
+    /// and every 403 means the key is valid but lacks a permission.
     public var isKeyRefusal: Bool {
         switch self {
         case .unauthorized, .signedOut: true
@@ -226,12 +219,11 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         }
     }
 
-    /// Asking again later can clear it, with nothing changed: the rule the core's own follow waits out
-    /// (`CoreError::is_environmental`), with `noConnection`, `keyChanging` and `storeBusy` added: another program held
-    /// the store, and asking again later finds it free.
+    /// Asking again later can clear it, with nothing changed.
     ///
-    /// An ``unnamed(status:message:server:)`` answer is transient whatever its status, since a gateway's 401 is not the
-    /// server's word on the key.
+    /// It is the rule the core's own follow waits out (`CoreError::is_environmental`), with `noConnection`,
+    /// `keyChanging` and `storeBusy` added. An ``unnamed(status:message:server:)`` answer is transient whatever its
+    /// status, since a gateway's 401 is not the server's word on the key.
     public var isTransient: Bool {
         switch self {
         case .network, .noConnection, .io, .storageFull, .storeBusy, .rateLimited, .unnamed, .keyChanging: true
@@ -242,8 +234,9 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
 
     /// The copy must be hydrated before it can be caught up or followed, and asking again cannot clear it.
     ///
-    /// It is the rule ``CopyConnection/needsHydration(_:)`` follows. A `copyExpired` whose reason is
-    /// `credential_ended` is a key refusal instead, which a new key clears.
+    /// It is the rule ``CopyConnection/needsHydration(_:)`` follows: `true` for `copyExpired` (unless its reason is
+    /// `credential_ended`, a key refusal), `instanceChanged`, `noCursor`, `hydrationIncomplete` and
+    /// `firstSyncWaiting`.
     public var isHydrationNeeded: Bool {
         switch self {
         case .copyExpired(let reason, _, _): reason != "credential_ended"
@@ -256,9 +249,6 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         if case .renewalRefused = self { true } else { false }
     }
 
-    /// The error's message.
-    ///
-    /// For a renewal refusal, use `reason` to choose text for people.
     public var message: String {
         switch self {
         case .notFound(_, let message, _), .unauthorized(_, let message, _), .forbidden(_, let message, _),
@@ -285,10 +275,8 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         }
     }
 
-    /// What the server answered, where a server's answer is what failed the call.
-    ///
-    /// It is the answer's status, its refusal code and its `error.details`, as the server sent them. It is `nil` for
-    /// a failure the device met itself, and for an answer the call did not read.
+    /// What the server answered, where a server's answer is what failed the call: its status, refusal code and
+    /// `error.details`. `nil` for a failure the device met itself, and for an answer the call did not read.
     public var server: ServerAnswer? {
         switch self {
         case .notFound(_, _, let server), .unauthorized(_, _, let server), .forbidden(_, _, let server),
@@ -309,9 +297,7 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
         }
     }
 
-    /// The canonical error name shared with the core and CLI.
-    ///
-    /// Associated `code` values remain the server's refusal codes.
+    /// The canonical error name shared with the core and CLI, not the server's refusal `code`.
     public func code() -> String {
         let core: MarfaCore.MarfaError
         switch self {
@@ -552,10 +538,9 @@ public struct ServerAnswer: Sendable, Hashable {
 
 /// The rows a read of the copy answered, and whether the copy was whole when it answered.
 ///
-/// A list or a search made while a hydration fills the copy answers the rows that have arrived and says
-/// `.partial`, so an app can show them with a sign that more are coming, and read again on
-/// `.refreshed(.hydrated)`. A copy whose cursor the event log let go answers what it held and says `.stale`. `Rows` is a random-access collection of its `rows`, so it iterates, maps and counts as an
-/// array does.
+/// A list or a search made while a hydration fills the copy answers the rows that have arrived and says `.partial`;
+/// read again on `.refreshed(.hydrated)`. A copy whose cursor the event log let go answers what it held and says
+/// `.stale`.
 public struct Rows<Row: Sendable>: Sendable {
     public var rows: [Row]
     public var completeness: Completeness
@@ -593,35 +578,26 @@ extension MarfaCore.Found {
 extension Item: Identifiable {}
 extension Edge: Identifiable {}
 
-/// A change to an edge's properties, a move of one of its ends, or both, and
-/// the version it was read at.
+/// A change to an edge's properties, a move of one of its ends, or both, and the version it was read at.
 ///
-/// A move is one write that carries the end it moves, so the end never holds
-/// no edge or two. An end the edge already holds moves nothing and is not
-/// sent. An edit that names no property and no end other than those the
-/// edge holds queues nothing: ``Edges/update(_:_:)`` returns `nil`. Only one
-/// end moves at a time, so the type cannot name both.
+/// A move is one write that carries the end it moves. An end the edge already holds moves nothing and is not sent,
+/// and an edit that names no property and no end other than those the edge holds queues nothing:
+/// ``Edges/update(_:_:)`` returns `nil`. Only one end moves at a time.
 ///
-/// A move is refused before anything is queued, with the server's code:
-/// `validation_error` where the edge's type lets the end that stays hold more
-/// than one edge, such as `about`, and `edge_cycle` where the move would leave
-/// the edge running from an item to itself. Otherwise the edge the move would
-/// leave is judged as ``Edges/check(from:to:type:properties:id:)`` judges a
-/// new one, with the edge itself left out: a move onto an item that already
-/// holds the one edge of the type its end may, such as a second `supersedes`
-/// edge, throws `edge_constraint_violation` with `details.constraint`
-/// `"cardinality"`. ``Edges/check(_:moving:)`` answers the same without
-/// queueing. A move the copy cannot judge, such as one that closes a cycle
-/// through edges outside its slice, is queued and refused by the server, and
-/// its verdict says why.
+/// A move is refused before anything is queued, with the server's code: `validation_error` where the edge's type
+/// lets the end that stays hold more than one edge, such as `about`, and `edge_cycle` where the move would leave the
+/// edge running from an item to itself. Otherwise the edge the move would leave is judged as
+/// ``Edges/check(from:to:type:properties:id:)`` judges a new one, with the edge itself left out: a move onto an item
+/// that already holds the one edge of the type its end may, such as a second `supersedes` edge, throws
+/// `edge_constraint_violation` with `details.constraint` `"cardinality"`. ``Edges/check(_:moving:)`` answers the same
+/// without queueing. A move the copy cannot judge, such as one that closes a cycle through edges outside its slice,
+/// is queued and refused by the server.
 ///
-/// Once the server accepts a move of the from end, the copy expires. The drain sends
-/// the writes queued behind the move first, then throws
-/// `MarfaError.copyExpired` with the reason `reach_changed` once, after
-/// the last. The writes are answered, and the app hydrates again. A drain
-/// that ends with a wait, an unreachable server, a stopped credential or a
-/// write left undelivered returns its report instead, and the next call
-/// throws `copyExpired`. A move of the to end does not expire the copy.
+/// Once the server accepts a move of the from end, the copy expires. The drain sends the writes queued behind the
+/// move first, then throws `MarfaError.copyExpired` with the reason `reach_changed` once, after the last; the writes
+/// are answered, and the app hydrates again. A drain that ends with a wait, an unreachable server, a stopped
+/// credential or a write left undelivered returns its report instead, and the next call throws `copyExpired`. A move
+/// of the to end does not expire the copy.
 public struct EdgeEdit: Sendable, Hashable {
     /// The end of an edge to move, and the item to move it to.
     public enum Move: Sendable, Hashable {
