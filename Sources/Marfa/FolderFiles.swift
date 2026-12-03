@@ -2,7 +2,7 @@
 import Foundation
 internal import MarfaCore
 
-/// The local folder operations that manage unmatched, kept and held files, and the directories folders remember.
+/// The local operations on unmatched, kept and held files, and on the directories folders remember.
 public protocol FolderFileManaging: Sendable {
     func removeUnmatched(in directory: URL, paths: [String]) async throws -> UnmatchedRemoved
     func keptFiles(in directory: URL) async throws -> [KeptFile]
@@ -14,7 +14,7 @@ public protocol FolderFileManaging: Sendable {
     func forget(_ remembered: Remembered) async throws -> Forgotten
 }
 
-/// The outcome for each requested path and the number of placements ended.
+/// The outcome for each requested path, and the number of placements ended.
 public struct UnmatchedRemoved: Sendable, Hashable {
     public let removed: [UnmatchedFile]
     public let kept: [KeptUnmatched]
@@ -32,7 +32,6 @@ public struct UnmatchedRemoved: Sendable, Hashable {
     }
 }
 
-/// An unmatched file removed from the directory.
 public struct UnmatchedFile: Sendable, Hashable {
     public let path: String
     public let itemId: String?
@@ -47,7 +46,7 @@ public struct UnmatchedFile: Sendable, Hashable {
     }
 }
 
-/// A requested path the folder kept and why.
+/// A requested path the folder kept, and why.
 public struct KeptUnmatched: Sendable, Hashable {
     public let path: String
     public let itemId: String?
@@ -68,10 +67,9 @@ public struct KeptUnmatched: Sendable, Hashable {
 public struct KeptFile: Sendable, Hashable {
     /// Its reserved path inside the folder.
     public let path: String
-    /// The original path inside the folder.
     public let from: String
     public let writers: KeptWriters
-    /// The UTC discard date as `YYYY-MM-DD`, when set.
+    /// The UTC discard date as `YYYY-MM-DD`.
     public let until: String?
     public let reason: String
 
@@ -93,7 +91,7 @@ public struct KeptFile: Sendable, Hashable {
 /// The outcome of discarding kept files.
 public struct KeptDiscarded: Sendable, Hashable {
     public let discarded: [String]
-    /// The paths of changed files returned to the directory.
+    /// Changed files returned to the directory.
     public let putBack: [String]
     public let kept: [KeptFile]
 
@@ -111,19 +109,13 @@ public struct KeptDiscarded: Sendable, Hashable {
 /// A missing file whose delete the folder holds, because Marfa can't tell whether the person deleted it or moved
 /// it into another folder.
 ///
-/// To settle the hold, call ``FolderFileManaging/trashHeld(in:paths:)`` or
-/// ``FolderFileManaging/keepHeld(in:paths:writeBack:)``. If the file waits on a directory that is gone for good,
-/// ``FolderFileManaging/remembering(_:)`` shows whether forgetting that directory would release it.
+/// Settle it with ``FolderFileManaging/trashHeld(in:paths:)`` or ``FolderFileManaging/keepHeld(in:paths:writeBack:)``.
 public struct HeldFile: Sendable, Hashable {
-    /// The file's path inside the folder.
     public let path: String
     /// The id of the item the file stood for.
     public let item: String
-    /// When the folder first found the file missing, as the core reports it.
     public let missingSince: String
     /// Why the delete is held, in the core's words.
-    ///
-    /// It may name the other folders the file could be in.
     public let reason: String
 
     public init(path: String, item: String, missingSince: String, reason: String) {
@@ -140,24 +132,21 @@ public struct HeldFile: Sendable, Hashable {
 
 /// What settling held files did, for each file the call named.
 ///
-/// Before reporting that a delete is queued, check both ``trashed`` and ``notSettled`` for its path.
-/// A path can occur more than once when multiple items were held there.
+/// A path can occur more than once when multiple items were held there, so check ``trashed`` and ``notSettled``
+/// both before reporting a delete as queued.
 public struct SettledHeld: Sendable, Hashable {
-    /// Files whose items' deletes are queued, sent at the next sync.
+    /// Files whose items' deletes are queued.
     public let trashed: [String]
     /// Files whose items were already in the bin or gone.
     public let gone: [String]
-    /// Files one other readable folder now holds, whose items stay.
+    /// Files one other readable folder now holds; their items stay.
     public let moved: [String]
-    /// Files whose items stay, and which the folder lets go.
+    /// Files whose items stay and which the folder lets go.
     public let kept: [String]
-    /// Kept files written again.
     public let writtenBack: [String]
     /// Kept files not written again, each with why.
     public let notWrittenBack: [FlaggedFile]
-    /// Named files left as they were, each with why.
-    ///
-    /// Any existing hold remains.
+    /// Named files left as they were, any hold remaining, each with why.
     public let notSettled: [UnsureFile]
 
     public init(
@@ -180,30 +169,24 @@ public struct SettledHeld: Sendable, Hashable {
     }
 }
 
-/// The folders on this Mac that remember a directory, read once by ``FolderFileManaging/remembering(_:)``.
+/// The folders on this Mac that remember a directory, read by ``FolderFileManaging/remembering(_:)``.
 ///
-/// A folder remembers the directories of the other folders it has seen, and holds the delete of a missing file
-/// while one of those can't be read, since the file may have moved there. Show the person each folder and held
-/// file, and pass this value unchanged to ``FolderFileManaging/forget(_:)`` once they confirm the directory is
-/// gone for good.
+/// A folder holds the delete of a missing file while a directory it remembers can't be read, since the file may
+/// have moved there. Pass this value unchanged to ``FolderFileManaging/forget(_:)`` once the person confirms the
+/// directory is gone for good.
 ///
-/// The value keeps every path exactly as the core wrote it, since the core finds each folder and hold again by
-/// those bytes. Its `URL` properties are for display, and two values are equal only when those bytes are.
+/// The value keeps every path as the core wrote it, and two values are equal only when those bytes are; its `URL`
+/// properties are for display.
 public struct Remembered: Sendable, Hashable {
     private let shown: MarfaCore.Remembered
 
-    /// The directory, made absolute as a folder records it, without following symbolic links.
     public var directory: URL { folderPath(shown.dir) }
-    /// Whether the registry lists the directory.
-    ///
-    /// A listed directory is found again by every folder at its next pass, so forgetting it changes nothing: remove
-    /// it with ``Folders/remove(_:)`` first.
+    /// Whether the registry lists the directory; forgetting a listed one changes nothing, so remove it with
+    /// ``Folders/remove(_:)`` first.
     public var listed: Bool { shown.listed }
-    /// The listed folders that remember the directory or hold a file that waits on it.
     public var folders: [RememberingFolder] { shown.folders.map(RememberingFolder.init) }
-    /// Listed folders that couldn't be read, each with why.
     public var notRead: [FolderLeft] { shown.notRead.map(FolderLeft.init) }
-    /// Remembered directories that differ from ``directory`` only in case, which a forget leaves remembered.
+    /// Remembered directories that differ from ``directory`` only in case; a forget leaves them.
     public var alike: [URL] { shown.alike.map(folderPath) }
 
     public init(
@@ -226,13 +209,11 @@ public struct RememberingFolder: Sendable, Hashable {
     private let shown: MarfaCore.RememberingFolder
 
     public var directory: URL { folderPath(shown.dir) }
-    /// The id of the `system.folder` item whose settings the folder follows.
     public var folderId: String { shown.folder }
-    /// The folder's held files that wait on the directory, empty where the registry lists it.
+    /// Empty where the registry lists the directory.
     public var held: [WaitingHeldFile] { shown.held.map(WaitingHeldFile.init) }
 
-    /// Makes a folder for a scripted answer; `store` stands for the store ``FolderFileManaging/forget(_:)`` checks
-    /// is still there before it writes.
+    /// `store` stands for the store ``FolderFileManaging/forget(_:)`` checks is still there before it writes.
     public init(directory: URL, folderId: String, store: String, held: [WaitingHeldFile] = []) {
         shown = MarfaCore.RememberingFolder(
             dir: corePath(directory), folder: folderId, store: store, held: held.map(\.core))
@@ -249,17 +230,12 @@ public struct RememberingFolder: Sendable, Hashable {
 public struct WaitingHeldFile: Sendable, Hashable {
     private let shown: MarfaCore.WaitingHeldFile
 
-    /// The file's path inside its folder.
     public var path: String { shown.path }
-    /// The id of the item the file stood for.
     public var item: String { shown.item }
-    /// When the folder first found the file missing, as the core reports it.
     public var missingSince: String { shown.missingSince }
-    /// Why the delete is held, in the core's words.
     public var reason: String { shown.reason }
-    /// The other directories that keep the file held once the directory is forgotten.
-    ///
-    /// An empty array means forgetting can release this hold if it still waits on this directory alone.
+    /// The other directories that keep the file held once the directory is forgotten; empty means forgetting
+    /// releases it.
     public var stillWaitsOn: [URL] { shown.stillWaitsOn.map(folderPath) }
 
     public init(path: String, item: String, missingSince: String, reason: String, stillWaitsOn: [URL] = []) {
@@ -297,13 +273,11 @@ public struct FolderLeft: Sendable, Hashable {
 ///
 /// Check ``listed`` and ``notChanged`` before telling the person the directory is forgotten everywhere.
 public struct Forgotten: Sendable, Hashable {
-    /// The directory the person asked to forget.
     public let directory: URL
-    /// Whether the registry listed the directory when the forget checked, in which case nothing changed.
+    /// Whether the registry listed the directory, in which case nothing changed.
     public let listed: Bool
-    /// Each folder that forgot the directory.
     public let forgotten: [ForgottenIn]
-    /// Folders the preview couldn't read or the forget couldn't change, each with the reason.
+    /// Folders the preview couldn't read or the forget couldn't change, each with why.
     public let notChanged: [FolderLeft]
 
     public init(directory: URL, listed: Bool, forgotten: [ForgottenIn], notChanged: [FolderLeft] = []) {
@@ -320,19 +294,15 @@ public struct Forgotten: Sendable, Hashable {
     }
 }
 
-/// A folder that forgot a directory, and what became of the held files the preview showed for it.
+/// A folder that forgot a directory, and what became of its held files.
 public struct ForgottenIn: Sendable, Hashable {
     public let directory: URL
-    /// The id of the `system.folder` item whose settings the folder follows.
     public let folderId: String
-    /// Paths of held files no longer held, which the folder's next sync decides again.
+    /// Held files no longer held; the folder's next sync decides them again.
     public let released: [String]
-    /// Held files that waited on the directory and still wait on others.
     public let stillHeld: [StillHeldFile]
-    /// Held files the preview showed as staying held that now wait on nothing else; they stay held.
-    ///
-    /// Call ``FolderFileManaging/remembering(_:)`` again to preview their release, or settle them with
-    /// ``FolderFileManaging/trashHeld(in:paths:)`` or ``FolderFileManaging/keepHeld(in:paths:writeBack:)``.
+    /// Held files the preview showed as staying held that now wait on nothing else; they stay held until
+    /// ``FolderFileManaging/remembering(_:)`` previews their release or the person settles them.
     public let notReleased: [String]
 
     public init(
@@ -355,9 +325,7 @@ public struct ForgottenIn: Sendable, Hashable {
 
 /// A held file that still waits on other directories after a forget.
 public struct StillHeldFile: Sendable, Hashable {
-    /// The file's path inside its folder.
     public let path: String
-    /// The directories it still waits on.
     public let stillWaitsOn: [URL]
 
     public init(path: String, stillWaitsOn: [URL]) {
@@ -370,15 +338,11 @@ public struct StillHeldFile: Sendable, Hashable {
     }
 }
 
-/// `URL(filePath:)` rewrites a precomposed name in decomposed form, and the core finds a folder by the exact bytes of
-/// its path, so a directory URL made from the core's path keeps them.
+// `URL(filePath:)` decomposes a precomposed name, and the core finds a folder by the exact bytes of its path.
 func folderPath(_ path: String) -> URL {
     path.withCString { URL(fileURLWithFileSystemRepresentation: $0, isDirectory: true, relativeTo: nil) }
 }
 
-/// A scripted value's path in the core's form, which has no trailing slash.
-///
-/// The slash is dropped as a scalar, since it can join the character before it in one grapheme.
 private func corePath(_ url: URL) -> String {
     var path = url.path(percentEncoded: false).unicodeScalars
     if path.count > 1 && path.last == "/" { path.removeLast() }
