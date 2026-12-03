@@ -31,10 +31,12 @@ extension Server {
     /// Installs the plugin whose bundle is `bundle`, sending its bytes exactly as given.
     ///
     /// The server records the SHA-256 of the bytes it receives as the `fingerprint`, which the generated
-    /// `installPlugin` would change by encoding the bundle again. Needs `schema.write`, write on each type and edge
-    /// type of the bundle, and `connectors.manage` for a bundle with a connector. ``MarfaError/pluginInstallRefusal``
-    /// tells the refusals that name a plugin apart. `instanceID` makes the server refuse with
-    /// ``MarfaError/instanceChanged(message:server:)`` when another instance now answers at this address.
+    /// `installPlugin` would change by encoding the bundle again.
+    ///
+    /// - Needs `schema.write`, write on each type and edge type of the bundle, and `connectors.manage` for a bundle
+    ///   with a connector. ``MarfaError/pluginInstallRefusal`` tells the refusals that name a plugin apart.
+    /// - `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    ///   instance now answers at this address.
     @discardableResult
     public func install(
         pluginBundle bundle: Data, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

@@ -98,14 +98,16 @@ extension WorkingCopy {
         return try await background { UnsentWrites(try readUnsent(path: path)) }
     }
 
-    /// Moves the damaged store and its logs to `<store>.damaged-<n>`, never deleting them, and makes a new store
-    /// at `store` that carries every write the damaged queue lets be read.
+    /// Moves the damaged store and its logs to `<store>.damaged-<n>`, never deleting them, and makes a new store at
+    /// `store` that carries every write the damaged queue lets be read.
     ///
-    /// The new store holds no copy: hydrate it, then drain, to send what it carries. A carried write keeps the
-    /// instance it was made for, as any queued write does. Throws `invalid` for a store that opens as it is or a
-    /// folder's store, ``MarfaError/wrongSchema(path:reason:unsent:message:)`` for a store another build made, and
-    /// `readingHandle` while another process writes it. A set-aside that stopped part way is finished by calling
-    /// again.
+    /// The new store holds no copy: hydrate it, then drain, to send what it carries. A set-aside that stopped part way
+    /// is finished by calling again.
+    ///
+    /// Throws:
+    /// - `invalid` for a store that opens as it is or a folder's store.
+    /// - ``MarfaError/wrongSchema(path:reason:unsent:message:)`` for a store another build made.
+    /// - `readingHandle` while another process writes it.
     public static func setAsideDamaged(store: URL) async throws -> SetAside {
         let path = store.path
         return try await background { SetAside(try MarfaCore.setAsideDamaged(path: path)) }

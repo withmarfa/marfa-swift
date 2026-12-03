@@ -289,11 +289,12 @@ public struct Edit: Sendable, Hashable {
     /// The server refuses the change, merging none of it, where the item has moved past `baseVersion`.
     ///
     /// Use it for a change a person made to what they saw, such as a move to another tier, where a merge onto a later
-    /// version would act on something they never saw. The queued write is refused with the reason `version_conflict`
-    /// and not sent again, and the copy shows the item as the server holds it. A `baseVersion` older than the copy
-    /// holds throws ``MarfaError/versionConflict(message:server:)`` and queues nothing, through
-    /// ``Items/updateAsRead(_:_:)`` too, except `0` read behind this copy's own create that the server has yet to
-    /// answer.
+    /// version would act on something they never saw.
+    /// - The queued write is refused with the reason `version_conflict` and not sent again, and the copy shows the item
+    ///   as the server holds it.
+    /// - A `baseVersion` older than the copy holds throws ``MarfaError/versionConflict(message:server:)`` and queues
+    ///   nothing, through ``Items/updateAsRead(_:_:)`` too, except `0` read behind this copy's own create that the
+    ///   server has yet to answer.
     public var exact: Bool
 
     public init(
@@ -347,11 +348,11 @@ public struct Edit: Sendable, Hashable {
 ///
 /// A named `state` beside `allStates` is refused `validation_error`.
 ///
-/// `filter` is an expression in the server's listing grammar. Its `status_group` term selects items by the group of
-/// the word their status field holds, as their own type declares it: `eq` and `neq` take a ``StatusGroup`` raw value,
-/// and `exists` and `not_exists` take none. An item whose type has no status field, or that holds no word or one its
-/// type does not declare, is in no group, so only `not_exists` selects it. Match a type's own word with
-/// `properties.<field> eq`.
+/// `filter` is an expression in the server's listing grammar. Its `status_group` term selects items by the group of the
+/// word their status field holds, as their own type declares it:
+/// - `eq` and `neq` take a ``StatusGroup`` raw value, and `exists` and `not_exists` take none.
+/// - An item whose type has no status field, or that holds no word or one its type does not declare, is in no group, so
+///   only `not_exists` selects it. Match a type's own word with `properties.<field> eq`.
 public struct ListFilters: Sendable, Hashable {
     /// The types to answer, each with its subtree: up to ten. `nil` narrows nothing.
     ///

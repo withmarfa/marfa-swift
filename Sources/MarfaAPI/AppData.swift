@@ -56,14 +56,18 @@ extension Client {
     /// Deletes for good every item and type under the namespace `vendor`, in every state, the trash included.
     ///
     /// Items outside the namespace stay; an edge from one of them to a deleted item goes. The server deletes up to
-    /// 1,000 items a call, so this repeats until nothing is left. Throws when the first call fails, such as
-    /// ``MarfaError/forbidden(code:message:server:)`` naming `items.purge`, `grants.manage` or `schema.write` as the
-    /// `required_scope`, or `type_in_use` while a folder, view, webhook or table column outside the namespace names
-    /// one of its types. A later failure, cancellation included, is not thrown: check ``AppDataRemoval/isComplete``
-    /// and ``AppDataRemoval/stoppedBy``.
+    /// 1,000 items a call, so this repeats until nothing is left.
     ///
-    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
-    /// instance now answers at this address.
+    /// Throws when the first call fails, such as:
+    /// - ``MarfaError/forbidden(code:message:server:)`` naming `items.purge`, `grants.manage` or `schema.write` as the
+    ///   `required_scope`;
+    /// - `type_in_use` while a folder, view, webhook or table column outside the namespace names one of its types.
+    ///
+    /// A later failure, cancellation included, is not thrown: check ``AppDataRemoval/isComplete`` and
+    /// ``AppDataRemoval/stoppedBy``.
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// now answers at this address.
     public func removeAppData(
         vendor: String, _ confirmation: PermanentDeletion, expecting instanceID: String? = nil
     ) async throws(MarfaError) -> AppDataRemoval {

@@ -92,9 +92,12 @@ public struct Tables: Sendable {
     /// The server takes all of a batch or none of it. A drain sends consecutive batches to one table in one request and
     /// gives each its own verdict: `accepted`, `conflicted` (naming in
     /// ``Verdict/conflicted(siblingId:fields:conflicts:)`` the cells it replaced that the copy had not shown), or
-    /// `refused`. Throws `notFound` for an item the copy does not hold (`item_not_found`) and a table the item does not
-    /// have (`table_not_found`), and `validation` for an operation the server would refuse and the copy can tell;
-    /// nothing is queued then.
+    /// `refused`.
+    ///
+    /// Throws, with nothing queued:
+    /// - `notFound` for an item the copy does not hold (`item_not_found`) and a table the item does not have
+    ///   (`table_not_found`).
+    /// - `validation` for an operation the server would refuse and the copy can tell.
     public func write(_ operations: [RowOperation], to table: String, of item: String) async throws -> QueuedWrite {
         let operations = operations.map(\.core)
         return try await queued(holder, feed) { core in

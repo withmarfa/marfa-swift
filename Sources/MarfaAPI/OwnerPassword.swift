@@ -24,12 +24,12 @@ extension Client {
     ///
     /// Needs `sign_ins.manage`.
     ///
-    /// The server answers a wrong current password with the same `401` as a refused token, which a client would
-    /// renew and resend, counting the wrong password twice. So this first makes one cheap call under the same
-    /// permission, then sends the password once: a `401` to the first is thrown as
-    /// ``MarfaError/unauthorized(code:message:server:)``, and a `401` to the change is
-    /// ``PasswordChangeOutcome/currentPasswordWrong(message:)``. A token that ends between the two reads as a wrong
-    /// password too, uncounted by the server.
+    /// The server answers a wrong current password with the same `401` as a refused token, which a client would renew
+    /// and resend, counting the wrong password twice. So this first makes one cheap call under the same permission,
+    /// then sends the password once:
+    /// - a `401` to the first is thrown as ``MarfaError/unauthorized(code:message:server:)``;
+    /// - a `401` to the change is ``PasswordChangeOutcome/currentPasswordWrong(message:)``. A token that ends between
+    ///   the two reads as a wrong password too, uncounted by the server.
     ///
     /// A connection lost after the request left throws, and the password may or may not have changed.
     public func changePassword(from current: String, to new: String) async throws(MarfaError)

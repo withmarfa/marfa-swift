@@ -248,12 +248,14 @@ extension Items {
 
     /// The items a view lists, in the order of its ``ViewSettings/sort``, read from the copy alone.
     ///
-    /// Items that tie on every sort key follow in ascending id order. Throws `MarfaError.invalid`, naming the reason,
-    /// where the copy cannot answer the whole view: a type or tier the query lists that the slice does not hold,
-    /// `beneath` without `parent-of` held whole, a `backref` in the filter of an edge type the slice does not hold
-    /// whole, a revoked view, or an item that is not a `system.view`. Throws `MarfaError.hydrationIncomplete` while the
-    /// copy is filling or stale, since it never answers in part, and `MarfaError.notFound` with the code `not_held`
-    /// for a view the copy does not hold.
+    /// Items that tie on every sort key follow in ascending id order.
+    ///
+    /// Throws:
+    /// - `MarfaError.invalid`, naming the reason, where the copy cannot answer the whole view: a type or tier the query
+    ///   lists that the slice does not hold, `beneath` without `parent-of` held whole, a `backref` in the filter of an
+    ///   edge type the slice does not hold whole, a revoked view, or an item that is not a `system.view`.
+    /// - `MarfaError.hydrationIncomplete` while the copy is filling or stale, since it never answers in part.
+    /// - `MarfaError.notFound` with the code `not_held` for a view the copy does not hold.
     public func list(inView id: String, limit: UInt32? = nil, offset: UInt32? = nil) async throws -> Rows<Item> {
         try await holder.run { core in
             try core.listInView(id: id, limit: limit, offset: offset).answer
@@ -264,8 +266,9 @@ extension Items {
     ///
     /// The groups its ``ViewGrouping/order`` names come first, then the others by ascending key with the `null` group
     /// last; ``ViewGrouping/hidden`` groups are left out. A view that groups nothing answers one `null` group of every
-    /// item. Date groups follow the calendar of `timeZone`, or the device's when `nil`. Refuses as
-    /// ``list(inView:limit:offset:)`` does, and throws `MarfaError.invalid` for a group by `edge[<type>]` or
+    /// item. Date groups follow the calendar of `timeZone`, or the device's when `nil`.
+    ///
+    /// Refuses as ``list(inView:limit:offset:)`` does, and throws `MarfaError.invalid` for a group by `edge[<type>]` or
     /// `backref[<type>]` of an edge type the slice does not hold whole.
     public func groups(inView id: String, timeZone: TimeZone? = nil) async throws -> Rows<ViewGroup> {
         try await holder.run { core in

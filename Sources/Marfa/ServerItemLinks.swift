@@ -17,11 +17,13 @@ public struct ItemLinks: Sendable, Hashable {
 extension Server {
     /// The web and app links of the item `id`, as the server answers them now.
     ///
-    /// This only reads, and an item in Recently Deleted answers too. `id` must be a lowercase UUIDv7, else it throws
-    /// ``MarfaError/invalid(message:)`` before a request is sent. The server answers an item it cannot read, or one that
-    /// does not exist, with ``MarfaError/notFound(code:message:server:)``. An answer whose web link is not an `http` or
-    /// `https` address with a host, or whose app link is not a `marfa://` address, throws
-    /// ``MarfaError/decoding(message:)``.
+    /// This only reads, and an item in Recently Deleted answers too.
+    ///
+    /// Throws:
+    /// - ``MarfaError/invalid(message:)`` before a request is sent, unless `id` is a lowercase UUIDv7.
+    /// - ``MarfaError/notFound(code:message:server:)`` for an item the server cannot read, or one that does not exist.
+    /// - ``MarfaError/decoding(message:)`` for an answer whose web link is not an `http` or `https` address with a
+    ///   host, or whose app link is not a `marfa://` address.
     public func itemLinks(of id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
         -> ItemLinks
     {

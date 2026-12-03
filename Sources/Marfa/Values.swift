@@ -101,10 +101,11 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// Hydration is needed to make the copy current; its queue is kept.
     ///
     /// `reason` is an open string, such as `reach_changed`, `credential_ended` or `catchup_too_old`; another instance
-    /// at the server's address is ``instanceChanged(message:server:)`` instead. A stale copy (`catchup_too_old`)
-    /// refuses a drain and a catch-up this way until a hydration has filled it again. The catch-up that first detects
-    /// an aged-out cursor gives a descriptive reason; read `status().hydration` to tell `.stale` from other expired
-    /// copies.
+    /// at the server's address is ``instanceChanged(message:server:)`` instead.
+    /// - A stale copy (`catchup_too_old`) refuses a drain and a catch-up this way until a hydration has filled it
+    ///   again.
+    /// - The catch-up that first detects an aged-out cursor gives a descriptive reason; read `status().hydration` to
+    ///   tell `.stale` from other expired copies.
     case copyExpired(reason: String, message: String, server: ServerAnswer?)
     /// The server ended the event stream early, for `reason`, such as `credential_ended`.
     case streamIncomplete(reason: String, message: String, server: ServerAnswer?)
@@ -181,12 +182,13 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// allows (401 `insufficient_user_authentication`, RFC 9470), and `maxAgeSeconds` is how recently they must have
     /// signed in.
     ///
-    /// A ``Server`` told how to show the sign-in with
-    /// ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs the owner in again and sends the call once
-    /// more, so an app sees this only when it gave no way to show the sheet, when the sign-in has no browser
-    /// redirect, or when the server asks again after the owner confirmed. It also comes when a sign-in on another
-    /// client was kept for the server while the sheet showed; asking again confirms once more. A person who cancels
-    /// the sheet gets ``canceled(message:)`` instead.
+    /// A ``Server`` told how to show the sign-in with ``Server/confirming(from:prefersEphemeralWebBrowserSession:)``
+    /// signs the owner in again and sends the call once more, so an app sees this only when:
+    /// - it gave no way to show the sheet, the sign-in has no browser redirect, or the server asks again after the
+    ///   owner confirmed;
+    /// - a sign-in on another client was kept for the server while the sheet showed: asking again confirms once more.
+    ///
+    /// A person who cancels the sheet gets ``canceled(message:)`` instead.
     case confirmationRequired(maxAgeSeconds: UInt64?, message: String, server: ServerAnswer?)
     /// An API key made a call that only an app the owner signed in to can make (403 `app_sign_in_required`), such as
     /// restoring a backup or moving the sign-in address.
@@ -580,24 +582,26 @@ extension Edge: Identifiable {}
 
 /// A change to an edge's properties, a move of one of its ends, or both, and the version it was read at.
 ///
-/// A move is one write that carries the end it moves. An end the edge already holds moves nothing and is not sent,
-/// and an edit that names no property and no end other than those the edge holds queues nothing:
-/// ``Edges/update(_:_:)`` returns `nil`. Only one end moves at a time.
+/// A move is one write that carries the end it moves. An end the edge already holds moves nothing and is not sent, and
+/// an edit that names no property and no end other than those the edge holds queues nothing: ``Edges/update(_:_:)``
+/// returns `nil`. Only one end moves at a time.
 ///
-/// A move is refused before anything is queued, with the server's code: `validation_error` where the edge's type
-/// lets the end that stays hold more than one edge, such as `about`, and `edge_cycle` where the move would leave the
-/// edge running from an item to itself. Otherwise the edge the move would leave is judged as
-/// ``Edges/check(from:to:type:properties:id:)`` judges a new one, with the edge itself left out: a move onto an item
-/// that already holds the one edge of the type its end may, such as a second `supersedes` edge, throws
-/// `edge_constraint_violation` with `details.constraint` `"cardinality"`. ``Edges/check(_:moving:)`` answers the same
-/// without queueing. A move the copy cannot judge, such as one that closes a cycle through edges outside its slice,
-/// is queued and refused by the server.
+/// A move is refused before anything is queued, with the server's code:
+/// - `validation_error` where the edge's type lets the end that stays hold more than one edge, such as `about`.
+/// - `edge_cycle` where the move would leave the edge running from an item to itself.
+/// - `edge_constraint_violation` with `details.constraint` `"cardinality"` where the move is onto an item that already
+///   holds the one edge of the type its end may, such as a second `supersedes` edge.
 ///
-/// Once the server accepts a move of the from end, the copy expires. The drain sends the writes queued behind the
-/// move first, then throws `MarfaError.copyExpired` with the reason `reach_changed` once, after the last; the writes
-/// are answered, and the app hydrates again. A drain that ends with a wait, an unreachable server, a stopped
-/// credential or a write left undelivered returns its report instead, and the next call throws `copyExpired`. A move
-/// of the to end does not expire the copy.
+/// ``Edges/check(_:moving:)`` answers the same without queueing. A move the copy cannot judge, such as one that closes
+/// a cycle through edges outside its slice, is queued and refused by the server.
+///
+/// Once the server accepts a move of the from end, the copy expires:
+/// - The drain sends the writes queued behind the move first, then throws `MarfaError.copyExpired` with the reason
+///   `reach_changed` once, after the last; the writes are answered, and the app hydrates again.
+/// - A drain that ends with a wait, an unreachable server, a stopped credential or a write left undelivered returns its
+///   report instead, and the next call throws `copyExpired`.
+///
+/// A move of the to end does not expire the copy.
 public struct EdgeEdit: Sendable, Hashable {
     /// The end of an edge to move, and the item to move it to.
     public enum Move: Sendable, Hashable {

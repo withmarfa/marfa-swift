@@ -89,13 +89,18 @@ extension ViewGrouping {
 extension WorkingCopy {
     /// Creates a view through the server's view door, at once.
     ///
-    /// Never queued: with no server, or none reachable, it throws `MarfaError.noServer` or `MarfaError.network` and
-    /// nothing waits to be sent. The server's refusals are thrown as they are: `MarfaError.validation` with the code
-    /// `validation_error` for a query it does not accept, and `MarfaError.forbidden` with the code `type_not_permitted`
-    /// for a key that may not write `system.view`. The copy holds the new view at once where its slice or a pin takes
-    /// it; otherwise the row arrives at the next catch-up. Throws `MarfaError.invalid` for an answer this build cannot
-    /// read as a view, which the server has accepted all the same. A `network` failure after the request went out may
-    /// follow a view the server made: retry with the same `idempotencyKey`, which answers the first view.
+    /// Never queued, so nothing waits to be sent. The copy holds the new view at once where its slice or a pin takes
+    /// it; otherwise the row arrives at the next catch-up.
+    ///
+    /// Throws:
+    /// - `MarfaError.noServer` or `MarfaError.network` with no server, or none reachable.
+    /// - `MarfaError.validation` with the code `validation_error` for a query the server does not accept.
+    /// - `MarfaError.forbidden` with the code `type_not_permitted` for a key that may not write `system.view`.
+    /// - `MarfaError.invalid` for an answer this build cannot read as a view, which the server has accepted all the
+    ///   same.
+    ///
+    /// A `network` failure after the request went out may follow a view the server made: retry with the same
+    /// `idempotencyKey`, which answers the first view.
     public func createView(_ settings: ViewSettings, idempotencyKey: String? = nil) async throws -> SavedView {
         let settings = settings.json.core
         let row = try await holder.run { core in

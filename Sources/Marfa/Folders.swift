@@ -5,20 +5,23 @@ import Synchronization
 
 /// The folders on this Mac: directories whose files Marfa keeps in step with a folder's settings on the server.
 ///
-/// Folders use the same core and registry as the `marfa` command line, so a folder added here appears in
-/// `marfa folders list`, and the reverse.
+/// Folders use the same core and registry as the `marfa` command line, so a folder added here appears in `marfa folders
+/// list`, and the reverse.
 ///
-/// A new folder's first sync waits for the person: `sync(_:)` returns ``FolderSyncResult/awaitingConfirmation(_:)``
-/// and nothing is written or sent until `confirmFirstSync(in:)`. `remove(_:)` cancels it and leaves the files.
-/// `pause(_:)` stops a directory's sync until `resume(_:)`, and a call that reads the server's side or writes
-/// either side throws ``MarfaError/syncPaused(message:)``.
+/// A new folder's first sync waits for the person: `sync(_:)` returns ``FolderSyncResult/awaitingConfirmation(_:)`` and
+/// nothing is written or sent until `confirmFirstSync(in:)`. `remove(_:)` cancels it and leaves the files. `pause(_:)`
+/// stops a directory's sync until `resume(_:)`, and a call that reads the server's side or writes either side throws
+/// ``MarfaError/syncPaused(message:)``.
 ///
 /// One process works a folder at a time. A call that works the folder asks a watch holding it, this app's or the
-/// command line's, to let it go, and waits up to 10 seconds. A watch of this app tells ``FolderEvent/handedOver``,
-/// and ``FolderEvent/takenBack`` once the call ends. If the watch keeps the folder, `forget(_:)` reports it in
-/// ``Forgotten/notChanged`` and the other calls throw `MarfaError.readingHandle`. `watch(_:)` throws
-/// `readingHandle` at once while another process holds the folder. `status(of:)`, `keptFiles(in:)`,
-/// `heldFiles(in:)` and `remembering(_:)` ask no watch and still answer. Every call runs off the caller's thread.
+/// command line's, to let it go, and waits up to 10 seconds:
+/// - A watch of this app tells ``FolderEvent/handedOver``, and ``FolderEvent/takenBack`` once the call ends.
+/// - If the watch keeps the folder, `forget(_:)` reports it in ``Forgotten/notChanged`` and the other calls throw
+///   `MarfaError.readingHandle`.
+/// - `watch(_:)` throws `readingHandle` at once while another process holds the folder.
+/// - `status(of:)`, `keptFiles(in:)`, `heldFiles(in:)` and `remembering(_:)` ask no watch and still answer.
+///
+/// Every call runs off the caller's thread.
 ///
 /// A call sends the path of a `URL` byte for byte, and a folder is found by exactly those bytes. `URL(filePath:)`
 /// decomposes a precomposed name such as `Café`, so make a URL from a path string with
@@ -124,15 +127,18 @@ public struct Folders: FolderFileManaging {
 
     /// Forgets a directory in each folder `remembered` names, once the person confirms it is gone for good.
     ///
-    /// Pass the value ``remembering(_:)`` returned, unchanged. A hold shown as releasable is released if it still
-    /// waits on this directory alone, and its folder's next sync decides it again; one that now waits on other
-    /// directories stays held. The registry and the bin are untouched.
+    /// Pass the value ``remembering(_:)`` returned, unchanged. A hold shown as releasable is released if it still waits
+    /// on this directory alone, and its folder's next sync decides it again; one that now waits on other directories
+    /// stays held. The registry and the bin are untouched.
     ///
-    /// A folder is left as it was, and named in ``Forgotten/notChanged``, when another process doesn't let it go,
-    /// its store is no longer the one shown, the directory has become occupied, or the registry lists the
-    /// directory, in which case ``Forgotten/listed`` is `true`: remove it first, then call ``remembering(_:)``
-    /// again. Throws `MarfaError.invalid` as ``remembering(_:)`` does for an occupied path. Needs no server or
-    /// sign-in.
+    /// A folder is left as it was, and named in ``Forgotten/notChanged``, when:
+    /// - another process doesn't let it go;
+    /// - its store is no longer the one shown;
+    /// - the directory has become occupied;
+    /// - the registry lists the directory, in which case ``Forgotten/listed`` is `true`: remove it first, then call
+    ///   ``remembering(_:)`` again.
+    ///
+    /// Throws `MarfaError.invalid` as ``remembering(_:)`` does for an occupied path. Needs no server or sign-in.
     public func forget(_ remembered: Remembered) async throws -> Forgotten {
         let shown = remembered.core
         return Forgotten(try await run(reaching: .never) { folders in try folders.forgetRemembered(remembered: shown) })
@@ -189,15 +195,16 @@ public struct Folders: FolderFileManaging {
 
     /// Takes the folder off this Mac, and leaves its files as plain files.
     ///
-    /// Throws `MarfaError.invalid` while writes wait to be sent, so sync first, unless another Marfa instance
-    /// answers at the folder's server, or the server can't be asked after one did. Those writes can't reach such
-    /// a server, so the folder is removed and ``FolderRemoval/files`` names each file holding a change it could
-    /// not send. A folder whose directory is gone is only taken off the registry. Also throws `invalid` for a path
-    /// that passes through a symbolic link, unless it is the path the registry lists, which the error names.
+    /// Throws `MarfaError.invalid`:
+    /// - while writes wait to be sent, so sync first. The exception is when another Marfa instance answers at the
+    ///   folder's server, or the server can't be asked after one did: those writes can't reach such a server, so the
+    ///   folder is removed and ``FolderRemoval/files`` names each file holding a change it could not send.
+    /// - for a path that passes through a symbolic link, unless it is the path the registry lists, which the error
+    ///   names.
     ///
-    /// Changes to changed, new and moved files stay in the directory; a deleted or moved file's change is in no file
-    /// of the folder. Reads no sign-in; where another instance answered at the server, it asks that server, with no credential,
-    /// which instance answers now.
+    /// A folder whose directory is gone is only taken off the registry. Changes to changed, new and moved files stay in
+    /// the directory; a deleted or moved file's change is in no file of the folder. Reads no sign-in; where another
+    /// instance answered at the server, it asks that server, with no credential, which instance answers now.
     public func remove(_ directory: URL) async throws -> FolderRemoval {
         let dir = directory.path(percentEncoded: false)
         return FolderRemoval(try await run(reaching: .never) { folders in try folders.remove(dir: dir) })

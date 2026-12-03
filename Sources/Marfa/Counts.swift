@@ -151,10 +151,14 @@ extension Server {
     /// `POST /items/counts` counts them.
     ///
     /// For up to 100 ids; every ``ItemCount/held`` is `false`. A working copy's ``WorkingCopy/counts(of:_:)`` asks its
-    /// own server for what it cannot answer, so call this only without a copy. Throws ``MarfaError/decoding(message:)``
-    /// for an answer that is not the asked ids once each in that order, a negative count, a link count without its four
-    /// status groups or with groups that are negative or add up to more than its total, or a count of rows with
-    /// `status_groups`, `null` included.
+    /// own server for what it cannot answer, so call this only without a copy.
+    ///
+    /// Throws ``MarfaError/decoding(message:)`` for an answer that:
+    /// - is not the asked ids once each in that order;
+    /// - holds a negative count;
+    /// - holds a link count without its four status groups, or with groups that are negative or add up to more than its
+    ///   total;
+    /// - holds a count of rows with `status_groups`, `null` included.
     public func itemCounts(
         of ids: [String], _ counted: Counted, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [ItemCount] {
