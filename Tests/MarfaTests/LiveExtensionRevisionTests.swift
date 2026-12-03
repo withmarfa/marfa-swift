@@ -11,7 +11,6 @@ extension LiveWorkingCopies {
     struct LiveExtensionRevision {
         static let namespace = "swiftguard"
 
-        /// The namespace as the generated client reads it, so the test holds what an app reads.
         static func read(_ id: String) async throws -> (document: [String: Bool], revision: String) {
             let api = Client(try #require(Live.server))
             let answer = try await api.getItemExtension(path: .init(id: id, namespace: namespace)).ok.body.json
@@ -19,7 +18,6 @@ extension LiveWorkingCopies {
             return (document ?? [:], answer.revision)
         }
 
-        /// Another writer's `PUT` or `DELETE`, which the copy under test never sees queued.
         static func elsewhere(_ id: String, method: String, body: String? = nil) async throws {
             let server = try #require(Live.server)
             var request = URLRequest(url: server.url.appending(path: "items/\(id)/extensions/\(namespace)"))

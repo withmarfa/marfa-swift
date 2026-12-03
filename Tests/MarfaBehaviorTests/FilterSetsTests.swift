@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// A list and a search narrowed by sets of types and states, on both copies.
 @Suite(.timeLimit(.minutes(1)))
 struct FilterSets {
     struct Held {
@@ -68,7 +67,6 @@ struct FilterSets {
             try await ids(SearchFilters(types: ["core.note", "core.task"], states: [.archived, .active]))
                 == [held.note, held.task, held.archivedNote])
         #expect(try await ids(SearchFilters(types: ["core.task"], states: [.archived])) == [])
-        // The bin is not searchable, even when the filter names it.
         #expect(try await ids(SearchFilters(states: [.trashed])) == [])
         #expect(try await ids(SearchFilters(states: [.active, .trashed])) == [held.note, held.task])
         #expect(try await ids(SearchFilters(allStates: true)) == [held.note, held.task, held.archivedNote])

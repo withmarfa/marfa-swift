@@ -133,12 +133,10 @@ extension LiveWorkingCopies {
             }
         }
 
-        /// A type holding `count` items, and a second to move them to.
         private static func movable(_ api: Client, count: Int) async throws -> (from: String, to: String) {
             let name = Self.suffix()
             let title = Components.Schemas.FieldDefinition(_type: .string)
             let fields = Components.Schemas.TypeDefinitionInput.FieldsPayload(additionalProperties: ["title": title])
-            // A view or a webhook names no hidden type, so these are a publisher's types, not `app.*`.
             let from = "swift\(name).old"
             let to = "swift\(name).new"
             _ = try await api.register(itemType: .init(fields: fields, id: from))
@@ -227,19 +225,18 @@ extension LiveWorkingCopies {
             }
             #expect(status == 409 && code == "type_in_use")
             #expect(message.contains(from), "\(message)")
-            // The refusal's details, not its message, name the view that holds the type.
             let named = refused?.server?.details?.object?["settings"]?.array ?? []
             #expect(
                 named.contains { $0.object?["kind"]?.string == "view" && $0.object?["id"]?.string == view },
                 "\(String(describing: refused?.server?.details))")
 
-            try await api.delete(itemType: to, revision: nil)  // the witness: a type no setting names is deleted
+            // The witness: a type no setting names is deleted.
+            try await api.delete(itemType: to, revision: nil)
 
             try await Live.deleteView(view)
             try await api.delete(itemType: from, revision: nil)
         }
 
-        /// Assigning a connector, then sending `host: null`, leaves it on no host.
         @Test func clearingAConnectorsHostLeavesItOnNoHost() async throws {
             let api = Client(try #require(Live.server))
             let part = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()

@@ -105,9 +105,6 @@ private func pinnedList() throws -> (version: String, ids: [String])? {
         return data
     }
 
-    /// The average color of the pixels above `opacity`.
-    ///
-    /// A thin outline mark at a small size has no mostly opaque pixel, so a sweep of every mark asks for a faint one.
     private func ink(_ data: [UInt8], opacity: UInt8 = 200) -> (red: Double, green: Double, blue: Double, count: Int)? {
         var sum = (0.0, 0.0, 0.0)
         var count = 0

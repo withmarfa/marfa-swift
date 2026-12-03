@@ -5,12 +5,10 @@ import Testing
 
 @testable import Marfa
 
-/// What the connection says when the app's own catch-up or hydration fails.
 @Suite(.timeLimit(.minutes(1)))
 struct AnAppCallThatFails {
     typealias Fault = (core: MarfaCore.MarfaError, error: Marfa.MarfaError)
 
-    /// Faults that prove something of the server or the copy, and are not transient or a key refusal.
     static let faults: [Fault] = [
         (.Store(message: "damaged"), .store(message: "damaged")),
         (.Decoding(message: "garbled"), .decoding(message: "garbled")),
@@ -43,7 +41,6 @@ struct AnAppCallThatFails {
         try await eventually("stopped") { updates.connection == .stopped(fault.error) }
         #expect(try await ALifecycle.wait(clock, after: 0) == .seconds(300))
 
-        // A server event does not show the copy following: only a catch-up that succeeds does.
         await core.change(0, ALifecycle.applied("a"))
         try await eventually("the event's row was named") { updates.namedItems.contains("a") }
         #expect(updates.connection == .stopped(fault.error))
@@ -108,7 +105,6 @@ struct AnAppCallThatFails {
 
     @Test func aServerThatAnswersAsAnotherOneShowsAsAConnectionOnTheFirstCall() async throws {
         let wrong = Marfa.MarfaError.wrongServer(expected: "a", got: "b", message: "m")
-        // A copy that holds a hydration is caught up as updates begin.
         let hydrated = FakeCore.writer()
         hydrated.state.withLock { $0.catchUpFails = .WrongServer(expected: "a", got: "b", message: "m") }
         let copy = ALifecycle.copy(hydrated, ManualClock())
@@ -196,7 +192,7 @@ struct AnAppCallThatFails {
         if case .offline? = connection { true } else { false }
     }
 
-    /// The `count`th wait of a retry, which a hydration's half-second progress reads sit between.
+    // The `count`th wait of a retry; a hydration's half-second progress reads sit between them.
     private static func retryWait(_ clock: ManualClock, _ count: Int) async throws -> Duration {
         try await eventually("a retry was waited for") {
             clock.requested.filter { $0 >= .seconds(1) }.count > count && clock.waiting > 0
@@ -226,7 +222,6 @@ struct AnAppCallThatFails {
         try await eventually("offline") { updates.connection == .offline(network) }
         #expect(try await Self.retryWait(clock, 0) == .seconds(5))
 
-        // A server event does not show the copy following: only a hydration or a catch-up that succeeds does.
         await core.change(0, ALifecycle.applied("a"))
         try await eventually("the event's row was named") { updates.namedItems.contains("a") }
         #expect(updates.connection == .offline(network))
@@ -504,7 +499,6 @@ struct AnAppCallThatFails {
         updates.cancel()
         try await eventually("the follow was let go") { copy.feed.count == 0 && clock.waiting == 0 }
 
-        // The new run's first catch-up fails on the network: it is offline and asks again, not stuck connecting.
         core.state.withLock { $0.catchUpFails = ALifecycle.offline }
         let again = Updates(copy.updates())
         try await eventually("offline") {

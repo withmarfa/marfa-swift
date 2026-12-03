@@ -8,11 +8,7 @@ import Testing
 
 @testable import Marfa
 
-/// Set once a watch has told that it is watching.
-///
-/// A call made before that finds no watch holding the folder: the core hands the folder over at once to a call
-/// that asks as a watch starts, and the watch never tells `watching`. A test of a call over a folder a watch
-/// holds waits for the event first.
+// A call made before the watch tells `watching` finds no watch holding the folder, so a test over a held folder waits for the event first.
 final class WatchStarted: Sendable {
     private let started = Mutex(false)
 
@@ -39,13 +35,11 @@ enum FolderFixture {
         return Folders(server: Live.server)
     }
 
-    /// A `marfa` binary to hold the package's registry to, where `MARFA_CLI` names one.
     static var commandLine: URL? {
         ProcessInfo.processInfo.environment["MARFA_CLI"].flatMap { $0.isEmpty ? nil : URL(filePath: $0) }
     }
 
-    /// A new folder's path as the registry lists it. `folders remove` takes a path through a symbolic link only
-    /// where it is the listed one, and the temporary directory is reached through `/var`, a link to `/private/var`.
+    // `folders remove` takes a path through a symbolic link only where it is the listed one, and `/var` links to `/private/var`.
     static func directory() -> URL {
         let temporary = FileManager.default.temporaryDirectory.path(percentEncoded: false)
         let resolved = realpath(temporary, nil).map { pointer in
@@ -56,9 +50,6 @@ enum FolderFixture {
             .appending(path: "marfa-folder-\(UUID())", directoryHint: .isDirectory)
     }
 
-    /// The files under a directory, as paths inside it.
-    ///
-    /// A removed folder leaves its `.marfa` directory, empty.
     static func files(in directory: URL) -> [String] {
         let root = directory.path(percentEncoded: false)
         let names = (try? FileManager.default.subpathsOfDirectory(atPath: root)) ?? []
@@ -70,13 +61,10 @@ enum FolderFixture {
         }
     }
 
-    /// Makes a `system.folder` of the notes tagged with a tag of its own, so the folder holds only what the test
-    /// writes, and answers its id.
     static func settings(removalThreshold: [String: Any]? = nil) async throws -> String {
         try await folder(removalThreshold: removalThreshold).id
     }
 
-    /// The same, and the tag its notes carry.
     static func folder(removalThreshold: [String: Any]? = nil) async throws -> (id: String, tag: String) {
         let server = try #require(Live.server)
         let tag = "folder\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: ""))"
@@ -99,7 +87,6 @@ enum FolderFixture {
         return (try #require(made["item"]?["id"]?.string), tag)
     }
 
-    /// A folder added, its first sync confirmed and synced once, so its copy holds its settings.
     static func synced(removalThreshold: [String: Any]? = nil) async throws -> URL {
         let directory = directory()
         _ = try await folders.add(directory, following: try await settings(removalThreshold: removalThreshold))
@@ -108,7 +95,6 @@ enum FolderFixture {
         return directory
     }
 
-    /// A sync that ran, not one waiting for the first sync to be confirmed.
     static func sync(_ directory: URL) async throws -> FolderSync {
         switch try await folders.sync(directory) {
         case .synced(let sync): return sync
@@ -118,7 +104,6 @@ enum FolderFixture {
 
     struct FirstSyncWaits: Error { let plan: FirstSyncPlan }
 
-    /// A note on the server that the folder whose notes carry `tag` takes: a folder takes the library, not the feed.
     static func note(_ title: String, tagged tag: String) -> Draft {
         Draft(
             type: "core.note", properties: ["title": .string(title), "body": "Written by a test."], tags: [tag],
@@ -134,8 +119,6 @@ enum FolderFixture {
         listed.contains { $0.directory.lastPathComponent == directory.lastPathComponent }
     }
 
-    /// Runs the CLI with this process's environment, the registry's name and the server's among
-    /// it, and answers what it printed.
     static func run(_ arguments: [String]) throws -> Data {
         let binary = try #require(commandLine)
         let process = Process()
@@ -204,7 +187,6 @@ extension LiveWorkingCopies {
             let added = try await folders.add(directory, following: id)
             #expect(added.folderId == id)
             #expect(FolderFixture.listed(directory, in: try await folders.list()))
-            // The file `marfa folders list` reads where MARFA_FOLDER_REGISTRY names it.
             let file = try Data(contentsOf: FolderFixture.registry)
             let registry = try JSONDecoder().decode(JSONValue.self, from: file)
             let dirs = registry["folders"]?.array?.compactMap { $0["dir"]?.string } ?? []
@@ -232,7 +214,6 @@ extension LiveWorkingCopies {
             let directory = FolderFixture.directory()
             _ = try await folders.add(directory, following: try await FolderFixture.settings())
             try FolderFixture.note("First", in: directory)
-            // The first sync reads the folder and waits; nothing is sent.
             let waiting = try await folders.sync(directory)
             guard case .awaitingConfirmation(let plan) = waiting else {
                 Issue.record("the first sync ran without being confirmed: \(waiting)")
@@ -258,8 +239,7 @@ extension LiveWorkingCopies {
             #expect(!status.paused.isPaused)
         }
 
-        /// The core finds a folder by the exact bytes of its path, which `URL(filePath:)` rewrites for a precomposed
-        /// name, so every call is made with a URL built from the path's bytes and with the one `list()` answers.
+        // The core finds a folder by the exact bytes of its path, which `URL(filePath:)` rewrites for a precomposed name.
         @Test(arguments: ["Caf\u{E9}", "Cafe\u{301}"])
         func everyCallFindsAFolderByItsNameAsItIsSpelled(name: String) async throws {
             let path = FolderFixture.directory().path(percentEncoded: false).dropLast() + "-\(name)"
@@ -273,7 +253,6 @@ extension LiveWorkingCopies {
             let listed = try #require(try await folders.list().first { $0.folderId == id }).directory
             #expect(Array(listed.path(percentEncoded: false).utf8) == spelled)
 
-            // The first sync waits to be confirmed, and until one has run the folder holds no copy to read.
             _ = try await folders.sync(given)
             _ = try await folders.confirmFirstSync(in: given)
             _ = try await FolderFixture.sync(given)
@@ -318,7 +297,6 @@ extension LiveWorkingCopies {
             let synced = try await FolderFixture.sync(directory)
 
             #expect(synced.pass.pull?.written == 2)
-            // The pull queued a placement for each file it wrote, and the sync's second drain sent them.
             #expect(synced.pass.drain.answered >= 2, "\(synced.pass.drain)")
             let verdicts = synced.pass.drain.verdicts
             #expect(verdicts.allSatisfy { $0.verdict == .accepted }, "\(verdicts)")
@@ -395,7 +373,6 @@ extension LiveWorkingCopies {
             let file = directory.appending(path: path)
             #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
 
-            // Another device edits the body the folder's file is based on, and the person edits the file.
             _ = try await writer.items.update(note, Edit(properties: ["body": "elsewhere"], baseVersion: 1))
             #expect(try await writer.queue.drain().verdicts.allSatisfy { $0.verdict == .accepted })
             await writer.close()
@@ -432,7 +409,6 @@ extension LiveWorkingCopies {
         @Test func aFolderIsNotRemovedWhileWritesWaitAndIsOnceTheyAreSent() async throws {
             let directory = try await FolderFixture.synced()
             try FolderFixture.note("Waiting", in: directory)
-            // Without a server the sync reads the new file, queues it and stops short of sending it.
             await #expect {
                 try await Folders().sync(directory)
             } throws: { error in
@@ -578,8 +554,6 @@ extension LiveWorkingCopies {
             _ = try await FolderFixture.sync(directory)
         }
 
-        /// An app signed in to the folder's server works the folder locally while its keychain is locked; only a
-        /// call that sends or pulls reads the sign-in, and pause and resume go on without it.
         @Test func theLocalCallsWorkAFolderWhileTheKeychainIsLocked() async throws {
             let directory = try await FolderFixture.synced()
             let home = try #require(Live.server).url
@@ -614,7 +588,6 @@ extension LiveWorkingCopies {
             #expect(try await !locked.list().contains { FolderFixture.listed(directory, in: [$0]) })
         }
 
-        /// Pause and resume only tell the server, so a sign-in the keychain no longer holds doesn't stop them.
         @Test func pauseAndResumeWorkAFolderWhoseSignInIsGone() async throws {
             let directory = try await FolderFixture.synced()
             let home = try #require(Live.server).url
@@ -627,8 +600,6 @@ extension LiveWorkingCopies {
             await #expect(throws: SignInError.notSignedIn) { try await signedOut.sync(directory) }
         }
 
-        /// With a sign-in it can read, pausing tells the server the folder is paused and resuming tells it the
-        /// pause ended; with the keychain locked, the pause stays on this Mac.
         @Test func pauseAndResumeTellTheServerWhenTheSignInCanBeRead() async throws {
             let directory = try await FolderFixture.synced()
             let live = try #require(Live.server)
@@ -651,7 +622,6 @@ extension LiveWorkingCopies {
             #expect(try await signedIn.resume(directory), "it was paused")
         }
 
-        /// Whether the server's folder health, as the folder's copies last reported it, holds a paused sync.
         static func serverReportsPaused(_ id: String) async throws -> Bool {
             let status = try await Client(try #require(Live.server)).getFolderStatus(path: .init(id: id)).ok.body.json
             return status.signIns.contains { group in

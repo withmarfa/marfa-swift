@@ -29,7 +29,6 @@ private func client(_ scripted: ScriptedAuthServer) -> Client {
         timeout: .seconds(30))
 }
 
-/// Answers each call to the vendor's data with the next reply, and the last reply from then on.
 private func pages(_ scripted: ScriptedAuthServer, _ replies: [ScriptedAuthServer.Reply]) {
     let sent = Mutex(0)
     scripted.answer { _ in
@@ -170,7 +169,6 @@ struct AppDataTests {
         #expect(grantList.first?.vendors == [vendor])
         let vendorList = try await client(scripted).listAppVendors().ok.body.json.data
         #expect(vendorList.first?.clientName == "Acme")
-        // The server writes milliseconds; a date without them reads too.
         let claimed = try #require(vendorList.first?.claimedAt).timeIntervalSince1970
         #expect(abs(claimed - 1_793_491_200.822) < 0.0005)
     }

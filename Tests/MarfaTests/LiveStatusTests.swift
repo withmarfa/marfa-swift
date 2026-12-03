@@ -12,7 +12,6 @@ extension LiveWorkingCopies {
             "status\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: ""))"
         }
 
-        /// One task in each group, and one in no group, under a tag of their own.
         static func tasks(in copy: WorkingCopy, tag: String) async throws -> [String: String] {
             var ids: [String: String] = [:]
             for (title, status) in [

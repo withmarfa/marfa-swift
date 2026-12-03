@@ -6,7 +6,6 @@ import Testing
 
 @testable import Marfa
 
-/// Collects what one sequence of updates delivers.
 final class Updates: Sendable {
     private final class Log: Sendable {
         let updates = Mutex<[CopyUpdate]>([])
@@ -29,7 +28,6 @@ final class Updates: Sendable {
     var connection: CopyConnection? { all.last?.connection }
     var ended: Bool { log.ended.withLock { $0 } }
 
-    /// Every item an update named, in order.
     var namedItems: [String] {
         all.flatMap { update -> [String] in
             if case .parts(let parts) = update.reread { parts.rows.items } else { [] }
@@ -47,7 +45,6 @@ struct ALifecycle {
         WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(clock))
     }
 
-    /// The length of the wait asked for after `count` earlier ones, once it is being waited.
     static func wait(_ clock: ManualClock, after count: Int) async throws -> Duration {
         try await eventually("a wait was asked for") { clock.requested.count > count && clock.waiting > 0 }
         return clock.requested[count]
@@ -75,7 +72,6 @@ struct ALifecycle {
         try await eventually("following") { updates.connection == .following }
         #expect(updates.all.first?.reread == .everything)
         #expect(Self.catchUps(core) == 1)
-        // The time the core records for the pull reaches both the update and the status.
         @Sendable func isTheSync(_ date: Date?) -> Bool {
             date.map { abs($0.timeIntervalSince1970 - 1_793_438_102.123) < 0.000_5 } ?? false
         }
@@ -133,7 +129,6 @@ struct ALifecycle {
         clock.advance(by: try await Self.wait(clock, after: 9))
         try await eventually("following once a catch-up succeeded") { updates.connection == .following }
 
-        // A follow that ran five minutes since it last failed starts its waits again from the first.
         clock.advance(by: .seconds(300))
         await core.fail(0, with: .Io(message: "disk"))
         try await eventually("offline again") { updates.connection == .offline(.io(message: "disk")) }
@@ -161,7 +156,6 @@ struct ALifecycle {
         clock.advance(by: .seconds(1))
         try await eventually("following") { updates.connection == .following }
 
-        // A drain that left writes undelivered goes again, no sooner than its rate limit asks.
         core.state.withLock { $0.drained = Self.report(undelivered: 1, retryAfterSeconds: 60) }
         await core.change(0, .queueDrained(report: Self.report(undelivered: 1, retryAfterSeconds: 60), cursor: "2"))
         #expect(try await Self.wait(clock, after: 1) == .seconds(60))
@@ -277,8 +271,6 @@ struct ALifecycle {
         await copy.close()
     }
 
-    /// The core tells rows a read of `read_only` moved as an `item.updated` that names no row, and `changes_since`
-    /// names them.
     @Test func rowsMovedForReadOnlyAreNamedByTheChangesNotByTheEventThatToldThem() async throws {
         let core = FakeCore.writer()
         let copy = Self.copy(core, ManualClock())
@@ -337,7 +329,6 @@ struct ALifecycle {
         try await eventually("stopped") { updates.connection == .stopped(.io(message: "disk")) }
         #expect(try await Self.wait(clock, after: 0) == .seconds(5))
         clock.advance(by: .seconds(5))
-        // The watch refused the stream again, so the next wait is longer.
         #expect(try await Self.wait(clock, after: 1) == .seconds(10))
         #expect(updates.connection == .stopped(.io(message: "disk")))
 
@@ -345,7 +336,6 @@ struct ALifecycle {
         let before = updates.all.count
         clock.advance(by: .seconds(10))
         try await eventually("watching again") { updates.connection == .local && core.places.count == 2 }
-        // A save made while no stream was held went unseen.
         try await eventually("asked to read everything") {
             updates.all[before...].contains { $0.reread == .everything }
         }
@@ -363,7 +353,6 @@ struct ALifecycle {
 
         try await bounded("use") { try await copy.use(.stub("new-key")) }
 
-        // A save made while the places were let go went unseen.
         try await eventually("asked to read everything") {
             updates.all[before...].contains { $0.reread == .everything }
         }
@@ -439,7 +428,6 @@ struct ALifecycle {
         try await eventually("the run was held before its first step") { reached.withLock { $0 } }
         copy.lifecycle.started.withLock { $0 = nil }
 
-        // A consumer that joins while the run has begun but not yet taken its first step.
         var joined = copy.updates().makeAsyncIterator()
         let told = await joined.next()?.connection
         release.signal()

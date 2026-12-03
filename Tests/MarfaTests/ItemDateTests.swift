@@ -58,7 +58,6 @@ import Testing
         #expect(abs(back.timeIntervalSince(instant)) < 0.0005, "round trip to the millisecond")
     }
 
-    /// Days on which the clocks go forward at midnight, so the day starts at 01:00, with that start in UTC.
     @Test(arguments: [
         ("America/Santiago", "2026-09-06", "2026-09-06T04:00:00.000Z"),
         ("America/Havana", "2026-03-08", "2026-03-08T05:00:00.000Z"),

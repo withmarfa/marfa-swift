@@ -5,7 +5,6 @@ import Testing
 @testable import Marfa
 @testable import MarfaAPI
 
-/// Previewing and trashing several items, against a server that answers what the contract says it does.
 @Suite(.timeLimit(.minutes(1)))
 struct SeveralItemTrash {
     private static let digest = String(repeating: "d", count: 64)
@@ -16,7 +15,6 @@ struct SeveralItemTrash {
         #"{"name":"t","version":"\#(release)","release":null,"instance_id":"test-instance","contract":\#(marfaContractVersion),"features":[]}"#
     }
 
-    /// A preview naming `a`, which takes two items, `cut` when its takes were cut at the limit.
     private static func preview(_ ids: [String], cut: Bool = false) -> String {
         let items = ids.map { id in
             id == "a"
@@ -121,7 +119,6 @@ struct SeveralItemTrash {
         defer { server.stop() }
         let copy = try await Self.open(server)
         let preview = try await copy.items.previewTrash(ids: ["a", "z"])
-        // A create that names an item the trash takes with `a` has no answer yet.
         let queued = try await copy.items.create(
             Draft(type: "core.note", properties: ["title": "kept"], id: Self.taken))
         await #expect {
@@ -159,7 +156,6 @@ struct SeveralItemTrash {
                 continuation.resume()
             }
         }
-        // What a cut `takes` leaves out cannot be known, so a create naming an ID is refused, whichever it is.
         let named = Live.uuidV7()
         await #expect {
             _ = try await copy.items.create(Draft(type: "core.note", properties: ["title": "x"], id: named))

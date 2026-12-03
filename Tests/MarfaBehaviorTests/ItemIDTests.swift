@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// The IDs an app makes for the items it creates, held to the rule the core applies to a new item's ID.
 @Suite(.timeLimit(.minutes(1)))
 struct ItemIDs {
     static func milliseconds(of id: String) -> UInt64 {

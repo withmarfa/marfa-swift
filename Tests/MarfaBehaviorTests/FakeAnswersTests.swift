@@ -3,7 +3,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// The answer the fake records on a write it takes, shaped as the server's `ItemWithMetadata`.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeAnswers {
     static func version(of write: QueuedWrite) -> Int64? {

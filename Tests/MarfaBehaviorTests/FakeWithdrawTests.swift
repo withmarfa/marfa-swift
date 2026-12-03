@@ -4,10 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// The writes the fake's queue withdraws, as the core does.
-///
-/// A real copy blocks a write only for a server's own reasons, or on a store that was set aside, so the fake's verdict
-/// chooser stands for them here.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeWithdraw {
     static let withdrawable: [Verdict] = [

@@ -8,8 +8,6 @@ func theRestartTestsHaveACheckoutWhereTheLiveTestsAreRequired() {
     #expect(OwnServer.monorepo != nil, "MARFA_LIVE_REQUIRED is set, and MARFA_MONOREPO is not")
 }
 
-/// Each test stops and starts a server of its own under a copy, so none of
-/// them can take the shared live server away from the other suites.
 @Suite(
     .serialized,
     .enabled(if: OwnServer.monorepo != nil, "set MARFA_MONOREPO to a marfa checkout whose server is built"),
@@ -25,7 +23,6 @@ struct LiveRestart {
         Draft(type: "core.note", properties: ["title": .string(title), "body": "b", "notes": "n"], tier: .library)
     }
 
-    /// What the server holds, read past the copy.
     static func read(_ own: OwnServer, _ id: String) async throws -> (status: Int, item: JSONObject?) {
         var request = URLRequest(url: own.url.appending(path: "items/\(id)"))
         request.setValue("Bearer \(own.key)", forHTTPHeaderField: "Authorization")
@@ -42,8 +39,7 @@ struct LiveRestart {
             let made = try await copy.items.create(Self.note("before the server went"))
             #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
             let heard = Heard(copy.changes())
-            // Long enough for the follow to hold its stream, so that it says
-            // nothing until the server goes.
+            // Long enough for the follow to hold its stream.
             try await Task.sleep(for: .milliseconds(500))
             #expect(!heard.all.contains { if case .serverReachable = $0.origin { true } else { false } })
 
@@ -60,7 +56,6 @@ struct LiveRestart {
                 Issue.record("a stopped server was told as \(String(describing: unreachable.first))")
             }
 
-            // Saved and queued while the server is away; a drain cannot send it.
             let id = try #require(made.itemId)
             let held = try #require(try await copy.items.get(id))
             _ = try await copy.items.update(id, Edit(properties: ["title": "while away"], baseVersion: held.version))
@@ -74,7 +69,6 @@ struct LiveRestart {
             }
             #expect(heard.all.filter { if case .serverUnreachable = $0.origin { true } else { false } }.count == 1)
             #expect(heard.all.filter { if case .serverReachable = $0.origin { true } else { false } }.count == 1)
-            // The app starts no drain: the held stream sends the write itself and says so.
             try await eventually("the follow said it drained what waited", within: 60) {
                 heard.all.contains { if case .queueDrained = $0.origin { true } else { false } }
             }
@@ -90,7 +84,6 @@ struct LiveRestart {
             #expect(heard.all.filter { if case .queueNotDrained = $0.origin { true } else { false } }.isEmpty)
             #expect(heard.stops.isEmpty)
             #expect(try await Self.read(own, id).item?["properties"]?.object?["title"] == "while away")
-            // Sent once: nothing is left for a drain the app starts, and the stream told no second drain.
             #expect(try await copy.queue.drain().verdicts.isEmpty)
             try await Task.sleep(for: .milliseconds(500))
             #expect(heard.all.filter { if case .queueDrained = $0.origin { true } else { false } }.count == 1)
@@ -135,7 +128,6 @@ struct LiveRestart {
             try await eventually("the app was told the server is back", within: 30) {
                 heard.all.contains { if case .serverReachable = $0.origin { true } else { false } }
             }
-            // The app starts no drain: the follow it restarted still sends the write, and says so.
             try await eventually("the follow said it drained what waited", within: 60) {
                 heard.all.contains { if case .queueDrained = $0.origin { true } else { false } }
             }
@@ -149,7 +141,6 @@ struct LiveRestart {
             try await Task.sleep(for: .milliseconds(500))
             #expect(heard.all.filter { if case .queueDrained = $0.origin { true } else { false } }.count == 1)
 
-            // The recovery did not hide the next outage from the app.
             try await own.stop()
             try await eventually("the follow said the server went again", within: 60) {
                 heard.all.filter { if case .serverUnreachable = $0.origin { true } else { false } }.count == 2
@@ -164,7 +155,6 @@ struct LiveRestart {
         try await own.end()
     }
 
-    /// A request past the copy, as the server's owner.
     static func send(_ own: OwnServer, _ method: String, _ path: String, body: [String: Any]? = nil) async throws
         -> JSONObject
     {
@@ -191,11 +181,6 @@ struct LiveRestart {
     static func reachable(_ origin: Change.Origin) -> Bool { if case .serverReachable = origin { true } else { false } }
     static func drained(_ origin: Change.Origin) -> Bool { if case .queueDrained = origin { true } else { false } }
 
-    /// A write a drain the app started left undelivered is drained once by the follow a
-    /// recovery starts, though the server was never lost.
-    ///
-    /// With no outage the core starts no follow of its own after that drain, so the
-    /// follow the `catchUp()` restarts is the only one that can send the write.
     @Test func aWriteALaterDrainLeftUndeliveredIsDrainedOnceByTheFollowARecoveryStarts() async throws {
         let own = try await OwnServer.boot()
         do {
@@ -207,8 +192,6 @@ struct LiveRestart {
             let note = try #require(try await copy.items.create(Self.note("answered by the app's drain")).itemId)
             let upload = try await copy.blobs.put(file: try Live.file("kept for the next stream \(UUID())"))
 
-            // The core cannot read the cached bytes, so it sends the note and
-            // leaves the upload.
             let partial = try await copy.blobs.withFile(try #require(upload.blob)) { cached in
                 try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: cached.path)
                 defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: cached.path) }
@@ -218,8 +201,7 @@ struct LiveRestart {
             #expect(partial.undelivered == 1, "the app's drain left \(partial.undelivered) undelivered")
             #expect(try await Self.read(own, note).status == 200)
 
-            // The witness: nothing else sends the upload. The server was never lost, so the
-            // stream was told nothing of it, and nothing has drained since.
+            // The witness: nothing else sends the upload; the server was never lost, so no stream was told.
             try await Task.sleep(for: .seconds(1))
             #expect(Self.told(heard, where: Self.drained) == 0, "a drain ran before the recovery")
             #expect(Self.told(heard, where: Self.unreachable) == 0)
@@ -248,11 +230,6 @@ struct LiveRestart {
         try await own.end()
     }
 
-    /// The server answered the follow, so it is reachable, even when the answer
-    /// ends the follow.
-    ///
-    /// A key that expires while the server is away makes the refusal certain, whenever the
-    /// follow next asks.
     @Test func aFollowThatEndsOnTheServersRefusalAfterAnOutageStillTellsTheServerIsReachable() async throws {
         let own = try await OwnServer.boot()
         do {
@@ -274,7 +251,6 @@ struct LiveRestart {
             try await eventually("the follow said the server went", within: 15) {
                 Self.told(heard, where: Self.unreachable) == 1
             }
-            // The key expires while the server is away.
             try await Task.sleep(for: .seconds(max(0, expires.timeIntervalSinceNow) + 1.5))
             try await own.start()
 
@@ -285,8 +261,7 @@ struct LiveRestart {
             let refused = try #require(origins.firstIndex { if case .stopped = $0 { true } else { false } })
             #expect(back < refused, "the refusal was told before the server was: \(origins)")
 
-            // A stream added now is told the refusal and not an outage the
-            // server has since ended.
+            // A stream added now is told the refusal and not an outage the server has since ended.
             let late = Heard(copy.changes())
             try await eventually("the late stream was told", within: 10) { !late.all.isEmpty }
             try await Task.sleep(for: .milliseconds(300))
@@ -322,7 +297,6 @@ struct LiveRestart {
                 moved, Edit(properties: ["status": "in_progress"], baseVersion: movedRead.version, type: "core.task"))
             let pinnedRead = try #require(try await copy.items.get(pinned))
             _ = try await copy.items.update(pinned, Edit(baseVersion: pinnedRead.version, tier: .feed))
-            // Shown before it is sent.
             #expect(try await copy.items.get(moved)?.type == "core.task")
             #expect(try await copy.items.get(pinned)?.tier == .feed)
             let away = try await copy.queue.drain()
@@ -330,9 +304,7 @@ struct LiveRestart {
             #expect(away.verdicts.isEmpty)
 
             try await own.start()
-            // The retype expires the copy once answered
-            // (`device/reach-changed`), so the drain may end there with every
-            // write answered.
+            // The retype expires the copy once answered, so the drain may end there with every write answered.
             do {
                 _ = try await copy.queue.drain()
             } catch MarfaError.copyExpired(reason: "reach_changed", _, _) {
@@ -348,8 +320,6 @@ struct LiveRestart {
             #expect(movedThere["type"] == "core.task")
             #expect(movedThere["properties"]?.object?["status"] == "in_progress")
             #expect(try await Self.read(own, pinned).item?["tier"] == "feed")
-            // A move out of the slice lets an unpinned row go once answered,
-            // and keeps a pinned one.
             #expect(try await copy.items.get(moved) == nil)
             #expect(try await copy.items.get(pinned)?.tier == .feed)
             await copy.close()
@@ -394,7 +364,6 @@ struct LiveRestart {
             #expect(Set(byUpdate.map(\.id)) == Set(bin.map(\.id)))
             try await own.start()
 
-            // The purge happens while the copy is closed, so it hears of it only on the next catch-up.
             await copy.close()
             _ = try await Self.send(own, "POST", "items/\(purged)/purge")
             let reopened = try await WorkingCopy.open(store: store, server: own.server)
@@ -420,8 +389,6 @@ struct LiveRestart {
             let copy = try await Self.hydrated(own)
             let id = try #require(try await copy.items.create(Self.note("trashed, then purged offline")).itemId)
             _ = try await copy.queue.drain()
-            // Trashed elsewhere, so the copy holds it in the bin with nothing
-            // waiting, which a purge needs.
             var trash = URLRequest(url: own.url.appending(path: "items/\(id)"))
             trash.httpMethod = "DELETE"
             trash.setValue("Bearer \(own.key)", forHTTPHeaderField: "Authorization")

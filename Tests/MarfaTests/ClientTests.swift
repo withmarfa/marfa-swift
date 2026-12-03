@@ -14,13 +14,11 @@ private func refused(_ status: Int, _ code: String) -> ScriptedAuthServer.Reply 
     .json(status, ["error": ["code": code, "message": "scripted \(code)"]], headers: contract)
 }
 
-/// A client for `scripted` that sends `key`, with requests that never leave the process.
 private func client(_ scripted: ScriptedAuthServer, timeout: Duration = .seconds(30)) -> Client {
     Client(
         try! Server(url: scripted.url, key: "marfa_k1_test"), through: scripted.transport().session, timeout: timeout)
 }
 
-/// A client signed in to `scripted` with the access token `at-1` and the refresh token `rt-1`.
 private func signedIn(_ scripted: ScriptedAuthServer, _ keychain: Keychain) throws -> (Client, Authorization) {
     let authorization = try Authorization(
         server: scripted.url, client: .init(name: "Client tests", scopes: ["core.note:read"]), keychain: keychain,
@@ -87,7 +85,6 @@ struct ClientTests {
             #expect(ended?.code() == "signed_out", "\(String(describing: ended))")
             #expect(try authorization.credential() == nil)
 
-            // Once the keychain holds no sign-in, nothing is sent.
             let sent = scripted.requests.count
             let after = await failure { try await api.listTags() }
             #expect(after?.code() == "signed_out", "\(String(describing: after))")

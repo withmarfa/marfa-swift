@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// Several-item trash needs the server's preview, so a copy with none refuses it the same way on both copies.
 @Suite(.timeLimit(.minutes(1)))
 struct SeveralItemTrashOffline {
     @Test(arguments: CopyKind.allCases)
@@ -23,7 +22,6 @@ struct SeveralItemTrashOffline {
                 return code == "validation_error"
             }
         }
-        // Twenty distinct items is the most; an ID named again does not count twice.
         let twenty = (0..<20).map { "item-\($0)" }
         for ids in [twenty, twenty + twenty] {
             await #expect {

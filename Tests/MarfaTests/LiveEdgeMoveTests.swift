@@ -10,7 +10,6 @@ extension LiveWorkingCopies {
     struct LiveEdgeMoves {
         typealias Tree = (parent: String, other: String, child: String, edge: String)
 
-        /// `parent` holds `child` through a `parent-of` edge the server has answered.
         static func tree(in copy: WorkingCopy) async throws -> Tree {
             let parent = try #require(try await copy.items.create(Live.note("moved parent \(UUID())")).itemId)
             let other = try #require(try await copy.items.create(Live.note("moved other \(UUID())")).itemId)
@@ -21,8 +20,7 @@ extension LiveWorkingCopies {
             return (parent, other, child, edge)
         }
 
-        /// A source move changes the structural generation of the server's reach, so the read after its answer
-        /// expires the copy (`device/reach-changed`): the write is answered, and the app hydrates again.
+        // A source move changes the reach, so the read after its answer expires the copy: the write is answered, then the app hydrates.
         static func drainAfterASourceMove(_ copy: WorkingCopy) async throws {
             await #expect {
                 _ = try await copy.queue.drain()
@@ -121,7 +119,6 @@ extension LiveWorkingCopies {
         }
 
         @Test func aMoveOnlyTheServerCanSeeClosesALoopIsRefusedWithItsCodeAndTheEdgeReturns() async throws {
-            // The loop runs through a task the notes-only copy does not hold, with its edges.
             let builder = try await Live.hydrated()
             func note(_ title: String) async throws -> String {
                 try #require(try await builder.items.create(Live.note("\(title) \(UUID())")).itemId)
@@ -144,7 +141,6 @@ extension LiveWorkingCopies {
             #expect(try await copy.edges.to(c).isEmpty, "the copy holds the edge into c, so it can see the loop")
             let held = try #require(try await copy.edges.from(a).first)
 
-            // c above b closes the loop b, task, c, b, which the copy cannot see.
             let move = try #require(
                 try await copy.edges.update(ab, EdgeEdit(baseVersion: held.version, move: .from(c))))
             let report = try await copy.queue.drain()
@@ -203,12 +199,10 @@ extension LiveWorkingCopies {
             #expect(setup.verdicts.allSatisfy { $0.verdict == .accepted }, "\(setup.verdicts)")
             await builder.close()
 
-            // A copy that holds the two edges only as the server's.
             let copy = try await Live.hydrated()
             let held = try #require(try await copy.edges.from(newer).first)
             let before = try await copy.queue.all()
 
-            // `another` is already superseded by one item, and a supersedes edge is one to one at both ends.
             for refused in [
                 { try await copy.edges.check(first, moving: .to(another)) },
                 { _ = try await copy.edges.update(first, EdgeEdit(baseVersion: held.version, move: .to(another))) },
@@ -244,7 +238,6 @@ extension LiveWorkingCopies {
         }
 
         @Test func aFullEndOnlyTheServerCanSeeIsQueuedAndRefusedByTheServer() async throws {
-            // The edge into the note runs from a task, which a notes-only copy does not hold, with its edges.
             let builder = try await Live.hydrated()
             let task = try #require(
                 try await builder.items.create(

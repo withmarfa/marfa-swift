@@ -60,7 +60,6 @@ struct ServerCatalogUnreachable {
 struct ReplacedRefusedCopy {
     private static let refusingSQL = "PRAGMA user_version = 5;"
 
-    /// A store at an earlier schema version than this build reads, with the bytes of one file held beside it.
     static func refusedStore() async throws -> (store: URL, hash: String) {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -72,7 +71,6 @@ struct ReplacedRefusedCopy {
         return (store, hash)
     }
 
-    /// A refused store that holds one write the server has not taken.
     private static func refusedStoreWithAnUnsentWrite() async throws -> URL {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -183,7 +181,6 @@ struct ReplacedRefusedCopy {
         } throws: { Self.isWrongSchema($0, unsent: 1) }
         #expect(try OlderStore.count(store, "SELECT COUNT(*) FROM queue") == 1)
 
-        // The way on, once the person has agreed to lose the write they were shown.
         try await WorkingCopy.remove(store: store, confirming: try await WorkingCopy.unsentWrites(in: store))
         let fresh = try await WorkingCopy.open(store: store, ifRefused: .replace)
         #expect(try await fresh.queue.all().isEmpty)
@@ -226,7 +223,6 @@ struct ReplacedRefusedCopy {
         await third.close()
     }
 
-    /// With no queue table to count, the core refuses a store for its schema version and reports `unsent` as `nil`.
     @Test func aRefusedStoreWhoseUnsentCountCannotBeReadIsNotReplaced() async throws {
         let (store, _) = try await Self.refusedStore()
         try OlderStore.execute(
@@ -277,8 +273,6 @@ struct ReplacedRefusedCopy {
         } throws: { Self.isWrongSchema($0, unsent: 0) }
     }
 
-    /// A store another server's copy made opens, and keeps its writes; the first call that reaches the server says
-    /// it is the wrong one, without sending its request.
     @Test func aStoreFromAnotherServerOpensAndItsFirstServerCallSaysSo() async throws {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -301,10 +295,7 @@ struct ReplacedRefusedCopy {
     }
 }
 
-/// The writer lock of a store, held by another process.
-///
-/// The core links its own SQLite, and POSIX locks are per process, so a lock taken in this process would not
-/// stop it.
+// The core links its own SQLite, and POSIX locks are per process, so a lock taken in this process would not stop it.
 private final class HeldWriterLock {
     private let process = Process()
     private let input = Pipe()
@@ -332,7 +323,6 @@ private final class HeldWriterLock {
 
 @Suite(.timeLimit(.minutes(1)))
 struct RemovedCopy {
-    /// Queues one more note in the closed store, and answers its id.
     private static func queue(in store: URL, _ body: String) async throws -> String {
         let copy = try await WorkingCopy.open(store: store)
         let made = try await copy.items.create(Draft(type: "core.note", properties: ["body": .string(body)]))
@@ -399,7 +389,6 @@ struct RemovedCopy {
         #expect(try await kept.queue.all().count == 2)
         await kept.close()
 
-        // The new list is the one to show, and removing with it goes through.
         let again = try await WorkingCopy.unsentWrites(in: store)
         #expect(again.writes.contains { $0.itemId == late })
         try await WorkingCopy.remove(store: store, confirming: again)

@@ -4,17 +4,8 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What a copy shows after the server refuses a write.
-///
-/// The real copy gets its refusal from a booted server, so it runs only where
-/// `MARFA_API_URL` and `MARFA_API_KEY` name one; with `MARFA_LIVE_REQUIRED` a
-/// missing server fails `theLiveBehaviorTestsHaveAServerWhereTheyAreRequired` instead of
-/// skipping. The fake gets the same refusal from its verdict chooser, and both
-/// must show the same rows.
 @Suite(.timeLimit(.minutes(2)))
 struct RefusedWrites {
-    /// What a test sees of a copy after a refused move, with ids named by the
-    /// item they belong to.
     struct Seen: Equatable {
         var shownBeforeTheAnswer: [String]
         var refusalCode: String?
@@ -22,7 +13,6 @@ struct RefusedWrites {
         var edgesOutOfC: [String]
     }
 
-    /// Four items and the `parent-of` edges `a` to `b`, `b` to a task and the task to `c`, all answered.
     struct Chain {
         var a: String
         var b: String
@@ -30,10 +20,7 @@ struct RefusedWrites {
         var ab: String
     }
 
-    /// The loop b, task, c, b runs through a task, which a copy that hydrates only notes does not hold.
-    ///
-    /// The fake holds every row, so it would refuse the move itself, as the core refuses a loop it holds. It is
-    /// given no edge through the task, so that it too sees nothing wrong and the verdict chooser refuses.
+    // The fake is given no edge through the task, so it too sees no loop and the verdict chooser refuses.
     static func chain(on builder: WorkingCopy, throughTheTask: Bool = true) async throws -> Chain {
         func create(_ type: String, _ title: String) async throws -> String {
             try #require(
@@ -55,8 +42,6 @@ struct RefusedWrites {
         return Chain(a: a, b: b, c: c, ab: ab)
     }
 
-    /// Moves the source of the edge from `a` to `b` onto `c`, which closes the loop that only the chain's
-    /// task connects, so the copy cannot refuse it itself.
     static func refusedMove(on copy: WorkingCopy, chain: Chain) async throws -> Seen {
         let (a, b, c, ab) = (chain.a, chain.b, chain.c, chain.ab)
         let held = try #require(try await copy.edges.from(a).first)

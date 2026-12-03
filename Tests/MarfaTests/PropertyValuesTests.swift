@@ -3,20 +3,12 @@ import Marfa
 import SQLite3
 import Testing
 
-/// Properties cross the binding as values.
-///
-/// Every test works on a copy that has never reached a server, and none reads
-/// or writes the keychain. These need a store damaged behind the copy's back,
-/// so they stay with the real copy; the rest are held to the fake copy as well,
-/// in `PropertyValuesOffline`.
 @Suite(.timeLimit(.minutes(1)))
 struct PropertyValues {
     static let entry: JSONObject = [
         "id": "app.test.entry", "fields": ["title": ["type": "string"]],
     ]
 
-    /// A copy with an app type that declares one field, so a property it does
-    /// not declare is one the app has never seen.
     static func open(_ store: URL = temporaryStore()) async throws -> WorkingCopy {
         let copy = try await WorkingCopy.open(store: store)
         try await copy.declareTypes([entry])
@@ -39,7 +31,6 @@ struct PropertyValues {
         try Self.damage(store, "UPDATE items SET properties = '[1]' WHERE id = '\(ids[2])'")
 
         let reopened = try await WorkingCopy.open(store: store)
-        // An `app.*` item is hidden, so a list or search names the type to read it.
         let entries = ListFilters(types: ["app.test.entry"])
         let listed = try await reopened.items.list(entries, sort: Sort(field: .createdAt, direction: .ascending))
         #expect(listed.map(\.id) == ids)
@@ -54,8 +45,6 @@ struct PropertyValues {
         let hits = try await reopened.search("zebra", filters: SearchFilters(types: ["app.test.entry"]))
         #expect(hits.count == 3)
         #expect(hits.filter { $0.item.unreadableProperties != nil }.count == 2)
-        // A damaged row matches no property condition, so a filtered list and
-        // a filtered search leave it out and still answer.
         let filter = #"properties.title eq "kept zebra""#
         let listedWhere = ListFilters(types: ["app.test.entry"], filter: filter)
         #expect(try await reopened.items.list(listedWhere).map(\.id) == [ids[0]])
@@ -116,8 +105,6 @@ struct PropertyValues {
         await reopened.close()
     }
 
-    /// Writes to the store behind the copy's back, as something else that holds
-    /// the file would.
     static func damage(_ store: URL, _ statement: String) throws {
         var database: OpaquePointer?
         try #require(sqlite3_open(store.path, &database) == SQLITE_OK)

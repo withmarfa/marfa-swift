@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// The tables of a copy that never reached a server, and so holds none.
 @Suite(.timeLimit(.minutes(1)))
 struct TablesOffline {
     static let item = "019a0000-0000-7000-8000-000000000001"

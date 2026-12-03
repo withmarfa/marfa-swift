@@ -4,15 +4,8 @@ import MarfaTesting
 import Synchronization
 import Testing
 
-/// What the copy shows of a waiting exact edit once the item has moved past the version the edit names, as the core
-/// does it (`queue-and-verdicts/laid-update-exact`).
-///
-/// The server refuses an exact edit for a version other than the item's, so the copy shows none of it, unless this
-/// copy's own unanswered create or edit is ahead of it and may still land on that version. A real copy has no server
-/// to answer a write, so only the fake can drain these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeLaidExact {
-    /// Answers each write as scripted, and any other as accepted.
     final class Script: Sendable {
         private let answers = Mutex<[String: Verdict]>([:])
 
@@ -37,7 +30,6 @@ struct FakeLaidExact {
 
         func title() async throws -> JSONValue? { try await copy.items.get(item)?.properties["title"] }
 
-        /// An edit of the title the server leaves dead, exact or not.
         func deadEdit(_ title: String, exact: Bool) async throws {
             let edit = try await copy.items.update(
                 item, Edit(properties: ["title": .string(title)], baseVersion: try await version(), exact: exact))
@@ -45,7 +37,6 @@ struct FakeLaidExact {
             _ = try await copy.queue.drain()
         }
 
-        /// An edit of the body, taken by the server, which moves the item to its next version.
         func acceptedEdit(of property: String = "body") async throws {
             _ = try await copy.items.update(
                 item, Edit(properties: [property: "c"], baseVersion: try await version()))

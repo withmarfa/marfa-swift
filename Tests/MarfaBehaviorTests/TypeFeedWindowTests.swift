@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// How long a type's feed items stay in the feed, read from the catalog alone.
 @Suite(.timeLimit(.minutes(1)))
 struct TypeFeedWindowOffline {
     @Test(arguments: CopyKind.allCases)

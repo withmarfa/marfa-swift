@@ -6,7 +6,6 @@ import Testing
 
 @testable import Marfa
 
-/// Holds the first drain result that reaches a copy's lifecycle, until released.
 final class HeldReport: Sendable {
     private let entered = Mutex(false)
     private let gate = DispatchSemaphore(value: 0)
@@ -27,7 +26,6 @@ final class HeldReport: Sendable {
     func release() { gate.signal() }
 }
 
-/// Holds the first drain that asks for its key once it holds a lease, until released.
 final class HeldLease: Sendable {
     private let entered = Mutex(false)
     private let gate = DispatchSemaphore(value: 0)
@@ -48,7 +46,6 @@ final class HeldLease: Sendable {
     func release() { gate.signal() }
 }
 
-/// A keychain in memory that holds the first read of a key after `holdNextRead()`, and can lose a sign-in.
 final class GatedKeychain: KeychainBackend {
     private let items = Mutex<[String: Data]>([:])
     private let armed = Mutex(false)
@@ -108,7 +105,6 @@ private func report(
         stopped: stopped, unclaimedSources: [], retryAfterSeconds: nil)
 }
 
-/// How a core's drain ends in the key's refusal: a report that says it stopped, or an error.
 enum DrainRefusal: CaseIterable, CustomStringConvertible {
     case reported
     case thrown
@@ -147,7 +143,6 @@ struct ADrainUnderAnOldKey {
         return Following(old: old, new: new, copy: copy, clock: clock, updates: updates)
     }
 
-    /// Replaces the key and waits until the new key's catch-up has the copy following.
     private static func replaceKey(_ run: Following) async throws {
         try await bounded("use") { try await run.copy.use(.stub("new-key")) }
         try await eventually("following under the new key") {
@@ -172,8 +167,6 @@ struct ADrainUnderAnOldKey {
         await run.copy.close()
     }
 
-    /// The drain holds a lease on the old core from before the key change began, and asks for its key after the
-    /// copy has started to change it.
     @Test(arguments: DrainRefusal.allCases)
     func aDrainLeasedTheOldCoreBeforeTheKeyChangeBeganDoesNotRefuseTheNewKeyWhateverItAsksLate(
         refusal: DrainRefusal
@@ -203,7 +196,6 @@ struct ADrainUnderAnOldKey {
         await run.copy.close()
     }
 
-    /// A retry refused for a key change that then fails to begin is not a retry that ended: no key changed.
     @Test func aRetryDrainRefusedWhileAKeyChangeFailsBeforeItBeginsIsRetriedAgain() async throws {
         let run = try await Self.following()
         await run.old.change(0, .queueDrained(report: report(undelivered: 1), cursor: "2"))
@@ -265,7 +257,6 @@ struct ADrainUnderAnOldKey {
         ("a watch that failed", .watchFailed(reason: unauthorized, cursor: "9")),
     ]
 
-    /// The core's stream hands the lifecycle what an old key's watch told, after the key changed.
     @Test(arguments: staleEvents.map(\.0))
     func whatAnOldKeysStreamToldAfterTheKeyChangedDoesNotRefuseTheNewOne(name: String) async throws {
         let event = try #require(Self.staleEvents.first { $0.0 == name }).1
@@ -294,8 +285,6 @@ struct ADrainUnderAnOldKey {
         await run.copy.close()
     }
 
-    /// A drain the app began while the old key was in use, and which waited for room until the key had changed, ran
-    /// under the new key, and its result is the new key's.
     @Test func anAppsDrainThatWaitedForRoomUntilTheKeyChangedIsTheNewKeysResult() async throws {
         let (old, new) = (FakeCore.writer(), FakeCore.writer())
         let clock = ManualClock()
@@ -328,7 +317,6 @@ struct ADrainUnderAnOldKey {
         await copy.close()
     }
 
-    /// What the core's stream told, still being handed to the lifecycle when the key change ends, is the old key's.
     @Test(arguments: [true, false])
     func aResultFromTheStreamStillBeingDeliveredWhenTheKeyChangeEndsDoesNotRefuseTheNewKey(thrown: Bool) async throws {
         let run = try await Self.following()

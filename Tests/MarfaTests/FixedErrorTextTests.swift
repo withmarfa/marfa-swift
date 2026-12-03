@@ -2,7 +2,6 @@ import Testing
 
 @testable import Marfa
 
-/// The text an app's own error reporting may carry for a ``MarfaError``.
 @Suite struct FixedErrorTextTests {
     @Test func aServerCodeIsKeptOnlyWhenItHasTheShapeOfOne() {
         let shaped = MarfaError.server(status: 500, code: "internal_error", message: "", details: nil, server: nil)

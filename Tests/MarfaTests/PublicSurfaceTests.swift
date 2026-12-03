@@ -2,7 +2,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// A plain import, without `@testable`, as an app's previews and tests use.
 @Suite struct PublicSurface {
     @Test func anAppMakesItsOwnItemsAndEdges() {
         let item = Item(
@@ -61,8 +60,6 @@ import Testing
         await copy.close()
     }
 
-    /// The labels in the order the package has always taken them, since a call
-    /// that names them in another order does not compile.
     @Test func theRecordsTheCoreDefinesTakeTheirLabelsInTheOrderTheyAlwaysDid() {
         let search = SearchFilters(types: ["core.note"], states: [.archived])
         #expect(search.types == ["core.note"] && search.states == [.archived])
@@ -83,8 +80,6 @@ import Testing
         #expect(edit.replaceProperties && edit.baseVersion == 3)
     }
 
-    /// Each enum's cases as default arguments, and each value type made, with
-    /// only `Marfa` imported: none of it names the glue.
     @Test func anAppUsesEveryValueTypeAsItsOwn() {
         func placing(
             tier: Tier = .library, state: ItemState = .active, kind: WriteKind = .createItem,
@@ -160,7 +155,6 @@ import Testing
 }
 
 #if os(macOS)
-/// A Mac app's previews make folder values with only `Marfa` imported.
 @Test func anAppMakesItsOwnFolderValues() {
     let listed = ListedFolder(directory: URL(filePath: "/Notes", directoryHint: .isDirectory), folderId: "f")
     #expect(listed.folderId == "f")
@@ -208,8 +202,6 @@ import Testing
 }
 #endif
 
-/// Compiles only while these switches are exhaustive with no `@unknown
-/// default`, as the README tells apps to write them.
 private func exhaustive(_ verdict: Verdict, _ origin: Change.Origin, _ error: MarfaError) -> Int {
     let verdictRead: Bool =
         switch verdict {
@@ -238,7 +230,6 @@ private func exhaustive(_ verdict: Verdict, _ origin: Change.Origin, _ error: Ma
     return [verdictRead, originRead, errorRead].filter { $0 }.count
 }
 
-/// The sign-in surface as an app sees it, without `@testable`.
 @Suite struct PublicSignIn {
     @Test func anAppDescribesItselfAndChoosesWhereItsSignInIsKept() throws {
         let client = Authorization.Client(

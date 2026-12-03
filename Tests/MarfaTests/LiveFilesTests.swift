@@ -59,7 +59,6 @@ extension LiveWorkingCopies {
             #expect(after.held >= before.held + 1)
             #expect(after.notHeld < before.notHeld)
 
-            // The budget leaves an attachment's bytes alone, and takes those of any other file.
             _ = try await copy.blobs.setBudget(.bytes(bytes: 1))
             _ = try await copy.blobs.trim()
             #expect(try await copy.blobs.isHeld(hash), "a trim took an attachment's bytes")

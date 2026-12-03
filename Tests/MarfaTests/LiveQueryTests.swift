@@ -6,10 +6,6 @@ import Testing
 
 @testable import Marfa
 
-/// Reads a test counts, holds and fails on cue.
-///
-/// Each read answers `label` and its own number, such as `A2`, so a test sees
-/// which read an answer came from.
 final class Probe: Sendable {
     private struct State {
         var started = 0
@@ -70,7 +66,6 @@ struct LiveQueries {
 
     static let entries = Reading<Rows<Marfa.Item>>.list(Marfa.ListFilters(types: ["app.test.entry"]))
 
-    /// Once its first read has ended, so a change told next is one the query has a stream for.
     static func settled<Value>(_ query: LiveQuery<Value>) async throws {
         try await eventually("the first read ended") { !query.isLoading }
     }
@@ -158,7 +153,6 @@ struct LiveQueries {
         let query = LiveQuery(copy, reading: probe.reading("A"))
         try await Self.settled(query)
         #expect(probe.reads == 1)
-        // The core names the row a change altered in its changes, which the query reads them from.
         core.state.withLock { $0.changedItems.append("n1") }
         copy.feed.announce(change)
         try await eventually("the change was read") { probe.reads == 2 && !query.isLoading }
@@ -193,7 +187,6 @@ struct LiveQueries {
         try await Self.settled(query)
         _ = try await copy.hydrate(types: ["app.test.entry"], tier: .feed)
         try await eventually("the hydration was read") { probe.reads == 2 && !query.isLoading }
-        // The core names each row a catch-up applied in its changes.
         core.state.withLock { $0.changedItems.append("n1") }
         _ = try await copy.catchUp()
         try await eventually("the catch-up was read") { probe.reads == 3 && !query.isLoading }
@@ -215,7 +208,6 @@ struct LiveQueries {
     @Test func aSearchAnItemAndTheQueueAreReadings() async throws {
         let copy = try await Self.open()
         let id = try await Self.make(copy, ["title": "zebra crossing"])
-        // An `app.*` item is hidden, so the search names its type.
         let search = LiveQuery(
             copy, reading: Reading<Rows<Marfa.Item>>.search("zebra", filters: SearchFilters(types: ["app.test.entry"])))
         let item = LiveQuery(copy, reading: Reading<Marfa.Item?>.item(id))

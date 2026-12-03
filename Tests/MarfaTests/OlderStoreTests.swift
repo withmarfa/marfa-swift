@@ -3,11 +3,6 @@ import Marfa
 import SQLite3
 import Testing
 
-/// A store an earlier build of the core made is refused, never discarded.
-///
-/// The earlier store is made from one of this build's: its schema version is set back, its queue table is given
-/// the write kind `merge_metadata`, which earlier builds queued and this one cannot send, and one of its writes
-/// takes that kind.
 @Suite(.timeLimit(.minutes(1)))
 struct OlderStore {
     @Test func aStoreAnEarlierBuildMadeIsRefusedWithItsUnsentWritesAndKept() async throws {
@@ -44,7 +39,6 @@ struct OlderStore {
         #expect(try Self.count(store, "SELECT COUNT(*) FROM items WHERE id = '\(id)'") == 1)
     }
 
-    /// Runs statements on the store behind the copy's back, as an earlier build would have left it.
     static func execute(_ store: URL, _ statements: String) throws {
         var database: OpaquePointer?
         try #require(sqlite3_open(store.path, &database) == SQLITE_OK)

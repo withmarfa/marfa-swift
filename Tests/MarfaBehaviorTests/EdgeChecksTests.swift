@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// What a copy that never reached a server refuses about an edge, from the catalog and rows it holds.
 @Suite(.timeLimit(.minutes(1)))
 struct EdgeChecksOffline {
     static func item(_ type: String, in copy: WorkingCopy) async throws -> String {
@@ -12,9 +11,6 @@ struct EdgeChecksOffline {
                 .itemId)
     }
 
-    /// The refusal, as its code and message with item ids replaced by `<id>`, or `nil` where the call returned.
-    ///
-    /// The message is the core's own words, so a drift between the fake's and the core's shows as a difference.
     static func code(of call: () async throws -> Void) async -> String? {
         do {
             try await call()
@@ -28,7 +24,6 @@ struct EdgeChecksOffline {
         }
     }
 
-    /// The message without its kind and code prefix, with item ids replaced.
     static func normalised(_ message: String) -> String {
         message.replacingOccurrences(of: "^[A-Za-z ]+ \\([a-z_]+\\): ", with: "", options: .regularExpression)
             .replacingOccurrences(
@@ -44,7 +39,6 @@ struct EdgeChecksOffline {
     static let selfLoop = "edge_cycle: an edge from <id> to itself closes a cycle"
     static let cycle = "edge_cycle: Edge \"parent-of\" would close a cycle"
 
-    /// Checks the draft, then creates it, and holds the two to one refusal and the check to queueing nothing.
     static func refusal(
         _ copy: WorkingCopy, from source: String, to target: String, type: String
     ) async throws -> String? {
@@ -131,7 +125,6 @@ struct EdgeChecksOffline {
 
     // MARK: Duplicates and full ends
 
-    /// The `details` a refusal carries, or `nil` where the call returned or threw something other than `validation`.
     static func details(of call: () async throws -> Void) async -> JSONValue? {
         do {
             try await call()
@@ -202,7 +195,6 @@ struct EdgeChecksOffline {
             try await Self.refusal(copy, from: newer, to: old, type: "supersedes") == Self.duplicate("supersedes"),
             "a duplicate is judged before cardinality")
 
-        // A child has one parent; a parent has many children.
         let parent = try await Self.item("core.note", in: copy)
         let child = try await Self.item("core.note", in: copy)
         _ = try await copy.edges.create(from: parent, to: child, type: "parent-of")
@@ -312,8 +304,7 @@ struct EdgeChecksOffline {
             queued: copy)
         #expect(closing.0 == Self.cycle)
         #expect(closing.1 == 0)
-        // The built-in edge types that carry constraints are many-to-many, so a move of one is refused for its
-        // cardinality before any constraint is read; this holds both copies to that order.
+        // A move is refused for cardinality before any constraint is read; both copies keep that order.
         let outer = try await Self.item("core.collection", in: copy)
         let inner = try await Self.item("core.collection", in: copy)
         let note = try await Self.item("core.note", in: copy)

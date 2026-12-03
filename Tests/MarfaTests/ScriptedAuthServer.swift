@@ -3,27 +3,19 @@ import Synchronization
 
 @testable import Marfa
 
-/// A Marfa authorization server played from a script.
-///
-/// It is reached through a `URLSession` whose requests never leave the process. Each server has a host of its
-/// own, so tests that run at once never share one.
+// Each server has a host of its own, so tests that run at once never share one.
 final class ScriptedAuthServer: Sendable {
     indirect enum Reply: Sendable {
         case json(Int, [String: any Sendable], headers: [String: String] = [:])
-        /// Answers `body` as it is, with only the headers named.
         case raw(Int, Data, headers: [String: String] = [:])
-        /// Never answers, as a server that has gone quiet.
         case silence
         case failure(URLError.Code)
-        /// Answers `reply` once the test lets `hold` go, unless the request was canceled first.
         case held(Hold, Reply)
     }
 
     struct Request: Sendable {
         let method: String
-        /// The path as sent, still percent-encoded.
         let path: String
-        /// The query as sent, still percent-encoded, or `nil` for none.
         var query: String? = nil
         let headers: [String: String]
         let body: Data
@@ -62,11 +54,7 @@ final class ScriptedAuthServer: Sendable {
     var requests: [Request] { seen.withLock { $0 } }
     func requests(to path: String) -> [Request] { requests.filter { $0.path == path } }
 
-    /// The transport a sign-in under test uses: requests reach this process's scripted servers, a pause moves
-    /// `clock` on instead of waiting, and leases lapse only when the test moves `leases` on.
-    ///
-    /// Its limits are far beyond what a test takes on a loaded machine. A test of a limit sets it, and holds
-    /// back what must come after it rather than racing it.
+    // Its limits are far beyond what a test takes on a loaded machine; a test of a limit sets it and holds back what must come after rather than racing it.
     func transport(clock: TestClock = TestClock(), leases: LeaseClock = LeaseClock()) -> SignInTransport {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ScriptedProtocol.self]
@@ -84,9 +72,6 @@ final class ScriptedAuthServer: Sendable {
         return transport
     }
 
-    /// What `/.well-known/oauth-authorization-server` answers, naming this server.
-    ///
-    /// `issParameter` sets `authorization_response_iss_parameter_supported`, and leaves it out when `nil`.
     func discovery(issuer: String? = nil, issParameter: Bool? = nil) -> Reply {
         var metadata: [String: any Sendable] = [
             "issuer": issuer ?? origin,
@@ -109,7 +94,6 @@ final class ScriptedAuthServer: Sendable {
     }
 }
 
-/// A clock a test moves by hand.
 final class TestClock: Sendable {
     private let moment = Mutex(Date(timeIntervalSince1970: 1_800_000_000))
     private let slept = Mutex<[Duration]>([])
@@ -123,9 +107,7 @@ final class TestClock: Sendable {
     }
 }
 
-/// The clock a test's leases lapse on, which stands still until the test moves it.
-///
-/// Whether a lease has lapsed then never depends on how quickly a loaded machine runs the heartbeat.
+// Stands still until the test moves it, so a lapse never depends on how fast a loaded machine runs the heartbeat.
 final class LeaseClock: Sendable {
     private let moment = Mutex(RenewalLease.uptime())
 
@@ -136,11 +118,7 @@ final class LeaseClock: Sendable {
     }
 }
 
-/// The time a test gives a holder waiting for a lease, which passes only as that holder sleeps.
-///
-/// A wait is then measured in the time the test gives it, so no assertion depends on how quickly a loaded
-/// machine runs. `afterSleep` runs on the waiting thread each time it has slept, with the time passed in all,
-/// so a test changes the keychain at a chosen moment of the wait with nothing racing it.
+// `afterSleep` runs on the waiting thread after each sleep, so a test changes the keychain at a chosen moment of the wait with nothing racing it.
 final class LeaseWaitClock: Sendable {
     private let state = Mutex((passed: Duration.zero, sleeps: 0))
     private let afterSleep: @Sendable (Duration) -> Void
@@ -149,9 +127,7 @@ final class LeaseWaitClock: Sendable {
         self.afterSleep = afterSleep
     }
 
-    /// The time the waiting holder has slept in all.
     var elapsed: Duration { state.withLock { $0.passed } }
-    /// How many times the waiting holder slept.
     var sleeps: Int { state.withLock { $0.sleeps } }
 
     var wait: LeaseWait {
@@ -168,7 +144,6 @@ final class LeaseWaitClock: Sendable {
     }
 }
 
-/// A reply held back until the test lets it go.
 final class Hold: Sendable {
     private let waiting = Mutex<(released: Bool, deliveries: [@Sendable () -> Void])>((false, []))
 

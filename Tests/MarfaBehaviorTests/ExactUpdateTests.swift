@@ -4,12 +4,8 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// An update queued exact, which the server refuses where the item has moved past the version it was based on.
-///
-/// The refusal after a drain needs a server, so `MarfaTests` covers it; these hold what the copy itself does.
 @Suite(.timeLimit(.minutes(1)))
 struct ExactUpdates {
-    /// A copy that holds one note at version 4, as a server's answers would have left it, and the note's id.
     static func copyHoldingVersionFour(_ kind: CopyKind) async throws -> (copy: WorkingCopy, id: String) {
         let store = temporaryStore()
         let maker = try await WorkingCopy.open(store: store)

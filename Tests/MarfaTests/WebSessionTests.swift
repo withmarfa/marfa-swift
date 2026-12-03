@@ -6,16 +6,13 @@ import Testing
 
 @testable import Marfa
 
-/// A browser session that answers from a queue of its own, as the system's does.
 @MainActor
 private final class QueueSession: BrowserSession {
     enum Answer: Sendable {
         case returned(URL)
         case failed(String)
         case canceled
-        /// Never answers, even once canceled, as a session the documentation does not promise to answer.
         case silentWhenCanceled
-        /// Answers its cancellation only after the task has already been told it was canceled.
         case answersCancellationLate
         case refusesToStart
     }
@@ -64,10 +61,8 @@ private final class QueueSession: BrowserSession {
     }
 }
 
-/// The system's completion handler as the Objective-C runtime holds it.
 private typealias SystemCompletion = @convention(block) (NSURL?, NSError?) -> Void
 
-/// Holds the system's completion handler, which the runtime gives out as a value that is not `Sendable`.
 private final class HeldCompletion: @unchecked Sendable {
     let call: SystemCompletion
     init(_ call: @escaping SystemCompletion) { self.call = call }
@@ -160,12 +155,7 @@ struct WebSessionTests {
         #expect(given.withLock { $0 } === window)
     }
 
-    /// Crosses the Objective-C boundary the system's session calls back over.
-    ///
-    /// It runs the real `WebSession.system` and the real `ASWebAuthenticationSession` initializer, with `start`
-    /// replaced so that no browser opens, and calls the completion handler the system was given from a queue of
-    /// its own. A handler that is a main-actor closure stops the process at that call (signal 5), so a
-    /// regression shows as the test run dying, not as one failed expectation.
+    // A main-actor completion handler stops the process at the call (signal 5), so a regression shows as the run dying, not as one failed expectation.
     @Test func theCompletionHandlerTheSystemIsGivenRunsOnAnyQueue() async throws {
         let held = Mutex<HeldCompletion?>(nil)
         let initializer = NSSelectorFromString("initWithURL:callback:completionHandler:")

@@ -21,7 +21,6 @@ import Testing
 
 private let live: (url: URL, key: String)? = {
     let environment = ProcessInfo.processInfo.environment
-    // The same reading as `Server.fromEnvironment`, which this target cannot import.
     guard let text = environment["MARFA_API_URL"], !text.isEmpty, let key = environment["MARFA_API_KEY"], !key.isEmpty,
         let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()),
         !(url.host() ?? "").isEmpty

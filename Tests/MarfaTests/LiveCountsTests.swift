@@ -41,7 +41,6 @@ extension LiveWorkingCopies {
             let removed = try await copy.queue.drain()
             #expect(removed.verdicts.allSatisfy { $0.verdict == .accepted }, "\(removed.verdicts)")
 
-            // Only the five active children count, one in each group and one in none.
             let expected = StatusGroupCounts(notStarted: 1, inProgress: 1, completed: 1, canceled: 1)
             let fromCopy = try #require(try await copy.counts(of: [parent], .backref(edgeType: "parent-of")).first)
             #expect(fromCopy.id == parent && fromCopy.total == 5 && fromCopy.statusGroups == expected, "\(fromCopy)")
@@ -54,7 +53,6 @@ extension LiveWorkingCopies {
                 fromServer.total == fromCopy.total && fromServer.statusGroups == fromCopy.statusGroups, "\(fromServer)")
             #expect(!fromServer.held)
 
-            // The same store with no server still answers, from what it holds.
             await copy.close()
             let offline = try await WorkingCopy.open(store: store, server: nil)
             let answered = try #require(try await offline.counts(of: [parent], .backref(edgeType: "parent-of")).first)
@@ -62,7 +60,6 @@ extension LiveWorkingCopies {
             #expect(answered.statusGroups == fromServer.statusGroups, "\(answered)")
             await offline.close()
 
-            // A copy that does not hold the edge type asks its own server, and the numbers are the same.
             let asking = try await WorkingCopy.open(store: Live.store(), server: Live.server)
             _ = try await asking.hydrate(types: ["core.task"], tier: .library)
             let asked = try #require(try await asking.counts(of: [parent], .backref(edgeType: "parent-of")).first)

@@ -4,7 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What only the fake does with a status field: what it is given, and what it will not judge.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeStatusBehavior {
     static func words(_ words: [(String, String)]) -> JSONValue {

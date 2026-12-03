@@ -3,19 +3,12 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What the copy shows of an edit the server answered `conflicted`, as the core does it.
-///
-/// The core's settle of a conflicted edit reads the item back and takes the server's row, which keeps its own value
-/// where the edit collided (`queue-and-verdicts/success-conflicted`), then lays the writes still waiting over it.
-/// The conflicted edit itself lays the fields the verdict does not name and leaves the ones it does. A real copy has
-/// no server to answer a write, so only the fake can drain these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeConflictedWrites {
     typealias Setup = FakeCoveredWrites.Setup
 
     static let conflicted = Verdict.conflicted(siblingId: "copy", fields: ["title", "body"])
 
-    /// An edit of the title and the body, answered `conflicted`.
     private func conflictedEdit(of item: String, in setup: Setup) async throws -> QueuedWrite {
         let version = try #require(try await setup.copy.items.get(item)).version
         let edit = try await setup.copy.items.update(
@@ -67,9 +60,6 @@ struct FakeConflictedWrites {
         #expect(held.body == "a")
     }
 
-    /// The core sends this later edit to the conflicted copy.
-    ///
-    /// The fake holds no copy, so the drain refuses.
     @Test func aConflictedEditALaterEditContinuesIsRefused() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -90,9 +80,6 @@ struct FakeConflictedWrites {
         #expect(try await setup.entry(later).baseVersion == version)
     }
 
-    /// A later edit of another field stays on the item.
-    ///
-    /// The conflicted answer set aside a different field, so this edit is not a continuation.
     @Test func aLaterEditOfAnotherFieldStaysOnTheItem() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -109,9 +96,6 @@ struct FakeConflictedWrites {
         #expect(held.body == "a", "the conflicted body stays, and the later edit did not follow a copy")
     }
 
-    /// Repeating the title unchanged is not a change.
-    ///
-    /// The body is, and the core moves that edit onto the copy.
     @Test func aLaterEditThatRepeatsAnUnchangedTitleAndChangesTheCopiedBodyIsRefused() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -131,7 +115,6 @@ struct FakeConflictedWrites {
         #expect(try await setup.entry(later).verdict == nil)
     }
 
-    /// Swift equates these bodies and the core does not, so the later edit follows the copy.
     @Test func aLaterEditThatSendsTheCopiedBodyInDifferentBytesIsRefused() async throws {
         let composed = "\u{00E9}"
         let decomposed = "e\u{0301}"
@@ -155,7 +138,6 @@ struct FakeConflictedWrites {
         #expect(try await setup.entry(later).verdict == nil)
     }
 
-    /// A later edit that sends the body it already read has not changed it, so it stays on the item.
     @Test func aLaterEditThatSendsTheBodyItReadStaysOnTheItem() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -173,7 +155,6 @@ struct FakeConflictedWrites {
         #expect(held.body == "first", "the later edit stayed on the item")
     }
 
-    /// An edit read at an earlier version has no record of the row, so the core leaves it on the item.
     @Test func anEditReadAtAnEarlierVersionStaysOnTheItem() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -196,7 +177,6 @@ struct FakeConflictedWrites {
         #expect(held.body == "from-read", "the edit read earlier stayed on the item")
     }
 
-    /// The copy holds no value of the type's link, so a change of that link from a value stays on the item.
     @Test func aLaterEditThatChangesTheLinkFromAValueStaysOnTheItem() async throws {
         let setup = try await Setup()
         try await setup.copy.declareTypes([
@@ -224,9 +204,6 @@ struct FakeConflictedWrites {
         #expect(try await setup.copy.items.get(item)?.properties["vendor"] == "three")
     }
 
-    /// One edit can change a field the server kept and a field it set aside.
-    ///
-    /// The kept field stays on the item.
     @Test func aConflictedEditKeepsTheFieldsTheVerdictDoesNotName() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -242,7 +219,6 @@ struct FakeConflictedWrites {
         #expect(try await setup.copy.items.get(item)?.version == 1)
     }
 
-    /// A drain that cannot place one conflict still shows the answers it already took.
     @Test func aRefusalAlreadyTakenIsShownWhenALaterConflictCannotBePlaced() async throws {
         let setup = try await Setup()
         let first = try await setup.note()

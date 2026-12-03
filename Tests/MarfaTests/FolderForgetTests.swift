@@ -5,8 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// The core finds each folder and hold again by the exact bytes of the paths it showed, so the preview must reach it
-/// byte for byte as it gave it.
 @Test(arguments: [
     "/", "/Volumes/Old/Notes\u{0600}", "/Users/me/Caf\u{E9}", "/Users/me/Cafe\u{301}",
     "/Volumes/Old Disk/Notes #1 50%?", "/volumes/old/notes",
@@ -32,8 +30,6 @@ func whatRememberingShowedReachesTheCoreByteForByte(gone: String) {
     #expect(received == given)
 }
 
-/// A scripted value's directory reaches the core without the slash a directory URL adds, even where the slash joins
-/// the character before it in one grapheme.
 @Test(arguments: ["/", "/Volumes/Old/Notes", "/Volumes/Old/Notes\u{0600}", "/Volumes/Old Disk/Notes #1 50%?"])
 func aScriptedDirectoryReachesTheCoreWithoutItsSlash(gone: String) {
     let scripted = Remembered(directory: URL(filePath: gone, directoryHint: .isDirectory), listed: false, folders: [])

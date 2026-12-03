@@ -11,7 +11,7 @@ private func digest(_ data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-/// A bundle written as a person might, with its keys in an order and spacing a decoder would not give back.
+// Keys in an order and spacing a decoder would not give back.
 private let bundleText = """
     {
        "format": 1,
@@ -55,7 +55,6 @@ private func indexText(for bundle: Data, sha256: String? = nil, name: String = "
     """
 }
 
-/// A release that serves `files` at its root and answers 404 for anything else.
 private func release(_ files: [String: Data], at scripted: ScriptedAuthServer) throws -> PluginRelease {
     scripted.answer { request in
         guard request.method == "GET", let file = files[String(request.path.dropFirst())] else {
@@ -250,8 +249,7 @@ struct PluginReleaseTests {
             }
             #expect(!reason.contains("pw"))
         }
-        // A scheme written in capitals is still https, so the downgrade is refused by name, not by running out of
-        // redirects.
+        // A capitalized scheme is still https, so the downgrade is refused by name, not by running out of redirects.
         let shouting = "HTTPS" + scripted.origin.dropFirst("https".count)
         for origin in [scripted.origin, shouting] {
             let source = try PluginRelease(

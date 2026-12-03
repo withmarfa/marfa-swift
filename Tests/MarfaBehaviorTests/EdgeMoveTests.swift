@@ -9,7 +9,6 @@ private func refused(with code: String) -> (any Error) -> Bool {
     }
 }
 
-/// A copy that never reached a server, holding the built-in catalog.
 @Suite(.timeLimit(.minutes(1)))
 struct EdgeMoveOffline {
     struct Tree {
@@ -26,7 +25,6 @@ struct EdgeMoveOffline {
                 .itemId)
     }
 
-    /// `parent` holds `child` through a `parent-of` edge, and `other` holds nothing.
     static func tree(_ kind: CopyKind) async throws -> Tree {
         let copy = try await kind.open()
         let parent = try await note("parent", in: copy)
@@ -213,8 +211,6 @@ struct EdgeMoveOffline {
 
     // MARK: The move check
 
-    /// What the move check and the update say about the same move, as the error each threw, or `nil` where it
-    /// returned; and how many writes the check queued.
     static func checked(
         _ copy: WorkingCopy, _ edge: String, _ move: EdgeEdit.Move
     ) async throws -> (check: MarfaError?, update: MarfaError?, queuedByCheck: Int) {
@@ -248,7 +244,6 @@ struct EdgeMoveOffline {
         let edge = try #require(try await copy.edges.create(from: newer, to: old, type: "supersedes").edgeId)
         _ = try await copy.edges.create(from: other, to: another, type: "supersedes")
 
-        // `other` already supersedes one item and `another` is superseded by one.
         let ontoSource = try await Self.checked(copy, edge, .from(other))
         #expect(ontoSource.queuedByCheck == 0)
         #expect(ontoSource.check == ontoSource.update)
@@ -272,7 +267,6 @@ struct EdgeMoveOffline {
                 == .object(["edge_type": "supersedes", "to_id": .string(another), "constraint": "cardinality"]))
         #expect(try await copy.edges.from(newer).map(\.toId) == [old], "a refused move moved the edge")
 
-        // The edge itself is left out: the end that stays holds only it.
         let before = try await copy.queue.all().count
         try await copy.edges.check(edge, moving: .to(free))
         try await copy.edges.check(edge, moving: .from(free))

@@ -3,7 +3,6 @@ import Testing
 
 @testable import Marfa
 
-/// A row operation, and how it reaches the core.
 @Suite struct RowOperations {
     @Test func eachOperationIsAnObjectInTheServersShape() {
         let put: JSONObject = ["op": "put", "values": ["a": 1]]

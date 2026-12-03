@@ -8,7 +8,6 @@ enum Live {
     static let named = Result { try Server.fromEnvironment() }
     static var server: Server? { try? named.get() }
 
-    /// A lowercase UUIDv7, the only shape the core accepts for an id an app names itself.
     static func uuidV7() -> String {
         var bytes = (0..<16).map { _ in UInt8.random(in: .min ... .max) }
         let milliseconds = UInt64(Date().timeIntervalSince1970 * 1000)
@@ -43,7 +42,6 @@ enum Live {
             occurredAt: occurredAt)
     }
 
-    /// Writes fixture definitions directly, including edge types the copy cannot declare.
     static func writeDefinition(_ definition: [String: Any], at path: String = "types", method: String = "POST")
         async throws
     {
@@ -63,7 +61,6 @@ enum Live {
             "writing at \(path) answered \(status ?? 0): \(String(decoding: body, as: UTF8.self))")
     }
 
-    /// What the server answers, read past the working copy.
     static func read(_ path: String, query: [URLQueryItem] = []) async throws -> JSONObject {
         let server = try #require(server)
         var request = URLRequest(url: server.url.appending(path: path).appending(queryItems: query))
@@ -74,7 +71,6 @@ enum Live {
         return try JSONObject(json: String(decoding: body, as: UTF8.self))
     }
 
-    /// Every edge type the server lists, by id.
     static func edgeTypes() async throws -> [String: JSONObject] {
         var listed: [String: JSONObject] = [:]
         var cursor: String?
@@ -272,7 +268,6 @@ extension LiveWorkingCopies {
             #expect(try await fresh.blobs.isHeld(hash))
         }
 
-        /// Another fetch trims the cache to a budget the first file alone exceeds.
         @Test func aFileInUseStaysWhileAnotherFetchTrimsTheCache() async throws {
             let copy = try await Live.hydrated()
             let firstText = String(repeating: "first \(UUID())\n", count: 64)
@@ -299,8 +294,6 @@ extension LiveWorkingCopies {
             #expect(!FileManager.default.fileExists(atPath: inUse.url.path))
         }
 
-        /// The server answers `404 blob_not_found` for bytes it holds none of, as it does for bytes beyond the
-        /// credential's reach, and refuses a write that names them.
         @Test func bytesTheServerHoldsNoneOfAreAbsentAndAWriteNamingThemIsRefused() async throws {
             let copy = try await WorkingCopy.open(store: Live.store(), server: Live.server)
             _ = try await copy.hydrate(types: ["core.file"], tier: .feed)
@@ -325,7 +318,6 @@ extension LiveWorkingCopies {
                 return absent == hash
             }
             #expect(try await !copy.blobs.isHeld(hash))
-            // The refused write stays in the queue, where the person can get it back.
             #expect(try await copy.queue.all().contains { $0.id == file.id })
         }
 
@@ -379,7 +371,6 @@ extension LiveWorkingCopies {
             let moved = try await elsewhere.queue.drain()
             #expect(moved.verdicts.allSatisfy { $0.verdict == .accepted }, "\(moved.verdicts)")
 
-            // This copy has not heard, so both go on a version the server has left behind.
             let exact = try await copy.items.update(
                 exactId, Edit(properties: ["body": "written here"], baseVersion: read, exact: true))
             let merging = try await copy.items.update(
@@ -402,7 +393,6 @@ extension LiveWorkingCopies {
             let served = try await Live.read("items/\(exactId)")
             #expect(served["item"]?.object?["properties"]?.object?["body"] == "first")
 
-            // Now the copy has heard, so the same update is refused before anything is queued.
             let before = try await copy.queue.all()
             await #expect {
                 _ = try await copy.items.update(
@@ -434,8 +424,6 @@ extension LiveWorkingCopies {
             let made = try await copy.items.create(Live.note("original \(UUID())"))
             _ = try await copy.queue.drain()
             let id = try #require(made.itemId)
-            // Two copies edit the body from version 1, so the second keeps
-            // both: the server's text on the item, its own in a conflicted copy.
             let elsewhere = try await Live.hydrated()
             _ = try await copy.items.update(id, Edit(properties: ["body": "first"], baseVersion: 1))
             _ = try await copy.queue.drain()
@@ -491,7 +479,6 @@ extension LiveWorkingCopies {
             let next = try await copy.items.update(
                 id, Edit(properties: ["body": "written here, then more"], baseVersion: held.version))
             let report = try await copy.queue.drain()
-            // `merged` names a collision the server resolved, and none happened.
             #expect(report.verdicts.first { $0.id == saved.id }?.verdict == .accepted)
             #expect(report.verdicts.first { $0.id == next.id }?.verdict == .accepted)
             let answered = try #require(try await copy.items.get(id))
@@ -815,7 +802,6 @@ extension LiveWorkingCopies {
             try await bounded("close") { await copy.close() }
         }
 
-        /// The core's watch holds the store until its last listener is let go.
         @Test func closingLetsGoOfTheStore() async throws {
             for _ in 1...5 {
                 let store = Live.store()
@@ -846,8 +832,6 @@ extension LiveWorkingCopies {
             let heard = Heard(copy.changes())
             let refused = try await copy.items.create(
                 Draft(type: type, properties: ["title": "Too many", "serves": "many"], tier: .feed))
-            // A field change preserves the reach, but the server validates
-            // queued content against its current schema when it arrives.
             try await Live.writeDefinition(
                 ["id": type, "fields": ["title": ["type": "string"], "serves": ["type": "integer"]]],
                 at: "types/" + type, method: "PUT")
@@ -884,7 +868,6 @@ extension LiveWorkingCopies {
             try await bounded("close") { await copy.close() }
         }
 
-        /// An app listens at launch, before its first hydration.
         @Test func aStreamHeldBeforeTheFirstHydrationWaitsForIt() async throws {
             let copy = try await WorkingCopy.open(store: Live.store(), server: Live.server)
             let heard = Heard(copy.changes())
@@ -906,8 +889,6 @@ extension LiveWorkingCopies {
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(2)))
     struct LiveCatalog {
-        /// Each definition's keys in the server's order, whatever order the
-        /// fields themselves come in.
         private func expect(
             _ fields: [TypeField], as answered: JSONObject, sourceLocation: SourceLocation = #_sourceLocation
         ) {
@@ -940,7 +921,6 @@ extension LiveWorkingCopies {
                 ], at: "edge-types")
             let store = Live.store()
             let copy = try await Live.hydrated(store)
-            // A reader names no server, so it answers from the store alone.
             let offline = try await WorkingCopy.openReader(store: store)
 
             for catalog in [copy.catalog, offline.catalog] {

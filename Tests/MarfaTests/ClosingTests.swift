@@ -92,8 +92,7 @@ struct Closing {
         #expect(await heard.next() == nil, "a stream from a closed copy was left open")
     }
 
-    /// Every worker calls until it is refused, and the close starts once any
-    /// call has completed, so both outcomes happen on every run.
+    // The close starts once any call has completed, so both outcomes happen on every run.
     @Test func aCallRacingCloseCompletesOrThrowsClosed() async throws {
         let store = temporaryStore()
         let copy = try await WorkingCopy.open(store: store)
@@ -211,8 +210,6 @@ struct ChangingTheKey {
         await after.close()
     }
 
-    /// The real follow releases the store only as it ends, so a reopen that
-    /// came first would find the store held and be given a reader.
     @Test func aLiveFollowEndsBeforeTheStoreIsReopenedAndStartsAgainWithTheNewKey() async throws {
         let server = try await LocalServer.start(contract: marfaContractVersion, answer: Waiting.hydrating)
         defer { server.stop() }

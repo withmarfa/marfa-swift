@@ -3,14 +3,9 @@ import Testing
 
 @testable import Marfa
 
-/// Rows written straight into a store, with values a local create can't make, read through the packed listing and
-/// through UniFFI's record of one item, which must agree to the bit.
-///
-/// The seeds run one at a time: reading megabyte rows keeps a thread busy for a second or more on a small runner, and
-/// four at once would take every core from the suites that time themselves.
+// The seeds run one at a time: megabyte rows keep a thread busy for a second or more on a small runner, and four at once would take every core from the suites that time themselves.
 @Suite(.serialized, .timeLimit(.minutes(2)))
 struct PackedListingDifferential {
-    /// SplitMix64, so a failure names a seed that reproduces it.
     struct Random {
         var state: UInt64
 
@@ -106,7 +101,6 @@ struct PackedListingDifferential {
         return "{" + members.joined(separator: ",") + "}"
     }
 
-    /// The SQL for a row's stored properties.
     static func properties(_ random: inout Random) -> String {
         switch random.below(40) {
         case 0: return hex("{\"title\":")
@@ -130,7 +124,6 @@ struct PackedListingDifferential {
         ])
     }
 
-    /// The SQL that writes 150 random rows and their tags.
     static func script(seed: UInt64) -> String {
         var random = Random(state: seed)
         var statements: [String] = []

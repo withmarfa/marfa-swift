@@ -10,7 +10,6 @@ private func isClosed(_ error: any Error) -> Bool {
     if case Marfa.MarfaError.closed = error { true } else { false }
 }
 
-/// Whether a read or a write started now is refused as closed; any other failure is thrown.
 private func refusesNewCalls(_ copy: WorkingCopy) async throws -> Bool {
     do {
         _ = try await copy.status()

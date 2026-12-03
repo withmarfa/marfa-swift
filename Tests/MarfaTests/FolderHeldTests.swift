@@ -10,7 +10,6 @@ extension LiveWorkingCopies {
     struct LiveHeldFiles {
         let folders = FolderFixture.folders
 
-        /// Two folders on the computer, the first holding a note for each name, then each file deleted and held.
         private func holdingDeletes(
             _ names: [String]
         ) async throws -> (first: URL, second: URL, items: [String: String]) {

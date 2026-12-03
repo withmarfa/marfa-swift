@@ -4,10 +4,6 @@ import Testing
 
 @testable import Marfa
 
-/// Times the reads an app makes of a large copy, over a store of `MARFA_READ_BENCH_ROWS` notes the core writes.
-///
-/// Run it in release, where the figures mean something:
-/// `MARFA_READ_BENCH_ROWS=50000 swift test -c release -Xswiftc -enable-testing --filter ReadBench`.
 @Suite(.serialized)
 struct ReadBench {
     static let rows = ProcessInfo.processInfo.environment["MARFA_READ_BENCH_ROWS"].flatMap(Int.init)

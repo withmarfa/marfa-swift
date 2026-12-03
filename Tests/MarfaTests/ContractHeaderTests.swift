@@ -62,7 +62,6 @@ struct ContractHeaderTests {
 
 private let service = "com.withmarfa.marfa-swift.tests"
 
-/// A server signed in to `scripted` with the access token `at-1`, whose requests never leave the process.
 private func signedIn(_ scripted: ScriptedAuthServer, _ keychain: Keychain) throws -> Server {
     let authorization = try Authorization(
         server: scripted.url, client: .init(name: "Contract tests", scopes: ["core.note:read"]),
@@ -76,7 +75,6 @@ private func signedIn(_ scripted: ScriptedAuthServer, _ keychain: Keychain) thro
     return try Server(url: scripted.url, credential: #require(try authorization.credential()))
 }
 
-/// The server calls' own transport, through the real request path.
 @Suite(.timeLimit(.minutes(1)))
 struct ServerTransportContractHeader {
     private let contract = String(marfaContractVersion)

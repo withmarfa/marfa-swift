@@ -16,7 +16,6 @@ private func refused(_ status: Int, _ code: String) -> ScriptedAuthServer.Reply 
     .json(status, ["error": ["code": code, "message": "scripted \(code)"]], headers: contract)
 }
 
-/// A server signed in to `scripted` with the access token `at-1`, whose requests never leave the process.
 private func signedIn(_ scripted: ScriptedAuthServer, _ keychain: Keychain) throws -> Server {
     try signedInWithAuthorization(scripted, keychain).server
 }
@@ -178,11 +177,7 @@ struct ServerCallsTests {
     @Test func aServerThatNeverAnswersThrowsOnceTheTimeoutPasses() async throws {
         let local = try await LocalServer.start(contract: marfaContractVersion, holdsResponse: true)
         defer { local.stop() }
-        // The server holds its answer for good, so only a timeout can end the call, and the suite's time limit
-        // catches a call that never ends. The call's own timer and the session's request timeout both end it at
-        // the requested time and race, so no clock-free check here tells which one, or that the time was the
-        // requested one: `theRequestedTimeoutIsTheSessionsRequestTimeout` pins the session's, and the renewal test
-        // below pins the timer's.
+        // The call's timer and the session's request timeout race at the requested time, so only the two tests named pin which ends it.
         let error = await failure {
             try await Server(url: local.url, key: "mk_plain").snapshots(ofItem: "i1", timeout: .milliseconds(500))
         }
@@ -206,8 +201,7 @@ struct ServerCallsTests {
             }
             let server = try signedIn(scripted, keychain)
             let error = await failure { try await server.snapshots(ofItem: "i1", timeout: .seconds(1)) }
-            // The renewal is held for good and no request is in flight to time out, so only the call's own timer
-            // can have ended it, and its message says so.
+            // The renewal is held for good with no request in flight, so only the call's own timer can have ended it.
             guard case .network(let message)? = error else {
                 Issue.record("expected network, got \(String(describing: error))")
                 return

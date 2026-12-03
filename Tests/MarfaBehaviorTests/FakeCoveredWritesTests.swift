@@ -4,27 +4,16 @@ import MarfaTesting
 import Synchronization
 import Testing
 
-/// What the copy shows of a write blocked or dead once a later write to the same item or edge is accepted, as the
-/// core does it (`queue-and-verdicts/blocked-covered-effects`, `blocked-covered-persistent` and
-/// `blocked-covered-release`).
-///
-/// The copy lays a stuck write over what the server holds, so it stops showing the effect on each field, tag or
-/// state the accepted write set and keeps showing the rest. A write answered merged covers nothing. The stuck
-/// write keeps its verdict and body, and a release lays and sends the whole of it again. A real copy has no server
-/// to answer a write, so only the fake can drain these.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeCoveredWrites {
-    /// The answers that leave a write stuck, whose effect a later accepted write covers.
     static let stuck: [Verdict] = [.dead, .blocked(reason: .failingAlone), .blocked(reason: .conflictUnresolved)]
 
-    /// Answers each write as scripted, and any other as accepted.
     final class Script: Sendable {
         private let answers = Mutex<[String: Verdict]>([:])
         private let sent = Mutex<[String: [JSONObject]]>([:])
 
         func answer(_ write: QueuedWrite, with verdict: Verdict) { answers.withLock { $0[write.id] = verdict } }
 
-        /// The bodies the write was offered with, once for each drain that sent it.
         func bodies(of write: QueuedWrite) -> [JSONObject] { sent.withLock { $0[write.id] ?? [] } }
 
         func choose(_ write: QueuedWrite) -> Verdict? {
@@ -49,7 +38,6 @@ struct FakeCoveredWrites {
             try #require(try await copy.queue.all().first { $0.id == write.id })
         }
 
-        /// A note with a title and a body, taken by the server.
         func note() async throws -> String {
             let item = try await ItemsOffline.note("A", in: copy, body: "a")
             try await drain()
@@ -61,7 +49,6 @@ struct FakeCoveredWrites {
             return (held.properties["title"], held.properties["body"])
         }
 
-        /// An edit of the title and the body that the server leaves stuck as `stuck`.
         func stuckEdit(of item: String, as stuck: Verdict) async throws -> QueuedWrite {
             let version = try #require(try await copy.items.get(item)).version
             let edit = try await copy.items.update(
@@ -190,7 +177,6 @@ struct FakeCoveredWrites {
         #expect(held.body == "c")
     }
 
-    /// A dead whole-properties edit is laid against the row it read, so a field a later merged edit added stays.
     @Test func aDeadReplacementKeepsAFieldALaterMergedEditAdded() async throws {
         let setup = try await Setup()
         let item = try await setup.note()
@@ -212,7 +198,6 @@ struct FakeCoveredWrites {
         #expect(held.properties["body"] == "d")
     }
 
-    /// Swift equates the two bodies, so the bytes that were sent stay, with a field the edit did not read.
     @Test func aDeadReplacementKeepsABodyWhoseBytesItChangedAndAFieldItDidNotRead() async throws {
         let composed = "\u{00E9}"
         let decomposed = "e\u{0301}"

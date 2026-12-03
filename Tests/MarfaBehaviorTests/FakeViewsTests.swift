@@ -4,9 +4,6 @@ import Marfa
 import MarfaTesting
 import Testing
 
-/// What the fake answers for saved views.
-///
-/// A real copy writes a view only through a server, so these run on the fake alone.
 @Suite(.timeLimit(.minutes(1)))
 struct FakeViews {
     static func note(
@@ -180,9 +177,7 @@ struct FakeViews {
         let copy = Self.fake().copy
         let ascending = [ViewSort(by: "title", direction: .ascending)]
 
-        // No state names active and archived; the trashed and the system.* rows never show.
         #expect(try await titles(copy, ViewSettings(title: "all", sort: ascending)) == ["a", "b", "c", "d", "t"])
-        // A type takes its subtypes' names too, by name.
         #expect(
             try await titles(copy, ViewSettings(title: "t", query: ViewQuery(types: ["core.task"]), sort: ascending))
                 == ["t"])
@@ -206,16 +201,13 @@ struct FakeViews {
         let copy = Self.fake().copy
         let query = ViewQuery(types: ["core.note"])
 
-        // The default is newest occurrence first.
         #expect(try await titles(copy, ViewSettings(title: "d", query: query)) == ["d", "c", "b", "a"])
-        // A property sorts numbers before text, and an item without it last in either direction.
         for (direction, expected) in [
             (SortDirection.ascending, ["b", "a", "c", "d"]), (.descending, ["c", "a", "b", "d"]),
         ] {
             let sort = [ViewSort(by: "properties.rank", direction: direction)]
             #expect(try await titles(copy, ViewSettings(title: "r", query: query, sort: sort)) == expected)
         }
-        // The next key breaks a tie on the first.
         let sort = [ViewSort(by: "state", direction: .ascending), ViewSort(by: "title", direction: .descending)]
         #expect(try await titles(copy, ViewSettings(title: "s", query: query, sort: sort)) == ["d", "b", "a", "c"])
 
@@ -322,7 +314,6 @@ struct FakeViews {
         let notes = try await copy.createView(ViewSettings(title: "n", query: ViewQuery(types: ["core.note"])))
         let tasks = try await copy.createView(ViewSettings(title: "t", query: ViewQuery(types: ["core.task"])))
         let tagged = try await copy.createView(ViewSettings(title: "x", query: ViewQuery(beneath: Self.a.id)))
-        // a and b are active notes, c is archived, which a view lists by default; d is a feed note.
         #expect(Set(try await copy.search("b", inView: notes.id).compactMap(\.item.title)) == ["b"])
         #expect(try await copy.search("t", inView: tasks.id).compactMap(\.item.title) == ["t"])
         #expect(try await copy.search("t", inView: notes.id).isEmpty)

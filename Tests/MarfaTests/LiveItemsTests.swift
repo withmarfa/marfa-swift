@@ -5,15 +5,11 @@ import Testing
 @testable import Marfa
 
 extension LiveWorkingCopies {
-    /// Registering a type changes the reach every copy here hydrated
-    /// under, so these run with the other structural suites.
     @Suite(
         .serialized,
         .enabled(if: Live.server != nil, "set MARFA_API_URL and MARFA_API_KEY to run against a server"),
         .timeLimit(.minutes(3)))
     struct LiveItems {
-        /// Sends JSON text as written, so the order of what it declares is
-        /// the order the server reads.
         static func send(_ method: String, _ path: String, _ body: String? = nil) async throws -> (Int, String) {
             let server = try #require(Live.server)
             var request = URLRequest(url: server.url.appending(path: path))
@@ -27,7 +23,6 @@ extension LiveWorkingCopies {
             return ((response as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: data, as: UTF8.self))
         }
 
-        /// What the server answers for an item, in the order it answers it.
         static func answered(_ id: String) async throws -> JSONObject? {
             let (status, body) = try await send("GET", "items/\(id)")
             guard status == 200 else { return nil }
@@ -158,7 +153,6 @@ extension LiveWorkingCopies {
             #expect(try await Self.answered(id)?["properties"]?.object?.keys == order)
             #expect(try await copy.items.get(id)?.properties.keys == order)
 
-            // An edit not yet sent moves no key, and adds after them.
             let held = try #require(try await copy.items.get(id))
             _ = try await copy.items.update(
                 id, Edit(properties: ["new": "n", "zeta": "z2"], baseVersion: held.version))
@@ -183,8 +177,6 @@ extension LiveWorkingCopies {
             #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
             #expect(try await Self.answered(id)?["properties"] == .object(["body": "only"]))
 
-            // A type the copy's catalog does not hold is refused before
-            // anything is queued.
             let queued = try await copy.queue.all().count
             let now = try #require(try await copy.items.get(id))
             await #expect {
@@ -196,9 +188,7 @@ extension LiveWorkingCopies {
 
             _ = try await copy.items.update(
                 id, Edit(properties: ["title": "a task"], baseVersion: now.version, type: "core.task", tier: .feed))
-            // A retype changes what the copy's reach covers, so the read
-            // after the answer expires the copy (`device/reach-changed`): the
-            // write is answered, and the app hydrates again.
+            // A retype changes the reach, so the read after the answer expires the copy: the write is answered, then the app hydrates.
             await #expect {
                 _ = try await copy.queue.drain()
             } throws: { error in
@@ -213,7 +203,6 @@ extension LiveWorkingCopies {
             await copy.close()
         }
 
-        /// Every page of the bin until `id` is found or the bin ends.
         static func inBin(_ copy: WorkingCopy, _ id: String) async throws -> Item? {
             var cursor: String?
             var pages = 0
@@ -251,7 +240,6 @@ extension LiveWorkingCopies {
                 if case MarfaError.notFound(code: "trashed", _, _) = error { true } else { false }
             }
 
-            // Restored by id, whether or not the copy still holds it.
             let restored = try await copy.items.restore(id)
             #expect(restored.kind == .restoreItem)
             #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
@@ -266,7 +254,6 @@ extension LiveWorkingCopies {
             let again = try #require(try await Self.inBin(copy, id))
             try await copy.items.purge(id, version: again.version)
             #expect(try await Self.inBin(copy, id) == nil)
-            // A row in the bin can be restored; a purged one cannot.
             let (restoreStatus, _) = try await Self.send("POST", "items/\(id)/restore")
             #expect(restoreStatus == 404, "the server could still restore a purged item")
             #expect(try await copy.queue.all().isEmpty)

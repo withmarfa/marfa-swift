@@ -54,7 +54,7 @@ import Testing
     }
 }
 
-/// A real HTTP connection, because the Rust transport does not use URLSession.
+// A real HTTP connection, because the Rust transport does not use URLSession.
 private func rootServer(body: String?) throws -> (URL, Task<String, any Error>) {
     let listener = socket(AF_INET, SOCK_STREAM, 0)
     guard listener >= 0 else { throw socketError() }

@@ -5,7 +5,6 @@ import Testing
 
 @testable import Marfa
 
-/// Supplies scripted answers for table holds and fills.
 private final class HoldingCore: Core, @unchecked Sendable {
     private let answer = Mutex(MarfaCore.TableHold(type: "t", table: "steps", wasHeld: false, fill: nil))
     private let filled: Mutex<MarfaCore.TableFill?> = Mutex(
@@ -47,13 +46,11 @@ struct TableHolds {
         _ = try await copy.tables.hold("steps", ofType: "t")
         try await eventually("a new choice is told") { heard.all == [tables] }
 
-        // A choice already held with nothing left to fill is not, whether or not a fill ran.
         core.answer(wasHeld: true, fill: nil)
         _ = try await copy.tables.hold("steps", ofType: "t")
         core.answer(wasHeld: true, fill: fill())
         _ = try await copy.tables.hold("steps", ofType: "t")
 
-        // A fill that read rows, left a table whole or found one past the cap is.
         for changed in [fill(rows: 3), fill(whole: 1), fill(online: 1)] {
             core.answer(wasHeld: true, fill: changed)
             _ = try await copy.tables.hold("steps", ofType: "t")
@@ -114,7 +111,6 @@ struct TableHolds {
         let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true)
         let heard = Heard(copy.changes())
 
-        // The follow holds the stream, so the fill answers nil and tells no one.
         #expect(try await copy.tables.fill() == nil)
 
         await core.change(0, MarfaCore.Change.tableFilled(itemId: "item", table: "steps", cursor: "4"))
@@ -137,7 +133,6 @@ struct TableHolds {
         let report = try await copy.catchUp()
         #expect(report.cursor == "7" && report.applied == 3)
         #expect(report.tables == TableFill(unfilled: 2, failed: 2, failure: "the server is unreachable"))
-        // The fill changed no table, so no stream hears a table refresh; the events it took are still told.
         try await eventually("the catch-up is told") {
             heard.all.contains { $0.origin == .refreshed(.caughtUp) }
         }

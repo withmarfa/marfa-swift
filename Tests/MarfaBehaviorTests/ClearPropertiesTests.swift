@@ -3,7 +3,6 @@ import Foundation
 import Marfa
 import Testing
 
-/// An edit removes the properties it names in `clearProperties` and keeps every other.
 @Suite(.timeLimit(.minutes(1)))
 struct ClearProperties {
     static let entry: JSONObject = [
@@ -83,7 +82,6 @@ struct ClearProperties {
         try await Self.refusedBeforeQueueing(
             copy, id, Edit(properties: ["notes": "new"], clearProperties: ["notes"], baseVersion: version),
             code: "validation_error", naming: "notes")
-        // A null still names the property, so it is refused the same way.
         try await Self.refusedBeforeQueueing(
             copy, id, Edit(properties: ["notes": nil], clearProperties: ["notes"], baseVersion: version),
             code: "validation_error", naming: "notes")

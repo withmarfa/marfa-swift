@@ -11,7 +11,6 @@ struct Values {
             Set(Mirror(reflecting: value).children.compactMap(\.label))
         }
         #expect(fields(Marfa.DrainReport()) == fields(Marfa.DrainReport().core))
-        // `lastSynced` is the core's `syncedAt`, read as a `Date`.
         #expect(
             fields(Marfa.Status()) == fields(Marfa.Status().core).subtracting(["syncedAt"]).union(["lastSynced"]))
     }
@@ -37,7 +36,6 @@ struct Values {
         #expect(Marfa.Status(core).lastSynced == nil, "a time with no zone claimed a sync")
     }
 
-    /// The core's record leaves `read_only` out of an answer that never carried it, as `false`.
     @Test func anItemOfAnAnswerThatNeverCarriedReadOnlyIsNotReadOnly() {
         let older = MarfaCore.Item(
             id: "i", type: "core.note", properties: MarfaCore.JsonObject(members: []), state: .active, tier: nil,
@@ -54,7 +52,6 @@ struct Values {
         #expect(item.core == newer)
     }
 
-    /// A field the core adds with a default compiles on both sides and would be dropped by the conversion.
     @Test func recordsCarryEveryFieldTheCoreDeclares() {
         func same<T>(_ value: T, _ core: Any) -> Bool {
             let mine = Set(Mirror(reflecting: value).children.compactMap(\.label))
