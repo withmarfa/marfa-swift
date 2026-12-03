@@ -31,9 +31,8 @@ public struct InstanceDescription: Sendable, Hashable {
 extension Server {
     /// Reads the public JSON description without sending the key or reading the keychain.
     ///
-    /// Preserves the address's path prefix. An unavailable server, an HTTP refusal, a redirect, or a malformed
-    /// description throws a ``MarfaError``. The server supplies the default name `Marfa` when no name is configured.
-    /// This read needs no working copy and does not establish data access or contract compatibility.
+    /// An unavailable server, an HTTP refusal, a redirect or a malformed description throws a ``MarfaError``. This
+    /// read needs no working copy and does not establish data access or contract compatibility.
     public func instanceDescription() async throws -> InstanceDescription {
         let address = url.absoluteString
         return try await background {

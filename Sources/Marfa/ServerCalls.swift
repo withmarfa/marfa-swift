@@ -106,22 +106,18 @@ public enum SettingChange<Value: Sendable & Hashable>: Sendable, Hashable {
 }
 
 extension Server {
-    /// How long a call may take in all before it throws ``MarfaError/network(message:)``.
-    ///
-    /// An unreachable or stalled server then never leaves an app waiting. The limit covers renewing a refused
-    /// access token and sending again.
+    /// How long a call may take in all, renewing a refused access token and sending again included, before it throws
+    /// ``MarfaError/network(message:)``.
     public static let defaultTimeout = Duration.seconds(20)
 
     /// The snapshots of the item `id`, oldest first, one page at a time.
     ///
-    /// Pass the previous page's ``ItemSnapshotPage/next`` as `after` for the following page. `limit` is 1 to 200;
-    /// the server's default applies when it is `nil`. The server answers an item it cannot read, in the trash or of
-    /// a type the key does not reach, with ``MarfaError/notFound(code:message:server:)``. Calls read the key this server
-    /// holds, as a working copy does.
+    /// Pass the previous page's ``ItemSnapshotPage/next`` as `after` for the following page. `limit` is 1 to 200; the
+    /// server's default applies when it is `nil`. The server answers an item it cannot read, in the trash or of a type
+    /// the key does not reach, with ``MarfaError/notFound(code:message:server:)``.
     ///
     /// A snapshot whose `created_at` this build cannot read makes the whole page throw
-    /// ``MarfaError/decoding(message:)`` rather than leave the snapshot out, which would show the item's history with
-    /// a version missing. The server records that time itself, so only a server writing it in another form does this.
+    /// ``MarfaError/decoding(message:)`` rather than leave out a version.
     public func snapshots(
         ofItem id: String, after cursor: String? = nil, limit: Int? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ItemSnapshotPage {
@@ -140,10 +136,10 @@ extension Server {
     ///
     /// The type can be one Marfa ships. Removing the owner's icon shows the author's again.
     ///
-    /// `icon` is an Iconify ID, `<set>:<name>`, from a set Marfa pins: `lucide:book-open`, or `simple-icons:github`
-    /// for a brand mark. The server refuses any other with ``MarfaError/validation(code:message:details:server:)`` and the code
-    /// `invalid_schema`. Needs `schema.write` and write on the type. A working copy's `catalog` takes the change
-    /// when its server stream next reopens, so another device shows it within about two minutes.
+    /// `icon` is an Iconify ID, `<set>:<name>`, from a set Marfa pins: `lucide:book-open`, or `simple-icons:github` for
+    /// a brand mark. The server refuses any other with ``MarfaError/validation(code:message:details:server:)`` and the
+    /// code `invalid_schema`. Needs `schema.write` and write on the type. A working copy that follows the server takes
+    /// the change when its stream next reopens, which the core bounds at two minutes.
     @discardableResult
     public func setTypeIcon(
         _ icon: String?, ofType id: String, expecting instanceID: String? = nil,

@@ -3,33 +3,28 @@ import Foundation
 import SwiftUI
 import Synchronization
 
-/// How a ``Server`` shows the owner the sign-in page when the server asks them to confirm it is them.
 struct Confirmation: Sendable {
     let browser: @MainActor @Sendable (_ authorize: URL, _ scheme: String) async throws -> URL
 }
 
 extension Server {
-    /// This server, set to sign the owner in again when the server asks, and to send the call once more.
+    /// Sets this server to sign the owner in again when the server asks, and to send the call once more.
     ///
-    /// Restoring a backup, moving the sign-in address and turning on `allow_private_addresses` need the owner to have
-    /// signed in within the last few minutes. When the server answers such a call with
-    /// `401 insufficient_user_authentication` (RFC 9470), a server set up here shows the system's web authentication
-    /// session over `anchor` with the `max_age` the server names, keeps the new sign-in, and sends the call once more
-    /// with it. The app shows nothing itself.
+    /// Restoring a backup, moving the sign-in address and turning on `allow_private_addresses` need a sign-in from the
+    /// last few minutes. When the server answers such a call with `401 insufficient_user_authentication` (RFC 9470),
+    /// the system's web authentication session shows over `anchor` with the `max_age` the server names, the new sign-in
+    /// is kept, and the call is sent once more with it, with its whole `timeout` again. Only one sheet shows at a time,
+    /// and a call that waited sends again with the sign-in the first one made.
     ///
-    /// Only one sheet shows at a time, however many calls are waiting, and a call that waited sends again with the
-    /// sign-in the first one made. A second challenge for the same call throws
-    /// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` and starts no more sheets, and a sheet the
-    /// person closes throws ``MarfaError/canceled(message:)``. A person who declines throws
-    /// ``MarfaError/forbidden(code:message:server:)`` with the code `access_denied`. When a sign-in on another client
-    /// is kept for the server while the sheet shows, in this process or another sharing the keychain, the
-    /// confirmation is not kept and the call is not sent again: it throws
-    /// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``, and calling again confirms once more, with
-    /// the sign-in kept now.
+    /// A second challenge for the same call throws ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``,
+    /// as does a sign-in on another client kept for the server while the sheet shows, which sends nothing again:
+    /// calling again confirms with the sign-in kept now. A sheet the person closes throws
+    /// ``MarfaError/canceled(message:)``, and a person who declines throws
+    /// ``MarfaError/forbidden(code:message:server:)`` with the code `access_denied`.
     ///
-    /// Has no effect on a server made from a key, which has no sign-in to renew: the server refuses it these calls
-    /// with ``MarfaError/appSignInRequired(message:server:)``. Nor does it help a sign-in made with the device grant,
-    /// which has no browser to return to.
+    /// It has no effect on a server made from a key, which the server refuses these calls with
+    /// ``MarfaError/appSignInRequired(message:server:)``, or on a sign-in made with the device grant, which has no
+    /// browser to return to.
     ///
     /// Where a write rests on what the app read, call ``confirmSignIn(maxAgeSeconds:)`` first, then read, then write:
     /// a call the server challenges here is sent again as it was, over any change made while the sheet showed.
@@ -64,13 +59,10 @@ extension Server {
 
     /// Has the owner confirm a recent sign-in now, through the sheet this server was set up with, and sends no call.
     ///
-    /// The new sign-in is kept, and calls through this server, or any other server made from the same credential, are
-    /// sent with it. With `maxAgeSeconds` of `0`, the owner signs in again however recently they did. A larger value
-    /// lets the server accept a browser sign-in that is no older than that without asking the owner. The server
-    /// challenges a call once the sign-in is more than 900 seconds old, so leave time for the write: a value near 900
-    /// can be challenged again at once.
-    ///
-    /// Only one sheet shows at a time, this call's and a challenged call's alike.
+    /// The new sign-in is kept, and calls through this server, or any other made from the same credential, send it.
+    /// With `maxAgeSeconds` of `0`, the owner signs in again however recently they did; a larger value lets the server
+    /// accept a browser sign-in no older than that. The server challenges a call once the sign-in is more than 900
+    /// seconds old, so a value near 900 can be challenged again at once.
     ///
     /// Throws ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key,
     /// ``MarfaError/invalid(message:)`` for a server not set up with ``confirming(from:prefersEphemeralWebBrowserSession:)``
@@ -100,19 +92,12 @@ extension Server {
         }
     }
 
-    /// How many confirmed sign-ins this server's credential has had in this process, read before a request is sent.
-    ///
-    /// A call that the server challenges passes it to ``confirmedToken(since:challenge:)``, so a confirmed sign-in made
-    /// since the request was sent counts and a renewal, which keeps the sign-in's old age, does not.
+    // Counts confirmed sign-ins, not renewals: a renewal keeps the sign-in's old age, so the server challenges its
+    // token again.
     package func confirmationMark() -> Int {
         credential.map { ConfirmedSignIns.shared.count(for: $0) } ?? 0
     }
 
-    /// The token to send again after the server answered a request with `challenge`.
-    ///
-    /// Only a confirmed sign-in, this call's or another call's made since `since` was read, lets the call go on
-    /// without a sheet: a token another call renewed has the sign-in's old age, so the server challenges it again.
-    /// Throws `challenge` where nothing can answer it.
     package func confirmedToken(since mark: Int, challenge: MarfaError) async throws(MarfaError) -> String {
         guard case .confirmationRequired(let maxAge, _, _) = challenge, let credential, let confirmation else {
             throw challenge
@@ -130,13 +115,10 @@ extension Server {
         }
     }
 
-    /// The access token of a confirmed sign-in: with `mark`, another call's made since it was read, and a new one
-    /// otherwise.
     private static func confirmed(
         since mark: Int?, maxAge: UInt64?, credential: Credential, confirmation: Confirmation, challenge: MarfaError
     ) async throws(MarfaError) -> String {
         do {
-            // A call that waited for the sheet sends again with what another call's confirmed sign-in kept.
             if let mark, ConfirmedSignIns.shared.count(for: credential) > mark,
                 let kept = try await background({ try credential.accessToken() })
             {
@@ -148,8 +130,7 @@ extension Server {
             guard let token = try await background({ try signedIn.accessToken() }) else {
                 throw SignInError.notSignedIn
             }
-            // A waiting call may go on with a sign-in asked for with no challenge only where the owner was asked just
-            // now.
+            // A waiting call may go on with a sign-in asked for with no challenge only where the owner was asked now.
             if mark != nil || maxAge == 0 { ConfirmedSignIns.shared.record(for: credential) }
             return token
         } catch let error as MarfaError {
@@ -174,8 +155,6 @@ extension Server {
     }
 }
 
-/// How many sign-ins made with a `max_age` each credential has had, so a call can tell that another call confirmed
-/// the owner since its request was sent.
 private final class ConfirmedSignIns: Sendable {
     static let shared = ConfirmedSignIns()
     private let counts = Mutex<[Credential: Int]>([:])
@@ -184,7 +163,6 @@ private final class ConfirmedSignIns: Sendable {
     func record(for credential: Credential) { counts.withLock { $0[credential, default: 0] += 1 } }
 }
 
-/// Lets one confirmation run at a time, whichever server asks.
 private actor ConfirmationGate {
     static let shared = ConfirmationGate()
     private var held = false

@@ -124,8 +124,11 @@ struct SeveralItemTrash {
         await #expect {
             _ = try await copy.items.trash(preview)
         } throws: { error in
-            guard case .invalid(let message)? = error as? MarfaError else { return false }
+            guard case .validation("writes_waiting", let message, .object(let details)?, nil)? = error as? MarfaError,
+                case .array(let writes)? = details["writes"], case .object(let write)? = writes.first
+            else { return false }
             return message.contains(queued.id) && message.contains("clear each")
+                && write["id"] == .string(queued.id)
         }
         #expect(!server.log.all.contains { $0.hasPrefix("POST /items/trash ") }, "nothing was sent")
         #expect(try await copy.queue.all().map(\.id) == [queued.id], "the person's write stays queued")

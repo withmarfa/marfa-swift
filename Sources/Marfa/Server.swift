@@ -10,14 +10,11 @@ public struct Server: Sendable, Hashable, CustomStringConvertible, CustomDebugSt
     /// The sign-in the server was made from, which a copy or ``Folders`` renews when the server refuses its
     /// access token; `nil` for a server made from a key.
     public let credential: Credential?
-    /// How the owner is signed in again when the server asks, which ``confirming(from:prefersEphemeralWebBrowserSession:)``
-    /// sets.
     var confirmation: Confirmation?
 
     /// Why an address cannot name a server.
     public enum AddressError: Error, Hashable, CustomStringConvertible {
-        /// The address holds a user or a password, which a server address never carries: it would be kept
-        /// and shown wherever the address is.
+        /// The address holds a user or a password.
         case userInfo
 
         public var description: String {
@@ -39,8 +36,8 @@ public struct Server: Sendable, Hashable, CustomStringConvertible, CustomDebugSt
 
     /// The server at `url`, signed in to with `credential`.
     ///
-    /// A ``WorkingCopy`` or authenticated ``Folders`` call reads the current access token when it opens.
-    /// The token can be renewed if the server refuses it.
+    /// A ``WorkingCopy`` or authenticated ``Folders`` call reads the current access token when it opens, and renews it
+    /// if the server refuses it.
     ///
     /// Throws ``SignInError/notAServer`` when `url` holds a user or a password, ``SignInError/otherServer`` when
     /// it is not on the server the credential is for, and ``SignInError/notSignedIn`` when the keychain no
@@ -58,10 +55,6 @@ public struct Server: Sendable, Hashable, CustomStringConvertible, CustomDebugSt
         guard url.user() == nil, url.password() == nil else { throw .userInfo }
     }
 
-    /// The token a copy or ``Folders`` opens with: the key, or the access token the keychain holds now.
-    ///
-    /// Throws ``SignInError/notSignedIn`` once the sign-in is gone, rather than sending the token ``key``
-    /// held when the server was made.
     func openingToken() throws -> String {
         guard let credential else { return key }
         guard let token = try credential.accessToken() else { throw SignInError.notSignedIn }
@@ -86,8 +79,8 @@ public struct Server: Sendable, Hashable, CustomStringConvertible, CustomDebugSt
 
     /// The server `MARFA_API_URL` and `MARFA_API_KEY` name, or `nil` when neither is set.
     ///
-    /// One without the other, or an address that names no server, throws rather than answering `nil`, so an
-    /// app that falls back to the keychain on `nil` never does so in a run meant to be unattended.
+    /// One without the other, or an address that names no server, throws rather than answering `nil`, so a run meant to
+    /// be unattended never falls back to the keychain.
     public static func fromEnvironment(
         _ environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws(EnvironmentError) -> Server? {
@@ -126,13 +119,10 @@ public struct Server: Sendable, Hashable, CustomStringConvertible, CustomDebugSt
 }
 
 extension Server {
-    /// The origin a refusal or a redirect names: the server's scheme, host and port.
     package var origin: String { Marfa.origin(of: url) ?? url.absoluteString }
 
-    /// The session a server made from a credential signs in through, which its requests share.
     package var signInSession: URLSession? { credential?.transport.session }
 
-    /// The token a request sends now, as ``openingToken()`` reads it, refused as the working copy refuses it.
     package func currentToken() throws(MarfaError) -> String {
         do {
             return try openingToken()
@@ -143,7 +133,6 @@ extension Server {
         }
     }
 
-    /// A token to send in place of `refused`, which the server refused, or `nil` for a server made from a key.
     package func renewedToken(refused: String) async throws(MarfaError) -> String? {
         guard let credential else { return nil }
         let renewer = TokenRenewer(credential)
