@@ -85,18 +85,16 @@ extension Items {
     /// Moves the preview's named items and everything their trash takes to the bin on the server now, all or none.
     ///
     /// Never queued: it needs the server, and an offline app queues ``delete(_:)`` for each item instead. The key needs
-    /// write on each named item's type.
+    /// write on each named item's type, and a cascade can take items it cannot read, which the preview does not list.
     ///
     /// Refused before anything is sent, with the copy and the queue as they were: `invalid` while a write to a named or
-    /// taken item waits (to any item, where the preview cut `takes`), with a message naming ``Queue/drain()``,
-    /// ``Queue/release(_:)`` and ``Queue/withdraw(_:)``; ``MarfaError/itemBeingRemoved(id:message:)`` while a trash or a
-    /// purge already holds one of the items; `readingHandle` for a copy that only reads; and `noServer` for a copy with
-    /// no server. The server refuses with ``MarfaError/trashPlanChanged(message:server:)`` when an item or what it takes
-    /// changed since the preview: preview again. A `network` failure after the request went out may follow a trash the
-    /// server made, so preview again before trashing again.
-    ///
-    /// Once the server accepts, the call waits up to five seconds for the copy to take its events;
-    /// ``TrashReport/settled`` says whether it did.
+    /// taken item waits (to any item, where the preview cut `takes`), naming ``Queue/drain()``, ``Queue/release(_:)``
+    /// and ``Queue/withdraw(_:)``; ``MarfaError/itemBeingRemoved(id:message:)`` while a trash or a purge already holds
+    /// one of the items; `readingHandle` for a copy that only reads; `noServer` for a copy with no server. The server
+    /// refuses with ``MarfaError/trashPlanChanged(message:server:)`` when an item or what it takes changed since the
+    /// preview: preview again. A `network` failure after the request went out may follow a trash the server made, so
+    /// preview again before trashing again. Once the server accepts, the call waits up to five seconds for the copy to
+    /// take its events; ``TrashReport/settled`` says whether it did.
     public func trash(_ preview: TrashPreview) async throws -> TrashReport {
         let report = try await holder.runBlocking { core in TrashReport(try core.trashItems(preview: preview.core)) }
         feed.announce(Change(origin: .refreshed(.trashed), itemId: nil, edgeId: nil))

@@ -109,7 +109,7 @@ extension WorkingCopy {
     ///
     /// The server merges a change to settings nobody else changed since `baseVersion`; a setting changed since then
     /// throws `MarfaError.versionConflict`, and the copy keeps the view it held. A revoked view throws
-    /// `MarfaError.validation` with the code `invalid_transition`, and a view the server does not have
+    /// `MarfaError.validation` with the code `invalid_transition`, and a view the server does not have throws
     /// `MarfaError.notFound` with the code `item_not_found`.
     public func changeView(
         _ id: String, _ change: ViewSettingsChange, baseVersion: Int64, idempotencyKey: String? = nil

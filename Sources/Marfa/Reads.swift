@@ -43,7 +43,8 @@ extension WorkingCopy {
     /// ``Items/links(in:)-([String])`` for the rows shown when an answer names an item added, changed or removed.
     ///
     /// Throws `hydrationIncomplete` while a hydration is part way or the copy is stale, and `invalid` for text that
-    /// isn't a cursor. Keep the cursor you passed until you have read what the answer names.
+    /// isn't a cursor. Keep the cursor you passed until you have read what the answer names: a read refused
+    /// `hydrationIncomplete` meanwhile is made again from it once the copy is whole.
     public func changes(since cursor: ChangeCursor?, most: Int = 1_000) async throws -> CopyChanges {
         try await CopyChanges.read(holder, since: cursor, most: most)
     }

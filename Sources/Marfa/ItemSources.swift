@@ -80,11 +80,10 @@ extension Server {
     ///
     /// A change left `nil` is not sent; ``SettingChange/clear`` removes the field, so the source shows the name its app
     /// or key gives it, or its code. A name is trimmed and is 1 to 200 UTF-16 code units with no control or
-    /// bidirectional formatting character; a mark is an Iconify ID from a set Marfa pins, as for
-    /// ``setTypeIcon(_:ofType:expecting:timeout:)``. The server refuses a name with
+    /// bidirectional formatting character; a mark is an Iconify ID from a set Marfa pins. The server refuses a name with
     /// ``MarfaError/validation(code:message:details:server:)`` and the code `validation_error`, and a mark with
-    /// `invalid_schema`, changing neither field. A key may change its own source and those it claims; any other needs
-    /// `keys.manage`, else the call throws ``MarfaError/forbidden(code:message:server:)``.
+    /// `invalid_schema`, changing neither field. Any source but the key's own and those it claims needs `keys.manage`,
+    /// else ``MarfaError/forbidden(code:message:server:)``.
     @discardableResult
     public func updateSource(
         _ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil,

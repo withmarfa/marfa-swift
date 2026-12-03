@@ -98,11 +98,9 @@ extension WorkingCopy {
     /// How many items an edge type links to each of `ids`, by status group, or how many rows each holds in a table.
     ///
     /// Answers every id once, in the order they first appear, and counts only active items. The copy answers where it
-    /// can be sure of the number; otherwise it asks its server, and ``ItemCount/held`` says which answered. More than
-    /// 100 ids go in batches of 100, and a canceled task asks for no further batch. Where ``use(_:)`` began during the
-    /// call, the counts are asked again once it ends. A call made while the key is changing throws `keyChanging`, and
-    /// one on a copy that is closing, or that closed because ``use(_:)`` could not open its store again, throws
-    /// `closed`.
+    /// can be sure of the number and otherwise asks its server; ``ItemCount/held`` says which. Where ``use(_:)`` began
+    /// during the call, the counts are asked again once it ends. Throws `keyChanging` while the key is changing, and
+    /// `closed` on a copy that is closing or that closed because ``use(_:)`` could not open its store again.
     ///
     /// Throws ``CountError/unavailable(cause:)`` where the copy could not answer and has no server or cannot reach it;
     /// show no count rather than 0. Any other failure, such as a server's refusal, is the ``MarfaError`` itself.

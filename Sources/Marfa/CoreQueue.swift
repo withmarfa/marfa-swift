@@ -65,6 +65,7 @@ final class CoreQueue: Sendable {
 
     var waitingCount: Int { state.withLock { $0.pending.count } }
 
+    // `cancelable: false` is for work that must happen whatever the task, such as releasing the store.
     func run<T: Sendable>(cancelable: Bool = true, _ work: @escaping @Sendable () throws -> T) async throws -> T {
         let priority = Task.currentPriority
         guard cancelable else { return try await enqueue(Ticket(), priority, work) }
@@ -141,8 +142,6 @@ final class CoreQueue: Sendable {
     }
 
     private func dispatch(_ job: Pending) {
-        // `enforceQoS`: a block submitted from a thread of a higher class, such as a finished job's, otherwise runs at
-        // that class instead of its own.
         let item = DispatchWorkItem(
             qos: DispatchQoS(qosClass: Self.qos(job.priority), relativePriority: 0), flags: .enforceQoS
         ) {

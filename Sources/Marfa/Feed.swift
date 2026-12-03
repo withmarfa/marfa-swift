@@ -62,8 +62,8 @@ final class Feed: Sendable {
         var running = false
         var waiting: Set<UUID> = []
         var reason: MarfaError?
-        // Only then does a refill start by itself: a hydration under another reach replaces the copy instead of filling
-        // it in place.
+        // The server answered the follow under the reach the copy was built under and said its cursor aged out. Only then
+        // does a refill start by itself: a hydration under another reach replaces the copy instead of filling it in place.
         var vouched = false
         var unfinished = false
         var attempts = 0
@@ -276,6 +276,8 @@ final class Feed: Sendable {
         }
     }
 
+    // The claim is made before this returns, so closing or replacing the core waits for the place; the place is taken
+    // on the blocking queue, one at a time, with no lock held.
     private func join(_ token: UUID, tellsSave: Bool) {
         guard watched else { return }
         let claimed = locked { state -> Bool in
@@ -442,6 +444,7 @@ final class Feed: Sendable {
         return try result.get()
     }
 
+    // The core refuses a hydration or catch-up that meets another with `invalid`, so they run one at a time.
     private func takeFill() async throws -> Bool {
         let id = UUID()
         var waited = false
