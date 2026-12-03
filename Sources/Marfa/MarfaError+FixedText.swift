@@ -1,21 +1,17 @@
 /// What an app's own error reporting may say of a ``MarfaError``: a type and a sentence fixed in the source, and a
 /// code.
 ///
-/// An error's own `message`, `path`, `origin`, `location`, `hash` and every other value it carries can hold a note's
-/// words, a file name, an address or an id, so none of them reaches `type` or `sentence`: both are `StaticString`s
-/// chosen by an exhaustive `switch`, and a new `MarfaError` case fails to compile until someone writes both for it.
-/// The only carried value that can reach `code` is a refusal code with the shape of one.
+/// The values an error carries can hold a note's words, a file name, an address or an id, so none reaches `type` or
+/// `sentence`: both are `StaticString`s chosen by an exhaustive `switch`. Only a refusal code with the shape of one
+/// can reach `code`.
 public struct FixedErrorText: Sendable, Hashable {
-    /// The case's stable name, such as `not_found`.
-    ///
-    /// It is the word ``MarfaError/code()`` answers.
+    /// The case's stable name, such as `not_found`, which ``MarfaError/code()`` also answers.
     public let type: String
     /// One sentence that says what went wrong, with no value from the error in it.
     public let sentence: String
     /// The server's refusal code where the error carries one and it has the shape of a code, otherwise `type`.
     ///
-    /// A code is lowercase letters and underscores only, at most 48 characters, so an id, a hash, a path or a
-    /// sentence that arrived in its place never reaches it.
+    /// A code is lowercase letters and underscores only, at most 48 characters.
     public let code: String
 
     init(type: StaticString, sentence: StaticString, serverCode: String? = nil) {
@@ -37,8 +33,6 @@ public struct FixedErrorText: Sendable, Hashable {
 
 extension MarfaError {
     /// The text an app's own error reporting may carry for this error.
-    ///
-    /// See ``FixedErrorText``.
     public var fixedText: FixedErrorText {
         switch self {
         case .notFound(let code, _, _):

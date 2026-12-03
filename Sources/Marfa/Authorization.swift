@@ -4,73 +4,58 @@ import Synchronization
 
 /// Signs an app in to one Marfa server, with the owner's approval, and keeps the sign-in in the keychain.
 ///
-/// The first sign-in registers the app with the server as a native client for the grant it uses, and keeps the
-/// registration with the tokens. When the sign-in is deleted, by ``signOut()`` or a renewal that ends it, the
-/// keychain keeps the client under the account `<origin> client`. A later sign-in to the same server reuses the
-/// kept registration when it uses the same grant and, for a browser sign-in, the same redirect. The owner's approval
-/// then widens or renews the grant that client holds, which keeps its ID and everything the app made under it, such
-/// as its keys, its webhooks and its `app.<vendor>` namespace. A browser sign-in first asks the server whether it
-/// still holds the kept client, and a device sign-in learns it from its first request, which the server refuses as
-/// `invalid_client` for a client it does not hold. So a sign-in after the server was reset, restored or replaced at
-/// the same address registers a new client and works as the first one did. Any other answer registers nothing and is
-/// thrown.
-///
-/// What a reused client can be approved for depends on the server. A current server offers any scope it grants,
-/// such as a type the owner made after the app registered, and the owner's approval adds that scope to the client's
-/// registration. An older server approves only the scopes the client registered and the scopes it offers every
-/// client, so it leaves a type the owner made out of a browser sign-in's approval and refuses it for a device
-/// sign-in as `invalid_scope`. Every server treats another app's `app.<vendor>` namespace that the client did not
-/// register the same way. ``Credential/scopesLeftOut`` lists what an approval left out.
-///
-/// Signing in again replaces the sign-in kept for the server. A sign-in on the kept client shares that sign-in's
-/// grant, so only the replaced access token is revoked, and a sign-in on the kept client that cannot be kept
-/// revokes only its own access token. If the kept sign-in is replaced by one on another client while a sign-in on
-/// its client is under way, keeping this one would overwrite that sign-in and revoke its grant, so this one keeps
-/// nothing and throws ``SignInError/keptSignInChanged``. If the kept sign-in is gone by then, because it was signed
-/// out or a renewal ended it, this one is kept and revokes nothing. Where a sign-out ended the grant,
-/// the kept tokens fail on first use and the sign-in ends as it does for any ended grant. A sign-in on a new
-/// client ends the grant the replaced sign-in held, as ``signOut()`` does, so each sign-in leaves one grant
-/// standing. ``Credential/replacedGrantStands`` says when the server did not confirm the replaced grant ended.
-///
 /// Sign in with a browser through ``signIn(presentingFrom:prefersEphemeralWebBrowserSession:)`` or
-/// ``signIn(using:)``, or, without a browser, through ``startDeviceSignIn()``. Then open a copy with
-/// ``Server/init(url:credential:)``: the copy renews the access token with the kept refresh token whenever the
-/// server refuses it.
+/// ``signIn(using:)``, or without one through ``startDeviceSignIn()``. Then open a copy with
+/// ``Server/init(url:credential:)``, which renews the access token with the kept refresh token whenever the server
+/// refuses it.
+///
+/// The first sign-in registers the app as a native client and keeps the registration with the tokens. ``signOut()``
+/// or a renewal that ends the sign-in deletes the tokens but keeps the client, under the account `<origin> client`.
+/// A later sign-in to the same server reuses it when it uses the same grant and, for a browser sign-in, the same
+/// redirect, which keeps the client's ID and what the app made under it, such as its keys, webhooks and
+/// `app.<vendor>` namespace. A server reset, restored or replaced at the same address no longer holds the kept
+/// client, and the sign-in registers a new one. Any other answer to the check registers nothing and is thrown.
+///
+/// What a reused client can be approved for depends on the server. A current server offers any scope it grants, such
+/// as a type the owner made after the app registered. An older server approves only the scopes the client registered
+/// and those it offers every client, so it leaves such a type out of a browser sign-in's approval and refuses it for
+/// a device sign-in as `invalid_scope`. Every server leaves out another app's `app.<vendor>` namespace that the client
+/// did not register. ``Credential/scopesLeftOut`` lists what an approval left out.
+///
+/// Signing in again replaces the sign-in kept for the server. On the kept client the new sign-in shares the replaced
+/// one's grant, so only the replaced access token is revoked. On a new client the replaced grant is ended, as
+/// ``signOut()`` does, and ``Credential/replacedGrantStands`` says when the server did not confirm that. If another
+/// client's sign-in replaces the kept one while a sign-in on its client is under way, this one keeps nothing and
+/// throws ``SignInError/keptSignInChanged``. If the kept sign-in is gone by then, this one is kept and revokes
+/// nothing.
 ///
 /// A refresh token can be spent once, so renewals of one sign-in run one at a time: across every copy and
-/// ``Folders`` in the process, and across processes that share the keychain, such as an app and its extensions
-/// using one ``Keychain/init(accessGroup:)``. A renewal that finds the token already renewed uses the new one
-/// without asking the server.
+/// ``Folders`` in the process, and across processes that share the keychain, such as an app and its extensions using
+/// one ``Keychain/init(accessGroup:)``. A renewal that finds the token already renewed uses the new one without
+/// asking the server.
 ///
 /// A renewal whose new tokens the keychain cannot keep ends the sign-in, so calls throw
-/// ``MarfaError/signedOut(origin:message:)``, but it leaves the app's grant, and everything made under it, standing at
-/// the server, since another sign-in on the app's client may share it. A later sign-in reuses the client where the
-/// keychain could keep it. Otherwise it registers a new client, which does not reach what the app made under the old
-/// one; the owner can remove the old grant.
+/// ``MarfaError/signedOut(origin:message:)``, but the app's grant, and everything made under it, stands at the
+/// server. A later sign-in reuses the client where the keychain could keep it. Otherwise it registers a new client,
+/// which does not reach what the app made under the old one; the owner can remove the old grant.
 public struct Authorization: Sendable {
     /// How the app introduces itself to the server.
     public struct Client: Sendable, Hashable {
         /// The name the approval page shows the owner.
         ///
-        /// The server keeps the name a client registered with, so a sign-in that reuses the kept client shows
-        /// that name, and a new name shows from the next sign-in on a new client.
+        /// The server keeps the name a client registered with, so a new name shows only on a new client.
         public var name: String
         /// Where the browser returns the approval, or `nil` for an app that signs in only through the device grant.
         ///
-        /// A private-use URI whose scheme is a reverse domain name the app's developer controls, with a path and
-        /// no host, such as `com.example.notes:/signed-in`. The app claims the scheme in its `CFBundleURLTypes`.
+        /// A private-use URI whose scheme is a reverse domain name the app controls, with a path and no host, such as
+        /// `com.example.notes:/signed-in`. The app claims the scheme in its `CFBundleURLTypes`.
         public var redirect: URL?
-        /// The scopes the app asks for, such as `core.note:read` and `core.note:write`. `offline_access` is
-        /// added, so the server issues a refresh token.
-        ///
-        /// ``init(name:redirect:scopes:permissions:)`` adds the instance permissions it names. A profile scope such
-        /// as `profile.username:write`, which lets the app change the owner's username, is a scope like any other,
-        /// so it belongs here.
+        /// The scopes the app asks for, such as `core.note:read` and `core.note:write`. `offline_access` is added, so
+        /// the server issues a refresh token.
         public var scopes: [String]
 
-        /// - Parameter permissions: What the app asks for to look after the instance, which the owner's approval
-        ///   page then shows as a switch each. They are added to `scopes`, and the owner may approve fewer: ask the
-        ///   ``Credential`` with ``Credential/grants(_:)``.
+        /// - Parameter permissions: The instance permissions the app asks for, added to `scopes`. The owner may approve
+        ///   fewer: ask the ``Credential`` with ``Credential/grants(_:)``.
         public init(
             name: String, redirect: URL? = nil, scopes: [String], permissions: [InstancePermission] = []
         ) {
@@ -92,18 +77,16 @@ public struct Authorization: Sendable {
     let place: SignInPlace
     let transport: SignInTransport
 
-    /// Signs in to the server at `server`, keeping the sign-in in `keychain` under `service`, with the
-    /// server's origin as the account.
+    /// Signs in to the server at `server`, keeping the sign-in in `keychain` under `service`, with the server's
+    /// origin as the account.
     ///
     /// Choose a `service` of the app's own, such as its bundle identifier, so no other app's items share it.
-    ///
     /// Throws ``SignInError/notAServer`` when `server` is not an `http` or `https` address with a host, or holds a
     /// user or a password.
     public init(server: URL, client: Client, keychain: Keychain = .system, service: String) throws(SignInError) {
         try self.init(server: server, client: client, keychain: keychain, service: service, transport: .standard)
     }
 
-    /// The sign-in the keychain holds for `place`, to sign in again with the registration it kept.
     init(server: URL, client: Client, place: SignInPlace, transport: SignInTransport) {
         self.server = server
         self.client = client
@@ -123,34 +106,24 @@ public struct Authorization: Sendable {
         self.transport = transport
     }
 
-    /// The sign-in kept for the server, or `nil` when the app has not signed in, signed out, or the sign-in
-    /// ended.
+    /// The sign-in kept for the server, or `nil` when the app has not signed in, signed out, or the sign-in ended.
     public func credential() throws -> Credential? {
         try place.read().map { Credential(place: place, kept: $0, transport: transport) }
     }
 
-    /// Signs in through the system's web authentication session, which shows the server's sign-in and
-    /// approval pages over `anchor`.
+    /// Signs in through the system's web authentication session, which shows the server's pages over `anchor`.
     ///
-    /// Before it opens the browser, it asks the server whether it holds the client of the sign-in kept for the
-    /// server, when that client fits this sign-in, and reuses the client if so. Once the sign-in is kept, it
-    /// revokes the replaced sign-in's access token, or, on a new client, ends the grant the replaced sign-in held,
-    /// and the credential's ``Credential/replacedGrantStands`` says whether that grant still stands.
+    /// Once the sign-in is kept, it revokes the replaced sign-in's access token, or, on a new client, ends the replaced
+    /// grant, as the class documentation says.
     ///
-    /// Throws ``SignInError/canceled`` when the person closes the browser, ``SignInError/denied`` when they
-    /// decline, ``SignInError/stateMismatch`` when the browser returns an approval this sign-in did not
-    /// ask for, ``SignInError/issuerMismatch`` when the approval names another issuer than the server's,
-    /// ``SignInError/noRedirect`` when the client names no redirect,
-    /// ``SignInError/heldElsewhere`` when another process sharing the keychain holds the sign-in too long to
-    /// keep the approval, and ``SignInError/keptSignInChanged``, keeping nothing, when the approval is on the kept
-    /// client and a sign-in on another client was kept meanwhile. An approval on the kept client is kept when the
-    /// kept sign-in was signed out or ended meanwhile, and then revokes nothing. When the check of the kept client
-    /// gets no answer, or one that says neither that the server holds the client nor that it does not, it throws
+    /// Throws ``SignInError/canceled`` when the person closes the browser, ``SignInError/denied`` when they decline,
+    /// ``SignInError/stateMismatch`` or ``SignInError/issuerMismatch`` for an approval this sign-in did not ask for,
+    /// ``SignInError/noRedirect`` when the client names no redirect, ``SignInError/heldElsewhere`` when another
+    /// process sharing the keychain holds the sign-in too long, and ``SignInError/keptSignInChanged`` as the class
+    /// documentation says. When the check of the kept client gets no answer or an unclear one, it throws
     /// ``SignInError/unavailable(message:)``, ``SignInError/refused(code:message:)`` or
-    /// ``SignInError/unreadable(message:)`` with no browser opened and nothing kept changed. When the approval
-    /// cannot be kept, it asks the server to revoke it: by its refresh token, which ends its grant, on a new client,
-    /// or by its access token alone on the kept client, whose grant other sign-ins on that client may share. The
-    /// error does not say whether the server confirmed it.
+    /// ``SignInError/unreadable(message:)`` with no browser opened and nothing changed. An approval that cannot be
+    /// kept is revoked at the server, and the error does not say whether the server confirmed it.
     @MainActor
     public func signIn(
         presentingFrom anchor: ASPresentationAnchor, prefersEphemeralWebBrowserSession: Bool = false
@@ -161,11 +134,6 @@ public struct Authorization: Sendable {
         }
     }
 
-    /// The authorization code flow with PKCE (RFC 7636) and `state`, with `browser` showing the
-    /// authorization address and answering the address the server returned to.
-    ///
-    /// `maxAge` asks the server to sign the person in again when they signed in longer ago than that many seconds,
-    /// as the server's `insufficient_user_authentication` challenge names it (RFC 9470).
     func signIn(
         maxAge: UInt64? = nil,
         browser: @MainActor @Sendable (_ authorize: URL, _ scheme: String) async throws -> URL
@@ -189,7 +157,7 @@ public struct Authorization: Sendable {
                 URLQueryItem(name: "code_challenge", value: proof.challenge),
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
             ] + (maxAge.map { [URLQueryItem(name: "max_age", value: String($0))] } ?? [])
-        // A form reads `+` as a space, and `URLComponents` leaves it as it is.
+        // URLComponents leaves `+` as it is, and a form reads it as a space.
         authorize.percentEncodedQuery = authorize.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let address = authorize.url else {
             throw SignInError.unreadable(message: "\(discovery.authorizationEndpoint) is not an address")
@@ -197,10 +165,9 @@ public struct Authorization: Sendable {
         let returned = try await browser(address, scheme)
         let answer = URLComponents(url: returned, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { answer.first { $0.name == name }?.value }
-        // Nothing else in the answer is read before its state is: an answer to another request may carry a
-        // code an attacker holds.
+        // Read nothing before `state`: an answer to another request may carry a code an attacker holds.
         guard value("state") == state else { throw SignInError.stateMismatch }
-        // The `iss` check covers a refusal too: a refusal from another server is not this server's answer.
+        // Checked before `error` too: a refusal from another server is not this server's answer.
         guard discovery.accepts(issuer: value("iss")) else { throw SignInError.issuerMismatch }
         if let error = value("error") {
             if error == "access_denied" { throw SignInError.denied }
@@ -221,19 +188,13 @@ public struct Authorization: Sendable {
     }
 
     /// Starts the device grant (RFC 8628), for an app that cannot show a browser: show the person
-    /// ``DeviceSignIn/userCode`` and ``DeviceSignIn/verificationURL``, then wait on
-    /// ``DeviceSignIn/credential()``.
+    /// ``DeviceSignIn/userCode`` and ``DeviceSignIn/verificationURL``, then wait on ``DeviceSignIn/credential()``.
     ///
-    /// It asks with the client of the sign-in kept for the server when that client holds the device grant. When
-    /// the server refuses that client as one it does not hold, a `400` or `401` with the OAuth error
-    /// `invalid_client`, it registers a new client and asks once more.
-    ///
-    /// Throws ``SignInError/refused(code:message:)`` when the server refuses the request, registering nothing
-    /// after any other refusal of the kept client. The server refuses as `invalid_scope` a scope it cannot grant,
-    /// another app's namespace that the kept client did not register and, on an older server, a type the owner made
-    /// after the client registered. Throws ``SignInError/unavailable(message:)``
-    /// when the server cannot be reached, and ``SignInError/unreadable(message:)`` for an answer this package
-    /// cannot use.
+    /// Throws ``SignInError/refused(code:message:)`` when the server refuses the request. The server refuses as
+    /// `invalid_scope` a scope it cannot grant, another app's namespace that the kept client did not register and, on
+    /// an older server, a type the owner made after the client registered. Throws
+    /// ``SignInError/unavailable(message:)`` when the server cannot be reached, and
+    /// ``SignInError/unreadable(message:)`` for an answer this package cannot use.
     public func startDeviceSignIn() async throws -> DeviceSignIn {
         let discovery = try await Discovery.read(place.account, transport)
         let transport = transport
@@ -272,26 +233,17 @@ public struct Authorization: Sendable {
 
     /// Ends the sign-in: deletes its tokens from the keychain, then ends the app's grant at the server.
     ///
-    /// The keychain no longer holds the tokens whatever the server answers. It keeps the client the app registered,
-    /// under the account `<origin> client`, so the next sign-in to the server asks to use it again and keeps its
-    /// `app.<vendor>` namespaces and the keys it minted.
+    /// The keychain no longer holds the tokens whatever the server answers. It keeps the registered client, so the next
+    /// sign-in asks to use it again and keeps its `app.<vendor>` namespaces and the keys it minted. Ending the grant
+    /// would end a new sign-in on the same client too, so a sign-in started meanwhile registers a client of its own, and
+    /// where the app quit before the server answered, or another process sharing the keychain signs out, the client is
+    /// held back for five minutes. A sign-in already under way on the client is ended with the grant.
     ///
-    /// Ending the grant would end a new sign-in on the same client too, so a sign-in started while the server is
-    /// still being asked registers a client of its own. Where the app quit before the server answered, or another
-    /// process sharing the keychain signs out, the client is held back for five minutes. A sign-in already under way
-    /// on the client when this is called is ended with the grant.
-    ///
-    /// The server answers the revocation of a refresh token it no longer holds as it does one that ends the grant,
-    /// so the refresh token is first exchanged and the new one revoked. The outcome is
-    /// ``SignOutOutcome/endedAtServer`` only when the server accepted both, or refused the app's client as one it
-    /// does not hold, and ``SignOutOutcome/notConfirmed`` otherwise, such as for a refresh token that expired. A
-    /// sign-in whose last renewal got no answer, an answer that could not be read, or one never recorded, such as in
-    /// an app that quit while it renewed, is only revoked, and is ``SignOutOutcome/notConfirmed`` whatever the server
-    /// answers, because it may hold a rotated grant that no refresh token kept here names.
-    ///
-    /// A server whose token or revocation address moved is asked again at the address its metadata names now. A
-    /// renewal of the sign-in under way, in this process or another, is waited for first, so the refresh token sent
-    /// is the newest one.
+    /// The outcome is ``SignOutOutcome/endedAtServer`` only when the server's answers prove the grant ended, and
+    /// ``SignOutOutcome/notConfirmed`` otherwise, such as for an expired refresh token, or a sign-in whose last
+    /// renewal got no answer, an unreadable answer or none recorded, which is only revoked because it may hold a rotated
+    /// grant that no refresh token kept here names. A renewal of the sign-in under way, in this process or another, is
+    /// waited for first.
     ///
     /// Once the tokens are deleted, canceling the task, or a server that takes more than a minute, ends the wait with
     /// ``SignOutOutcome/notConfirmed``. The server is still asked, while the app runs.
@@ -334,8 +286,6 @@ public struct Authorization: Sendable {
         }
     }
 
-    /// Lets the next sign-in ask for `client`, unless the client item has been written since this sign-out wrote
-    /// `marked`.
     private func release(_ client: KeptClient, marked: Data) async {
         let place = place
         let transport = transport
@@ -347,15 +297,10 @@ public struct Authorization: Sendable {
         }
     }
 
-    /// Ends the grant of a sign-in no longer kept, and answers whether the server's answers prove that it ended.
-    ///
-    /// A refresh token the server answers with new tokens is one it still holds, so revoking its successor ends the
-    /// grant. Whatever the exchange answers, the newest token known is revoked.
     private func endGrant(_ kept: KeptSignIn) async -> Bool {
         var newest = kept
         var held = false
-        // An exchange of a token that was rotated unseen would end only its chain, where its revocation ends the
-        // grant, so a sign-in that may have been rotated is only revoked.
+        // An exchange of a token rotated unseen would end only its own chain, where revoking it ends the grant.
         if !kept.mayBeRotated, let refreshToken = kept.refreshToken,
             let answer = await post(
                 [("grant_type", "refresh_token"), ("refresh_token", refreshToken), ("client_id", kept.clientId)],
@@ -373,20 +318,13 @@ public struct Authorization: Sendable {
         }
     }
 
-    /// What the server's answer to a revocation proves.
     private enum Revocation {
-        /// The server holds no client by this ID, so it holds no grant for it.
         case unknownClient
-        /// The server answered `200` to a refresh token, which it does whether or not it still held it.
+        // The server answers `200` to a refresh token whether or not it still held it.
         case accepted
         case unconfirmed
     }
 
-    /// Revokes the sign-in at the server.
-    ///
-    /// Revoking the refresh token ends the app's grant, with every token of its client, other sign-ins on the
-    /// client included. With `endingGrant` off, or for a sign-in with no refresh token, only the access token
-    /// is revoked, and the grant stands.
     @discardableResult
     private func revoke(_ kept: KeptSignIn, endingGrant: Bool = true) async -> Revocation {
         guard let stored = kept.revocationEndpoint else { return .unconfirmed }
@@ -401,10 +339,6 @@ public struct Authorization: Sendable {
         return refreshToken != nil && answer.status == 200 ? .accepted : .unconfirmed
     }
 
-    /// Posts `fields` to `stored`, and answers what the server answered, or `nil` when it could not be asked.
-    ///
-    /// An address answered 404 or 410 with no OAuth error is read again from the server's metadata, and asked once
-    /// at the address it names now, when that differs.
     private func post(
         _ fields: [(String, String)], to stored: String, advertised: (Discovery) -> String?
     ) async -> Answer? {
@@ -421,18 +355,8 @@ public struct Authorization: Sendable {
         return await ask(endpoint)
     }
 
-    /// The client registered for this server that may use `grant`.
-    ///
-    /// The client of the sign-in kept for the server, or, with none, of the last one dropped, when it holds `grant`
-    /// and the redirect this sign-in returns to, so the owner's approval widens or renews the grant that client holds
-    /// and keeps everything made under it. A new one otherwise. A browser sign-in that is not `confirming` first asks
-    /// the server whether it still holds the kept client, since a server reset, restored or replaced at the same
-    /// address does not, and a browser opened with a client the server does not hold leaves the person on an error
-    /// page. A device sign-in learns the same from its first request, which shows the person nothing, and registers
-    /// then. A confirmation follows the server's own challenge, so the server holds the client.
-    ///
-    /// Throws, opening nothing and registering nothing, when the check gets no answer, or one that says neither
-    /// that the server holds the client nor that it does not.
+    // A browser opened with a client the server does not hold leaves the person on an error page, so a browser
+    // sign-in checks first. A device sign-in learns from its first request, which shows the person nothing.
     private func registration(_ discovery: Discovery, for grant: String, confirming: Bool = false) async throws
         -> Registered
     {
@@ -451,13 +375,6 @@ public struct Authorization: Sendable {
         return try await register(discovery, for: grant)
     }
 
-    /// Whether the server holds the client `clientId`, asked at its revocation endpoint (RFC 7009) with a value
-    /// shaped like none of its tokens.
-    ///
-    /// The server checks the client before the token: it refuses a client it does not hold as `invalid_client`
-    /// with a `400` or `401`, and answers a client it holds `200` with an empty object, revoking nothing, since no
-    /// token has that shape. A `200` whose body is empty or only whitespace counts as that answer too. Any other
-    /// answer, a `200` with anything else in its body included, or none, says neither, and throws.
     private func serverHolds(_ clientId: String, _ discovery: Discovery) async throws -> Bool {
         guard let endpoint = discovery.revocationEndpoint else {
             throw SignInError.unreadable(
@@ -477,11 +394,8 @@ public struct Authorization: Sendable {
         throw answer.refusal()
     }
 
-    /// Registers the app as a native client that may use `grant`.
-    ///
-    /// A registration nothing has approved can be removed by the server, so one is kept only once a sign-in on it
-    /// has been. Each registration names only the grant its flow uses, because the server tells the owner what
-    /// kind of app it approved from the grants the app registered.
+    // A registration nothing has approved can be removed by the server, so one is kept only once approved. It names
+    // only the grant its flow uses, because the server tells the owner what kind of app it approved from the grants.
     private func register(_ discovery: Discovery, for grant: String) async throws -> Registered {
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
         let grantTypes = [grant, "refresh_token"]
@@ -509,17 +423,13 @@ public struct Authorization: Sendable {
         return Registered(clientId: clientId, grantTypes: grantTypes, redirect: redirect, reused: false)
     }
 
-    /// A client registered for one sign-in flow.
     struct Registered: Sendable {
         let clientId: String
         let grantTypes: [String]
         let redirect: String?
-        /// Whether an earlier sign-in registered it, so another sign-in may share its grant, rather than one
-        /// registered for this sign-in alone.
         let reused: Bool
     }
 
-    /// Whether a new sign-in may still be canceled, or is being written.
     private enum Admission { case open, canceled, admitted }
 
     fileprivate func keep(_ token: TokenAnswer, registered: Registered, discovery: Discovery) async throws
@@ -532,9 +442,8 @@ public struct Authorization: Sendable {
             tokenEndpoint: discovery.tokenEndpoint, revocationEndpoint: discovery.revocationEndpoint)
         let place = place
         let transport = transport
-        // The tokens are in hand, and a cancel from here until the write is admitted changes nothing kept. The
-        // write is admitted under the lock the cancellation takes, and made outside it, so a cancel never waits on
-        // the keychain; a cancel after the admission is too late, and the sign-in stands.
+        // A cancel before the write is admitted changes nothing kept. The write is admitted under the lock the
+        // cancellation takes and made outside it, so a cancel never waits on the keychain.
         let admission = Mutex(Admission.open)
         let replaced: KeptSignIn?
         do {
@@ -548,9 +457,8 @@ public struct Authorization: Sendable {
                             return true
                         }
                         guard admitted else { throw CancellationError() }
-                        // Writing would overwrite another client's sign-in and revoke its grant. An empty slot
-                        // does not prove the grant ended: a renewal refused as `invalid_grant` empties it too, and
-                        // so does one whose tokens the keychain could not keep.
+                        // Writing would overwrite another client's sign-in and revoke its grant. An empty slot does not
+                        // prove that grant ended: a renewal refused as `invalid_grant` empties it too.
                         if registered.reused, let replaced, replaced.clientId != registered.clientId {
                             throw SignInError.keptSignInChanged
                         }
@@ -564,17 +472,15 @@ public struct Authorization: Sendable {
                 }
             }
         } catch {
-            // The person approved a grant the app cannot use; ending it keeps it from standing at the server. On the
-            // kept client the grant is not this sign-in's alone, whatever the keychain holds now: another approval
-            // on that client may be under way and about to keep it.
-            // A canceled task cannot send, so the revocation runs in a task that is not canceled with it.
+            // End what the person approved but the app cannot use, from a task that a cancel does not reach. On the
+            // kept client the grant may be shared by an approval about to be kept, so revoke only the access token.
             let authorization = self
             await Task.detached { _ = await authorization.revoke(kept, endingGrant: !registered.reused) }.value
             throw error
         }
         var replacedGrantStands = false
         if let replaced {
-            // Revoking the refresh token of a sign-in on the same client would end the new sign-in's grant too.
+            // Revoking the refresh token on the same client would end the new sign-in's grant too.
             if replaced.clientId == kept.clientId {
                 await revoke(replaced, endingGrant: false)
             } else {
@@ -596,12 +502,11 @@ public enum SignOutOutcome: Sendable, Hashable {
     ///
     /// A grant the app held may still stand at the server, such as when a renewal could not keep its tokens.
     case nothingKept
-    /// The sign-in is deleted here, but nothing proves that the grant ended: the server could not be asked or no
-    /// longer holds the refresh token, such as one that expired, a renewal that was cut off with no answer may
-    /// have left the server holding a grant the revocation did not name, or the sign-out stopped waiting because its
-    /// task was canceled or the server took too long.
+    /// The sign-in is deleted here, but nothing proves that the grant ended.
     ///
-    /// The grant may still stand until the owner removes the app, so an app can tell the person to do that.
+    /// The server could not be asked, no longer holds the refresh token, may hold a grant the revocation did not
+    /// name, or the wait ended early. The grant may still stand until the owner removes the app, so an app can tell
+    /// the person to do that.
     case notConfirmed
 }
 
@@ -626,30 +531,21 @@ public struct DeviceSignIn: Sendable {
 
     let polling: Polling
 
-    /// The longest a device code may be given to last, in seconds, which keeps every conversion of it in range.
     static let longestWait: Double = 24 * 60 * 60
 
-    /// Asks the server at the interval it gives until the person decides, slowing by 5 seconds each time
-    /// the server says `slow_down`, and keeps the sign-in once they approve.
+    /// Asks the server until the person decides, and keeps the sign-in once they approve.
     ///
-    /// When the server cannot be reached or fails with a 5xx status, it doubles the interval and keeps
-    /// asking, as RFC 8628 section 3.5 recommends, until the code expires.
+    /// It slows by 5 seconds each time the server says `slow_down`, and doubles the interval when the server cannot be
+    /// reached or fails with a 5xx status (RFC 8628 section 3.5), until the code expires. Once the sign-in is kept, it
+    /// revokes the replaced one as ``Authorization/signIn(presentingFrom:prefersEphemeralWebBrowserSession:)`` does.
     ///
-    /// Once the sign-in is kept, it revokes the replaced sign-in's access token, or, on a new client, ends the
-    /// grant the replaced sign-in held, and the credential's ``Credential/replacedGrantStands`` says whether that
-    /// grant still stands.
+    /// Throws ``SignInError/denied`` when the person declines, ``SignInError/expired`` once the code expires,
+    /// ``SignInError/heldElsewhere`` when another process sharing the keychain holds the sign-in too long, and
+    /// ``SignInError/keptSignInChanged`` as ``Authorization``'s documentation says. An approval that cannot be kept
+    /// is revoked at the server; the error does not say whether the server confirmed it.
     ///
-    /// Throws ``SignInError/denied`` when the person declines, ``SignInError/expired`` once the code
-    /// expires, ``SignInError/heldElsewhere`` when another process sharing the keychain holds the sign-in
-    /// too long to keep the approval, and ``SignInError/keptSignInChanged``, keeping nothing, when the approval is
-    /// on the kept client and a sign-in on another client was kept meanwhile. An approval on the kept client is
-    /// kept when the kept sign-in was signed out or ended meanwhile, and then revokes nothing. When the approval
-    /// cannot be kept, for those or a keychain error, it asks the server to revoke it: by its refresh token, which
-    /// ends its grant, on a new client, or by its access token alone on the kept client, whose grant other sign-ins
-    /// on that client may share. The error does not say whether the server confirmed it.
-    ///
-    /// Cancel the task to stop waiting; it throws `CancellationError`, whatever the keychain holds, until the
-    /// sign-in is being written. A cancel after that is too late, and the sign-in finishes as if not canceled.
+    /// Cancel the task to stop waiting: it throws `CancellationError` until the sign-in is being written, and a cancel
+    /// after that is too late.
     public func credential() async throws -> Credential {
         let transport = polling.authorization.transport
         var interval = polling.interval
@@ -702,31 +598,23 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     public let server: URL
     /// The scopes the owner approved, which may be fewer than the app asked for.
     public let scopes: [String]
-    /// The client ID the server registered for this sign-in, which the server reports as the maker of the records
-    /// an app makes, such as a webhook's `maker.id`.
+    /// The client ID the server registered for this sign-in, which the server reports as the maker of the records an
+    /// app makes, such as a webhook's `maker.id`.
     ///
-    /// A renewal and a confirmation keep it. A sign-in that follows another to the same server, whether it replaces
-    /// the kept one or comes after a sign-out, keeps the client while the server knows it, when it uses the same grant
-    /// and, for a browser sign-in, the same redirect, so the ID stays the same. Otherwise it registers a new client,
-    /// so the new credential's ID differs from the earlier one, and records made under the earlier sign-in still carry
-    /// the old ID. It is read when the credential is made, so a credential held across another sign-in keeps the ID it
-    /// was made with. It identifies the client and is not a secret.
+    /// A renewal and a confirmation keep it. A later sign-in keeps it while it reuses the kept client, and otherwise
+    /// registers a new client, so records made earlier carry the old ID. A credential held across another sign-in
+    /// keeps the ID it was made with. It identifies the client and is not a secret.
     public let clientID: String
     /// Whether the grant of the sign-in this one replaced still stands at the server.
     ///
-    /// `true` only on a credential a sign-in returned, when it replaced a sign-in kept for the server on
-    /// another registered client and the server did not confirm that the replaced grant ended, such as when
-    /// it could not be reached. A sign-in on the kept client shares the replaced sign-in's grant, which stands as
-    /// its own, so it is `false` there. The new sign-in is kept either way. The replaced grant stands until the owner
-    /// revokes it, so an app can tell the person to remove it from the server's connected apps.
+    /// `true` only on a credential a sign-in returned, when it replaced a sign-in on another registered client and the
+    /// server did not confirm that the replaced grant ended. The new sign-in is kept either way, and the replaced grant
+    /// stands until the owner revokes it, so an app can tell the person to remove it from the server's connected apps.
     public let replacedGrantStands: Bool
     /// The scopes the app asked for that the owner's approval left out, in the order the app named them.
     ///
-    /// Filled only on a credential a sign-in returned, and empty when the approval holds every scope asked for.
-    /// The owner may approve fewer scopes, or choose types in place of all content. The server leaves out a scope
-    /// it cannot grant to the client, and an older server also leaves out a type the owner made after the client
-    /// registered. An app can tell the person what it cannot do rather than fail later. A credential read from the
-    /// keychain has none.
+    /// Filled only on a credential a sign-in returned. An app can tell the person what it cannot do rather than fail
+    /// later.
     public let scopesLeftOut: [String]
     let place: SignInPlace
     let transport: SignInTransport
@@ -744,19 +632,13 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
         self.transport = transport
     }
 
-    /// The access token kept now, which a renewal may have replaced since the credential was made.
     func accessToken() throws -> String? { try place.read()?.accessToken }
 
     /// Whether the owner approved `permission` for this sign-in.
     ///
-    /// The owner may approve fewer permissions than the app asked for, so check before offering a control that
-    /// needs one. This reads the approval kept with the credential; the server decides each call.
+    /// This reads the approval kept with the credential; the server decides each call.
     public func grants(_ permission: InstancePermission) -> Bool { scopes.contains(permission.rawValue) }
 
-    /// The sign-in that signs the owner in again with the registration this credential kept.
-    ///
-    /// Throws ``SignInError/noRedirect`` for a sign-in made with the device grant, which has no browser to return to,
-    /// and ``SignInError/notSignedIn`` once the keychain no longer holds the sign-in.
     func reauthorization() throws -> Authorization {
         guard let kept = try place.read() else { throw SignInError.notSignedIn }
         guard let redirect = kept.redirect.flatMap(URL.init(string:)) else { throw SignInError.noRedirect }
@@ -773,14 +655,12 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     public var description: String { "Credential(\(server.absoluteString))" }
 }
 
-/// One of the fourteen instance permissions an app can ask for, by the name the server gives it.
+/// An instance permission an app can ask for, by the name the server gives it.
 ///
-/// The server's `connectors.host` is not here: only a connector host's own key holds it, and a sign-in that asks for it
-/// is refused.
-///
-/// A permission opens the operations it names and no item; what an app reads and writes is the type, edge and
-/// profile scopes it asks for. Ask for permissions in ``Authorization/Client/init(name:redirect:scopes:permissions:)``.
-/// The approval page shows the owner a switch for each, and the owner may approve fewer.
+/// `connectors.host` is not here: only a connector host's own key holds it, and a sign-in that asks for it is
+/// refused. A permission opens the operations it names and no item; what an app reads and writes is the type, edge
+/// and profile scopes it asks for. Ask for permissions in ``Authorization/Client/init(name:redirect:scopes:permissions:)``;
+/// the owner may approve fewer.
 public enum InstancePermission: String, Sendable, Hashable, CaseIterable {
     /// Reads the audit log.
     case auditRead = "audit.read"
@@ -865,13 +745,12 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
     /// Another process sharing the keychain, such as an app extension, held the sign-in too long, so the
     /// keychain was left as it was.
     case heldElsewhere
-    /// While this sign-in was on the client of the sign-in kept for the server, that sign-in was replaced by one on
-    /// another client, in this process or another sharing the keychain.
+    /// While this sign-in was on the kept client, another client's sign-in replaced the kept one, in this process or
+    /// another sharing the keychain.
     ///
-    /// Keeping this sign-in would have overwritten the other one and revoked its grant, so this sign-in was not
-    /// kept, and the package asked the server to revoke only its access token. Keeping the other sign-in may also
-    /// have ended the grant this sign-in's tokens belong to. The keychain holds the other sign-in, which a new
-    /// sign-in replaces. A sign-in whose kept sign-in was signed out or ended meanwhile is kept instead.
+    /// This sign-in was not kept, and the package asked the server to revoke only its access token, because keeping it
+    /// would have overwritten the other sign-in and revoked its grant. A new sign-in replaces the one the keychain
+    /// holds.
     case keptSignInChanged
     /// The server answered something this package cannot use, or named another server as the one that signs
     /// in to it.
@@ -897,7 +776,6 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
     }
 }
 
-/// A browser session that shows a sign-in page and answers once.
 @MainActor
 protocol BrowserSession: AnyObject {
     func start() -> Bool
@@ -906,14 +784,10 @@ protocol BrowserSession: AnyObject {
 
 extension ASWebAuthenticationSession: BrowserSession {}
 
-/// Presents one `ASWebAuthenticationSession` and keeps it, and its presentation context, alive until it
-/// answers.
 @MainActor
 final class WebSession: NSObject, ASWebAuthenticationPresentationContextProviding {
-    /// Makes the session for an address, answering through `completion` on whichever queue it likes.
-    ///
-    /// `completion` is `Sendable` so it does not inherit main-actor isolation. The system calls it on a queue
-    /// of its own, where a main-actor closure stops the app.
+    // `completion` is `Sendable` so it does not inherit main-actor isolation: the system calls it on a queue of
+    // its own, where a main-actor closure stops the app.
     typealias Maker =
         @MainActor (
             _ url: URL, _ scheme: String, _ ephemeral: Bool, _ context: WebSession,
@@ -931,7 +805,6 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
         MainActor.assumeIsolated { anchor }
     }
 
-    /// The system's session, which gives its context the presentation anchor.
     static let system: Maker = { url, scheme, ephemeral, context, completion in
         let session = ASWebAuthenticationSession(
             url: url, callback: .customScheme(scheme), completionHandler: completion)
@@ -940,13 +813,8 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
         return session
     }
 
-    /// The one answer a sign-in's continuation takes.
-    ///
-    /// Whoever gives it first counts: the session's completion handler, a browser that cannot open, or the
-    /// cancellation of the task. Any later one is ignored.
-    ///
-    /// Not isolated to an actor, because the system calls the completion handler on a queue of its own, where a
-    /// main-actor closure stops the app.
+    // The one answer a sign-in's continuation takes: whoever gives it first counts. Not actor-isolated, because the
+    // system calls the completion handler on a queue of its own, where a main-actor closure stops the app.
     final class Answer: Sendable {
         private enum State {
             case waiting
@@ -957,7 +825,6 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
 
         private let state = Mutex(State.waiting)
 
-        /// Takes the continuation, resuming it at once with an answer given before it existed.
         func take(_ continuation: CheckedContinuation<URL, any Error>) {
             let early: Result<URL, any Error>? = state.withLock { state in
                 if case .given(let result) = state {
@@ -989,7 +856,6 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
             taken?.resume(with: result)
         }
 
-        /// What the system's session calls with its answer.
         var completion: @Sendable (URL?, (any Error)?) -> Void {
             { returned, error in
                 if let returned {
@@ -1018,8 +884,7 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
                 }
             }
         } onCancel: {
-            // The system does not promise that a canceled session calls its completion handler, so the
-            // cancellation answers for it, and a handler that comes later finds the answer already given.
+            // A canceled session may not call its completion handler, so answer here; a later call finds it given.
             answer.resume(throwing: SignInError.canceled)
             Task { @MainActor in context.session?.cancel() }
         }
