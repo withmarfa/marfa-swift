@@ -244,7 +244,11 @@ extension LiveWorkingCopies {
             #expect(restored.kind == .restoreItem)
             #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
             _ = try await copy.catchUp()
-            #expect(try await copy.items.get(id)?.state == .active)
+            let back = try #require(try await copy.items.get(id))
+            #expect(back.state == .active)
+            #expect(back.restoredAt != nil, "a restored item read alone carried no restoredAt")
+            let listed = try await copy.items.list(ListFilters(types: ["core.note"]))
+            #expect(listed.first { $0.id == id }?.restoredAt == back.restoredAt, "a listing lost restoredAt")
             #expect(try await Self.inBin(copy, id) == nil)
 
             _ = try await copy.items.delete(id)

@@ -67,7 +67,7 @@ extension InMemoryCore {
                 sourceId: nil, occurredAt: at, createdAt: at, updatedAt: at,
                 tags: Self.applying(.replace(draft.tags), to: []), captureLatitude: draft.captureLatitude,
                 captureLongitude: draft.captureLongitude, trashedAt: draft.state == .trashed ? Minted.now() : nil,
-                title: nil, body: nil, unreadableProperties: nil)
+                restoredAt: nil, title: nil, body: nil, unreadableProperties: nil)
             state.items[id] = Self.derived(made, types: types)
             state.made.insert(id)
             let shown = edges.flatMap { named in
@@ -720,7 +720,8 @@ extension InMemoryCore.State {
         item += [
             member("read_only", .bool(row.readOnly)), member("occurred_at", .string(row.occurredAt)),
             member("created_at", .string(row.createdAt)), member("updated_at", .string(row.updatedAt)),
-            member("trashed_at", text(row.trashedAt)), member("edges", .object(JsonObject(members: []))),
+            member("trashed_at", text(row.trashedAt)), member("restored_at", text(row.restoredAt)),
+            member("edges", .object(JsonObject(members: []))),
         ]
         let metadata = [
             member("item_id", .string(row.id)), member("tags", .array(row.tags.map(JsonValue.string))),
@@ -834,6 +835,7 @@ extension WriteKind {
         case .createItem: "create_item"
         case .updateItem: "update_item"
         case .deleteItem: "delete_item"
+        case .trashNamedItem: "trash_named_item"
         case .restoreItem: "restore_item"
         case .transitionItem: "transition_item"
         case .createEdge: "create_edge"
@@ -857,6 +859,7 @@ extension MarfaCore.Item {
             if state != .trashed { trashedAt = at }
         } else if state == .trashed {
             trashedAt = nil
+            restoredAt = at
         }
         state = target
     }

@@ -40,7 +40,7 @@ struct Values {
         let older = MarfaCore.Item(
             id: "i", type: "core.note", properties: MarfaCore.JsonObject(members: []), state: .active, tier: nil,
             version: 1, schemaVersion: 1, source: "s", sourceId: nil, occurredAt: "", createdAt: "", updatedAt: "",
-            tags: [])
+            tags: [], restoredAt: nil)
         #expect(!older.readOnly)
         #expect(!Marfa.Item(older).readOnly)
 

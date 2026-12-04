@@ -21,6 +21,10 @@ public struct Item: Sendable, Hashable {
     public var captureLongitude: Double?
     /// When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
     public var trashedAt: String?
+    /// When the item was last brought back from the bin; none if it never was.
+    ///
+    /// Once set, feed expiry leaves the item alone.
+    public var restoredAt: String?
     /// Whether a person's connector holds the item read only, as the server last answered it.
     ///
     /// Advice for showing the item as not editable: neither the server nor the copy refuses a write to it. A change to
@@ -37,8 +41,8 @@ public struct Item: Sendable, Hashable {
         id: String, type: String, properties: JSONObject, state: ItemState, tier: Tier?, version: Int64,
         schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String,
         updatedAt: String, tags: [String], captureLatitude: Double? = nil, captureLongitude: Double? = nil,
-        trashedAt: String? = nil, readOnly: Bool = false, title: String? = nil, body: String? = nil,
-        unreadableProperties: String? = nil
+        trashedAt: String? = nil, restoredAt: String? = nil, readOnly: Bool = false, title: String? = nil,
+        body: String? = nil, unreadableProperties: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -56,6 +60,7 @@ public struct Item: Sendable, Hashable {
         self.captureLatitude = captureLatitude
         self.captureLongitude = captureLongitude
         self.trashedAt = trashedAt
+        self.restoredAt = restoredAt
         self.readOnly = readOnly
         self.title = title
         self.body = body
@@ -79,6 +84,7 @@ public struct Item: Sendable, Hashable {
         captureLatitude = core.captureLatitude
         captureLongitude = core.captureLongitude
         trashedAt = core.trashedAt
+        restoredAt = core.restoredAt
         readOnly = core.readOnly
         title = core.title
         body = core.body
@@ -103,6 +109,7 @@ public struct Item: Sendable, Hashable {
             captureLatitude: captureLatitude,
             captureLongitude: captureLongitude,
             trashedAt: trashedAt,
+            restoredAt: restoredAt,
             readOnly: readOnly,
             title: title,
             body: body,

@@ -814,6 +814,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/trashed_at`.
             public var trashedAt: Swift.String?
+            /// When the item was last brought back from the trash, in UTC, or `null` if it never was. Once set, feed expiry leaves the item alone, whatever its `tier`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Item/restored_at`.
+            public var restoredAt: Swift.String?
             /// Always `true` where present: the item went to the trash with another item, through a cascading edge such as `parent-of`. Present while it stays in the trash. Absent on an item trashed on its own.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/trashed_by_cascade`.
@@ -918,6 +922,7 @@ extension Components {
             ///   - updatedAt: When the item was last written, in UTC. A tag or extension write moves it too.
             ///   - lastActivityAt: When the item or one of its rows last changed, in UTC. A row change moves it and leaves `updated_at` and `version` alone.
             ///   - trashedAt: When the item went to the trash, in UTC, or when a `system.*` item was revoked. A later write to the item leaves it as it is, and a restore clears it. `null` for an item outside the trash, and for one an archive restored to the trash without a time.
+            ///   - restoredAt: When the item was last brought back from the trash, in UTC, or `null` if it never was. Once set, feed expiry leaves the item alone, whatever its `tier`.
             ///   - trashedByCascade: Always `true` where present: the item went to the trash with another item, through a cascading edge such as `parent-of`. Present while it stays in the trash. Absent on an item trashed on its own.
             ///   - trashedWith: The ID of the item whose trash took this one into the trash, beside `trashed_by_cascade`, whatever became of that item since. Present only if you can read that item's type.
             ///   - edges: The item's outbound edges you can read, by edge type, each the first page that `GET /items/{id}/edges` continues. Empty if `source_filter` leaves the item out. Absent where an operation doesn't return edges, such as a listing without `include=edges`.
@@ -944,6 +949,7 @@ extension Components {
                 updatedAt: Swift.String,
                 lastActivityAt: Swift.String,
                 trashedAt: Swift.String? = nil,
+                restoredAt: Swift.String? = nil,
                 trashedByCascade: Swift.Bool? = nil,
                 trashedWith: Swift.String? = nil,
                 edges: Components.Schemas.Item.EdgesPayload? = nil,
@@ -970,6 +976,7 @@ extension Components {
                 self.updatedAt = updatedAt
                 self.lastActivityAt = lastActivityAt
                 self.trashedAt = trashedAt
+                self.restoredAt = restoredAt
                 self.trashedByCascade = trashedByCascade
                 self.trashedWith = trashedWith
                 self.edges = edges
@@ -997,6 +1004,7 @@ extension Components {
                 case updatedAt = "updated_at"
                 case lastActivityAt = "last_activity_at"
                 case trashedAt = "trashed_at"
+                case restoredAt = "restored_at"
                 case trashedByCascade = "trashed_by_cascade"
                 case trashedWith = "trashed_with"
                 case edges
@@ -2045,10 +2053,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/blob_hashes_referenced`.
             public var blobHashesReferenced: Swift.Int?
-            /// On a type move, every folder, view and webhook setting that named the old type when the job finished. Absent otherwise.
+            /// On a type move, every folder, view and webhook setting that named the old type when the job finished, or, for a move sent with `confirm`, those of them the dry run listed, less any Marfa couldn't rewrite. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings`.
             public var settings: [Components.Schemas.TypeSetting]?
+            /// On a type move sent with `confirm`, every setting naming the old type when the job finished that the dry run didn't list, and each listed one Marfa couldn't rewrite, which has `error`. Marfa left each as it was. Absent otherwise.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_left`.
+            public var settingsLeft: [Components.Schemas.TypeSetting]?
             /// On a type move, how many items you can see are still of the old type when the job finished, in any state: those it left unchanged and any written since the move began. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/remaining`.
@@ -2057,11 +2069,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/remaining_hidden`.
             public var remainingHidden: Swift.Bool?
-            /// On a type move, `true` if Marfa rewrote `settings` to name the new type. `false` if an item of the old type remains, a setting has a `reason`, or `settings_error` names a refusal; then none was rewritten. Absent otherwise.
+            /// On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains, `settings_error` names a refusal or, without `confirm`, a setting has a `reason`. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_rewritten`.
             public var settingsRewritten: Swift.Bool?
-            /// On a type move, why Marfa rewrote none of `settings` once no item of the old type remained: the new type is gone, or a folder or view would refuse its rewrite. Change the setting or register the type, then run the move again. Absent otherwise.
+            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error`.
             public struct SettingsErrorPayload: Codable, Hashable, Sendable {
@@ -2118,7 +2130,7 @@ extension Components {
                     case details
                 }
             }
-            /// On a type move, why Marfa rewrote none of `settings` once no item of the old type remained: the new type is gone, or a folder or view would refuse its rewrite. Change the setting or register the type, then run the move again. Absent otherwise.
+            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error`.
             public var settingsError: Components.Schemas.BulkActionResult.SettingsErrorPayload?
@@ -2133,11 +2145,12 @@ extension Components {
             ///   - ids: On a dry run, the ID of every matched item. On a job, the IDs of the items it changed, if it changed from 1 to 100 of them; absent otherwise.
             ///   - errors: On a job, the first 100 items it left unchanged, each with its error. Absent otherwise.
             ///   - blobHashesReferenced: On a purge job, how many distinct blobs the purged items referenced, whether or not anything still references them. Absent otherwise.
-            ///   - settings: On a type move, every folder, view and webhook setting that named the old type when the job finished. Absent otherwise.
+            ///   - settings: On a type move, every folder, view and webhook setting that named the old type when the job finished, or, for a move sent with `confirm`, those of them the dry run listed, less any Marfa couldn't rewrite. Absent otherwise.
+            ///   - settingsLeft: On a type move sent with `confirm`, every setting naming the old type when the job finished that the dry run didn't list, and each listed one Marfa couldn't rewrite, which has `error`. Marfa left each as it was. Absent otherwise.
             ///   - remaining: On a type move, how many items you can see are still of the old type when the job finished, in any state: those it left unchanged and any written since the move began. Absent otherwise.
             ///   - remainingHidden: On a type move, `true` if items your source filter hides are still of the old type. A move takes only items you can see. Absent otherwise.
-            ///   - settingsRewritten: On a type move, `true` if Marfa rewrote `settings` to name the new type. `false` if an item of the old type remains, a setting has a `reason`, or `settings_error` names a refusal; then none was rewritten. Absent otherwise.
-            ///   - settingsError: On a type move, why Marfa rewrote none of `settings` once no item of the old type remained: the new type is gone, or a folder or view would refuse its rewrite. Change the setting or register the type, then run the move again. Absent otherwise.
+            ///   - settingsRewritten: On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains, `settings_error` names a refusal or, without `confirm`, a setting has a `reason`. Absent otherwise.
+            ///   - settingsError: On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             public init(
                 action: Swift.String,
                 matched: Swift.Int,
@@ -2148,6 +2161,7 @@ extension Components {
                 errors: [Components.Schemas.BulkActionError]? = nil,
                 blobHashesReferenced: Swift.Int? = nil,
                 settings: [Components.Schemas.TypeSetting]? = nil,
+                settingsLeft: [Components.Schemas.TypeSetting]? = nil,
                 remaining: Swift.Int? = nil,
                 remainingHidden: Swift.Bool? = nil,
                 settingsRewritten: Swift.Bool? = nil,
@@ -2162,6 +2176,7 @@ extension Components {
                 self.errors = errors
                 self.blobHashesReferenced = blobHashesReferenced
                 self.settings = settings
+                self.settingsLeft = settingsLeft
                 self.remaining = remaining
                 self.remainingHidden = remainingHidden
                 self.settingsRewritten = settingsRewritten
@@ -2177,6 +2192,7 @@ extension Components {
                 case errors
                 case blobHashesReferenced = "blob_hashes_referenced"
                 case settings
+                case settingsLeft = "settings_left"
                 case remaining
                 case remainingHidden = "remaining_hidden"
                 case settingsRewritten = "settings_rewritten"
@@ -2289,6 +2305,67 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeSetting/message`.
             public var message: Swift.String?
+            /// Why Marfa left a setting the dry run listed: the refusal its own rewrite gave, or `type_move_blocked`. Present only in a job's `result.settings_left`, and absent there for a setting the dry run didn't list.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TypeSetting/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the refusal. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TypeSetting/error/code`.
+                public var code: Swift.String
+                /// A description of the refusal for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TypeSetting/error/message`.
+                public var message: Swift.String
+                /// More about the refusal, as the setting's own operation or the move gives it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TypeSetting/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the refusal, as the setting's own operation or the move gives it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TypeSetting/error/details`.
+                public var details: Components.Schemas.TypeSetting._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the refusal. Use it in your logic.
+                ///   - message: A description of the refusal for a person to read. It can change, so don't match on it.
+                ///   - details: More about the refusal, as the setting's own operation or the move gives it.
+                public init(
+                    code: Swift.String,
+                    message: Swift.String,
+                    details: Components.Schemas.TypeSetting._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// Why Marfa left a setting the dry run listed: the refusal its own rewrite gave, or `type_move_blocked`. Present only in a job's `result.settings_left`, and absent there for a setting the dry run didn't list.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TypeSetting/error`.
+            public var error: Components.Schemas.TypeSetting._ErrorPayload?
             /// Creates a new `TypeSetting`.
             ///
             /// - Parameters:
@@ -2297,18 +2374,21 @@ extension Components {
             ///   - field: The setting that names the type: `query.types`, `query.filter`, `defaults.type`, `first_placement` or `type_filter`.
             ///   - reason: Why a move can't rewrite the setting: `not_permitted`, you can't change it; `filter_term`, its filter can't be rewritten safely; `placement_conflict`, it places the types apart; `subtypes`, a webhook can't name both.
             ///   - message: What to change before moving, for a person to read. Present with `reason`.
+            ///   - error: Why Marfa left a setting the dry run listed: the refusal its own rewrite gave, or `type_move_blocked`. Present only in a job's `result.settings_left`, and absent there for a setting the dry run didn't list.
             public init(
                 kind: Components.Schemas.TypeSetting.KindPayload,
                 id: Swift.String? = nil,
                 field: Swift.String,
                 reason: Components.Schemas.TypeSetting.ReasonPayload? = nil,
-                message: Swift.String? = nil
+                message: Swift.String? = nil,
+                error: Components.Schemas.TypeSetting._ErrorPayload? = nil
             ) {
                 self.kind = kind
                 self.id = id
                 self.field = field
                 self.reason = reason
                 self.message = message
+                self.error = error
             }
             public enum CodingKeys: String, CodingKey {
                 case kind
@@ -2316,6 +2396,7 @@ extension Components {
                 case field
                 case reason
                 case message
+                case error
             }
         }
         /// Field to sort by. Use an own field (`title`, `created_at`, `updated_at`, `occurred_at`, `type`, `state`, `tier`, `tags`, or `source`), `last_activity_at`, or `properties.<name>`.
@@ -10874,7 +10955,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeDefinitionUpdate/ancestor_guidance`.
             public var ancestorGuidance: [Components.Schemas.TypeGuidance]?
-            /// The `revision` you read. If the type changed since, Marfa returns `409 version_conflict` and writes nothing, even with `force=true`. Marfa never stores it. Leave it out to replace whatever the type holds.
+            /// The `revision` you read. If the type changed since, Marfa returns `409 version_conflict` and writes nothing, even with `force=true`. Marfa never stores it. Required, except for a type that doesn't read (`409 type_chain_unresolvable`), which has none.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeDefinitionUpdate/revision`.
             public var revision: Swift.String?
@@ -10903,7 +10984,7 @@ extension Components {
             ///   - provenance: The recorded origin and creator, accepted when replacing a read response. This field cannot change either value.
             ///   - id: The type's identifier, as `GET /types/{id}` returns it. The path names the type, so an identifier here changes nothing.
             ///   - ancestorGuidance: The guidance of the types above, accepted when replacing a read response. This field changes nothing.
-            ///   - revision: The `revision` you read. If the type changed since, Marfa returns `409 version_conflict` and writes nothing, even with `force=true`. Marfa never stores it. Leave it out to replace whatever the type holds.
+            ///   - revision: The `revision` you read. If the type changed since, Marfa returns `409 version_conflict` and writes nothing, even with `force=true`. Marfa never stores it. Required, except for a type that doesn't read (`409 type_chain_unresolvable`), which has none.
             ///   - creatable: Taken so you can send a type back as you read it. Marfa works `creatable` out itself and stores nothing you send.
             public init(
                 fields: Components.Schemas.TypeDefinitionUpdate.FieldsPayload,
@@ -11303,6 +11384,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TypeMoveDryRun/grants`.
             public var grants: [Components.Schemas.TypeGrant]
+            /// Stands for what this dry run found: `to`, the items and the settings. Send it as `confirm` to move only that.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TypeMoveDryRun/confirm`.
+            public var confirm: Swift.String
             /// Creates a new `TypeMoveDryRun`.
             ///
             /// - Parameters:
@@ -11313,6 +11398,7 @@ extension Components {
             ///   - ids: The IDs of those items.
             ///   - settings: Every folder, view and webhook setting that names `from`, which the move rewrites to name `to` once no item of `from` remains.
             ///   - grants: The keys and apps whose type map names `from`, which the move doesn't change. Keys are listed if you have `keys.manage`, and apps if you have `grants.manage`.
+            ///   - confirm: Stands for what this dry run found: `to`, the items and the settings. Send it as `confirm` to move only that.
             public init(
                 dryRun: Swift.Bool,
                 from: Swift.String,
@@ -11320,7 +11406,8 @@ extension Components {
                 matched: Swift.Int,
                 ids: [Swift.String],
                 settings: [Components.Schemas.TypeSetting],
-                grants: [Components.Schemas.TypeGrant]
+                grants: [Components.Schemas.TypeGrant],
+                confirm: Swift.String
             ) {
                 self.dryRun = dryRun
                 self.from = from
@@ -11329,6 +11416,7 @@ extension Components {
                 self.ids = ids
                 self.settings = settings
                 self.grants = grants
+                self.confirm = confirm
             }
             public enum CodingKeys: String, CodingKey {
                 case dryRun = "dry_run"
@@ -11338,6 +11426,7 @@ extension Components {
                 case ids
                 case settings
                 case grants
+                case confirm
             }
         }
         /// A key or app whose type map names a type outright.
@@ -11461,6 +11550,88 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.CoreTypeImmutableOrTypeNotPermittedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal`.
+        public struct ConfirmationStaleRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case confirmationStale = "confirmation_stale"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error/code`.
+                public var code: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error/details`.
+                public var details: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConfirmationStaleRefusal/error`.
+            public var error: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload
+            /// Creates a new `ConfirmationStaleRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConfirmationStaleRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -16838,6 +17009,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/allow_private_addresses`.
             public var allowPrivateAddresses: Swift.Bool?
+            /// Identifies the stored `enforcement`, or that none is stored: equal enforcement has an equal value. Send it with a change to `enforcement` so a change made since you read isn't undone.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceConfig/enforcement_revision`.
+            public var enforcementRevision: Swift.String
+            /// Types the `source_allowlist` you sent names that no key or app may create items of under a listed source. Present only in the answer to a write that sets the list and leaves such a type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InstanceConfig/types_without_writer`.
+            public var typesWithoutWriter: [Swift.String]?
             /// The key of each secret setting stored with a value Marfa can read, present only while one is. Marfa never returns a secret's value.
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/secrets_set`.
@@ -17013,6 +17192,8 @@ extension Components {
             ///   - objectStorePrefix: The folder in the bucket Marfa keeps files and backups under, as `/`-joined segments. Changing it needs a sign-in from the last fifteen minutes. Absent: `marfa`.
             ///   - objectStoreAccessKeyId: The access key ID for the object store.
             ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
+            ///   - enforcementRevision: Identifies the stored `enforcement`, or that none is stored: equal enforcement has an equal value. Send it with a change to `enforcement` so a change made since you read isn't undone.
+            ///   - typesWithoutWriter: Types the `source_allowlist` you sent names that no key or app may create items of under a listed source. Present only in the answer to a write that sets the list and leaves such a type.
             ///   - secretsSet: The key of each secret setting stored with a value Marfa can read, present only while one is. Marfa never returns a secret's value.
             ///   - signInMoved: What the move did and what the owner does next. Present only in the answer to the write that moved the sign-in address.
             ///   - maxRequestBytes: The largest request body Marfa accepts, in bytes. Marfa waits 180 seconds for a body, so a body over about 21 MiB can't arrive in time over a 1 Mbit/s link.
@@ -17081,6 +17262,8 @@ extension Components {
                 objectStorePrefix: Swift.String? = nil,
                 objectStoreAccessKeyId: Swift.String? = nil,
                 allowPrivateAddresses: Swift.Bool? = nil,
+                enforcementRevision: Swift.String,
+                typesWithoutWriter: [Swift.String]? = nil,
                 secretsSet: [Swift.String]? = nil,
                 signInMoved: Components.Schemas.SignInMove? = nil,
                 maxRequestBytes: Swift.Int? = nil,
@@ -17149,6 +17332,8 @@ extension Components {
                 self.objectStorePrefix = objectStorePrefix
                 self.objectStoreAccessKeyId = objectStoreAccessKeyId
                 self.allowPrivateAddresses = allowPrivateAddresses
+                self.enforcementRevision = enforcementRevision
+                self.typesWithoutWriter = typesWithoutWriter
                 self.secretsSet = secretsSet
                 self.signInMoved = signInMoved
                 self.maxRequestBytes = maxRequestBytes
@@ -17218,6 +17403,8 @@ extension Components {
                 case objectStorePrefix = "object_store_prefix"
                 case objectStoreAccessKeyId = "object_store_access_key_id"
                 case allowPrivateAddresses = "allow_private_addresses"
+                case enforcementRevision = "enforcement_revision"
+                case typesWithoutWriter = "types_without_writer"
                 case secretsSet = "secrets_set"
                 case signInMoved = "sign_in_moved"
                 case maxRequestBytes = "max_request_bytes"
@@ -21441,6 +21628,92 @@ extension Components {
                 case error
             }
         }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal`.
+        public struct ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case conflict = "conflict"
+                    case instanceChanged = "instance_changed"
+                    case signInAddressChangeUnconfirmed = "sign_in_address_change_unconfirmed"
+                    case signInAddressCheckFailed = "sign_in_address_check_failed"
+                    case versionConflict = "version_conflict"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error/code`.
+                public var code: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error/details`.
+                public var details: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal/error`.
+            public var error: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload
+            /// Creates a new `ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConflictOrInstanceChangedOrSignInAddressChangeUnconfirmedOrSignInAddressCheckFailedOrVersionConflictRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
         /// One thing a change of address does.
         ///
         /// - Remark: Generated from `#/components/schemas/AddressConsequence`.
@@ -22225,7 +22498,7 @@ extension Components {
                 try encoder.encodeAdditionalProperties(additionalProperties)
             }
         }
-        /// A row of an item's table. A row is never an item: it has no version, tags or edges.
+        /// A row of an item's table. A row is never an item: it has no tags, edges or history of its own.
         ///
         /// - Remark: Generated from `#/components/schemas/TableRow`.
         public struct TableRow: Codable, Hashable, Sendable {
@@ -22261,6 +22534,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TableRow/updated_at`.
             public var updatedAt: Swift.String
+            /// The row's version, which every change to the row raises. Compare versions only for equality: Marfa gives no version twice. Name it on a `delete` to remove the row only while it's unchanged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TableRow/version`.
+            public var version: Swift.Int
             /// Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
             ///
             /// - Remark: Generated from `#/components/schemas/TableRow/withheld`.
@@ -22271,22 +22548,26 @@ extension Components {
             ///   - id: Unique identifier for the row, a UUIDv7.
             ///   - values: The row's values, keyed by column. A column with no value is left out.
             ///   - updatedAt: When the row last changed, in UTC.
+            ///   - version: The row's version, which every change to the row raises. Compare versions only for equality: Marfa gives no version twice. Name it on a `delete` to remove the row only while it's unchanged.
             ///   - withheld: Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
             public init(
                 id: Swift.String,
                 values: Components.Schemas.TableRow.ValuesPayload,
                 updatedAt: Swift.String,
+                version: Swift.Int,
                 withheld: [Swift.String]? = nil
             ) {
                 self.id = id
                 self.values = values
                 self.updatedAt = updatedAt
+                self.version = version
                 self.withheld = withheld
             }
             public enum CodingKeys: String, CodingKey {
                 case id
                 case values
                 case updatedAt = "updated_at"
+                case version
                 case withheld
             }
         }
@@ -22477,6 +22758,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RowOperation/expect`.
             public var expect: Components.Schemas.RowOperation.ExpectPayload?
+            /// The row's version you read, for a `delete`. If the row has another version when the batch arrives, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` and a `patch` take none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowOperation/version`.
+            public var version: Swift.Int?
             /// Creates a new `RowOperation`.
             ///
             /// - Parameters:
@@ -22484,22 +22769,26 @@ extension Components {
             ///   - id: The ID of the row, a UUIDv7 in lowercase. Required for `patch` and `delete`. Leave it out of a `put` for Marfa to create one.
             ///   - values: The values, keyed by column. The row an operation leaves holds at most 65536 bytes (64 KiB) of values as JSON. On a `patch`, `null` clears a column. A `put` keeps each value that names an item you can't read. A `delete` takes none.
             ///   - expect: The values you read, keyed by column, for a `patch` or `delete`. `null` expects no value. If the row holds another value, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` takes none.
+            ///   - version: The row's version you read, for a `delete`. If the row has another version when the batch arrives, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` and a `patch` take none.
             public init(
                 op: Components.Schemas.RowOperation.OpPayload,
                 id: Swift.String? = nil,
                 values: Components.Schemas.RowOperation.ValuesPayload? = nil,
-                expect: Components.Schemas.RowOperation.ExpectPayload? = nil
+                expect: Components.Schemas.RowOperation.ExpectPayload? = nil,
+                version: Swift.Int? = nil
             ) {
                 self.op = op
                 self.id = id
                 self.values = values
                 self.expect = expect
+                self.version = version
             }
             public enum CodingKeys: String, CodingKey {
                 case op
                 case id
                 case values
                 case expect
+                case version
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -22519,11 +22808,16 @@ extension Components {
                     Components.Schemas.RowOperation.ExpectPayload.self,
                     forKey: .expect
                 )
+                self.version = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .version
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "op",
                     "id",
                     "values",
-                    "expect"
+                    "expect",
+                    "version"
                 ])
             }
         }
@@ -22562,21 +22856,37 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/outcome`.
                 public var outcome: Components.Schemas.RowBatchResult.ResultsPayloadPayload.OutcomePayload
+                /// The version the operation left the row at. Not there for a `delete`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/version`.
+                public var version: Swift.Int?
+                /// The version the row held before the batch. Not there for a `delete`, or for a row the table didn't hold then.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/previous_version`.
+                public var previousVersion: Swift.Int?
                 /// Creates a new `ResultsPayloadPayload`.
                 ///
                 /// - Parameters:
                 ///   - id: The ID of the row.
                 ///   - outcome: `created`, `replaced`, `patched` or `deleted` for a change, `unchanged` when the row already held the values, `absent` for a delete of a row that wasn't there.
+                ///   - version: The version the operation left the row at. Not there for a `delete`.
+                ///   - previousVersion: The version the row held before the batch. Not there for a `delete`, or for a row the table didn't hold then.
                 public init(
                     id: Swift.String,
-                    outcome: Components.Schemas.RowBatchResult.ResultsPayloadPayload.OutcomePayload
+                    outcome: Components.Schemas.RowBatchResult.ResultsPayloadPayload.OutcomePayload,
+                    version: Swift.Int? = nil,
+                    previousVersion: Swift.Int? = nil
                 ) {
                     self.id = id
                     self.outcome = outcome
+                    self.version = version
+                    self.previousVersion = previousVersion
                 }
                 public enum CodingKeys: String, CodingKey {
                     case id
                     case outcome
+                    case version
+                    case previousVersion = "previous_version"
                 }
             }
             /// One entry per operation, in the order you sent them.
@@ -22916,7 +23226,7 @@ extension Components {
                 case totals
             }
         }
-        /// One batch of changes to an item's table. You receive it if you can read the item's type and your source filter shows the item. Copy streams never receive it.
+        /// One batch of changes to an item's table. You receive it if you can read the item's type and your source filter shows the item. A copy stream receives it for every item whose type you can read, whatever the source filter.
         ///
         /// - Remark: Generated from `#/components/schemas/RowsChangedFrame`.
         public struct RowsChangedFrame: Codable, Hashable, Sendable {
@@ -23023,6 +23333,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/values`.
                 public var values: Components.Schemas.RowsChangedFrame.RowsPayloadPayload.ValuesPayload?
+                /// The row's version after the batch. Not there for a removed row, or when `values_included` is `false`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/version`.
+                public var version: Swift.Int?
                 /// Present, as `true`, when the batch removed the row.
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/deleted`.
@@ -23036,22 +23350,26 @@ extension Components {
                 /// - Parameters:
                 ///   - id: The ID of the row.
                 ///   - values: The row's values after the batch.
+                ///   - version: The row's version after the batch. Not there for a removed row, or when `values_included` is `false`.
                 ///   - deleted: Present, as `true`, when the batch removed the row.
                 ///   - withheld: Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
                 public init(
                     id: Swift.String,
                     values: Components.Schemas.RowsChangedFrame.RowsPayloadPayload.ValuesPayload? = nil,
+                    version: Swift.Int? = nil,
                     deleted: Swift.Bool? = nil,
                     withheld: [Swift.String]? = nil
                 ) {
                     self.id = id
                     self.values = values
+                    self.version = version
                     self.deleted = deleted
                     self.withheld = withheld
                 }
                 public enum CodingKeys: String, CodingKey {
                     case id
                     case values
+                    case version
                     case deleted
                     case withheld
                 }
@@ -27363,15 +27681,19 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AppVendor/vendor`.
             public var vendor: Swift.String
-            /// The OAuth client ID of the app that holds the namespace, or `null` while the owner holds it because no one app is known to have made its types.
+            /// The OAuth client ID the namespace was last given to, or `null` while the owner holds it because no one app is known to have made its types.
             ///
             /// - Remark: Generated from `#/components/schemas/AppVendor/client_id`.
             public var clientId: Swift.String?
-            /// The name the app that holds the namespace registered, or `null` while the owner holds it or the app registered none.
+            /// The `software_id` the namespace is bound to: a client that registers it holds the namespace too, once the owner approves it. While `null`, only the client in `client_id` holds it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppVendor/software_id`.
+            public var softwareId: Swift.String?
+            /// The name the client in `client_id` registered, or `null` while the owner holds the namespace or the client registered none.
             ///
             /// - Remark: Generated from `#/components/schemas/AppVendor/client_name`.
             public var clientName: Swift.String?
-            /// When the namespace was first held, or when it was given to the app that holds it.
+            /// When the namespace was first held, or when it was last given to a client.
             ///
             /// - Remark: Generated from `#/components/schemas/AppVendor/claimed_at`.
             public var claimedAt: Foundation.Date
@@ -27379,23 +27701,27 @@ extension Components {
             ///
             /// - Parameters:
             ///   - vendor: The namespace, as `app.<vendor>`.
-            ///   - clientId: The OAuth client ID of the app that holds the namespace, or `null` while the owner holds it because no one app is known to have made its types.
-            ///   - clientName: The name the app that holds the namespace registered, or `null` while the owner holds it or the app registered none.
-            ///   - claimedAt: When the namespace was first held, or when it was given to the app that holds it.
+            ///   - clientId: The OAuth client ID the namespace was last given to, or `null` while the owner holds it because no one app is known to have made its types.
+            ///   - softwareId: The `software_id` the namespace is bound to: a client that registers it holds the namespace too, once the owner approves it. While `null`, only the client in `client_id` holds it.
+            ///   - clientName: The name the client in `client_id` registered, or `null` while the owner holds the namespace or the client registered none.
+            ///   - claimedAt: When the namespace was first held, or when it was last given to a client.
             public init(
                 vendor: Swift.String,
                 clientId: Swift.String? = nil,
+                softwareId: Swift.String? = nil,
                 clientName: Swift.String? = nil,
                 claimedAt: Foundation.Date
             ) {
                 self.vendor = vendor
                 self.clientId = clientId
+                self.softwareId = softwareId
                 self.clientName = clientName
                 self.claimedAt = claimedAt
             }
             public enum CodingKeys: String, CodingKey {
                 case vendor
                 case clientId = "client_id"
+                case softwareId = "software_id"
                 case clientName = "client_name"
                 case claimedAt = "claimed_at"
             }
@@ -27409,6 +27735,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .clientId
                 )
+                self.softwareId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .softwareId
+                )
                 self.clientName = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .clientName
@@ -27420,6 +27750,7 @@ extension Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "vendor",
                     "client_id",
+                    "software_id",
                     "client_name",
                     "claimed_at"
                 ])
@@ -30619,6 +30950,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/favorite`.
             public var favorite: Swift.Bool?
+            /// `true` lets the connector read, write and delete the owner's items of the target type, existing ones included, as it does its own there, so edits and deletions at the service reach them. `false` by default. Only on a `both` kind.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/owner_items`.
+            public var ownerItems: Swift.Bool?
             /// Creates a new `ConnectorMappingKind`.
             ///
             /// - Parameters:
@@ -30629,6 +30964,7 @@ extension Components {
             ///   - fields: Each field of the target type, by name, and where its value comes from.
             ///   - tags: Where the service's tags land: `marfa` (the default) as Marfa tags, `none` to keep none, or `{ "field": <field> }` for a list of text on the target type that `fields` does not fill. Only on a kind that declares `tags`; refused on any other.
             ///   - favorite: `true` (the default) if the service's favorite becomes Marfa's `favorite` tag. Only on a kind that declares `favorite`; refused on any other.
+            ///   - ownerItems: `true` lets the connector read, write and delete the owner's items of the target type, existing ones included, as it does its own there, so edits and deletions at the service reach them. `false` by default. Only on a `both` kind.
             public init(
                 enabled: Swift.Bool? = nil,
                 targetType: Swift.String? = nil,
@@ -30636,7 +30972,8 @@ extension Components {
                 statusOverrides: Components.Schemas.ConnectorMappingKind.StatusOverridesPayload? = nil,
                 fields: Components.Schemas.ConnectorMappingKind.FieldsPayload? = nil,
                 tags: Components.Schemas.ConnectorMappingKind.TagsPayload? = nil,
-                favorite: Swift.Bool? = nil
+                favorite: Swift.Bool? = nil,
+                ownerItems: Swift.Bool? = nil
             ) {
                 self.enabled = enabled
                 self.targetType = targetType
@@ -30645,6 +30982,7 @@ extension Components {
                 self.fields = fields
                 self.tags = tags
                 self.favorite = favorite
+                self.ownerItems = ownerItems
             }
             public enum CodingKeys: String, CodingKey {
                 case enabled
@@ -30654,6 +30992,7 @@ extension Components {
                 case fields
                 case tags
                 case favorite
+                case ownerItems = "owner_items"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -30685,6 +31024,10 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .favorite
                 )
+                self.ownerItems = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .ownerItems
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "enabled",
                     "target_type",
@@ -30692,7 +31035,8 @@ extension Components {
                     "status_overrides",
                     "fields",
                     "tags",
-                    "favorite"
+                    "favorite",
+                    "owner_items"
                 ])
             }
         }
@@ -33021,6 +33365,109 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case error
+            }
+        }
+        /// Another sign-in of the same app that uses a vendor's data, itself or by keys it made.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VendorUser`.
+        public struct VendorUser: Codable, Hashable, Sendable {
+            /// The OAuth client ID of the other sign-in.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VendorUser/client_id`.
+            public var clientId: Swift.String
+            /// The sign-in's name, or the name its client registered once the sign-in has ended.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VendorUser/name`.
+            public var name: Swift.String
+            /// Whether the client's sign-in still stands.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VendorUser/signed_in`.
+            public var signedIn: Swift.Bool
+            /// How many live keys the client made read the vendor's data.
+            ///
+            /// - Remark: Generated from `#/components/schemas/VendorUser/keys`.
+            public var keys: Swift.Int
+            /// Creates a new `VendorUser`.
+            ///
+            /// - Parameters:
+            ///   - clientId: The OAuth client ID of the other sign-in.
+            ///   - name: The sign-in's name, or the name its client registered once the sign-in has ended.
+            ///   - signedIn: Whether the client's sign-in still stands.
+            ///   - keys: How many live keys the client made read the vendor's data.
+            public init(
+                clientId: Swift.String,
+                name: Swift.String,
+                signedIn: Swift.Bool,
+                keys: Swift.Int
+            ) {
+                self.clientId = clientId
+                self.name = name
+                self.signedIn = signedIn
+                self.keys = keys
+            }
+            public enum CodingKeys: String, CodingKey {
+                case clientId = "client_id"
+                case name
+                case signedIn = "signed_in"
+                case keys
+            }
+        }
+        /// A vendor's data that ending a sign-in removed.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RemovedVendorData`.
+        public struct RemovedVendorData: Codable, Hashable, Sendable {
+            /// The `app.<vendor>` namespace whose data was removed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RemovedVendorData/vendor`.
+            public var vendor: Swift.String
+            /// Each other sign-in of the app that used the namespace when its data was removed. Empty when there was none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RemovedVendorData/still_used_by`.
+            public var stillUsedBy: [Components.Schemas.VendorUser]
+            /// Creates a new `RemovedVendorData`.
+            ///
+            /// - Parameters:
+            ///   - vendor: The `app.<vendor>` namespace whose data was removed.
+            ///   - stillUsedBy: Each other sign-in of the app that used the namespace when its data was removed. Empty when there was none.
+            public init(
+                vendor: Swift.String,
+                stillUsedBy: [Components.Schemas.VendorUser]
+            ) {
+                self.vendor = vendor
+                self.stillUsedBy = stillUsedBy
+            }
+            public enum CodingKeys: String, CodingKey {
+                case vendor
+                case stillUsedBy = "still_used_by"
+            }
+        }
+        /// Confirms that the sign-in ended.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SignInEnded`.
+        public struct SignInEnded: Codable, Hashable, Sendable {
+            /// Always `true`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SignInEnded/ok`.
+            public var ok: Swift.Bool
+            /// With `remove_data` `true`, each namespace the app holds, whose data was removed. Left out otherwise.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SignInEnded/data`.
+            public var data: [Components.Schemas.RemovedVendorData]?
+            /// Creates a new `SignInEnded`.
+            ///
+            /// - Parameters:
+            ///   - ok: Always `true`.
+            ///   - data: With `remove_data` `true`, each namespace the app holds, whose data was removed. Left out otherwise.
+            public init(
+                ok: Swift.Bool,
+                data: [Components.Schemas.RemovedVendorData]? = nil
+            ) {
+                self.ok = ok
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case ok
+                case data
             }
         }
         /// - Remark: Generated from `#/components/schemas/MarfaNull`.

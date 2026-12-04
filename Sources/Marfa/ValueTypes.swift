@@ -39,6 +39,8 @@ public enum WriteKind: Sendable, Hashable, CaseIterable {
     case createItem
     case updateItem
     case deleteItem
+    /// A delete of one item alone: its cascade children and parts stay.
+    case trashNamedItem
     case restoreItem
     case transitionItem
     case createEdge
@@ -60,6 +62,7 @@ public enum WriteKind: Sendable, Hashable, CaseIterable {
         case .createItem: self = .createItem
         case .updateItem: self = .updateItem
         case .deleteItem: self = .deleteItem
+        case .trashNamedItem: self = .trashNamedItem
         case .restoreItem: self = .restoreItem
         case .transitionItem: self = .transitionItem
         case .createEdge: self = .createEdge
@@ -81,6 +84,7 @@ public enum WriteKind: Sendable, Hashable, CaseIterable {
         case .createItem: .createItem
         case .updateItem: .updateItem
         case .deleteItem: .deleteItem
+        case .trashNamedItem: .trashNamedItem
         case .restoreItem: .restoreItem
         case .transitionItem: .transitionItem
         case .createEdge: .createEdge

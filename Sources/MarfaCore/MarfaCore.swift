@@ -1126,8 +1126,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * whichever ends the copy holds. `types` reads as in `hydrate`, so
      * `["*"]` alone is every type but the hidden ones.
      *
-     * With `in_place_only`, it fills only a copy whose cursor aged out, and
-     * only in place.
+     * With `in_place_only`, it fills only a stale copy, and only in place.
      *
      * Where the instance, the key's reach or the slice has changed, the server
      * was restored to an earlier point, or the copy is not stale, it is
@@ -1266,6 +1265,11 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * With `from`, the state the person saw it in, throws `state_conflict` and queues nothing where the copy shows another.
      */
     func transitionItem(id: String, state: ItemState, from: ItemState?) throws  -> QueuedWrite
+    
+    /**
+     * As `delete_item`, but the server moves only this item: nothing a cascade or a part would take goes with it.
+     */
+    func trashNamedItem(id: String) throws  -> QueuedWrite
     
     /**
      * Trims the cache to its budget now and answers the bytes it took.
@@ -2005,8 +2009,7 @@ open func hydrate(types: [String], tier: SliceTier, stop: Stop?)throws  -> Hydra
      * whichever ends the copy holds. `types` reads as in `hydrate`, so
      * `["*"]` alone is every type but the hidden ones.
      *
-     * With `in_place_only`, it fills only a copy whose cursor aged out, and
-     * only in place.
+     * With `in_place_only`, it fills only a stale copy, and only in place.
      *
      * Where the instance, the key's reach or the slice has changed, the server
      * was restored to an earlier point, or the copy is not stale, it is
@@ -2326,6 +2329,18 @@ open func transitionItem(id: String, state: ItemState, from: ItemState? = nil)th
         FfiConverterString.lower(id),
         FfiConverterTypeItemState_lower(state),
         FfiConverterOptionTypeItemState.lower(from),$0
+    )
+})
+}
+    
+    /**
+     * As `delete_item`, but the server moves only this item: nothing a cascade or a part would take goes with it.
+     */
+open func trashNamedItem(id: String)throws  -> QueuedWrite  {
+    return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_trash_named_item(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),$0
     )
 })
 }
@@ -9788,7 +9803,7 @@ public struct HydrateReport: Equatable, Hashable {
      */
     public var restarted: String?
     /**
-     * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the event log let its cursor go and the instance, the reach and the slice are those it was built under.
+     * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the copy was stale and the instance, the reach and the slice are those it was built under.
      */
     public var inPlace: Bool
     public var cursor: String
@@ -9825,7 +9840,7 @@ public struct HydrateReport: Equatable, Hashable {
          * Why an interrupted hydration was filled again from the first page rather than resumed, such as `slice_changed` or `head_aged_out`.
          */restarted: String?, 
         /**
-         * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the event log let its cursor go and the instance, the reach and the slice are those it was built under.
+         * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the copy was stale and the instance, the reach and the slice are those it was built under.
          */inPlace: Bool, cursor: String, 
         /**
          * Types the app declared that the instance did not hold and now does.
@@ -10152,6 +10167,7 @@ public struct Item: Equatable, Hashable {
      * When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
      */
     public var trashedAt: String?
+    public var restoredAt: String?
     /**
      * Whether a connector holds the item read only, as the server last answered it, so an app can show it as not editable.
      * A write to it is still taken and sent.
@@ -10183,7 +10199,7 @@ public struct Item: Equatable, Hashable {
          */captureLatitude: Double? = nil, captureLongitude: Double? = nil, 
         /**
          * When the item went to the bin; none outside it, and for a row an archive restored to the bin without the time.
-         */trashedAt: String? = nil, 
+         */trashedAt: String? = nil, restoredAt: String?, 
         /**
          * Whether a connector holds the item read only, as the server last answered it, so an app can show it as not editable.
          * A write to it is still taken and sent.
@@ -10214,6 +10230,7 @@ public struct Item: Equatable, Hashable {
         self.captureLatitude = captureLatitude
         self.captureLongitude = captureLongitude
         self.trashedAt = trashedAt
+        self.restoredAt = restoredAt
         self.readOnly = readOnly
         self.title = title
         self.body = body
@@ -10252,6 +10269,7 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
                 captureLatitude: FfiConverterOptionDouble.read(from: &buf), 
                 captureLongitude: FfiConverterOptionDouble.read(from: &buf), 
                 trashedAt: FfiConverterOptionString.read(from: &buf), 
+                restoredAt: FfiConverterOptionString.read(from: &buf), 
                 readOnly: FfiConverterBool.read(from: &buf), 
                 title: FfiConverterOptionString.read(from: &buf), 
                 body: FfiConverterOptionString.read(from: &buf), 
@@ -10276,6 +10294,7 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         FfiConverterOptionDouble.write(value.captureLatitude, into: &buf)
         FfiConverterOptionDouble.write(value.captureLongitude, into: &buf)
         FfiConverterOptionString.write(value.trashedAt, into: &buf)
+        FfiConverterOptionString.write(value.restoredAt, into: &buf)
         FfiConverterBool.write(value.readOnly, into: &buf)
         FfiConverterOptionString.write(value.title, into: &buf)
         FfiConverterOptionString.write(value.body, into: &buf)
@@ -14886,10 +14905,6 @@ public struct TransferUndo: Equatable, Hashable {
      * The items that changed, whose earlier versions Marfa keeps.
      */
     public var changedItems: [ChangedItem]
-    /**
-     * Records written whose answer was lost, for which nothing was kept.
-     */
-    public var unrecorded: UInt64
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -14902,14 +14917,10 @@ public struct TransferUndo: Equatable, Hashable {
          */createdItems: [String], 
         /**
          * The items that changed, whose earlier versions Marfa keeps.
-         */changedItems: [ChangedItem], 
-        /**
-         * Records written whose answer was lost, for which nothing was kept.
-         */unrecorded: UInt64) {
+         */changedItems: [ChangedItem]) {
         self.rowBatches = rowBatches
         self.createdItems = createdItems
         self.changedItems = changedItems
-        self.unrecorded = unrecorded
     }
 
     
@@ -14930,8 +14941,7 @@ public struct FfiConverterTypeTransferUndo: FfiConverterRustBuffer {
             try TransferUndo(
                 rowBatches: FfiConverterSequenceString.read(from: &buf), 
                 createdItems: FfiConverterSequenceString.read(from: &buf), 
-                changedItems: FfiConverterSequenceTypeChangedItem.read(from: &buf), 
-                unrecorded: FfiConverterUInt64.read(from: &buf)
+                changedItems: FfiConverterSequenceTypeChangedItem.read(from: &buf)
         )
     }
 
@@ -14939,7 +14949,6 @@ public struct FfiConverterTypeTransferUndo: FfiConverterRustBuffer {
         FfiConverterSequenceString.write(value.rowBatches, into: &buf)
         FfiConverterSequenceString.write(value.createdItems, into: &buf)
         FfiConverterSequenceTypeChangedItem.write(value.changedItems, into: &buf)
-        FfiConverterUInt64.write(value.unrecorded, into: &buf)
     }
 }
 
@@ -16817,7 +16826,7 @@ public func FfiConverterTypeChange_lower(_ value: Change) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Whether a local list or search was read from a whole copy; from one a hydration is still filling, which holds only the rows that have arrived; or from one the server's event log no longer reaches, which holds the rows it held then, some since changed or gone on the server, until a hydration has filled it again.
+ * Whether a local list or search was read from a whole copy; from one a hydration is still filling, which holds only the rows that have arrived; or from a stale one, which holds the rows it held when it went stale, some since changed or gone on the server, until a hydration has filled it again.
  */
 
 public enum Completeness: Equatable, Hashable, CaseIterable {
@@ -21022,6 +21031,8 @@ public enum TransferMethod: Equatable, Hashable, CaseIterable {
     
     case get
     case post
+    case patch
+    case delete
 
 
 
@@ -21047,6 +21058,10 @@ public struct FfiConverterTypeTransferMethod: FfiConverterRustBuffer {
         
         case 2: return .post
         
+        case 3: return .patch
+        
+        case 4: return .delete
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -21061,6 +21076,14 @@ public struct FfiConverterTypeTransferMethod: FfiConverterRustBuffer {
         
         case .post:
             writeInt(&buf, Int32(2))
+        
+        
+        case .patch:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .delete:
+            writeInt(&buf, Int32(4))
         
         }
     }
@@ -21479,6 +21502,7 @@ public enum WriteKind: Equatable, Hashable, CaseIterable {
     case createItem
     case updateItem
     case deleteItem
+    case trashNamedItem
     case restoreItem
     case transitionItem
     case createEdge
@@ -21519,31 +21543,33 @@ public struct FfiConverterTypeWriteKind: FfiConverterRustBuffer {
         
         case 3: return .deleteItem
         
-        case 4: return .restoreItem
+        case 4: return .trashNamedItem
         
-        case 5: return .transitionItem
+        case 5: return .restoreItem
         
-        case 6: return .createEdge
+        case 6: return .transitionItem
         
-        case 7: return .updateEdge
+        case 7: return .createEdge
         
-        case 8: return .deleteEdge
+        case 8: return .updateEdge
         
-        case 9: return .replaceTags
+        case 9: return .deleteEdge
         
-        case 10: return .addTag
+        case 10: return .replaceTags
         
-        case 11: return .removeTag
+        case 11: return .addTag
         
-        case 12: return .writeExtension
+        case 12: return .removeTag
         
-        case 13: return .deleteExtension
+        case 13: return .writeExtension
         
-        case 14: return .uploadBlob
+        case 14: return .deleteExtension
         
-        case 15: return .writeRows
+        case 15: return .uploadBlob
         
-        case 16: return .undoRows
+        case 16: return .writeRows
+        
+        case 17: return .undoRows
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -21565,56 +21591,60 @@ public struct FfiConverterTypeWriteKind: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
         
         
-        case .restoreItem:
+        case .trashNamedItem:
             writeInt(&buf, Int32(4))
         
         
-        case .transitionItem:
+        case .restoreItem:
             writeInt(&buf, Int32(5))
         
         
-        case .createEdge:
+        case .transitionItem:
             writeInt(&buf, Int32(6))
         
         
-        case .updateEdge:
+        case .createEdge:
             writeInt(&buf, Int32(7))
         
         
-        case .deleteEdge:
+        case .updateEdge:
             writeInt(&buf, Int32(8))
         
         
-        case .replaceTags:
+        case .deleteEdge:
             writeInt(&buf, Int32(9))
         
         
-        case .addTag:
+        case .replaceTags:
             writeInt(&buf, Int32(10))
         
         
-        case .removeTag:
+        case .addTag:
             writeInt(&buf, Int32(11))
         
         
-        case .writeExtension:
+        case .removeTag:
             writeInt(&buf, Int32(12))
         
         
-        case .deleteExtension:
+        case .writeExtension:
             writeInt(&buf, Int32(13))
         
         
-        case .uploadBlob:
+        case .deleteExtension:
             writeInt(&buf, Int32(14))
         
         
-        case .writeRows:
+        case .uploadBlob:
             writeInt(&buf, Int32(15))
         
         
-        case .undoRows:
+        case .writeRows:
             writeInt(&buf, Int32(16))
+        
+        
+        case .undoRows:
+            writeInt(&buf, Int32(17))
         
         }
     }
@@ -24860,7 +24890,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_hydrate() != 14749) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate_with() != 7614) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_hydrate_with() != 47408) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_item_displays() != 2878) {
@@ -24933,6 +24963,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_transition_item() != 48201) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_trash_named_item() != 34861) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_trim_files() != 62056) {

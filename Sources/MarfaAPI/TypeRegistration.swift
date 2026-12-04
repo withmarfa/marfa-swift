@@ -14,9 +14,10 @@ extension Client {
 
     /// Replaces the definition of the item type `id`, and answers it as the server stored it.
     ///
-    /// Set the definition's `revision` to the one the app read, so that a type changed since is refused with
-    /// ``MarfaError/versionConflict(message:server:)`` and nothing is written. Leave it `nil` to replace whatever the
-    /// type holds. An ``Marfa/ItemType`` from the working copy's catalog carries no revision.
+    /// Set the definition's `revision` to the one the app read, such as ``Marfa/ItemType/revision`` from the working
+    /// copy's catalog. A type changed since is refused with ``MarfaError/versionConflict(message:server:)`` and
+    /// nothing is written. A definition with no `revision` is refused with the code `missing_required_field`, except
+    /// for a type that does not read, which has none.
     public func replace(itemType id: String, with definition: Components.Schemas.TypeDefinitionUpdate) async throws
         -> Components.Schemas.RegisteredType
     {
@@ -32,7 +33,8 @@ extension Client {
     /// a table column still names is refused with `MarfaError.server` of status 409 and the code `type_in_use`.
     ///
     /// A `revision` the type has moved past is refused with ``MarfaError/versionConflict(message:server:)``, even
-    /// with `force`. Pass `nil` to delete whatever the type holds.
+    /// with `force`. `nil` is refused with the code `missing_required_field`, except for a type that does not read,
+    /// which has none.
     public func delete(itemType id: String, force: Bool = false, revision: String?) async throws {
         try await answer("deleteType") {
             _ = try await deleteType(path: .init(id: id), query: .init(force: force ? true : nil, revision: revision))

@@ -21,7 +21,7 @@ func nullablePatchExpiryKeepsOmissionNullAndValue(wire: String) throws {
     try expectPatchRoundTrip(Operations.UpdateKey.Input.Body.JsonPayload.self, wire: wire)
 }
 
-@Test(arguments: ["{}", #"{"type_filter":null}"#, #"{"type_filter":"core.note"}"#])
+@Test(arguments: [#"{"version":1}"#, #"{"type_filter":null,"version":1}"#, #"{"type_filter":"core.note","version":1}"#])
 func nullablePatchWebhookKeepsOmissionNullAndValue(wire: String) throws {
     try expectPatchRoundTrip(Operations.UpdateWebhook.Input.Body.JsonPayload.self, wire: wire)
 }
@@ -34,12 +34,12 @@ func nullablePatchWebhookKeepsOmissionNullAndValue(wire: String) throws {
     for (field, encoded) in [
         ("avatar", try encoder.encode(Profile(avatar: .null))),
         ("expires_at", try encoder.encode(Key(expiresAt: .null))),
-        ("type_filter", try encoder.encode(Webhook(typeFilter: .null))),
+        ("type_filter", try encoder.encode(Webhook(typeFilter: .null, version: 1))),
     ] {
         let fields = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         #expect(fields[field] is NSNull)
     }
-    let webhook = Webhook(typeFilter: .value("core.note"))
+    let webhook = Webhook(typeFilter: .value("core.note"), version: 1)
     let fields = try #require(JSONSerialization.jsonObject(with: encoder.encode(webhook)) as? [String: Any])
     #expect(fields["type_filter"] as? String == "core.note")
 }
