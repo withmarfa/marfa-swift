@@ -283,6 +283,50 @@ struct TransferExportTests {
         #expect(cellar.scripted.requests.isEmpty)
     }
 
+    @Test(arguments: ["wines", "wines.numbers"])
+    func refusesADestinationThatIsAFolderAndLeavesItWithItsContents(name: String) async throws {
+        let cellar = Cellar(rows: Self.cellarRows)
+        let server = try cellar.server()
+        let folder = try transferFolder()
+        let destination = folder.appendingPathComponent(name, isDirectory: true)
+        let inside = destination.appendingPathComponent("Index/data.txt")
+        try FileManager.default.createDirectory(
+            at: inside.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: inside)
+
+        for run in [
+            { try await server.exportRows(of: Cellar.item, in: "wines", as: .csv, to: destination) },
+            { try await server.exportItems(.type("user.note"), as: .csv, to: destination) },
+        ] {
+            await #expect {
+                _ = try await run()
+            } throws: { error in
+                guard case .io(let message) = error as? MarfaError else { return false }
+                return message == "\(name) is a folder, so the export was not written. Choose a file name."
+            }
+        }
+        #expect(try String(contentsOf: inside, encoding: .utf8) == "keep")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: destination.path) == ["Index"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [name])
+        #expect(cellar.scripted.requests.isEmpty)
+    }
+
+    @Test func namesTheMissingFolderWhenTheDestinationsFolderDoesNotExist() async throws {
+        let cellar = Cellar(rows: Self.cellarRows)
+        let server = try cellar.server()
+        let folder = try transferFolder()
+        let destination = folder.appendingPathComponent("nowhere/x.csv")
+
+        await #expect {
+            _ = try await server.exportRows(of: Cellar.item, in: "wines", as: .csv, to: destination)
+        } throws: { error in
+            guard case .io(let message) = error as? MarfaError else { return false }
+            return message == "the folder for x.csv does not exist, so the export was not written"
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        #expect(cellar.scripted.requests.isEmpty)
+    }
+
     private static func note(_ id: String, _ title: String, type: String = "user.note", tags: [String] = [])
         -> String
     {

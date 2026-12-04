@@ -43,4 +43,30 @@ struct RetryAfterTests {
     func readsNothingElseAsAWait(header: String?) {
         #expect(retryAfterSeconds(header, date: Self.date) == nil)
     }
+
+    @Test func theDeviceGrantPollReadsASecondCountAsASecondDuration() {
+        let answer = Marfa.Answer(status: 429, body: Data(), headers: ["Retry-After": "7"])
+        #expect(answer.retryAfter == .seconds(7))
+    }
+
+    @Test func theDeviceGrantPollReadsADateAgainstTheAnswersDateHeader() {
+        let headers: [AnyHashable: Any] = ["retry-after": "Sun, 06 Nov 1994 08:49:42 GMT", "Date": Self.date]
+        #expect(Marfa.Answer(status: 429, body: Data(), headers: headers).retryAfter == .seconds(5))
+    }
+
+    @Test func theDeviceGrantPollReadsADateAgainstTheClockWithNoDateHeader() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        let later = formatter.string(from: Date(timeIntervalSinceNow: 60))
+        let wait = Marfa.Answer(status: 429, body: Data(), headers: ["Retry-After": later]).retryAfter
+        let seconds = wait.map { $0.components.seconds }
+        #expect(seconds != nil && (55...60).contains(seconds ?? -1))
+    }
+
+    @Test func theDeviceGrantPollReadsNoWaitFromAnUnreadableHeader() {
+        #expect(Marfa.Answer(status: 429, body: Data(), headers: ["Retry-After": "soon"]).retryAfter == nil)
+        #expect(Marfa.Answer(status: 429, body: Data(), headers: [:]).retryAfter == nil)
+    }
 }

@@ -23,7 +23,8 @@ extension Server {
     /// Throws `invalid` for a `destination` that is not a file URL, an id or type that is not a path name, a `format`
     /// no export writes, `options` the format refuses, items of more than one type with none named, and a selection
     /// that matches no item, so there is no type to take the columns from; `notFound` for a type or view the server
-    /// does not have; `io` for a file that cannot be written.
+    /// does not have; `io` for a file that cannot be written, a `destination` that is an existing folder or package,
+    /// which is never replaced, and a `destination` whose folder does not exist.
     public func exportItems(
         _ selection: ItemSelection, as format: TransferFormat, to destination: URL,
         options: ExportOptions = ExportOptions(), requestTimeout: Duration = Server.defaultTimeout
@@ -79,7 +80,8 @@ extension Server {
     ///
     /// Throws `invalid` for a `destination` that is not a file URL, an id or table that is not a path name, a table
     /// the item does not hold, a `format` no export writes and `options` the format refuses; `notFound` for an item the
-    /// server does not have; `io` for a file that cannot be written.
+    /// server does not have; `io` for a file that cannot be written, a `destination` that is an existing folder or
+    /// package, which is never replaced, and a `destination` whose folder does not exist.
     public func exportRows(
         of item: String, in table: String, as format: TransferFormat, to destination: URL,
         options: ExportOptions = ExportOptions(), requestTimeout: Duration = Server.defaultTimeout
@@ -327,6 +329,15 @@ final class PartialFile: @unchecked Sendable {
         }
         let target = destination.standardizedFileURL
         let name = target.lastPathComponent
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder), isFolder.boolValue {
+            throw .io(message: "\(name) is a folder, so the export was not written. Choose a file name.")
+        }
+        var holdsFolder: ObjCBool = false
+        let parent = target.deletingLastPathComponent().path
+        guard FileManager.default.fileExists(atPath: parent, isDirectory: &holdsFolder), holdsFolder.boolValue else {
+            throw .io(message: "the folder for \(name) does not exist, so the export was not written")
+        }
         let folder: URL
         do {
             folder = try FileManager.default.url(
