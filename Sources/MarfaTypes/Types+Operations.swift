@@ -4271,6 +4271,74 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/edges`.
                     public var edges: Operations.UpdateItem.Input.Body.JsonPayload.EdgesPayload?
+                    /// For each edge type in `edges`, the item's outbound edges of that type you read. If they changed since, nothing is written. An empty list means you read none. Leave it out to replace the edges as they stand.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges`.
+                    public struct ReadEdgesPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload`.
+                        public struct AdditionalPropertiesPayloadPayload: Codable, Hashable, Sendable {
+                            /// The ID of an edge you read.
+                            ///
+                            /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload/id`.
+                            public var id: Swift.String
+                            /// The version of the edge you read.
+                            ///
+                            /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload/version`.
+                            public var version: Swift.Int
+                            /// Creates a new `AdditionalPropertiesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id: The ID of an edge you read.
+                            ///   - version: The version of the edge you read.
+                            public init(
+                                id: Swift.String,
+                                version: Swift.Int
+                            ) {
+                                self.id = id
+                                self.version = version
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case id
+                                case version
+                            }
+                            public init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.id = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .id
+                                )
+                                self.version = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .version
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "id",
+                                    "version"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/additionalProperties`.
+                        public typealias AdditionalPropertiesPayload = [Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayloadPayload]
+                        /// A container of undocumented properties.
+                        public var additionalProperties: [String: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayload]
+                        /// Creates a new `ReadEdgesPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - additionalProperties: A container of undocumented properties.
+                        public init(additionalProperties: [String: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayload] = .init()) {
+                            self.additionalProperties = additionalProperties
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try encoder.encodeAdditionalProperties(additionalProperties)
+                        }
+                    }
+                    /// For each edge type in `edges`, the item's outbound edges of that type you read. If they changed since, nothing is written. An empty list means you read none. Leave it out to replace the edges as they stand.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges`.
+                    public var readEdges: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -4285,6 +4353,7 @@ public enum Operations {
                     ///   - occurredAt: When the item occurred, as an ISO 8601 time.
                     ///   - sourceId: The item's new `source_id`. Marfa moves its natural key under the item's own `source`, which never changes.
                     ///   - edges: Edge types to replace, each mapped to the item IDs it should now point to. An edge to an ID you still list stays as it is, with its properties. An empty list removes every edge of that type. Types you don't name are untouched. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
+                    ///   - readEdges: For each edge type in `edges`, the item's outbound edges of that type you read. If they changed since, nothing is written. An empty list means you read none. Leave it out to replace the edges as they stand.
                     public init(
                         properties: Operations.UpdateItem.Input.Body.JsonPayload.PropertiesPayload? = nil,
                         clearProperties: [Swift.String]? = nil,
@@ -4296,7 +4365,8 @@ public enum Operations {
                         tier: Components.Schemas.Tier? = nil,
                         occurredAt: Swift.String? = nil,
                         sourceId: Swift.String? = nil,
-                        edges: Operations.UpdateItem.Input.Body.JsonPayload.EdgesPayload? = nil
+                        edges: Operations.UpdateItem.Input.Body.JsonPayload.EdgesPayload? = nil,
+                        readEdges: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil
                     ) {
                         self.properties = properties
                         self.clearProperties = clearProperties
@@ -4309,6 +4379,7 @@ public enum Operations {
                         self.occurredAt = occurredAt
                         self.sourceId = sourceId
                         self.edges = edges
+                        self.readEdges = readEdges
                     }
                     public enum CodingKeys: String, CodingKey {
                         case properties
@@ -4322,6 +4393,7 @@ public enum Operations {
                         case occurredAt = "occurred_at"
                         case sourceId = "source_id"
                         case edges
+                        case readEdges = "read_edges"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4369,6 +4441,10 @@ public enum Operations {
                             Operations.UpdateItem.Input.Body.JsonPayload.EdgesPayload.self,
                             forKey: .edges
                         )
+                        self.readEdges = try container.decodeIfPresent(
+                            Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.self,
+                            forKey: .readEdges
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "properties",
                             "clear_properties",
@@ -4380,7 +4456,8 @@ public enum Operations {
                             "tier",
                             "occurred_at",
                             "source_id",
-                            "edges"
+                            "edges",
+                            "read_edges"
                         ])
                     }
                 }
@@ -5248,7 +5325,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: a stale or colliding write. `current` is the item now.
+            /// - `version_conflict`: a stale write or stale `read_edges`. `current` is the item now.
             /// - `ancestor_unavailable`: no readable snapshot of `version`.
             /// - `source_id_conflict`: another item under the source holds `source_id`.
             /// - `link_taken`: another item of the type holds the link.
