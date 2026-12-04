@@ -344,8 +344,6 @@ public struct Authorization: Sendable {
         return await ask(endpoint)
     }
 
-    // A browser opened with a client the server does not hold leaves the person on an error page, so a browser
-    // sign-in checks first. A device sign-in learns from its first request, which shows the person nothing.
     private func softwareId() throws -> String? {
         let named = client.softwareId ?? transport.bundleIdentifier
         guard let named, !named.isEmpty else { return nil }
@@ -353,6 +351,8 @@ public struct Authorization: Sendable {
         return named
     }
 
+    // A browser opened with a client the server does not hold leaves the person on an error page, so a browser
+    // sign-in checks first. A device sign-in learns from its first request, which shows the person nothing.
     private func registration(
         _ discovery: Discovery, for grant: String, softwareId: String?, confirming: Bool = false
     ) async throws -> Registered {
