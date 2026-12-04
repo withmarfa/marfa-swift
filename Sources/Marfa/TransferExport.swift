@@ -16,9 +16,9 @@ extension Server {
     /// Writes the items `selection` names to a new file at `destination`, a record at a time, and answers what it wrote.
     ///
     /// Nothing is at `destination` until the export is whole: it is written in a temporary folder on the volume of
-    /// `destination` and moved into place, replacing a file there. Nothing else is created beside `destination`, so a
-    /// sandboxed app needs write access to that file only. A cancellation, a failed request or a refusal leaves `destination` as it was. `requestTimeout`
-    /// limits each request.
+    /// `destination` and moved into place, replacing a file there, so no other file is created beside it. A
+    /// cancellation, a failed request or a refusal leaves `destination` as it was. `requestTimeout` limits each
+    /// request.
     ///
     /// Throws `invalid` for a `destination` that is not a file URL, an id or type that is not a path name, a `format`
     /// no export writes, `options` the format refuses, items of more than one type with none named, and a selection
