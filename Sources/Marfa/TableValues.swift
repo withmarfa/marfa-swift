@@ -190,7 +190,7 @@ public struct RowsQuery: Sendable, Hashable {
 
 /// A row of an item's table.
 ///
-/// A row is never an item: it has no tags or edges, and its `version` counts its own changes.
+/// A row is never an item: it has no tags or edges, and its `version` names the state the row is in.
 public struct TableRow: Sendable, Hashable {
     public var id: String
     /// The row's values by column; a column with no value is left out.
@@ -321,11 +321,12 @@ public enum RowOperation: Sendable, Hashable {
     case put(id: String? = nil, values: JSONObject)
     /// Sets only the columns `values` names; `null` clears a column.
     case patch(id: String, values: JSONObject)
-    /// Deletes the row. With a `version`, only while the server's row is still at it; a delete naming none takes the
-    /// version the copy holds.
+    /// Deletes the row. With a `version`, only while the server's row is still at it. A delete naming none takes the
+    /// version the copy last had from the server for the row, and names none where the copy does not hold the table
+    /// whole or the row exists only as a waiting write made it.
     ///
-    /// Where the row has changed, the server refuses the write with the reason `row_changed`, and the copy shows the
-    /// server's row.
+    /// Where the row has changed, the server refuses the whole batch with the reason `row_changed`. The write stays
+    /// `refused` in the queue, and the copy shows the server's row.
     case delete(id: String, version: Int64? = nil)
 
     var core: MarfaCore.JsonObject {
