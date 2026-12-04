@@ -45,8 +45,10 @@ extension Server {
     /// saved. `requestTimeout` limits each request.
     ///
     /// Throws `invalid` for an item id, table name or type that is not a path name, and for a table the item does not
-    /// hold; `notFound` for an item or type the server does not have. The core refuses a choice in `options` that
-    /// cannot work, such as an unknown field or a header no field matches, for the whole file; a record that cannot be
+    /// hold; `notFound` for an item or type the server does not have.
+    ///
+    /// The core refuses `options` that cannot work for the whole file, such as an unknown field, a header no field
+    /// matches, or an import of items with no `name` or with neither `matchKey` nor `matchID`. A record that cannot be
     /// written is refused alone and shows in the preview.
     public func prepareImport(
         _ file: ImportFile, to target: ImportTarget, options: ImportOptions = ImportOptions(),
@@ -105,7 +107,8 @@ public final class PreparedImport: Sendable {
     /// key, which finds the records already saved and leaves them as they are.
     ///
     /// Throws `invalid` where the import was already confirmed, and `fault` where the core's machine ended with an
-    /// error that left no report.
+    /// error that left no report. After a `fault`, treat any write already sent as unknown and check Marfa before
+    /// importing again.
     public func confirm() async throws(MarfaError) -> TransferReport {
         let first = confirmed.withLock { held -> Bool in
             defer { held = true }
@@ -129,8 +132,8 @@ struct ImportDriver: Sendable {
     let server: Server
     let timeout: Duration
 
-    // The machine says which request to make next and is given the answer. A request is never started for a canceled
-    // task, so none is left without its answer.
+    // The machine says which request to make next and is given the answer. A canceled task starts no request, and one
+    // canceled in flight has no answer, so the machine reports its records as unsettled.
     func run(from first: TransferStep) async throws(MarfaError) -> Ended {
         var step = first
         while true {
