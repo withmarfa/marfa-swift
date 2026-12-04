@@ -247,6 +247,14 @@ extension InMemoryCore {
     }
 
     func deleteItem(id: String) throws -> QueuedWrite {
+        try trash(id, as: .deleteItem)
+    }
+
+    func trashNamedItem(id: String) throws -> QueuedWrite {
+        try trash(id, as: .trashNamedItem)
+    }
+
+    private func trash(_ id: String, as kind: WriteKind) throws -> QueuedWrite {
         try state.withLock { state in
             guard var held = state.items[id] else { throw Refuse.item(id) }
             let body = JsonObject(members: [JsonMember(key: "version", value: .integer(held.version))])
@@ -255,7 +263,7 @@ extension InMemoryCore {
             held.move(to: .trashed, at: at)
             state.items[id] = held
             let queued = state.append(
-                .deleteItem, item: id, baseVersion: held.version, body: body, dependsOn: state.pendingCreates(of: id),
+                kind, item: id, baseVersion: held.version, body: body, dependsOn: state.pendingCreates(of: id),
                 effect: .state(.trashed, at: at))
             if let at = state.at(queued.id) { state.entries[at].readItem = read }
             return queued

@@ -799,6 +799,44 @@ struct FakeCopyBehavior {
         await copy.close()
     }
 
+    @Test func aTrashNamedQueuedBehindItsOwnCreateIsRebasedAndSentWhenTheCreateIsTaken() async throws {
+        let fake = Self.seeded()
+        let copy = fake.copy
+        let made = try #require(
+            try await copy.items.create(Draft(type: "core.note", properties: ["body": "b"])).itemId)
+        let write = try await copy.items.trashNamed(made)
+        #expect(write.kind == .trashNamedItem && write.baseVersion == 0)
+
+        let report = try await copy.queue.drain()
+
+        #expect(report.unsent == 0 && report.answered == 2)
+        let sent = try #require(try await copy.queue.all().first { $0.id == write.id })
+        #expect(
+            sent.verdict == .accepted && sent.baseVersion == 1,
+            "the trash is based on the version the create made")
+        await copy.close()
+    }
+
+    @Test func aTrashNamedWithNoServerVersionIsRefusedUnsent() async throws {
+        var unconfirmed = Self.other
+        unconfirmed.version = 0
+        let fake = WorkingCopy.fake(items: [unconfirmed], itemTypes: [Self.noteType])
+        let copy = fake.copy
+        let write = try await copy.items.trashNamed(unconfirmed.id)
+
+        let report = try await copy.queue.drain()
+
+        #expect(report.unsent == 1 && report.answered == 0)
+        guard case .refused(let refusal)? = try await copy.queue.all().first(where: { $0.id == write.id })?.verdict
+        else {
+            Issue.record("the trash was not refused")
+            return
+        }
+        #expect(
+            refusal.reason == "the delete has no confirmed server version to remove; read the item before deleting it")
+        await copy.close()
+    }
+
     @Test func aDeleteWithNoServerVersionIsRefusedUnsent() async throws {
         var unconfirmed = Self.other
         unconfirmed.version = 0

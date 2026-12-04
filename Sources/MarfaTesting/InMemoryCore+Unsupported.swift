@@ -113,10 +113,6 @@ extension InMemoryCore {
         try unsupported("blobs.put")
     }
 
-    func trashNamedItem(id: String) throws -> QueuedWrite {
-        try unsupported("items.trashNamed")
-    }
-
     func thumbnail(id: String) throws -> Thumbnail? {
         try unsupported("items.thumbnail")
     }

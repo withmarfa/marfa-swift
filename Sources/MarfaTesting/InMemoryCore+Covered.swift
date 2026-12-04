@@ -71,8 +71,10 @@ extension JsonObject {
 }
 
 extension WriteKind {
+    var isDelete: Bool { self == .deleteItem || self == .trashNamedItem }
+
     fileprivate var isTagChange: Bool { self == .addTag || self == .removeTag || self == .replaceTags }
 
-    fileprivate var isStateChange: Bool { self == .deleteItem || self == .restoreItem || self == .transitionItem }
+    fileprivate var isStateChange: Bool { self.isDelete || self == .restoreItem || self == .transitionItem }
 }
 #endif

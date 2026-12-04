@@ -252,6 +252,25 @@ struct ItemsOffline {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func anItemTrashedAloneLeavesReadsAndListsAndQueuesItsOwnWrite(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let id = try await Self.note("A", in: copy)
+        let other = try await Self.note("B", in: copy)
+
+        let trashed = try await copy.items.trashNamed(id)
+
+        #expect(trashed.kind == .trashNamedItem && trashed.itemId == id)
+        #expect(trashed.baseVersion == 0 && trashed.body == ["version": 0])
+        #expect(try await copy.items.get(id) == nil)
+        #expect(try await copy.items.list().map(\.id) == [other])
+        let binned = try await copy.items.list(ListFilters(allStates: true))
+        #expect(binned.first { $0.id == id }?.state == .trashed)
+        #expect(try await copy.queue.all().map(\.kind).last == .trashNamedItem)
+        await #expect(throws: (any Error).self) { _ = try await copy.items.trashNamed("absent") }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func aTransitionedItemIsListedByItsStateOnly(kind: CopyKind) async throws {
         let copy = try await kind.open()
         let kept = try await Self.note("kept", in: copy)

@@ -37,13 +37,23 @@ public struct Authorization: Sendable {
         public var redirect: URL?
         /// The scopes the app asks for, such as `core.note:read`; `offline_access` is added.
         public var scopes: [String]
+        /// The identity the app registers under, so a later sign-in, on this device or another, is the same app to Marfa.
+        ///
+        /// `nil` registers the app's bundle identifier, and a process with no bundle identifier registers none. At most
+        /// 100 Unicode scalar values, which is how Marfa counts characters (an emoji with a modifier, or a flag, is
+        /// more than one): a sign-in with a longer one throws ``SignInError/invalidSoftwareId`` before any request.
+        public var softwareId: String?
 
+        /// - Parameter softwareId: A stable identity of the app's own, such as a reverse-domain name, in place of its
+        ///   bundle identifier.
         /// - Parameter permissions: The instance permissions the app asks for, added to `scopes`. The owner may approve
         ///   fewer: ask the ``Credential`` with ``Credential/grants(_:)``.
         public init(
-            name: String, redirect: URL? = nil, scopes: [String], permissions: [InstancePermission] = []
+            name: String, redirect: URL? = nil, scopes: [String], softwareId: String? = nil,
+            permissions: [InstancePermission] = []
         ) {
             self.name = name
+            self.softwareId = softwareId
             self.redirect = redirect
             self.scopes = scopes + permissions.map(\.rawValue)
         }
@@ -98,6 +108,7 @@ public struct Authorization: Sendable {
     /// - ``SignInError/canceled`` when the person closes the browser, and ``SignInError/denied`` when they decline.
     /// - ``SignInError/stateMismatch`` or ``SignInError/issuerMismatch`` for an approval this sign-in did not ask for.
     /// - ``SignInError/noRedirect`` when the client names no redirect.
+    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 Unicode scalar values.
     /// - ``SignInError/heldElsewhere`` when another process sharing the keychain holds the sign-in too long, and
     ///   ``SignInError/keptSignInChanged`` as the type documentation says.
     /// - ``SignInError/unavailable(message:)``, ``SignInError/refused(code:message:)`` or
@@ -120,8 +131,10 @@ public struct Authorization: Sendable {
         browser: @MainActor @Sendable (_ authorize: URL, _ scheme: String) async throws -> URL
     ) async throws -> Credential {
         guard let redirect = client.redirect, let scheme = redirect.scheme else { throw SignInError.noRedirect }
+        let softwareId = try softwareId()
         let discovery = try await Discovery.read(place.account, transport)
-        let registered = try await registration(discovery, for: "authorization_code", confirming: maxAge != nil)
+        let registered = try await registration(
+            discovery, for: "authorization_code", softwareId: softwareId, confirming: maxAge != nil)
         let clientId = registered.clientId
         let proof = ProofKey()
         let state = randomText()
@@ -174,9 +187,11 @@ public struct Authorization: Sendable {
     /// Throws:
     /// - ``SignInError/refused(code:message:)`` when the server refuses the request, as `invalid_scope` for a scope the
     ///   client cannot be approved for.
+    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 Unicode scalar values.
     /// - ``SignInError/unavailable(message:)`` when the server cannot be reached.
     /// - ``SignInError/unreadable(message:)`` for an answer this package cannot use.
     public func startDeviceSignIn() async throws -> DeviceSignIn {
+        let softwareId = try softwareId()
         let discovery = try await Discovery.read(place.account, transport)
         let transport = transport
         let scope = client.scope
@@ -186,10 +201,10 @@ public struct Authorization: Sendable {
                     discovery.deviceAuthorizationEndpoint, [("client_id", registered.clientId), ("scope", scope)]),
                 transport)
         }
-        var registered = try await registration(discovery, for: deviceCodeGrant)
+        var registered = try await registration(discovery, for: deviceCodeGrant, softwareId: softwareId)
         var started = try await ask(registered)
         if registered.reused, started.status == 400 || started.status == 401, started.oauthError == "invalid_client" {
-            registered = try await register(discovery, for: deviceCodeGrant)
+            registered = try await register(discovery, for: deviceCodeGrant, softwareId: softwareId)
             started = try await ask(registered)
         }
         guard started.status == 200 else { throw started.refusal() }
@@ -330,11 +345,18 @@ public struct Authorization: Sendable {
         return await ask(endpoint)
     }
 
+    private func softwareId() throws -> String? {
+        let named = client.softwareId ?? transport.bundleIdentifier
+        guard let named, !named.isEmpty else { return nil }
+        guard named.unicodeScalars.count <= 100 else { throw SignInError.invalidSoftwareId }
+        return named
+    }
+
     // A browser opened with a client the server does not hold leaves the person on an error page, so a browser
     // sign-in checks first. A device sign-in learns from its first request, which shows the person nothing.
-    private func registration(_ discovery: Discovery, for grant: String, confirming: Bool = false) async throws
-        -> Registered
-    {
+    private func registration(
+        _ discovery: Discovery, for grant: String, softwareId: String?, confirming: Bool = false
+    ) async throws -> Registered {
         let place = place
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
         let now = transport.now()
@@ -347,7 +369,7 @@ public struct Authorization: Sendable {
             if confirming || grant == deviceCodeGrant { return reused }
             if try await serverHolds(kept.clientId, discovery) { return reused }
         }
-        return try await register(discovery, for: grant)
+        return try await register(discovery, for: grant, softwareId: softwareId)
     }
 
     private func serverHolds(_ clientId: String, _ discovery: Discovery) async throws -> Bool {
@@ -371,7 +393,9 @@ public struct Authorization: Sendable {
 
     // A registration nothing has approved can be removed by the server, so one is kept only once approved. It names
     // only the grant its flow uses, because the server tells the owner what kind of app it approved from the grants.
-    private func register(_ discovery: Discovery, for grant: String) async throws -> Registered {
+    private func register(_ discovery: Discovery, for grant: String, softwareId: String?) async throws
+        -> Registered
+    {
         let redirect = grant == "authorization_code" ? client.redirect?.absoluteString : nil
         let grantTypes = [grant, "refresh_token"]
         var metadata: [String: Any] = [
@@ -383,6 +407,7 @@ public struct Authorization: Sendable {
             "response_types": redirect == nil ? [String]() : ["code"],
         ]
         if let redirect { metadata["redirect_uris"] = [redirect] }
+        if let softwareId { metadata["software_id"] = softwareId }
         guard let at = URL(string: discovery.registrationEndpoint) else {
             throw SignInError.unreadable(message: "\(discovery.registrationEndpoint) is not an address")
         }
@@ -683,6 +708,9 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
     /// A browser sign-in needs ``Authorization/Client/redirect``, an address with a scheme, and the client
     /// names none.
     case noRedirect
+    /// The identity the app registers under, ``Authorization/Client/softwareId`` or its bundle identifier, is over 100
+    /// characters, which Marfa refuses, so no request was sent.
+    case invalidSoftwareId
     /// The server refused, with the OAuth error `code`.
     case refused(code: String, message: String)
     /// A recognized transport failure while reading the server's sign-in metadata.
@@ -712,6 +740,7 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
         case .notAServer: "The address is not an http or https server address."
         case .otherServer: "The sign-in is for another server."
         case .noRedirect: "The app names no redirect address for a browser sign-in."
+        case .invalidSoftwareId: "The app's software identifier is over 100 Unicode scalar values."
         case .heldElsewhere: "Another process is using the sign-in."
         case .keptSignInChanged: "The app signed in again elsewhere while this sign-in was approved."
         case .refused(let code, let message): "The server refused the sign-in (\(code)): \(message)"

@@ -211,6 +211,34 @@ struct FakeEditsOnAnswer {
     }
 
     @Test
+    func aTrashNamedBehindAnEditIsSentOnTheVersionTheEditMade() async throws {
+        let setup = try await Setup()
+        _ = try await setup.edit(["title": "B"])
+        let trash = try await setup.copy.items.trashNamed(setup.item)
+        #expect(trash.baseVersion == 1)
+
+        let report = try await setup.copy.queue.drain()
+
+        #expect(report.verdicts.map(\.verdict) == [.accepted, .accepted])
+        #expect(setup.script.versions(of: trash) == [2])
+        #expect(try await setup.entry(trash).baseVersion == 2)
+        await setup.copy.close()
+    }
+
+    @Test
+    func aTrashNamedStaysOnItsVersionWhereTheAnswerDiffersFromTheItemItRead() async throws {
+        let setup = try await Setup()
+        let first = try await setup.edit(["title": "B"])
+        let trash = try await setup.copy.items.trashNamed(setup.item)
+        setup.script.answer(first, with: .refused(Refusal(reason: "no", code: "no")))
+
+        _ = try await setup.copy.queue.drain()
+
+        #expect(setup.script.versions(of: trash) == [1])
+        await setup.copy.close()
+    }
+
+    @Test
     func anEditBehindAnEditAnsweredMergedThrowsUnsupportedBeforeTakingTheAnswer() async throws {
         let setup = try await Setup()
         let first = try await setup.edit(["title": "B"])

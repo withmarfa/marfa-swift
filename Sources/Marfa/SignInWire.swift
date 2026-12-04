@@ -15,6 +15,7 @@ struct SignInTransport: Sendable {
     var leaseClock: @Sendable () -> UInt64 = RenewalLease.uptime
     var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     var now: @Sendable () -> Date = { Date() }
+    var bundleIdentifier: String? = Bundle.main.bundleIdentifier
 
     static let standard: SignInTransport = {
         let configuration = URLSessionConfiguration.ephemeral

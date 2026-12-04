@@ -221,7 +221,7 @@ extension InMemoryCore.State {
             default: break
             }
         }
-        if write.kind == .deleteItem, (write.baseVersion ?? 0) <= 0 {
+        if write.kind.isDelete, (write.baseVersion ?? 0) <= 0 {
             return .refused("the delete has no confirmed server version to remove; read the item before deleting it")
         }
         return .ready(write, verdict)
@@ -326,7 +326,7 @@ extension InMemoryCore.State {
             default: continue
             }
             switch entry.kind {
-            case .deleteItem, .updateItem: break
+            case .deleteItem, .trashNamedItem, .updateItem: break
             default: continue
             }
             rebase(at, to: 1)
@@ -356,7 +356,7 @@ extension InMemoryCore.State {
             }
         }
         let later = behind(.updateItem)
-        let deletes = landed ? behind(.deleteItem) : []
+        let deletes = landed ? behind(.deleteItem) + behind(.trashNamedItem) : []
         if later.isEmpty, deletes.isEmpty { return nil }
         var held = JsonObject(members: [])
         var version: Int64 = 0

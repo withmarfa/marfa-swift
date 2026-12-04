@@ -282,6 +282,22 @@ struct FakeCoveredWrites {
     }
 
     @Test(arguments: stuck)
+    func anAcceptedRestoreCoversTheStateOfAStuckTrashNamed(stuck: Verdict) async throws {
+        let setup = try await Setup()
+        let item = try await setup.note()
+        let trash = try await setup.copy.items.trashNamed(item)
+        setup.script.answer(trash, with: stuck)
+        try await setup.drain()
+        #expect(try await setup.copy.items.get(item) == nil)
+
+        _ = try await setup.copy.items.restore(item)
+        try await setup.drain()
+
+        #expect(try await setup.copy.items.get(item)?.state == .active)
+        #expect(try await setup.entry(trash).verdict == stuck)
+    }
+
+    @Test(arguments: stuck)
     func anAcceptedEdgeEditCoversTheFieldsItSet(stuck: Verdict) async throws {
         let setup = try await Setup()
         let parent = try await setup.note()
