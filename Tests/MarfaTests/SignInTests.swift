@@ -4096,3 +4096,27 @@ struct SigningOutBesideOtherWork {
         #expect(try place.clientData() == nil)
     }
 }
+
+@Suite(.timeLimit(.minutes(1)))
+struct ReadingAKeptSignIn {
+    private static func kept(without dropped: [String]) throws -> Data {
+        var fields: [String: Any] = [
+            "client_id": "client-1", "grant_types": ["authorization_code", "refresh_token"],
+            "access_token": "at-1", "refresh_token": "rt-1", "token_endpoint": "https://marfa.example/oauth/token",
+            "uncertain": false, "renewing": false,
+        ]
+        for name in dropped { fields[name] = nil }
+        return try JSONSerialization.data(withJSONObject: fields)
+    }
+
+    @Test(arguments: [[], ["uncertain"], ["renewing"], ["uncertain", "renewing"], ["access_token"]])
+    func aKeptSignInMissingAFieldReadsAsSignedOut(dropped: [String]) throws {
+        let memory = MemoryKeychain()
+        let authorization = try Authorization(
+            server: URL(string: "https://marfa.example")!, client: client, keychain: memory.keychain, service: service)
+        let place = authorization.place
+        try memory.keychain.put(Self.kept(without: dropped), service: service, account: place.account)
+        let signedOut = try authorization.credential() == nil
+        #expect(signedOut == !dropped.isEmpty)
+    }
+}

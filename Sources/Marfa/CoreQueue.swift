@@ -142,9 +142,7 @@ final class CoreQueue: Sendable {
     }
 
     private func dispatch(_ job: Pending) {
-        let item = DispatchWorkItem(
-            qos: DispatchQoS(qosClass: Self.qos(job.priority), relativePriority: 0), flags: .enforceQoS
-        ) {
+        let item = DispatchWorkItem(qos: DispatchQoS(qosClass: Self.qos(job.priority), relativePriority: 0)) {
             [self] in
             job.start()
             let next = state.withLock { state -> Pending? in
