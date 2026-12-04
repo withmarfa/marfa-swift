@@ -263,7 +263,7 @@ extension Server {
         ) { String(decoding: data.prefix(64 * 1024), as: UTF8.self) }
     }
 
-    static func segment(_ value: String) -> String {
+    package static func segment(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: segmentCharacters) ?? value
     }
 

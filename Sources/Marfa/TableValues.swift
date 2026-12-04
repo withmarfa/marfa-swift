@@ -162,40 +162,53 @@ public struct RowsQuery: Sendable, Hashable {
     /// The table's own order where `nil`: its declared `order` column, or `id`.
     public var sort: TableSort?
     public var direction: SortDirection?
+    /// The columns each row answers: its `values` and `withheld` hold only these, while `id`, `updatedAt` and
+    /// `version` always come back. `nil` answers every column.
+    ///
+    /// Refused with a validation error naming `columns` for more than 64 names, an empty list, an empty name or a
+    /// name the table does not declare.
+    public var columns: [String]?
 
     public init(
         limit: Int? = nil, cursor: String? = nil, filter: String? = nil, sort: TableSort? = nil,
-        direction: SortDirection? = nil
+        direction: SortDirection? = nil, columns: [String]? = nil
     ) {
         self.limit = limit
         self.cursor = cursor
         self.filter = filter
         self.sort = sort
         self.direction = direction
+        self.columns = columns
     }
 
     var core: MarfaCore.RowsAsked {
         MarfaCore.RowsAsked(
             limit: limit.map { UInt32(clamping: $0) }, cursor: cursor, filter: filter, sort: sort?.text,
-            direction: direction?.core)
+            direction: direction?.core, columns: columns)
     }
 }
 
 /// A row of an item's table.
 ///
-/// A row is never an item: it has no version, tags or edges.
+/// A row is never an item: it has no tags or edges, and its `version` names the state the row is in.
 public struct TableRow: Sendable, Hashable {
     public var id: String
     /// The row's values by column; a column with no value is left out.
     public var values: JSONObject
     public var updatedAt: String
+    /// The server's version of the row, which a ``RowOperation/delete(id:version:)`` may name; `nil` for a row only a
+    /// waiting write made.
+    public var version: Int64?
     /// The columns of type `item` that name an item the key cannot read, left out of `values`.
     public var withheld: [String]
 
-    public init(id: String, values: JSONObject = [:], updatedAt: String, withheld: [String] = []) {
+    public init(
+        id: String, values: JSONObject = [:], updatedAt: String, version: Int64? = nil, withheld: [String] = []
+    ) {
         self.id = id
         self.values = values
         self.updatedAt = updatedAt
+        self.version = version
         self.withheld = withheld
     }
 }
@@ -225,6 +238,71 @@ public struct TableTotals: Sendable, Hashable {
     }
 }
 
+/// The span of dates a grouping of a date or datetime column counts as one.
+public enum DateBucket: Sendable, Hashable, CaseIterable {
+    case day
+    /// Weeks start on Monday.
+    case week
+    case month
+    case year
+
+    var core: MarfaCore.DateBucket {
+        switch self {
+        case .day: .day
+        case .week: .week
+        case .month: .month
+        case .year: .year
+        }
+    }
+}
+
+/// One grouping of a table's rows: by a column's value, or by the date a bucket of it starts on.
+public struct RowGrouping: Sendable, Hashable {
+    public var column: String
+    public var bucket: DateBucket?
+
+    public init(column: String, bucket: DateBucket? = nil) {
+        self.column = column
+        self.bucket = bucket
+    }
+
+    var core: MarfaCore.RowGrouping {
+        MarfaCore.RowGrouping(by: "values.\(column)", bucket: bucket?.core)
+    }
+}
+
+/// The rows that share one key, with the totals of their columns that add up.
+public struct TableGroup: Sendable, Hashable {
+    /// The shared value: a string, number or boolean, a bucket's first date as `YYYY-MM-DD`, or `null` for rows with
+    /// none.
+    public var key: JSONValue
+    public var rowCount: Int64
+    public var totals: JSONObject
+    /// With two groupings, the groups of the second over this group's rows; empty otherwise.
+    public var groups: [TableGroup]
+
+    public init(key: JSONValue, rowCount: Int64, totals: JSONObject = [:], groups: [TableGroup] = []) {
+        self.key = key
+        self.rowCount = rowCount
+        self.totals = totals
+        self.groups = groups
+    }
+}
+
+/// The totals of a table's columns that add up, over the rows a filter selects and over each group of them.
+public struct TableGroups: Sendable, Hashable {
+    public var rowCount: Int64
+    public var totals: JSONObject
+    /// The groups of the first grouping, ordered by key with the `null` group last.
+    public var groups: [TableGroup]
+
+    public init(rowCount: Int64 = 0, totals: JSONObject = [:], groups: [TableGroup] = []) {
+        self.rowCount = rowCount
+        self.totals = totals
+        self.groups = groups
+    }
+}
+
 /// What a read of a table answered: from the copy with `held` set where it holds the table whole, otherwise from
 /// the server, which needs it to be reachable.
 public struct TableAnswer<Value: Sendable & Hashable>: Sendable, Hashable {
@@ -243,7 +321,13 @@ public enum RowOperation: Sendable, Hashable {
     case put(id: String? = nil, values: JSONObject)
     /// Sets only the columns `values` names; `null` clears a column.
     case patch(id: String, values: JSONObject)
-    case delete(id: String)
+    /// Deletes the row. With a `version`, only while the server's row is still at it. A delete naming none takes the
+    /// version the copy last had from the server for the row, and names none where the copy does not hold the table
+    /// whole or the row exists only as a waiting write made it.
+    ///
+    /// Where the row has changed, the server refuses the whole batch with the reason `row_changed`. The write stays
+    /// `refused` in the queue, and the copy shows the server's row.
+    case delete(id: String, version: Int64? = nil)
 
     var core: MarfaCore.JsonObject {
         switch self {
@@ -254,8 +338,10 @@ public enum RowOperation: Sendable, Hashable {
             return object.core
         case .patch(let id, let values):
             return JSONObject([("op", "patch"), ("id", .string(id)), ("values", .object(values))]).core
-        case .delete(let id):
-            return JSONObject([("op", "delete"), ("id", .string(id))]).core
+        case .delete(let id, let version):
+            var object: JSONObject = ["op": "delete", "id": .string(id)]
+            if let version { object["version"] = .integer(version) }
+            return object.core
         }
     }
 }
@@ -296,6 +382,50 @@ extension TableAnswer where Value == TableTotals {
     }
 }
 
+extension TableAnswer where Value == TableGroups {
+    init(groups core: MarfaCore.JsonObject) throws {
+        let object = JSONObject(core)
+        let value = try TableGroups(.object(object), what: "a table's groups")
+        self.init(value, held: try object.held())
+    }
+}
+
+extension TableGroups {
+    fileprivate init(_ value: JSONValue, what: String) throws {
+        guard case .object(let object) = value, case .integer(let count) = object["row_count"],
+            case .object(let totals) = object["totals"]
+        else {
+            throw MarfaError.decoding(message: "\(what) answered without a row_count and totals")
+        }
+        var groups: [TableGroup] = []
+        if let named = object["groups"] {
+            guard case .array(let list) = named else {
+                throw MarfaError.decoding(message: "\(what) answered groups that are not a list")
+            }
+            groups = try list.map { try TableGroup($0) }
+        }
+        self.init(rowCount: count, totals: totals, groups: groups)
+    }
+}
+
+extension TableGroup {
+    fileprivate init(_ value: JSONValue) throws {
+        guard case .object(let object) = value, let key = object["key"], case .integer(let count) = object["row_count"],
+            case .object(let totals) = object["totals"]
+        else {
+            throw MarfaError.decoding(message: "a group of a table answered without a key, row_count and totals")
+        }
+        var groups: [TableGroup] = []
+        if let named = object["groups"] {
+            guard case .array(let list) = named else {
+                throw MarfaError.decoding(message: "a group of a table answered groups that are not a list")
+            }
+            groups = try list.map { try TableGroup($0) }
+        }
+        self.init(key: key, rowCount: count, totals: totals, groups: groups)
+    }
+}
+
 extension TableRow {
     fileprivate init(_ value: JSONValue) throws {
         guard case .object(let object) = value, case .string(let id) = object["id"],
@@ -310,7 +440,13 @@ extension TableRow {
             }
             withheld = names
         }
-        self.init(id: id, values: values, updatedAt: updatedAt, withheld: withheld)
+        var version: Int64?
+        switch object["version"] {
+        case .integer(let number): version = number
+        case .null, nil: version = nil
+        default: throw MarfaError.decoding(message: "a row of a table answered a version that is not an integer")
+        }
+        self.init(id: id, values: values, updatedAt: updatedAt, version: version, withheld: withheld)
     }
 }
 
