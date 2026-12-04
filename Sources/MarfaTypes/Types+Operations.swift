@@ -1271,6 +1271,30 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/edges`.
                     public var edges: Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload?
+                    /// For each edge type in `edges`, the outbound edges of that type you read. If the item the natural key resolves holds a different set, nothing is written. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/POST/requestBody/json/read_edges`.
+                    public struct ReadEdgesPayload: Codable, Hashable, Sendable {
+                        /// A container of undocumented properties.
+                        public var additionalProperties: [String: [Components.Schemas.ReadEdge]]
+                        /// Creates a new `ReadEdgesPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - additionalProperties: A container of undocumented properties.
+                        public init(additionalProperties: [String: [Components.Schemas.ReadEdge]] = .init()) {
+                            self.additionalProperties = additionalProperties
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try encoder.encodeAdditionalProperties(additionalProperties)
+                        }
+                    }
+                    /// For each edge type in `edges`, the outbound edges of that type you read. If the item the natural key resolves holds a different set, nothing is written. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/POST/requestBody/json/read_edges`.
+                    public var readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -1288,6 +1312,7 @@ public enum Operations {
                     ///   - captureLongitude: The longitude where the item was captured.
                     ///   - tags: Tags to put on the item: at most 100, each up to 128 characters.
                     ///   - edges: Edges to create with the item, as edge type to a list of IDs of the items they point to. Each points from the new item. Marfa creates the item and all its edges, or none. When the request lands on an item by its natural key, each type you name replaces that item's edges of the type, and an edge to an ID you still list stays as it is. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
+                    ///   - readEdges: For each edge type in `edges`, the outbound edges of that type you read. If the item the natural key resolves holds a different set, nothing is written. Only empty lists create an item. Leave it out to replace the edges as they stand.
                     public init(
                         _type: Swift.String,
                         properties: Operations.CreateItem.Input.Body.JsonPayload.PropertiesPayload? = nil,
@@ -1302,7 +1327,8 @@ public enum Operations {
                         captureLatitude: Swift.Double? = nil,
                         captureLongitude: Swift.Double? = nil,
                         tags: [Swift.String]? = nil,
-                        edges: Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload? = nil
+                        edges: Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload? = nil,
+                        readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil
                     ) {
                         self._type = _type
                         self.properties = properties
@@ -1318,6 +1344,7 @@ public enum Operations {
                         self.captureLongitude = captureLongitude
                         self.tags = tags
                         self.edges = edges
+                        self.readEdges = readEdges
                     }
                     public enum CodingKeys: String, CodingKey {
                         case _type = "type"
@@ -1334,6 +1361,7 @@ public enum Operations {
                         case captureLongitude = "capture_longitude"
                         case tags
                         case edges
+                        case readEdges = "read_edges"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1393,6 +1421,10 @@ public enum Operations {
                             Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload.self,
                             forKey: .edges
                         )
+                        self.readEdges = try container.decodeIfPresent(
+                            Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload.self,
+                            forKey: .readEdges
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "type",
                             "properties",
@@ -1407,7 +1439,8 @@ public enum Operations {
                             "capture_latitude",
                             "capture_longitude",
                             "tags",
-                            "edges"
+                            "edges",
+                            "read_edges"
                         ])
                     }
                 }
@@ -2246,9 +2279,9 @@ public enum Operations {
             }
             /// - `item_exists`: `create_only` found an item holding the `source_id` or `id`.
             /// - `id_reused`: `id` names an item of another type, or one you can't read.
-            /// - `link_taken`: another item of the type holds this link. `details.existing_id` names it.
+            /// - `link_taken`: another item holds this link. `details.existing_id` names it.
             /// - `type_mismatch`: `source_id` matches an item of another type.
-            /// - `version_conflict`, `ancestor_unavailable`: `version` is stale.
+            /// - `version_conflict`: a stale `version` or `read_edges`. `ancestor_unavailable`: a stale `version`.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/409`.
             ///
@@ -4275,57 +4308,13 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges`.
                     public struct ReadEdgesPayload: Codable, Hashable, Sendable {
-                        /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload`.
-                        public struct AdditionalPropertiesPayloadPayload: Codable, Hashable, Sendable {
-                            /// The ID of an edge you read.
-                            ///
-                            /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload/id`.
-                            public var id: Swift.String
-                            /// The version of the edge you read.
-                            ///
-                            /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/AdditionalPropertiesPayload/version`.
-                            public var version: Swift.Int
-                            /// Creates a new `AdditionalPropertiesPayloadPayload`.
-                            ///
-                            /// - Parameters:
-                            ///   - id: The ID of an edge you read.
-                            ///   - version: The version of the edge you read.
-                            public init(
-                                id: Swift.String,
-                                version: Swift.Int
-                            ) {
-                                self.id = id
-                                self.version = version
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case id
-                                case version
-                            }
-                            public init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.id = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .id
-                                )
-                                self.version = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .version
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "id",
-                                    "version"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges/additionalProperties`.
-                        public typealias AdditionalPropertiesPayload = [Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayloadPayload]
                         /// A container of undocumented properties.
-                        public var additionalProperties: [String: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayload]
+                        public var additionalProperties: [String: [Components.Schemas.ReadEdge]]
                         /// Creates a new `ReadEdgesPayload`.
                         ///
                         /// - Parameters:
                         ///   - additionalProperties: A container of undocumented properties.
-                        public init(additionalProperties: [String: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.AdditionalPropertiesPayload] = .init()) {
+                        public init(additionalProperties: [String: [Components.Schemas.ReadEdge]] = .init()) {
                             self.additionalProperties = additionalProperties
                         }
                         public init(from decoder: any Swift.Decoder) throws {
@@ -23970,6 +23959,30 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/edges`.
                         public var edges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.EdgesPayload?
+                        /// For each edge type in `edges`, the outbound edges of that type you read. If the entry would write to an item that holds a different set, the entry is refused as `version_conflict`. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/read_edges`.
+                        public struct ReadEdgesPayload: Codable, Hashable, Sendable {
+                            /// A container of undocumented properties.
+                            public var additionalProperties: [String: [Components.Schemas.ReadEdge]]
+                            /// Creates a new `ReadEdgesPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - additionalProperties: A container of undocumented properties.
+                            public init(additionalProperties: [String: [Components.Schemas.ReadEdge]] = .init()) {
+                                self.additionalProperties = additionalProperties
+                            }
+                            public init(from decoder: any Swift.Decoder) throws {
+                                additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                            }
+                            public func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeAdditionalProperties(additionalProperties)
+                            }
+                        }
+                        /// For each edge type in `edges`, the outbound edges of that type you read. If the entry would write to an item that holds a different set, the entry is refused as `version_conflict`. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/read_edges`.
+                        public var readEdges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.ReadEdgesPayload?
                         /// Creates a new `ItemsPayloadPayload`.
                         ///
                         /// - Parameters:
@@ -23986,6 +23999,7 @@ public enum Operations {
                         ///   - tags: Tags to put on the item: at most 100, each up to 128 characters.
                         ///   - readTags: The tags you read on the item. If the item now holds a different set, the entry is refused as `version_conflict` and writes nothing; order and repeats don't count. An entry that matches no item holds no tags, so only an empty list lets it create one. Leave it out to write whatever tags the item holds.
                         ///   - edges: Edge types to set, each mapped to the IDs of the items the item should now point to. An edge to an ID you still list stays as it is, with its properties. Types you don't name are untouched. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
+                        ///   - readEdges: For each edge type in `edges`, the outbound edges of that type you read. If the entry would write to an item that holds a different set, the entry is refused as `version_conflict`. Only empty lists create an item. Leave it out to replace the edges as they stand.
                         public init(
                             id: Swift.String? = nil,
                             _type: Swift.String,
@@ -23999,7 +24013,8 @@ public enum Operations {
                             version: Swift.Int? = nil,
                             tags: [Swift.String]? = nil,
                             readTags: [Swift.String]? = nil,
-                            edges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.EdgesPayload? = nil
+                            edges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.EdgesPayload? = nil,
+                            readEdges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.ReadEdgesPayload? = nil
                         ) {
                             self.id = id
                             self._type = _type
@@ -24014,6 +24029,7 @@ public enum Operations {
                             self.tags = tags
                             self.readTags = readTags
                             self.edges = edges
+                            self.readEdges = readEdges
                         }
                         public enum CodingKeys: String, CodingKey {
                             case id
@@ -24029,6 +24045,7 @@ public enum Operations {
                             case tags
                             case readTags = "read_tags"
                             case edges
+                            case readEdges = "read_edges"
                         }
                     }
                     /// The entries to write, at most 5,000. An entry with a key this operation doesn't declare is refused as `validation_error`, and `details.unknown_body_fields` names each key.
@@ -24831,7 +24848,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `bulk_atomic_rollback`: with `atomic` true, an entry's item has moved or is taken. `details.code` names the cause, such as `version_conflict`, `link_taken`, `type_mismatch` or `id_reused`.
+            /// - `bulk_atomic_rollback`: with `atomic` true, an entry's item has moved or is taken. `details.code` names the cause, such as `version_conflict` (a stale `version`, `read_tags` or `read_edges`), `link_taken`, `type_mismatch` or `id_reused`.
             /// - `idempotency_key_in_flight`: a request carrying the same `Idempotency-Key` is still being processed. Retry.
             ///
             /// - Remark: Generated from `#/paths//items/bulk/post(bulkUpsertItems)/responses/409`.
