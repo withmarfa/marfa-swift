@@ -27,10 +27,13 @@ extension LiveWorkingCopies {
 
             let notes = Components.Schemas.FieldDefinition(_type: .string)
             let replaced = try await api.replace(
-                itemType: id, with: .init(fields: .init(additionalProperties: ["title": title, "notes": notes])))
+                itemType: id,
+                with: .init(
+                    fields: .init(additionalProperties: ["title": title, "notes": notes]),
+                    revision: registered.value2.revision))
             #expect(replaced.value1.fields.additionalProperties.keys.sorted() == ["notes", "title"])
 
-            try await api.delete(itemType: id, revision: nil)
+            try await api.delete(itemType: id, revision: replaced.value2.revision)
             let gone = await #expect(throws: MarfaError.self) { try await api.delete(itemType: id, revision: nil) }
             #expect(gone?.code() == "not_found", "\(String(describing: gone))")
 
@@ -44,6 +47,10 @@ extension LiveWorkingCopies {
 
         private static func suffix() -> String {
             UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+        }
+
+        private static func revision(of id: String, _ api: Client) async throws -> String {
+            try await api.getType(path: .init(id: id)).ok.body.json.value2.revision
         }
 
         @Test func anEdgeTypeNamesBothEndsAndAnUnregisteredReverseLabelIsTheLabel() async throws {
@@ -111,7 +118,7 @@ extension LiveWorkingCopies {
                 try await server.setTypeIcon(nil, ofType: id) == "lucide:folder",
                 "clearing twice is fine")
 
-            try await api.delete(itemType: id, revision: nil)
+            try await api.delete(itemType: id, revision: Self.revision(of: id, api))
         }
 
         @Test func healthIsReadWithNoCredentialAndWithTheKey() async throws {
@@ -177,8 +184,8 @@ extension LiveWorkingCopies {
             #expect(result.settingsRewritten == true)
             #expect(try await api.previewMove(ofType: from, to: to).matched == 0, "nothing is left to move")
 
-            try await api.delete(itemType: from, revision: nil)
-            try await api.delete(itemType: to, force: true, revision: nil)
+            try await api.delete(itemType: from, revision: Self.revision(of: from, api))
+            try await api.delete(itemType: to, force: true, revision: Self.revision(of: to, api))
         }
 
         @Test func aMoveCancelledPartwayLeavesItsSettingsAndARerunFinishesIt() async throws {
@@ -207,8 +214,8 @@ extension LiveWorkingCopies {
             let done = try await api.cancel(moveJob: finished.id)
             #expect(done.status == .completed, "the witness: a job that ended is answered as it ended")
             try await Live.deleteView(view)
-            try await api.delete(itemType: from, revision: nil)
-            try await api.delete(itemType: to, force: true, revision: nil)
+            try await api.delete(itemType: from, revision: Self.revision(of: from, api))
+            try await api.delete(itemType: to, force: true, revision: Self.revision(of: to, api))
         }
 
         @Test func aDeleteRefusedWhileAViewNamesTheTypeSaysTheTypeIsInUse() async throws {
@@ -218,7 +225,10 @@ extension LiveWorkingCopies {
                 "title": .string("Names \(Self.suffix())"), "query": ["types": [.string(from)]],
             ])
 
-            let refused = await #expect(throws: MarfaError.self) { try await api.delete(itemType: from, revision: nil) }
+            let held = try await Self.revision(of: from, api)
+            let refused = await #expect(throws: MarfaError.self) {
+                try await api.delete(itemType: from, revision: held)
+            }
             guard case .server(let status, let code, let message, _, _)? = refused else {
                 Issue.record("refused as \(String(describing: refused))")
                 return
@@ -231,10 +241,10 @@ extension LiveWorkingCopies {
                 "\(String(describing: refused?.server?.details))")
 
             // The witness: a type no setting names is deleted.
-            try await api.delete(itemType: to, revision: nil)
+            try await api.delete(itemType: to, revision: Self.revision(of: to, api))
 
             try await Live.deleteView(view)
-            try await api.delete(itemType: from, revision: nil)
+            try await api.delete(itemType: from, revision: Self.revision(of: from, api))
         }
 
         @Test func clearingAConnectorsHostLeavesItOnNoHost() async throws {

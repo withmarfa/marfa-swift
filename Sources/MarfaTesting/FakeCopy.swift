@@ -235,7 +235,7 @@ extension SavedView {
             id: id, type: InMemoryCore.viewType, properties: properties, state: state.core, tier: .library,
             version: version,
             schemaVersion: 1, source: "device", sourceId: nil, occurredAt: at, createdAt: at, updatedAt: at, tags: [],
-            title: Properties.string(properties, "title"), body: nil)
+            restoredAt: nil, title: Properties.string(properties, "title"), body: nil)
     }
 }
 
@@ -250,7 +250,7 @@ extension Marfa.ItemType {
             }
         return MarfaCore.ItemType(
             id: id, label: label, plural: plural, description: description, parent: parent, version: version,
-            revision: nil, fields: fields.map(\.held), tables: tables.core, titleField: titleField,
+            revision: revision, fields: fields.map(\.held), tables: tables.core, titleField: titleField,
             bodyField: bodyField, nameFromBody: nameFromBody,
             icon: icon, linkField: linkField, roles: roles, feedDays: feedDays.map(Int64.init),
             origin: source, plugin: plugin.map { MarfaCore.TypePlugin(name: $0.name, version: $0.version) },

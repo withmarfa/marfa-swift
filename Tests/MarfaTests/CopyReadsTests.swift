@@ -133,7 +133,7 @@ struct CopyReads {
 @Suite(.timeLimit(.minutes(1)))
 struct PackedListing {
     static let agreed: [UInt8] = {
-        var bytes: [UInt8] = [3, 0, 0, 0, 1, 0, 0, 0]
+        var bytes: [UInt8] = [4, 0, 0, 0, 1, 0, 0, 0]
         bytes += [2, 0, 0, 0] + Array("id".utf8)
         bytes += [9, 0, 0, 0] + Array("core.note".utf8)
         bytes += [1, 0, 0, 0, 1, 0, 0, 0] + Array("k".utf8) + [3, 1, 0, 0, 0, 0, 0, 0, 0]
@@ -146,7 +146,7 @@ struct PackedListing {
             bytes += [20, 0, 0, 0] + Array(at.utf8)
         }
         bytes += [0, 0, 0, 0]
-        bytes += [0, 0, 0, 0, 0, 0, 0]
+        bytes += [0, 0, 0, 0, 0, 0, 0, 0]
         return bytes
     }()
 
@@ -170,14 +170,14 @@ struct PackedListing {
         state: .revoked, tier: .feed, version: 7, schemaVersion: 2, source: "device", sourceId: "source",
         occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-02T00:00:00Z", updatedAt: "2026-01-03T00:00:00Z",
         tags: ["x", ""], captureLatitude: 51.5, captureLongitude: -0.12, trashedAt: "2026-01-04T00:00:00Z",
-        readOnly: true, title: "Title", body: "", unreadableProperties: "why")
+        restoredAt: "2026-01-05T00:00:00Z", readOnly: true, title: "Title", body: "", unreadableProperties: "why")
 
     static let fullBytes: [UInt8] = {
         func text(_ text: String) -> [UInt8] {
             withUnsafeBytes(of: UInt32(text.utf8.count).littleEndian, Array.init) + Array(text.utf8)
         }
         func bits<T>(_ value: T) -> [UInt8] { withUnsafeBytes(of: value, Array.init) }
-        var bytes: [UInt8] = [3, 0, 0, 0, 1, 0, 0, 0]
+        var bytes: [UInt8] = [4, 0, 0, 0, 1, 0, 0, 0]
         bytes += text("a") + text("core.note")
         bytes += [8, 0, 0, 0]
         bytes += text("null") + [0]
@@ -196,6 +196,7 @@ struct PackedListing {
         bytes += [1] + bits((51.5).bitPattern.littleEndian)
         bytes += [1] + bits((-0.12).bitPattern.littleEndian)
         bytes += [1] + text("2026-01-04T00:00:00Z")
+        bytes += [1] + text("2026-01-05T00:00:00Z")
         bytes += [1]
         bytes += [1] + text("Title") + [1] + text("") + [1] + text("why")
         return bytes
@@ -220,13 +221,13 @@ struct PackedListing {
 
     @Test func aListingOfAnotherFormatIsRefusedNamingBoth() {
         var other = Self.agreed
-        other[0] = 4
+        other[0] = 5
         do {
             _ = try PackedRows.items(Data(other))
-            Issue.record("a listing of format 4 was read")
+            Issue.record("a listing of format 5 was read")
         } catch {
             if case .decoding(let message) = error {
-                #expect(message.contains("format 4, where this package reads format 3"), "\(message)")
+                #expect(message.contains("format 5, where this package reads format 4"), "\(message)")
             } else {
                 Issue.record("\(error)")
             }

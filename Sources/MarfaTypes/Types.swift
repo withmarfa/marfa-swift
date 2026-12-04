@@ -60,6 +60,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /items/trash`.
     /// - Remark: Generated from `#/paths//items/trash/post(trashItems)`.
     func trashItems(_ input: Operations.TrashItems.Input) async throws -> Operations.TrashItems.Output
+    /// Trash only named items
+    ///
+    /// Moves only the items you name to the trash, all of them or none of them. Nothing a cascading edge or a part would take goes with them, and their edges stay. Use `POST /items/trash` to trash what hangs from an item too.
+    ///
+    /// - Remark: HTTP `POST /items/trash-named`.
+    /// - Remark: Generated from `#/paths//items/trash-named/post(trashNamedItems)`.
+    func trashNamedItems(_ input: Operations.TrashNamedItems.Input) async throws -> Operations.TrashNamedItems.Output
     /// Restore an item
     ///
     /// Restores a trashed item to `active`, along with every item its trash took through a cascading edge such as `parent-of`. Items that were already in the trash before then stay there.
@@ -1105,7 +1112,7 @@ public protocol APIProtocol: Sendable {
     func narrowAppGrant(_ input: Operations.NarrowAppGrant.Input) async throws -> Operations.NarrowAppGrant.Output
     /// Revoke an app grant
     ///
-    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data stays unless `remove_data` is `true`. Requires `grants.manage`.
+    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `grants.manage`.
     ///
     /// - Remark: HTTP `DELETE /grants/{id}`.
     /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)`.
@@ -1119,7 +1126,7 @@ public protocol APIProtocol: Sendable {
     func listAppVendors(_ input: Operations.ListAppVendors.Input) async throws -> Operations.ListAppVendors.Output
     /// Give a vendor to an app
     ///
-    /// Gives an `app.<vendor>` namespace to the app you name by client ID, which then registers types under it and reaches its items. Use it when an app's client ID changes. Requires the owner's browser session, or `grants.manage` on a key the owner made.
+    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Use it when the app that holds it has a new identity. Requires the owner's browser session or a `grants.manage` key the owner made.
     ///
     /// - Remark: HTTP `PUT /app-vendors/{vendor}`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/put(giveAppVendor)`.
@@ -1217,7 +1224,7 @@ public protocol APIProtocol: Sendable {
     func renameSignIn(_ input: Operations.RenameSignIn.Input) async throws -> Operations.RenameSignIn.Output
     /// End a sign-in
     ///
-    /// Ends a sign-in at once: it can't refresh or make another request, even when it is your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`. Requires `sign_ins.manage`.
+    /// Ends a sign-in at once, even your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `sign_ins.manage`.
     ///
     /// - Remark: HTTP `DELETE /owner/sign-ins/{id}`.
     /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)`.
@@ -1545,6 +1552,21 @@ extension APIProtocol {
         body: Operations.TrashItems.Input.Body
     ) async throws -> Operations.TrashItems.Output {
         try await trashItems(Operations.TrashItems.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Trash only named items
+    ///
+    /// Moves only the items you name to the trash, all of them or none of them. Nothing a cascading edge or a part would take goes with them, and their edges stay. Use `POST /items/trash` to trash what hangs from an item too.
+    ///
+    /// - Remark: HTTP `POST /items/trash-named`.
+    /// - Remark: Generated from `#/paths//items/trash-named/post(trashNamedItems)`.
+    public func trashNamedItems(
+        headers: Operations.TrashNamedItems.Input.Headers = .init(),
+        body: Operations.TrashNamedItems.Input.Body
+    ) async throws -> Operations.TrashNamedItems.Output {
+        try await trashNamedItems(Operations.TrashNamedItems.Input(
             headers: headers,
             body: body
         ))
@@ -3828,7 +3850,7 @@ extension APIProtocol {
     }
     /// Revoke an app grant
     ///
-    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data stays unless `remove_data` is `true`. Requires `grants.manage`.
+    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `grants.manage`.
     ///
     /// - Remark: HTTP `DELETE /grants/{id}`.
     /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)`.
@@ -3854,7 +3876,7 @@ extension APIProtocol {
     }
     /// Give a vendor to an app
     ///
-    /// Gives an `app.<vendor>` namespace to the app you name by client ID, which then registers types under it and reaches its items. Use it when an app's client ID changes. Requires the owner's browser session, or `grants.manage` on a key the owner made.
+    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Use it when the app that holds it has a new identity. Requires the owner's browser session or a `grants.manage` key the owner made.
     ///
     /// - Remark: HTTP `PUT /app-vendors/{vendor}`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/put(giveAppVendor)`.
@@ -4052,7 +4074,7 @@ extension APIProtocol {
     }
     /// End a sign-in
     ///
-    /// Ends a sign-in at once: it can't refresh or make another request, even when it is your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`. Requires `sign_ins.manage`.
+    /// Ends a sign-in at once, even your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `sign_ins.manage`.
     ///
     /// - Remark: HTTP `DELETE /owner/sign-ins/{id}`.
     /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)`.

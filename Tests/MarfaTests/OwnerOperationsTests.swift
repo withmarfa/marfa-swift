@@ -289,7 +289,8 @@ struct OwnerOperationsTests {
 
     @Test func aSecretSettingIsWrittenAndReadBackOnlyAsSet() async throws {
         let scripted = ScriptedAuthServer { request in
-            let answer = #"{"instance_id": "inst", "secrets_set": ["object_store_secret_access_key"]}"#
+            let answer =
+                #"{"instance_id": "inst", "enforcement_revision": "r1", "secrets_set": ["object_store_secret_access_key"]}"#
             return request.method == "GET" || request.method == "PATCH"
                 ? .raw(200, Data(answer.utf8), headers: jsonHeaders) : .json(404, [:])
         }
@@ -338,7 +339,7 @@ struct OwnerOperationsTests {
                          {"code": "sign_in", "sentence": "Sign in.", "url": "https://new.example/auth/sign-in"}]}
                         """.utf8), headers: jsonHeaders)
             }
-            return .raw(200, Data(#"{"instance_id": "inst"}"#.utf8), headers: jsonHeaders)
+            return .raw(200, Data(#"{"instance_id": "inst", "enforcement_revision": "r1"}"#.utf8), headers: jsonHeaders)
         }
         let api = Client(
             try Server(url: scripted.url, key: "marfa_k1_test"), through: scripted.transport().session,
@@ -360,7 +361,7 @@ struct OwnerOperationsTests {
 
     @Test func aChangeThatNeedsNoConfirmationIsNotConfirmed() async throws {
         let scripted = ScriptedAuthServer { _ in
-            .raw(200, Data(#"{"instance_id": "inst"}"#.utf8), headers: jsonHeaders)
+            .raw(200, Data(#"{"instance_id": "inst", "enforcement_revision": "r1"}"#.utf8), headers: jsonHeaders)
         }
         let api = Client(
             try Server(url: scripted.url, key: "marfa_k1_test"), through: scripted.transport().session,
@@ -405,7 +406,7 @@ struct OwnerOperationsTests {
                         #"{"sign_in_address": "https://checked.example", "addresses": ["https://checked.example"], "requires_confirmation": true, "consequences": [], "next_steps": []}"#
                             .utf8), headers: jsonHeaders)
             }
-            return .raw(200, Data(#"{"instance_id": "inst"}"#.utf8), headers: jsonHeaders)
+            return .raw(200, Data(#"{"instance_id": "inst", "enforcement_revision": "r1"}"#.utf8), headers: jsonHeaders)
         }
         let api = Client(
             try Server(url: scripted.url, key: "marfa_k1_test"), through: scripted.transport().session,

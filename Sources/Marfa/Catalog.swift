@@ -69,6 +69,10 @@ public struct ItemType: Sendable, Hashable, Identifiable {
     public let description: String?
     public let parent: String?
     public let version: Int64
+    /// The `revision` the server last answered for the type, to send with a replacement or deletion of it.
+    ///
+    /// `nil` for a shipped type, or one the server answered none for.
+    public let revision: String?
     /// By name, with inherited fields; a field declared again nearer this type replaces the one above it.
     public let fields: [TypeField]
     /// Each table the type declares or inherits, by name, as the core reads them.
@@ -105,7 +109,8 @@ public struct ItemType: Sendable, Hashable, Identifiable {
     /// For an app's previews and tests.
     public init(
         id: String, label: String? = nil, plural: String? = nil, description: String? = nil, parent: String? = nil,
-        version: Int64 = 0, fields: [TypeField] = [], tables: JSONObject = [:], titleField: String? = nil,
+        version: Int64 = 0, revision: String? = nil, fields: [TypeField] = [], tables: JSONObject = [:],
+        titleField: String? = nil,
         bodyField: String? = nil,
         nameFromBody: Bool = true, icon: String? = nil,
         linkField: String? = nil, roles: [String] = [], feedDays: Int? = nil,
@@ -123,6 +128,7 @@ public struct ItemType: Sendable, Hashable, Identifiable {
         self.description = description
         self.parent = parent
         self.version = version
+        self.revision = revision
         self.fields = fields
         self.tables = tables
         self.titleField = titleField
@@ -141,7 +147,8 @@ public struct ItemType: Sendable, Hashable, Identifiable {
     init(_ core: MarfaCore.ItemType) {
         self.init(
             id: core.id, label: core.label, plural: core.plural, description: core.description,
-            parent: core.parent, version: core.version, fields: core.fields.map(TypeField.init),
+            parent: core.parent, version: core.version, revision: core.revision,
+            fields: core.fields.map(TypeField.init),
             tables: JSONObject(core.tables), titleField: core.titleField,
             bodyField: core.bodyField, nameFromBody: core.nameFromBody, icon: core.icon, linkField: core.linkField,
             roles: core.roles, feedDays: core.feedDays.map(Int.init), origin: TypeOrigin(core.origin),

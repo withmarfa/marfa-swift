@@ -179,8 +179,8 @@ extension WriteKind {
     var carriesContent: Bool {
         switch self {
         case .createItem, .updateItem, .replaceTags, .writeExtension, .createEdge, .updateEdge, .writeRows: true
-        case .deleteItem, .restoreItem, .transitionItem, .deleteEdge, .addTag, .removeTag, .deleteExtension,
-            .uploadBlob, .undoRows:
+        case .deleteItem, .trashNamedItem, .restoreItem, .transitionItem, .deleteEdge, .addTag, .removeTag,
+            .deleteExtension, .uploadBlob, .undoRows:
             false
         }
     }

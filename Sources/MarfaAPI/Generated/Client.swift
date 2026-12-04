@@ -7801,7 +7801,7 @@ public struct Client: ClientProtocol {
     }
     /// Revoke an app grant
     ///
-    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data stays unless `remove_data` is `true`. Requires `grants.manage`.
+    /// Revokes the app's tokens and consent. Its keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `grants.manage`.
     ///
     /// - Remark: HTTP `DELETE /grants/{id}`.
     /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)`.
@@ -7867,7 +7867,7 @@ public struct Client: ClientProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Components.Schemas.Ok.self,
+                            Components.Schemas.SignInEnded.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)
@@ -7971,7 +7971,7 @@ public struct Client: ClientProtocol {
     }
     /// Give a vendor to an app
     ///
-    /// Gives an `app.<vendor>` namespace to the app you name by client ID, which then registers types under it and reaches its items. Use it when an app's client ID changes. Requires the owner's browser session, or `grants.manage` on a key the owner made.
+    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Use it when the app that holds it has a new identity. Requires the owner's browser session or a `grants.manage` key the owner made.
     ///
     /// - Remark: HTTP `PUT /app-vendors/{vendor}`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/put(giveAppVendor)`.
@@ -8789,7 +8789,7 @@ public struct Client: ClientProtocol {
     }
     /// End a sign-in
     ///
-    /// Ends a sign-in at once: it can't refresh or make another request, even when it is your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`. Requires `sign_ins.manage`.
+    /// Ends a sign-in at once, even your own. An app's keys stay unless `revoke_keys` is `true`, and its data unless `remove_data` is `true`, which removes it even while another sign-in of the app uses it. Requires `sign_ins.manage`.
     ///
     /// - Remark: HTTP `DELETE /owner/sign-ins/{id}`.
     /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)`.
@@ -8860,7 +8860,7 @@ public struct Client: ClientProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Components.Schemas.Ok.self,
+                            Components.Schemas.SignInEnded.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

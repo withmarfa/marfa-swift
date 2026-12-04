@@ -19,7 +19,7 @@ extension MarfaCore.Listing {
 }
 
 enum PackedRows {
-    static let format = 3
+    static let format = 4
 
     static let smallestItem = 58
 
@@ -133,6 +133,7 @@ enum PackedRows {
             let latitude = try optional { reader throws(MarfaError) in try reader.double() }
             let longitude = try optional { reader throws(MarfaError) in try reader.double() }
             let trashedAt = try optional { reader throws(MarfaError) in try reader.text() }
+            let restoredAt = try optional { reader throws(MarfaError) in try reader.text() }
             let readOnly: Bool =
                 switch try byte() {
                 case 0: false
@@ -146,8 +147,9 @@ enum PackedRows {
                 id: id, type: type, properties: properties, state: state, tier: tier, version: version,
                 schemaVersion: schemaVersion, source: source, sourceId: sourceId, occurredAt: occurredAt,
                 createdAt: createdAt, updatedAt: updatedAt, tags: tags, captureLatitude: latitude,
-                captureLongitude: longitude, trashedAt: trashedAt, readOnly: readOnly, title: title, body: body,
-                unreadableProperties: unreadable)
+                captureLongitude: longitude, trashedAt: trashedAt, restoredAt: restoredAt, readOnly: readOnly,
+                title: title,
+                body: body, unreadableProperties: unreadable)
         }
 
         mutating func object() throws(MarfaError) -> JSONObject {
@@ -255,6 +257,7 @@ enum PackedRows {
             optional(item.captureLatitude) { $0.double($1) }
             optional(item.captureLongitude) { $0.double($1) }
             optional(item.trashedAt) { $0.text($1) }
+            optional(item.restoredAt) { $0.text($1) }
             byte(item.readOnly ? 1 : 0)
             optional(item.title) { $0.text($1) }
             optional(item.body) { $0.text($1) }

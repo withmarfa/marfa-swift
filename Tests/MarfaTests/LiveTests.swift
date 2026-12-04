@@ -49,6 +49,10 @@ enum Live {
             Issue.record("no server to register a type on")
             return
         }
+        var definition = definition
+        if method == "PUT", definition["revision"] == nil {
+            definition["revision"] = try await read(path)["revision"]?.string
+        }
         var request = URLRequest(url: server.url.appending(path: path))
         request.httpMethod = method
         request.setValue("Bearer \(server.key)", forHTTPHeaderField: "Authorization")
