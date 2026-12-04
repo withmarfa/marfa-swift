@@ -23,8 +23,10 @@ extension Server {
     /// Throws `invalid` for a `destination` that is not a file URL, an id or type that is not a path name, a `format`
     /// no export writes, `options` the format refuses, items of more than one type with none named, and a selection
     /// that matches no item, so there is no type to take the columns from; `notFound` for a type or view the server
-    /// does not have; `io` for a file that cannot be written, a `destination` that is an existing folder or package,
-    /// which is never replaced, and a `destination` whose folder does not exist.
+    /// does not have; `io` for a file that cannot be written.
+    ///
+    /// A `destination` that is an existing folder or package is refused with `io` and never replaced, and so is one
+    /// whose folder does not exist.
     public func exportItems(
         _ selection: ItemSelection, as format: TransferFormat, to destination: URL,
         options: ExportOptions = ExportOptions(), requestTimeout: Duration = Server.defaultTimeout
@@ -80,8 +82,8 @@ extension Server {
     ///
     /// Throws `invalid` for a `destination` that is not a file URL, an id or table that is not a path name, a table
     /// the item does not hold, a `format` no export writes and `options` the format refuses; `notFound` for an item the
-    /// server does not have; `io` for a file that cannot be written, a `destination` that is an existing folder or
-    /// package, which is never replaced, and a `destination` whose folder does not exist.
+    /// server does not have; `io` for a file that cannot be written. A `destination` that is an existing folder or
+    /// package, or whose folder does not exist, is refused with `io` and never replaced.
     public func exportRows(
         of item: String, in table: String, as format: TransferFormat, to destination: URL,
         options: ExportOptions = ExportOptions(), requestTimeout: Duration = Server.defaultTimeout
