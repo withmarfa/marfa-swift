@@ -102,22 +102,6 @@ struct KeptSignIn: Codable, Sendable, Equatable {
     }
 }
 
-extension KeptSignIn {
-    init(from decoder: any Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        clientId = try values.decode(String.self, forKey: .clientId)
-        grantTypes = try values.decode([String].self, forKey: .grantTypes)
-        redirect = try values.decodeIfPresent(String.self, forKey: .redirect)
-        accessToken = try values.decode(String.self, forKey: .accessToken)
-        refreshToken = try values.decodeIfPresent(String.self, forKey: .refreshToken)
-        scope = try values.decodeIfPresent(String.self, forKey: .scope)
-        tokenEndpoint = try values.decode(String.self, forKey: .tokenEndpoint)
-        revocationEndpoint = try values.decodeIfPresent(String.self, forKey: .revocationEndpoint)
-        uncertain = try values.decodeIfPresent(Bool.self, forKey: .uncertain) ?? false
-        renewing = try values.decodeIfPresent(Bool.self, forKey: .renewing) ?? false
-    }
-}
-
 // The server holds an app's `app.<vendor>` namespaces and the keys it minted against this client, so the next sign-in
 // asks to use it again.
 struct KeptClient: Codable, Sendable, Equatable {

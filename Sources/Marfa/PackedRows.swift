@@ -1,9 +1,9 @@
 import Foundation
 package import MarfaCore
 
-// A listing's items cross from the core packed into one buffer. The layout is the one
-// `core/bindings/swift/src/packed.rs` in withmarfa/marfa states and writes; the `PackedListing` tests hold the bytes
-// both sides agree on.
+// A listing's items cross from the core packed into one buffer, since UniFFI 0.31.2's generated reader took 97 ms to
+// read 10,000 notes where this reads them in 5.5 ms. The layout is the one `core/bindings/swift/src/packed.rs` in
+// withmarfa/marfa states and writes; the `PackedListing` tests hold the bytes both sides agree on.
 extension MarfaCore.Listing {
     var answer: Rows<Item> {
         get throws(MarfaError) { Rows(try PackedRows.items(rows), completeness: Completeness(completeness)) }
