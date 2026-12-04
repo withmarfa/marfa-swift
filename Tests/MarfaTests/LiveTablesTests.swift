@@ -41,7 +41,14 @@ extension LiveWorkingCopies {
         private func definition(_ type: String) -> JSONObject {
             [
                 "id": .string(type), "fields": ["title": ["type": "string", "required": true]],
-                "tables": ["steps": ["columns": ["count": ["type": "integer"], "note": ["type": "string"]]]],
+                "tables": [
+                    "steps": [
+                        "columns": [
+                            "count": ["type": "integer", "adds_up": "sum"], "note": ["type": "string"],
+                            "day": ["type": "date"],
+                        ]
+                    ]
+                ],
             ]
         }
 
@@ -227,6 +234,112 @@ extension LiveWorkingCopies {
                 await theirs.close()
                 _ = try? await request("DELETE", "keys/\(minted.id)")
                 throw error
+            }
+        }
+
+        private func withSteps(
+            _ body: (WorkingCopy, String, String, Server) async throws -> Void
+        ) async throws {
+            let suffix = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+            let type = "app.swift\(suffix).steps"
+            let minted = try await mintKey(for: type, suffix: suffix)
+            let (copy, item) = try await copyHoldingSteps(minted.server, type: type, item: nil)
+            do {
+                try await body(copy, type, item, minted.server)
+                await copy.close()
+                _ = try await request("DELETE", "keys/\(minted.id)")
+            } catch {
+                await copy.close()
+                _ = try? await request("DELETE", "keys/\(minted.id)")
+                throw error
+            }
+        }
+
+        @Test(arguments: [true, false]) func aReadNamingColumnsCutsValuesAndKeepsIdAndVersion(held: Bool) async throws {
+            try await withSteps { copy, type, item, _ in
+                if held { _ = try await copy.tables.hold("steps", ofType: type) }
+                let first = row("0000000000c1")
+                _ = try await copy.tables.write(
+                    [.put(id: first, values: ["count": 2, "note": "first"])], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                let page = try await copy.tables.rows(of: item, in: "steps", RowsQuery(columns: ["count"]))
+                #expect(page.held == held)
+                let cut = try #require(page.value.rows.first)
+                #expect(cut.id == first && cut.values == ["count": 2], "\(cut)")
+                #expect(cut.version != nil, "\(cut)")
+                let one = try await copy.tables.row(first, of: item, in: "steps", columns: ["note"])
+                #expect(one.held == held && one.value.values == ["note": "first"])
+
+                await #expect {
+                    _ = try await copy.tables.rows(of: item, in: "steps", RowsQuery(columns: ["nope"]))
+                } throws: { error in
+                    if case .validation(_, let message, _, _)? = error as? MarfaError {
+                        message.contains("columns")
+                    } else {
+                        false
+                    }
+                }
+            }
+        }
+
+        @Test(arguments: [true, false]) func totalsAreGroupedByAColumnAndByADateBucket(held: Bool) async throws {
+            try await withSteps { copy, type, item, _ in
+                if held { _ = try await copy.tables.hold("steps", ofType: type) }
+                _ = try await copy.tables.write(
+                    [
+                        .put(id: row("0000000000d1"), values: ["count": 2, "note": "a", "day": "2026-03-04"]),
+                        .put(id: row("0000000000d2"), values: ["count": 3, "note": "a", "day": "2026-03-20"]),
+                        .put(id: row("0000000000d3"), values: ["count": 5, "note": "b", "day": "2026-04-01"]),
+                    ], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                let answer = try await copy.tables.groups(
+                    of: item, in: "steps", by: [RowGrouping(column: "note")], timeZone: TimeZone(identifier: "UTC"))
+                #expect(answer.held == held)
+                #expect(answer.value.rowCount == 3)
+                #expect(answer.value.groups.map(\.key) == ["a", "b"])
+                #expect(answer.value.groups.map(\.rowCount) == [2, 1])
+
+                let months = try await copy.tables.groups(
+                    of: item, in: "steps",
+                    by: [RowGrouping(column: "day", bucket: .month), RowGrouping(column: "note")])
+                #expect(months.held == held)
+                #expect(months.value.groups.map(\.key) == ["2026-03-01", "2026-04-01"])
+                #expect(months.value.groups.first?.groups.map(\.key) == ["a"])
+                #expect(months.value.groups.first?.totals["count"] == ["sum": 5])
+            }
+        }
+
+        @Test func aRowReadCarriesItsVersionAndADeleteNamingAStaleOneIsRefused() async throws {
+            try await withSteps { copy, type, item, _ in
+                _ = try await copy.tables.hold("steps", ofType: type)
+                let shared = row("0000000000e1")
+                _ = try await copy.tables.write([.put(id: shared, values: ["count": 1])], to: "steps", of: item)
+                let waiting = try await copy.tables.row(shared, of: item, in: "steps")
+                #expect(waiting.value.version == nil)
+                _ = try await copy.queue.drain()
+                let read = try await copy.tables.row(shared, of: item, in: "steps")
+                let version = try #require(read.value.version)
+
+                _ = try await copy.tables.write([.patch(id: shared, values: ["count": 4])], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                let moved = try await copy.tables.row(shared, of: item, in: "steps")
+                #expect(try #require(moved.value.version) > version)
+
+                let stale = try await copy.tables.write([.delete(id: shared, version: version)], to: "steps", of: item)
+                let refused = try await copy.queue.drain()
+                let verdict = try #require(refused.verdicts.first { $0.id == stale.id }?.verdict, "\(refused)")
+                guard case .refused(let refusal) = verdict else {
+                    Issue.record("expected a refusal, got \(verdict)")
+                    throw CancellationError()
+                }
+                #expect(refusal.reason == "row_changed")
+                let shown = try await copy.tables.row(shared, of: item, in: "steps")
+                #expect(shown.value.values["count"] == 4)
+
+                let current = try #require(shown.value.version)
+                let landed = try await copy.tables.write([.delete(id: shared, version: current)], to: "steps", of: item)
+                let accepted = try await copy.queue.drain()
+                #expect(accepted.verdicts.first { $0.id == landed.id }?.verdict == .accepted, "\(accepted)")
             }
         }
     }

@@ -51,6 +51,9 @@ struct TablesOffline {
         await refused("tables.rows") { _ = try await tables.rows(of: id, in: "steps") }
         await refused("tables.row") { _ = try await tables.row(Self.item, of: id, in: "steps") }
         await refused("tables.totals") { _ = try await tables.totals(of: id, in: "steps") }
+        await refused("tables.groups") {
+            _ = try await tables.groups(of: id, in: "steps", by: [RowGrouping(column: "note")])
+        }
         await refused("tables.write") { _ = try await tables.write([.delete(id: Self.item)], to: "steps", of: id) }
         await refused("tables.undo") { _ = try await tables.undo(batch: Self.batch, in: "steps", of: id) }
         let queued = try await fake.copy.queue.all()

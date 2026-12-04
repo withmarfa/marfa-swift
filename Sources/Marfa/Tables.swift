@@ -1,3 +1,4 @@
+import Foundation
 internal import MarfaCore
 
 /// The tables of the items a copy holds: which the copy holds, their rows, and the writes to them.
@@ -71,10 +72,13 @@ public struct Tables: Sendable {
 
     /// The row `id` of `table` of `item`, answered as ``rows(of:in:_:)`` answers a page.
     ///
-    /// Throws `notFound` for a row the table does not hold.
-    public func row(_ id: String, of item: String, in table: String) async throws -> TableAnswer<TableRow> {
+    /// Throws `notFound` for a row the table does not hold, and a validation error naming `columns` for a list of
+    /// `columns` that ``RowsQuery/columns`` refuses.
+    public func row(_ id: String, of item: String, in table: String, columns: [String]? = nil) async throws
+        -> TableAnswer<TableRow>
+    {
         try await holder.runBlocking { core in
-            try TableAnswer(row: try core.tableRow(itemId: item, table: table, row: id, columns: nil))
+            try TableAnswer(row: try core.tableRow(itemId: item, table: table, row: id, columns: columns))
         }
     }
 
@@ -85,6 +89,23 @@ public struct Tables: Sendable {
     {
         try await holder.runBlocking { core in
             try TableAnswer(totals: try core.tableTotals(itemId: item, table: table, filter: filter))
+        }
+    }
+
+    /// The totals of `table` of `item` over each group of its rows by `by`, answered as ``rows(of:in:_:)`` answers a
+    /// page.
+    ///
+    /// `by` is one grouping, or two where the second groups the rows of each group of the first.
+    ///
+    /// With no `timeZone`, a datetime falls on its date in the device's zone, from the copy and from the server alike.
+    /// Throws a validation error naming the field for a grouping, `filter` or `timeZone` the server would refuse, and
+    /// for more than 1000 groups.
+    public func groups(
+        of item: String, in table: String, by: [RowGrouping], filter: String? = nil, timeZone: TimeZone? = nil
+    ) async throws -> TableAnswer<TableGroups> {
+        let asked = MarfaCore.GroupsAsked(group: by.map(\.core), filter: filter, timeZone: timeZone?.identifier)
+        return try await holder.runBlocking { core in
+            try TableAnswer(groups: try core.tableGroups(itemId: item, table: table, asked: asked))
         }
     }
 
