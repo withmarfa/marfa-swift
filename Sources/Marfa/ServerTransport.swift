@@ -133,6 +133,12 @@ package func connectionFailure(_ error: any Error, origin: String) -> MarfaError
     }
 }
 
+package struct ServerReply: Sendable {
+    package let status: UInt16
+    package let retryAfterSeconds: UInt64?
+    package let data: Data
+}
+
 extension Server {
     // `timeout` limits each try of the call, renewal and second request included. A renewal already under way
     // finishes on its own, so the token it keeps is never lost.
@@ -141,6 +147,27 @@ extension Server {
         body: Data? = nil, timeout: Duration, openWhenSignedOut: Bool = false,
         accepting: (@Sendable (_ status: UInt16, _ body: Data) -> Bool)? = nil
     ) async throws(MarfaError) -> Data {
+        try await exchanged(
+            method, path, query: query, headers: headers, body: body, timeout: timeout,
+            openWhenSignedOut: openWhenSignedOut, answering: false, accepting: accepting
+        ).data
+    }
+
+    // A `401` or `403` still throws, so the sign-in is renewed first; every other answer comes back as it is.
+    package func answered(
+        _ method: String, _ path: String, query: [URLQueryItem] = [], headers: [String: String] = [:],
+        body: Data? = nil, timeout: Duration
+    ) async throws(MarfaError) -> ServerReply {
+        try await exchanged(
+            method, path, query: query, headers: headers, body: body, timeout: timeout, openWhenSignedOut: false,
+            answering: true, accepting: nil)
+    }
+
+    private func exchanged(
+        _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
+        timeout: Duration, openWhenSignedOut: Bool, answering: Bool,
+        accepting: (@Sendable (UInt16, Data) -> Bool)?
+    ) async throws(MarfaError) -> ServerReply {
         let mark = confirmationMark()
         let token: String
         do {
@@ -151,7 +178,7 @@ extension Server {
         do {
             return try await timed(
                 method, path, query: query, headers: headers, body: body, timeout: timeout, token: token,
-                accepting: accepting)
+                answering: answering, accepting: accepting)
         } catch .confirmationRequired(let maxAge, let message, let answer) {
             // The sheet waits for a person, so the call's time limit starts again once it closes.
             let confirmed = try await confirmedToken(
@@ -159,21 +186,21 @@ extension Server {
                 challenge: .confirmationRequired(maxAgeSeconds: maxAge, message: message, server: answer))
             return try await timed(
                 method, path, query: query, headers: headers, body: body, timeout: timeout, token: confirmed,
-                accepting: accepting)
+                answering: answering, accepting: accepting)
         }
     }
 
     private func timed(
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
-        timeout: Duration, token: String, accepting: (@Sendable (UInt16, Data) -> Bool)?
-    ) async throws(MarfaError) -> Data {
-        let first = FirstAnswer<Result<Data, MarfaError>>()
+        timeout: Duration, token: String, answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
+    ) async throws(MarfaError) -> ServerReply {
+        let first = FirstAnswer<Result<ServerReply, MarfaError>>()
         let work = Task {
             do throws(MarfaError) {
-                let data = try await unlimited(
+                let reply = try await unlimited(
                     method, path, query: query, headers: headers, body: body, timeout: timeout, token: token,
-                    accepting: accepting)
-                first.answer(.success(data))
+                    answering: answering, accepting: accepting)
+                first.answer(.success(reply))
             } catch {
                 first.answer(.failure(error))
             }
@@ -195,8 +222,8 @@ extension Server {
 
     private func unlimited(
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
-        timeout: Duration, token: String, accepting: (@Sendable (UInt16, Data) -> Bool)?
-    ) async throws(MarfaError) -> Data {
+        timeout: Duration, token: String, answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
+    ) async throws(MarfaError) -> ServerReply {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw .invalid(message: "the address of \(origin) is not one a request can be made to")
         }
@@ -221,16 +248,32 @@ extension Server {
         let connection = Connection(base: signInSession, timeout: timeout)
         let write = method != "GET" && method != "HEAD"
         let first = try await exchange(request, token, connection)
-        if let accepting, first.0.value(forHTTPHeaderField: ContractHeader.name) == String(marfaContractVersion),
-            accepting(UInt16(clamping: first.0.statusCode), first.1)
-        {
-            return first.1
-        }
-        guard let refused = await refusal(first, write: write) else { return first.1 }
+        if let taken = Self.taken(first, answering: answering, accepting: accepting) { return taken }
+        guard let refused = await refusal(first, write: write) else { return Self.reply(first) }
         guard case .unauthorized = refused, let renewed = try await renewedToken(refused: token) else { throw refused }
         let again = try await exchange(request, renewed, connection)
+        if let taken = Self.taken(again, answering: answering, accepting: nil) { return taken }
         if let refusedAgain = await refusal(again, write: write) { throw refusedAgain }
-        return again.1
+        return Self.reply(again)
+    }
+
+    private static func reply(_ answer: (HTTPURLResponse, Data)) -> ServerReply {
+        ServerReply(
+            status: UInt16(clamping: answer.0.statusCode),
+            retryAfterSeconds: answer.0.value(forHTTPHeaderField: "Retry-After").flatMap { UInt64($0) },
+            data: answer.1)
+    }
+
+    private static func taken(
+        _ answer: (HTTPURLResponse, Data), answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
+    ) -> ServerReply? {
+        let status = UInt16(clamping: answer.0.statusCode)
+        let named = answer.0.value(forHTTPHeaderField: ContractHeader.name) == String(marfaContractVersion)
+        let accepted =
+            answering
+            ? (named ? status != 401 && status != 403 : !(200..<400).contains(status))
+            : named && accepting?(status, answer.1) == true
+        return accepted ? reply(answer) : nil
     }
 
     private func exchange(
