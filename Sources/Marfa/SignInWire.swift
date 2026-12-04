@@ -312,8 +312,10 @@ struct Answer: Sendable {
     init(status: Int, body: Data, headers: [AnyHashable: Any]) {
         self.status = status
         self.body = body
-        let header = headers.first { ($0.key as? String)?.lowercased() == "retry-after" }?.value as? String
-        retryAfter = header.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }.map { .seconds($0) }
+        func header(_ name: String) -> String? {
+            headers.first { ($0.key as? String)?.lowercased() == name }?.value as? String
+        }
+        retryAfter = retryAfterSeconds(header("retry-after"), date: header("date")).map { .seconds($0) }
     }
 }
 

@@ -15,8 +15,9 @@ public enum ItemSelection: Sendable, Hashable {
 extension Server {
     /// Writes the items `selection` names to a new file at `destination`, a record at a time, and answers what it wrote.
     ///
-    /// Nothing is at `destination` until the export is whole: it is written beside it and moved into place, replacing
-    /// a file there. A cancellation, a failed request or a refusal leaves `destination` as it was. `requestTimeout`
+    /// Nothing is at `destination` until the export is whole: it is written in a temporary folder on the volume of
+    /// `destination` and moved into place, replacing a file there. Nothing else is created beside `destination`, so a
+    /// sandboxed app needs write access to that file only. A cancellation, a failed request or a refusal leaves `destination` as it was. `requestTimeout`
     /// limits each request.
     ///
     /// Throws `invalid` for a `destination` that is not a file URL, an id or type that is not a path name, a `format`
@@ -272,9 +273,11 @@ private final class ItemRun: @unchecked Sendable {
                     : "no item matched, so there is no type to take the columns from; name the type")
         }
         if chosen == nil, !leftOut.isEmpty {
-            let seen = leftOut.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value))" }.joined(separator: ", ")
+            let own = "\(typeID) (\(try exporter.counts().records))"
+            let others = leftOut.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value))" }
+            let seen = ([own] + others).joined(separator: ", ")
             throw MarfaError.invalid(
-                message: "the items are of more than one type: \(typeID), \(seen); name the one to export, "
+                message: "the items are of more than one type: \(seen); name the one to export, "
                     + "and nothing was written")
         }
         try sink.write(exporter.finish())
@@ -305,29 +308,42 @@ private final class ItemRun: @unchecked Sendable {
 
 final class PartialFile: @unchecked Sendable {
     private let handle: FileHandle
-    private let path: String
-    private let destination: String
+    private let folder: URL
+    private let path: URL
+    private let destination: URL
 
-    private init(handle: FileHandle, path: String, destination: String) {
+    private init(handle: FileHandle, folder: URL, path: URL, destination: URL) {
         self.handle = handle
+        self.folder = folder
         self.path = path
         self.destination = destination
     }
 
+    // The file is written in a temporary folder on the destination's volume, so nothing else is created beside the
+    // destination, which a sandboxed app granted that one file could not do.
     static func beside(_ destination: URL) throws(MarfaError) -> PartialFile {
         guard destination.isFileURL, !destination.lastPathComponent.isEmpty else {
             throw .invalid(message: "the destination of an export is a file URL")
         }
         let target = destination.standardizedFileURL
-        let path = target.deletingLastPathComponent().appendingPathComponent(
-            ".\(target.lastPathComponent).partial-\(UUID().uuidString)"
-        ).path
-        let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        let name = target.lastPathComponent
+        let folder: URL
+        do {
+            folder = try FileManager.default.url(
+                for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
+        } catch {
+            throw .io(message: "\(name) could not be written: \(error.localizedDescription)")
+        }
+        let path = folder.appendingPathComponent(UUID().uuidString)
+        let descriptor = open(path.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard descriptor >= 0 else {
-            throw .io(message: "\(target.lastPathComponent) could not be written: \(String(cString: strerror(errno)))")
+            let reason = String(cString: strerror(errno))
+            try? FileManager.default.removeItem(at: folder)
+            throw .io(message: "\(name) could not be written: \(reason)")
         }
         return PartialFile(
-            handle: FileHandle(fileDescriptor: descriptor, closeOnDealloc: true), path: path, destination: target.path)
+            handle: FileHandle(fileDescriptor: descriptor, closeOnDealloc: true), folder: folder, path: path,
+            destination: target)
     }
 
     func write(_ data: Data) throws {
@@ -342,16 +358,15 @@ final class PartialFile: @unchecked Sendable {
         do {
             try handle.synchronize()
             try handle.close()
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: path)
         } catch {
-            throw .io(message: "the export could not be written: \(error.localizedDescription)")
+            throw .io(message: "the export could not be moved into place: \(error.localizedDescription)")
         }
-        guard rename(path, destination) == 0 else {
-            throw .io(message: "the export could not be moved into place: \(String(cString: strerror(errno)))")
-        }
+        try? FileManager.default.removeItem(at: folder)
     }
 
     func discard() {
         try? handle.close()
-        unlink(path)
+        try? FileManager.default.removeItem(at: folder)
     }
 }

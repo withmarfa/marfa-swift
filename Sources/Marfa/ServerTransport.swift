@@ -30,7 +30,8 @@ private final class RefusesRedirects: NSObject, URLSessionTaskDelegate, Sendable
 
 package func refusal(
     status: UInt16, contract served: String?, declaredCode: String? = nil, location: String?, retryAfter: String?,
-    challenge: String? = nil, requestId: String?, origin: String, write: Bool, body: () async -> String
+    date: String? = nil, challenge: String? = nil, requestId: String?, origin: String, write: Bool,
+    body: () async -> String
 ) async -> MarfaError? {
     if (300..<400).contains(status) {
         return .redirected(
@@ -87,7 +88,7 @@ package func refusal(
     case 409 where code == "instance_changed": return .instanceChanged(message: shown, server: answer)
     case 429:
         return .rateLimited(
-            code: code, message: shown, retryAfterSeconds: retryAfter.flatMap { UInt64($0) }, server: answer)
+            code: code, message: shown, retryAfterSeconds: retryAfterSeconds(retryAfter, date: date), server: answer)
     default: return .server(status: status, code: code, message: shown, details: answer.details, server: answer)
     }
 }
@@ -260,7 +261,8 @@ extension Server {
     private static func reply(_ answer: (HTTPURLResponse, Data)) -> ServerReply {
         ServerReply(
             status: UInt16(clamping: answer.0.statusCode),
-            retryAfterSeconds: answer.0.value(forHTTPHeaderField: "Retry-After").flatMap { UInt64($0) },
+            retryAfterSeconds: retryAfterSeconds(
+                answer.0.value(forHTTPHeaderField: "Retry-After"), date: answer.0.value(forHTTPHeaderField: "Date")),
             data: answer.1)
     }
 
@@ -271,7 +273,7 @@ extension Server {
         let named = answer.0.value(forHTTPHeaderField: ContractHeader.name) == String(marfaContractVersion)
         let accepted =
             answering
-            ? (named ? status != 401 && status != 403 : !(200..<400).contains(status))
+            ? !(300..<400).contains(status) && (named ? status != 401 && status != 403 : !(200..<300).contains(status))
             : named && accepting?(status, answer.1) == true
         return accepted ? reply(answer) : nil
     }
@@ -301,6 +303,7 @@ extension Server {
             declaredCode: response.value(forHTTPHeaderField: "X-Error-Code"),
             location: response.value(forHTTPHeaderField: "Location"),
             retryAfter: response.value(forHTTPHeaderField: "Retry-After"),
+            date: response.value(forHTTPHeaderField: "Date"),
             challenge: response.value(forHTTPHeaderField: "WWW-Authenticate"),
             requestId: response.value(forHTTPHeaderField: "X-Request-ID"), origin: origin, write: write
         ) { String(decoding: data.prefix(64 * 1024), as: UTF8.self) }

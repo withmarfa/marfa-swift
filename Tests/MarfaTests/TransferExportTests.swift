@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -171,7 +172,7 @@ struct TransferExportTests {
     @Test func refusesItemsOfSeveralTypesWithNoneNamedAndWritesNothing() async throws {
         let scripted = Self.notes(
             pages: [
-                #"{"data":[\#(Self.note("n1", "One")),\#(Self.note("t1", "Task", type: "user.task"))],"next_cursor":null}"#
+                #"{"data":[\#(Self.note("n1", "One")),\#(Self.note("n2", "Two")),\#(Self.note("t1", "Task", type: "user.task"))],"next_cursor":null}"#
             ])
         let folder = try transferFolder()
         await #expect {
@@ -179,7 +180,7 @@ struct TransferExportTests {
                 .filter("properties.title exists"), as: .csv, to: folder.appendingPathComponent("any.csv"))
         } throws: { error in
             guard case .invalid(let message) = error as? MarfaError else { return false }
-            return message.contains("more than one type")
+            return message.contains("more than one type: user.note (2), user.task (1);")
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
@@ -214,6 +215,31 @@ struct TransferExportTests {
         }
         #expect(try String(contentsOf: destination, encoding: .utf8) == "earlier")
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["notes.csv"])
+    }
+
+    @Test func createsNothingBesideTheDestinationWhileItWrites() async throws {
+        let folder = try transferFolder()
+        let during = Mutex<[String]?>(nil)
+        let scripted = ScriptedAuthServer { request in
+            switch (request.method, request.path) {
+            case ("GET", "/types/user.note"):
+                return jsonReply(#"{"id":"user.note","fields":{"title":{"type":"string","label":"Title"}}}"#)
+            case ("GET", "/items"):
+                if request.query?.contains("cursor") == true {
+                    during.withLock { $0 = try? FileManager.default.contentsOfDirectory(atPath: folder.path) }
+                    return jsonReply(#"{"data":[\#(Self.note("n2", "Two"))],"next_cursor":null}"#)
+                }
+                return jsonReply(#"{"data":[\#(Self.note("n1", "One"))],"next_cursor":"p2"}"#)
+            default: return jsonReply(404, "{}")
+            }
+        }
+        let destination = folder.appendingPathComponent("notes.csv")
+        let report = try await transferServer(scripted).exportItems(.type("user.note"), as: .csv, to: destination)
+
+        #expect(report.records == 2)
+        #expect(during.withLock { $0 } == [], "the first page was written, and the folder held nothing")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["notes.csv"])
+        #expect(try String(contentsOf: destination, encoding: .utf8).contains("Two"))
     }
 
     @Test func leavesNoFileWhenTheTaskIsCanceledBetweenPages() async throws {

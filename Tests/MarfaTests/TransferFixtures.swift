@@ -13,6 +13,19 @@ func jsonReply(_ status: Int = 200, _ text: String) -> ScriptedAuthServer.Reply 
 
 func jsonReply(_ text: String) -> ScriptedAuthServer.Reply { jsonReply(200, text) }
 
+func answered(_ status: Int, _ text: String, _ headers: [String: String] = [:]) -> ScriptedAuthServer.Reply {
+    .raw(
+        status, Data(text.utf8),
+        headers: transferContract.merging(["Content-Type": "application/json"]) { $1 }.merging(headers) { $1 })
+}
+
+final class Pauses: Sendable {
+    private let held = Mutex<[Duration]>([])
+
+    var all: [Duration] { held.withLock { $0 } }
+    func record(_ pause: Duration) { held.withLock { $0.append(pause) } }
+}
+
 func transferServer(_ scripted: ScriptedAuthServer, refreshToken: String? = nil) throws -> Server {
     let credential = try Credential.keeping(
         accessToken: "at-1", refreshToken: refreshToken, scopes: ["core.note:read"], server: scripted.url,

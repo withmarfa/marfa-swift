@@ -122,6 +122,126 @@ struct TransferImportTests {
         #expect(cellar.writes.count == 2, "nothing is sent after the refusal")
     }
 
+    @Test func waitsForTheSecondsANamedRateLimitAsksFor() async throws {
+        let asked = Pauses()
+        let witness = Pauses()
+        let limit = #"{"error":{"code":"rate_limited","message":"Slow down."}}"#
+        let withHeader = Cellar { count in count == 1 ? answered(429, limit, ["Retry-After": "3"]) : nil }
+        let without = Cellar { count in count == 1 ? answered(429, limit) : nil }
+
+        let report = try await Self.prepared(withHeader, wines(2), pauses: asked).confirm()
+        let witnessed = try await Self.prepared(without, wines(2), pauses: witness).confirm()
+
+        #expect(asked.all == [.seconds(3)])
+        #expect(witness.all == [.seconds(1)], "without the header the machine waits its own first step")
+        #expect(report.created == 2)
+        #expect(witnessed.created == 2)
+        #expect(withHeader.writes.count == 2)
+    }
+
+    @Test func waitsUntilTheDateAnUnnamedAnswerNamesAgainstItsOwnDateHeader() async throws {
+        let pauses = Pauses()
+        let cellar = Cellar { count in
+            count == 1
+                ? .raw(
+                    503, Data(),
+                    headers: [
+                        "Retry-After": "Sun, 06 Nov 1994 08:49:42 GMT", "Date": "Sun, 06 Nov 1994 08:49:37 GMT",
+                    ])
+                : nil
+        }
+        let report = try await Self.prepared(cellar, wines(2), pauses: pauses).confirm()
+
+        #expect(pauses.all == [.seconds(5)])
+        #expect(report.created == 2)
+        #expect(report.unsettled.isEmpty)
+    }
+
+    @Test func recordsAWriteTheServerDeclinedOnTheContractAsFailedNotUnsettled() async throws {
+        let cellar = Cellar { count in
+            count == 2
+                ? answered(
+                    412, #"{"error":{"code":"contract_mismatch","message":"Another contract."}}"#,
+                    ["X-Error-Code": "contract_mismatch"])
+                : nil
+        }
+        let report = try await Self.prepared(cellar, wines(2500)).confirm()
+
+        #expect(report.created == 1000)
+        #expect(report.failed.count == 1000)
+        #expect(report.notAttempted == 500)
+        #expect(report.unsettled.isEmpty)
+        #expect(cellar.writes.count == 2, "nothing is sent after the refusal")
+    }
+
+    @Test func endsTheImportWhenTheKeyMayNotWriteBecauseItIsNotAnAppSignIn() async throws {
+        let cellar = Cellar { count in
+            count == 2
+                ? jsonReply(403, #"{"error":{"code":"app_sign_in_required","message":"Sign in from an app."}}"#) : nil
+        }
+        let report = try await Self.prepared(cellar, wines(2500)).confirm()
+
+        #expect(report.created == 1000)
+        #expect(report.failed.count == 1000)
+        #expect(report.notAttempted == 500)
+        #expect(report.unsettled.isEmpty)
+        guard case .appSignInRequired = report.cause else {
+            Issue.record("the cause was \(String(describing: report.cause))")
+            return
+        }
+        #expect(cellar.writes.count == 2, "nothing is sent after the refusal")
+    }
+
+    @Test(arguments: [true, false])
+    func leavesAWriteUnsettledWhenItIsAnsweredWithARedirect(named: Bool) async throws {
+        let cellar = Cellar { count in
+            guard count == 2 else { return nil }
+            let headers = ["Location": "https://elsewhere.example/"]
+            return .raw(302, Data(), headers: named ? transferContract.merging(headers) { $1 } : headers)
+        }
+        let report = try await Self.prepared(cellar, wines(2500)).confirm()
+
+        #expect(report.created == 1000)
+        #expect(report.unsettled.count == 1000)
+        #expect(report.failed.isEmpty)
+        guard case .redirected = report.cause else {
+            Issue.record("the cause was \(String(describing: report.cause))")
+            return
+        }
+    }
+
+    @Test(arguments: [
+        (
+            MarfaError.contractMismatch(
+                served: nil, expected: 1, status: 412, writeSent: false, message: "m", server: nil), "notSent"
+        ),
+        (
+            .contractMismatch(served: nil, expected: 1, status: 200, writeSent: true, message: "m", server: nil),
+            "failed"
+        ),
+        (.appSignInRequired(message: "m", server: nil), "refused 403"),
+        (.renewalRefused(reason: .refused, message: "m"), "notSent"),
+        (.signedOut(origin: "o", message: "m"), "notSent"),
+        (.redirected(origin: "o", status: 302, location: nil, message: "m", server: nil), "failed"),
+        (.network(message: "m"), "lost"),
+        (.canceled(message: "m"), "canceledInFlight"),
+    ])
+    func classifiesWhatTheServerDidWithAWriteByTheErrorItFailedWith(error: MarfaError, expected: String) {
+        #expect(Self.label(ImportDriver.outcome(for: error)) == expected)
+    }
+
+    private static func label(_ outcome: ImportDriver.Outcome) -> String {
+        switch outcome {
+        case .answered(.lost): "lost"
+        case .answered: "answered"
+        case .refused(.reply(let status, _, _), _): "refused \(status)"
+        case .refused: "refused"
+        case .failed: "failed"
+        case .notSent: "notSent"
+        case .canceledInFlight: "canceledInFlight"
+        }
+    }
+
     @Test func reportsAWriteInFlightAsUnsettledWhenTheTaskIsCanceled() async throws {
         let cellar = Cellar { count in count == 1 ? .silence : nil }
         let prepared = try await Self.prepared(cellar, wines(1500))
@@ -265,8 +385,12 @@ struct TransferImportTests {
         #expect(file.summary.headers == ["Name", "Vintage"])
     }
 
-    private static func prepared(_ cellar: Cellar, _ text: String) async throws -> PreparedImport {
+    private static func prepared(_ cellar: Cellar, _ text: String, pauses: Pauses = Pauses()) async throws
+        -> PreparedImport
+    {
         let file = try await ImportFile(contentsOf: try transferFile("wines.csv", text))
-        return try await cellar.server().prepareImport(file, to: Self.table, options: ImportOptions())
+        return try await cellar.server().prepareImport(
+            file, to: Self.table, options: ImportOptions(), requestTimeout: Server.defaultTimeout,
+            pause: { pauses.record($0) })
     }
 }

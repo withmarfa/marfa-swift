@@ -24,7 +24,7 @@ public struct ImportFile: Sendable {
         let file = try await transferCall {
             let bytes: Data
             do {
-                bytes = try Data(contentsOf: url, options: .alwaysMapped)
+                bytes = try Data(contentsOf: url, options: .mappedIfSafe)
             } catch {
                 throw MarfaError.io(
                     message: "\(url.lastPathComponent) could not be read: \(error.localizedDescription)")
@@ -54,6 +54,15 @@ extension Server {
         _ file: ImportFile, to target: ImportTarget, options: ImportOptions = ImportOptions(),
         requestTimeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> PreparedImport {
+        try await prepareImport(
+            file, to: target, options: options, requestTimeout: requestTimeout,
+            pause: { try await Task.sleep(for: $0) })
+    }
+
+    package func prepareImport(
+        _ file: ImportFile, to target: ImportTarget, options: ImportOptions, requestTimeout: Duration,
+        pause: @escaping @Sendable (Duration) async throws -> Void
+    ) async throws(MarfaError) -> PreparedImport {
         let definition: MarfaCore.ImportTarget
         switch target {
         case .items(let type):
@@ -71,7 +80,7 @@ extension Server {
         let machine = try await transferCall {
             try transfer.beginImport(target: definition, options: core, apply: false)
         }
-        let driver = ImportDriver(machine: machine, server: self, timeout: requestTimeout)
+        let driver = ImportDriver(machine: machine, server: self, timeout: requestTimeout, pause: pause)
         let first = try await transferCall { try machine.start() }
         let ended = try await driver.run(from: first)
         if let cause = ended.cause { throw cause }
@@ -131,6 +140,7 @@ struct ImportDriver: Sendable {
     let machine: ImportMachine
     let server: Server
     let timeout: Duration
+    let pause: @Sendable (Duration) async throws -> Void
 
     // The machine says which request to make next and is given the answer. A canceled task starts no request, and one
     // canceled in flight has no answer, so the machine reports its records as unsettled.
@@ -145,7 +155,7 @@ struct ImportDriver: Sendable {
             if Task.isCancelled { return try await unsent(canceled, Self.stoppedText) }
             if request.delaySeconds > 0 {
                 do {
-                    try await Task.sleep(for: .seconds(request.delaySeconds))
+                    try await pause(.seconds(request.delaySeconds))
                 } catch {
                     return try await unsent(canceled, Self.stoppedText)
                 }
@@ -186,7 +196,7 @@ struct ImportDriver: Sendable {
         return Ended(report: report, cause: cause)
     }
 
-    private enum Outcome {
+    enum Outcome {
         case answered(TransferAnswer)
         case refused(TransferAnswer, MarfaError)
         case failed(MarfaError)
@@ -221,14 +231,20 @@ struct ImportDriver: Sendable {
                     body: reply.data.isEmpty ? "null" : String(decoding: reply.data, as: UTF8.self),
                     retryAfterSeconds: reply.retryAfterSeconds))
         } catch {
-            switch error {
-            case .network: return .answered(.lost)
-            case .canceled: return .canceledInFlight(error)
-            case .signedOut, .noKeychain, .invalid: return .notSent(error)
-            case .unauthorized(let code, let message, _): return .refused(Self.refusal(401, code, message), error)
-            case .forbidden(let code, let message, _): return .refused(Self.refusal(403, code, message), error)
-            default: return .failed(error)
-            }
+            return Self.outcome(for: error)
+        }
+    }
+
+    static func outcome(for error: MarfaError) -> Outcome {
+        switch error {
+        case .network: .answered(.lost)
+        case .canceled: .canceledInFlight(error)
+        case .signedOut, .noKeychain, .invalid, .renewalRefused, .contractMismatch(_, _, _, writeSent: false, _, _):
+            .notSent(error)
+        case .unauthorized(let code, let message, _): .refused(refusal(401, code, message), error)
+        case .forbidden(let code, let message, _): .refused(refusal(403, code, message), error)
+        case .appSignInRequired(let message, _): .refused(refusal(403, "app_sign_in_required", message), error)
+        default: .failed(error)
         }
     }
 
