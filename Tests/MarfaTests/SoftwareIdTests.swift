@@ -122,4 +122,19 @@ struct SoftwareIdTests {
         #expect(refused.requests(to: "/oauth/register").isEmpty)
         #expect(refused.requests(to: "/.well-known/oauth-authorization-server").isEmpty)
     }
+
+    @Test func theLimitCountsUnicodeScalarsAsMarfaDoes() async throws {
+        let limit = String(repeating: "😀", count: 100)
+        #expect(limit.utf16.count == 200)
+        let server = server()
+        try await browserSignIn(server, client: client(softwareId: limit), bundleIdentifier: nil)
+        #expect(registrations(of: server).first?["software_id"] as? String == limit)
+
+        let refused = self.server()
+        await #expect(throws: SignInError.invalidSoftwareId) {
+            try await browserSignIn(refused, client: client(softwareId: limit + "😀"), bundleIdentifier: nil)
+        }
+        #expect(refused.requests(to: "/oauth/register").isEmpty)
+        #expect(refused.requests(to: "/.well-known/oauth-authorization-server").isEmpty)
+    }
 }

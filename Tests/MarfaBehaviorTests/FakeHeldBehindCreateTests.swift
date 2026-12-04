@@ -268,6 +268,25 @@ struct FakeHeldBehindCreate {
         await copy.close()
     }
 
+    @Test func withdrawingABlockedCreateTheServerHoldsSendsATrashNamedBehindItToTheItem() async throws {
+        let fake = WorkingCopy.fake(itemTypes: [ItemsOffline.noteType])
+        let copy = fake.copy
+        let create = try await Self.note(in: copy)
+        let id = try #require(create.itemId)
+        Self.stick(create, with: .blocked(reason: .failingAlone), in: fake)
+        let trash = try await copy.items.trashNamed(id)
+        _ = try await copy.queue.drain()
+        fake.landedCreates = [id]
+
+        #expect(try await copy.queue.withdraw(create.id) == [create.id])
+
+        let held = try await Self.entry(trash, in: copy)
+        #expect(held.kind == .trashNamedItem && held.baseVersion == 1)
+        #expect(held.verdict == nil && held.dependsOn.isEmpty)
+        #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
+        await copy.close()
+    }
+
     @Test func withdrawingABlockedCreateTheServerHoldsKeepsTheItemsAndEdgesWaitingBehindIt() async throws {
         let fake = try await CopyKind.makeFake()
         let copy = fake.copy

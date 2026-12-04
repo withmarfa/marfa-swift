@@ -40,7 +40,8 @@ public struct Authorization: Sendable {
         /// The identity the app registers under, so a later sign-in, on this device or another, is the same app to Marfa.
         ///
         /// `nil` registers the app's bundle identifier, and a process with no bundle identifier registers none. At most
-        /// 100 characters: a sign-in with a longer one throws ``SignInError/invalidSoftwareId`` before any request.
+        /// 100 Unicode scalar values, which is how Marfa counts characters (an emoji with a modifier, or a flag, is
+        /// more than one): a sign-in with a longer one throws ``SignInError/invalidSoftwareId`` before any request.
         public var softwareId: String?
 
         /// - Parameter softwareId: A stable identity of the app's own, such as a reverse-domain name, in place of its
@@ -107,7 +108,7 @@ public struct Authorization: Sendable {
     /// - ``SignInError/canceled`` when the person closes the browser, and ``SignInError/denied`` when they decline.
     /// - ``SignInError/stateMismatch`` or ``SignInError/issuerMismatch`` for an approval this sign-in did not ask for.
     /// - ``SignInError/noRedirect`` when the client names no redirect.
-    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 characters.
+    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 Unicode scalar values.
     /// - ``SignInError/heldElsewhere`` when another process sharing the keychain holds the sign-in too long, and
     ///   ``SignInError/keptSignInChanged`` as the type documentation says.
     /// - ``SignInError/unavailable(message:)``, ``SignInError/refused(code:message:)`` or
@@ -186,7 +187,7 @@ public struct Authorization: Sendable {
     /// Throws:
     /// - ``SignInError/refused(code:message:)`` when the server refuses the request, as `invalid_scope` for a scope the
     ///   client cannot be approved for.
-    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 characters.
+    /// - ``SignInError/invalidSoftwareId`` when the identity the app registers under is over 100 Unicode scalar values.
     /// - ``SignInError/unavailable(message:)`` when the server cannot be reached.
     /// - ``SignInError/unreadable(message:)`` for an answer this package cannot use.
     public func startDeviceSignIn() async throws -> DeviceSignIn {
@@ -347,7 +348,7 @@ public struct Authorization: Sendable {
     private func softwareId() throws -> String? {
         let named = client.softwareId ?? transport.bundleIdentifier
         guard let named, !named.isEmpty else { return nil }
-        guard named.utf16.count <= 100 else { throw SignInError.invalidSoftwareId }
+        guard named.unicodeScalars.count <= 100 else { throw SignInError.invalidSoftwareId }
         return named
     }
 
@@ -739,7 +740,7 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
         case .notAServer: "The address is not an http or https server address."
         case .otherServer: "The sign-in is for another server."
         case .noRedirect: "The app names no redirect address for a browser sign-in."
-        case .invalidSoftwareId: "The app's software identifier is over 100 characters."
+        case .invalidSoftwareId: "The app's software identifier is over 100 Unicode scalar values."
         case .heldElsewhere: "Another process is using the sign-in."
         case .keptSignInChanged: "The app signed in again elsewhere while this sign-in was approved."
         case .refused(let code, let message): "The server refused the sign-in (\(code)): \(message)"
