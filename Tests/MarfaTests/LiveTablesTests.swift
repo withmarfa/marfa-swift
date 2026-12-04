@@ -45,7 +45,7 @@ extension LiveWorkingCopies {
                     "steps": [
                         "columns": [
                             "count": ["type": "integer", "adds_up": "sum"], "note": ["type": "string"],
-                            "day": ["type": "date"],
+                            "day": ["type": "date"], "at": ["type": "datetime"],
                         ]
                     ]
                 ],
@@ -340,6 +340,124 @@ extension LiveWorkingCopies {
                 let landed = try await copy.tables.write([.delete(id: shared, version: current)], to: "steps", of: item)
                 let accepted = try await copy.queue.drain()
                 #expect(accepted.verdicts.first { $0.id == landed.id }?.verdict == .accepted, "\(accepted)")
+            }
+        }
+
+        private func changeOnServer(_ item: String, row id: String, count: Int) async throws {
+            _ = try await request(
+                "POST", "items/\(item)/tables/steps/rows",
+                body: ["operations": [["op": "patch", "id": id, "values": ["count": count]]]])
+        }
+
+        private func refusedDelete(
+            _ copy: WorkingCopy, _ write: QueuedWrite, row id: String, item: String, serverCount: Int
+        ) async throws {
+            let waiting = try await copy.tables.rows(of: item, in: "steps")
+            #expect(!waiting.value.rows.contains { $0.id == id }, "the waiting delete did not hide the row")
+            let drained = try await copy.queue.drain()
+            let verdict = try #require(drained.verdicts.first { $0.id == write.id }?.verdict, "\(drained)")
+            guard case .refused(let refusal) = verdict else {
+                Issue.record("expected a refusal, got \(verdict)")
+                throw CancellationError()
+            }
+            #expect(refusal.reason == "row_changed", "\(refusal)")
+            let shown = try await copy.tables.row(id, of: item, in: "steps")
+            #expect(shown.value.values["count"] == .integer(Int64(serverCount)))
+            let kept = try #require(try await copy.queue.all().first { $0.id == write.id })
+            guard case .refused(let kept)? = kept.verdict else {
+                Issue.record("the refused delete left the queue: \(String(describing: kept.verdict))")
+                throw CancellationError()
+            }
+            #expect(kept.reason == "row_changed")
+        }
+
+        @Test func aDeleteNamingNoVersionLandsInAHeldTableWhileTheRowIsUnchanged() async throws {
+            try await withSteps { copy, type, item, _ in
+                _ = try await copy.tables.hold("steps", ofType: type)
+                let target = row("0000000000f1")
+                _ = try await copy.tables.write([.put(id: target, values: ["count": 1])], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                #expect(try await copy.tables.row(target, of: item, in: "steps").value.version != nil)
+
+                let deleted = try await copy.tables.write([.delete(id: target)], to: "steps", of: item)
+                #expect(!(try await copy.tables.rows(of: item, in: "steps").value.rows.contains { $0.id == target }))
+                let drained = try await copy.queue.drain()
+                #expect(drained.verdicts.first { $0.id == deleted.id }?.verdict == .accepted, "\(drained)")
+                _ = try await copy.catchUp()
+                #expect(try await copy.tables.rows(of: item, in: "steps").value.rows.isEmpty)
+            }
+        }
+
+        @Test func aDeleteNamingNoVersionIsRefusedInAHeldTableOnceAnotherWriterChangedTheRow() async throws {
+            try await withSteps { copy, type, item, _ in
+                _ = try await copy.tables.hold("steps", ofType: type)
+                let target = row("0000000000f2")
+                _ = try await copy.tables.write([.put(id: target, values: ["count": 1])], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                #expect(try await copy.tables.row(target, of: item, in: "steps").value.version != nil)
+
+                try await changeOnServer(item, row: target, count: 7)
+                let deleted = try await copy.tables.write([.delete(id: target)], to: "steps", of: item)
+                try await refusedDelete(copy, deleted, row: target, item: item, serverCount: 7)
+            }
+        }
+
+        @Test func aDeleteNamingNoVersionLandsUnconditionallyInATableNotHeld() async throws {
+            try await withSteps { copy, _, item, _ in
+                let target = row("0000000000f3")
+                _ = try await copy.tables.write([.put(id: target, values: ["count": 1])], to: "steps", of: item)
+                _ = try await copy.queue.drain()
+                try await changeOnServer(item, row: target, count: 7)
+
+                let asked = try await copy.tables.rows(of: item, in: "steps")
+                #expect(!asked.held && asked.value.rows.first?.id == target)
+                let deleted = try await copy.tables.write([.delete(id: target)], to: "steps", of: item)
+                #expect(try await copy.queue.all().first { $0.id == deleted.id }?.body["version"] == nil)
+                let drained = try await copy.queue.drain()
+                #expect(drained.verdicts.first { $0.id == deleted.id }?.verdict == .accepted, "\(drained)")
+                #expect(try await copy.tables.rows(of: item, in: "steps").value.rows.isEmpty)
+            }
+        }
+
+        @Test(arguments: [true, false]) func aDatetimeIsBucketedInTheDevicesZoneWhenTheReadNamesNone(held: Bool)
+            async throws
+        {
+            try await withSteps { copy, type, item, _ in
+                if held { _ = try await copy.tables.hold("steps", ofType: type) }
+                let instants = [
+                    "2026-07-01T23:30:00Z", "2026-07-02T00:30:00Z", "2026-01-15T23:30:00Z", "2026-01-16T00:30:00Z",
+                ]
+                _ = try await copy.tables.write(
+                    instants.enumerated().map { index, text in
+                        .put(id: row("00000000010\(index)"), values: ["count": 1, "at": .string(text)])
+                    }, to: "steps", of: item)
+                _ = try await copy.queue.drain()
+
+                var local = Calendar(identifier: .gregorian)
+                local.timeZone = TimeZone.current
+                var utc = Calendar(identifier: .gregorian)
+                utc.timeZone = .gmt
+                func days(in calendar: Calendar) -> [String] {
+                    var counts: [String: Int] = [:]
+                    for text in instants {
+                        let date = (try? Date(text, strategy: .iso8601)) ?? .distantPast
+                        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+                        let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+                        counts[key, default: 0] += 1
+                    }
+                    return counts.keys.sorted()
+                }
+                let grouping = [RowGrouping(column: "at", bucket: .day)]
+
+                let device = try await copy.tables.groups(of: item, in: "steps", by: grouping)
+                #expect(device.held == held)
+                #expect(device.value.groups.map(\.key) == days(in: local).map { .string($0) }, "\(device.value)")
+
+                let named = try await copy.tables.groups(of: item, in: "steps", by: grouping, timeZone: .gmt)
+                #expect(named.value.groups.map(\.key) == days(in: utc).map { .string($0) }, "\(named.value)")
+                if days(in: local) != days(in: utc) {
+                    #expect(device.value.groups.map(\.key) != named.value.groups.map(\.key))
+                }
             }
         }
     }
