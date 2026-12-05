@@ -1129,7 +1129,7 @@ public enum Operations {
     }
     /// Create an item
     ///
-    /// Creates an item. If `source_id` matches an existing item under the same source, updates that item instead. A repeated `id`, or an update that leaves the item as it is, returns the stored item with `acknowledged: true` and writes nothing.
+    /// Creates an item. If `source_id` matches an item under the same source, updates it instead. A repeated `id`, or an update that changes nothing, returns the stored item with `acknowledged: true`. `conflicted_copy_of` writes a conflicted copy.
     ///
     /// - Remark: HTTP `POST /items`.
     /// - Remark: Generated from `#/paths//items/post(createItem)`.
@@ -1231,6 +1231,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/version`.
                     public var version: Swift.Int?
+                    /// The fingerprint you read with `version`. If the item holds other content at that version, nothing is written. Leave it out to judge the write by `version` alone.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/POST/requestBody/json/fingerprint`.
+                    public var fingerprint: Swift.String?
                     /// The item's tier. Defaults to your key's `default_tier`, else `library`. If `source_id` matches an existing item, leaving it out keeps that item's tier.
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/tier`.
@@ -1295,6 +1299,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/read_edges`.
                     public var readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload?
+                    /// The ID of an item you can read, in the bin or out of it, to keep this content beside as a conflicted copy. Marfa writes the copy under that item's source, tagged `conflicted-copy` beside its tags, with its edges and a `derived-from` edge to it, in one write. You need the right to write `type` under that source. Name an `id` of your own, which a conflicted copy requires: a repeat returns the copy as it stands with `acknowledged: true`, and an `id` that names another item is `id_reused`. Can't be sent with `source`, `source_id`, `version`, `mode`, `state` or `edges`. A link value the original holds is left off the copy.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/POST/requestBody/json/conflicted_copy_of`.
+                    public var conflictedCopyOf: Swift.String?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -1307,12 +1315,14 @@ public enum Operations {
                     ///   - sourceId: The item's identifier at its source, such as a vendor's record ID. With `source`, it is the item's natural key: creating with a key that exists updates that item.
                     ///   - mode: `upsert` (the default) updates the item `source_id` matches. `create_only` writes nothing when an item already holds the `source_id` under the source, or the `id`, in any state, and answers `item_exists` (409) with `details.existing_id`.
                     ///   - version: The version you read. When `source_id` matches a live item, the update applies only if the item is still at this version. `0` says you read no item. Any other version where neither `source_id` nor `id` matches an item is refused as `item_not_found`, and nothing is created.
+                    ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing is written. Leave it out to judge the write by `version` alone.
                     ///   - tier: The item's tier. Defaults to your key's `default_tier`, else `library`. If `source_id` matches an existing item, leaving it out keeps that item's tier.
                     ///   - captureLatitude: The latitude where the item was captured.
                     ///   - captureLongitude: The longitude where the item was captured.
                     ///   - tags: Tags to put on the item: at most 100, each up to 128 characters.
                     ///   - edges: Edges to create with the item, as edge type to a list of IDs of the items they point to. Each points from the new item. Marfa creates the item and all its edges, or none. When the request lands on an item by its natural key, each type you name replaces that item's edges of the type, and an edge to an ID you still list stays as it is. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
                     ///   - readEdges: For each edge type in `edges`, the outbound edges of that type you read. If the item the natural key resolves holds a different set, nothing is written. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                    ///   - conflictedCopyOf: The ID of an item you can read, in the bin or out of it, to keep this content beside as a conflicted copy. Marfa writes the copy under that item's source, tagged `conflicted-copy` beside its tags, with its edges and a `derived-from` edge to it, in one write. You need the right to write `type` under that source. Name an `id` of your own, which a conflicted copy requires: a repeat returns the copy as it stands with `acknowledged: true`, and an `id` that names another item is `id_reused`. Can't be sent with `source`, `source_id`, `version`, `mode`, `state` or `edges`. A link value the original holds is left off the copy.
                     public init(
                         _type: Swift.String,
                         properties: Operations.CreateItem.Input.Body.JsonPayload.PropertiesPayload? = nil,
@@ -1323,12 +1333,14 @@ public enum Operations {
                         sourceId: Swift.String? = nil,
                         mode: Operations.CreateItem.Input.Body.JsonPayload.ModePayload? = nil,
                         version: Swift.Int? = nil,
+                        fingerprint: Swift.String? = nil,
                         tier: Components.Schemas.Tier? = nil,
                         captureLatitude: Swift.Double? = nil,
                         captureLongitude: Swift.Double? = nil,
                         tags: [Swift.String]? = nil,
                         edges: Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload? = nil,
-                        readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil
+                        readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil,
+                        conflictedCopyOf: Swift.String? = nil
                     ) {
                         self._type = _type
                         self.properties = properties
@@ -1339,12 +1351,14 @@ public enum Operations {
                         self.sourceId = sourceId
                         self.mode = mode
                         self.version = version
+                        self.fingerprint = fingerprint
                         self.tier = tier
                         self.captureLatitude = captureLatitude
                         self.captureLongitude = captureLongitude
                         self.tags = tags
                         self.edges = edges
                         self.readEdges = readEdges
+                        self.conflictedCopyOf = conflictedCopyOf
                     }
                     public enum CodingKeys: String, CodingKey {
                         case _type = "type"
@@ -1356,12 +1370,14 @@ public enum Operations {
                         case sourceId = "source_id"
                         case mode
                         case version
+                        case fingerprint
                         case tier
                         case captureLatitude = "capture_latitude"
                         case captureLongitude = "capture_longitude"
                         case tags
                         case edges
                         case readEdges = "read_edges"
+                        case conflictedCopyOf = "conflicted_copy_of"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1401,6 +1417,10 @@ public enum Operations {
                             Swift.Int.self,
                             forKey: .version
                         )
+                        self.fingerprint = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .fingerprint
+                        )
                         self.tier = try container.decodeIfPresent(
                             Components.Schemas.Tier.self,
                             forKey: .tier
@@ -1425,6 +1445,10 @@ public enum Operations {
                             Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload.self,
                             forKey: .readEdges
                         )
+                        self.conflictedCopyOf = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .conflictedCopyOf
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "type",
                             "properties",
@@ -1435,12 +1459,14 @@ public enum Operations {
                             "source_id",
                             "mode",
                             "version",
+                            "fingerprint",
                             "tier",
                             "capture_latitude",
                             "capture_longitude",
                             "tags",
                             "edges",
-                            "read_edges"
+                            "read_edges",
+                            "conflicted_copy_of"
                         ])
                     }
                 }
@@ -1726,10 +1752,10 @@ public enum Operations {
                 }
             }
             /// - `validation_error`: a field is invalid or undeclared.
-            /// - `missing_required_field`: `type` is missing.
+            /// - `missing_required_field`: `type`, or `id` with `conflicted_copy_of`, is missing.
             /// - `unknown_type`: `type` isn't registered.
             /// - `invalid_id`: `id` or an ID an edge points to isn't valid.
-            /// - `invalid_properties`: the properties don't fit the type, or an inline edge lacks a property its type requires.
+            /// - `invalid_properties`: the properties, or an inline edge's, don't fit.
             /// - `edge_constraint_violation`, `edge_cycle`: an edge breaks its type's rules.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/400`.
@@ -2008,7 +2034,7 @@ public enum Operations {
                 }
             }
             /// - `edge_type_not_found`: an edge names an edge type that doesn't exist.
-            /// - `item_not_found`: an item an edge points to doesn't exist, or its type is one you can't read, or `version` is not `0` and no item matches `source_id` or `id`.
+            /// - `item_not_found`: an item an edge points to doesn't exist, or its type is one you can't read, or `version` is not `0` and no item matches `source_id` or `id`, or `conflicted_copy_of` names an item you can't read.
             /// - `blob_not_found`: `blob_ref` names bytes you didn't upload and can't read.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/404`.
@@ -2279,9 +2305,9 @@ public enum Operations {
             }
             /// - `item_exists`: `create_only` found an item holding the `source_id` or `id`.
             /// - `id_reused`: `id` names an item of another type, or one you can't read.
-            /// - `link_taken`: another item holds this link. `details.existing_id` names it.
+            /// - `link_taken`: another item holds this link (`details.existing_id`).
             /// - `type_mismatch`: `source_id` matches an item of another type.
-            /// - `version_conflict`: a stale `version` or `read_edges`. `ancestor_unavailable`: a stale `version`.
+            /// - `version_conflict`, `ancestor_unavailable`: a stale `version`, `fingerprint` or `read_edges`.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/409`.
             ///
@@ -4258,6 +4284,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/version`.
                     public var version: Swift.Int
+                    /// The fingerprint you read with `version`. If the item holds other content at that version, nothing is written. Leave it out to judge the write by `version` alone.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/fingerprint`.
+                    public var fingerprint: Swift.String?
                     /// `exact` requires the item to still hold `version`, even if the fields changed do not collide. If omitted, a stale write can merge over changes to other fields.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/version_match`.
@@ -4337,6 +4367,7 @@ public enum Operations {
                     ///   - propertiesMode: How `properties` applies. `merge` (the default) lays them over the item's properties. `replace` takes them as the whole set, so a property you leave out is cleared.
                     ///   - retype: `true` moves the item to `type`. You need write on both types, and the properties the item ends up with must fit the new type. Naming the item's current type changes nothing.
                     ///   - version: The version of the item you read, which this update is based on.
+                    ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing is written. Leave it out to judge the write by `version` alone.
                     ///   - versionMatch: `exact` requires the item to still hold `version`, even if the fields changed do not collide. If omitted, a stale write can merge over changes to other fields.
                     ///   - tier: Moves the item between `library` and `feed`.
                     ///   - occurredAt: When the item occurred, as an ISO 8601 time.
@@ -4350,6 +4381,7 @@ public enum Operations {
                         propertiesMode: Operations.UpdateItem.Input.Body.JsonPayload.PropertiesModePayload? = nil,
                         retype: Swift.Bool? = nil,
                         version: Swift.Int,
+                        fingerprint: Swift.String? = nil,
                         versionMatch: Operations.UpdateItem.Input.Body.JsonPayload.VersionMatchPayload? = nil,
                         tier: Components.Schemas.Tier? = nil,
                         occurredAt: Swift.String? = nil,
@@ -4363,6 +4395,7 @@ public enum Operations {
                         self.propertiesMode = propertiesMode
                         self.retype = retype
                         self.version = version
+                        self.fingerprint = fingerprint
                         self.versionMatch = versionMatch
                         self.tier = tier
                         self.occurredAt = occurredAt
@@ -4377,6 +4410,7 @@ public enum Operations {
                         case propertiesMode = "properties_mode"
                         case retype
                         case version
+                        case fingerprint
                         case versionMatch = "version_match"
                         case tier
                         case occurredAt = "occurred_at"
@@ -4410,6 +4444,10 @@ public enum Operations {
                             Swift.Int.self,
                             forKey: .version
                         )
+                        self.fingerprint = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .fingerprint
+                        )
                         self.versionMatch = try container.decodeIfPresent(
                             Operations.UpdateItem.Input.Body.JsonPayload.VersionMatchPayload.self,
                             forKey: .versionMatch
@@ -4441,6 +4479,7 @@ public enum Operations {
                             "properties_mode",
                             "retype",
                             "version",
+                            "fingerprint",
                             "version_match",
                             "tier",
                             "occurred_at",
@@ -5314,12 +5353,12 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: a stale write or stale `read_edges`. `current` is the item now.
-            /// - `ancestor_unavailable`: no readable snapshot of `version`.
-            /// - `source_id_conflict`: another item under the source holds `source_id`.
-            /// - `link_taken`: another item of the type holds the link.
+            /// - `version_conflict`: a stale write or `read_edges`. `current` holds the item.
+            /// - `ancestor_unavailable`: `version` has no readable snapshot, or `fingerprint` differs.
+            /// - `source_id_conflict`: an item of the source holds `source_id`.
+            /// - `link_taken`: an item of the type holds the link.
             /// - `type_mismatch`: `type` differs without `retype: true`.
-            /// - `type_move_blocked`: rows hold a table the new type lacks.
+            /// - `type_move_blocked`: rows fill a table the type lacks.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/patch(updateItem)/responses/409`.
             ///
@@ -6090,12 +6129,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/DELETE/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/DELETE/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The version you read. If the item has changed since, nothing is trashed. Leave it out to trash the item as it is.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.DeleteItem.Input.Query
@@ -6792,7 +6840,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: `version` is stale. `current` is the item now, and nothing is trashed.
+            /// - `version_conflict`: `version` or `fingerprint` is stale. `current` is the item now, and nothing is trashed.
             /// - `idempotency_key_in_flight`: a request with this `Idempotency-Key` is still running, and this one wrote nothing. Retry.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/delete(deleteItem)/responses/409`.
@@ -10379,21 +10427,44 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/ItemsPayload/version`.
                         public var version: Swift.Int?
+                        /// The fingerprint you read with `version`. If the item holds other content at that version, nothing is trashed. Requires `version`.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/ItemsPayload/fingerprint`.
+                        public var fingerprint: Swift.String?
+                        /// The state you read the item in. If the item is in another state now, nothing is trashed and Marfa returns `409 state_conflict`. Leave it out to trash the item from whichever state it is in.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/ItemsPayload/from`.
+                        @frozen public enum FromPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case active = "active"
+                            case archived = "archived"
+                        }
+                        /// The state you read the item in. If the item is in another state now, nothing is trashed and Marfa returns `409 state_conflict`. Leave it out to trash the item from whichever state it is in.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/ItemsPayload/from`.
+                        public var from: Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayloadPayload.FromPayload?
                         /// Creates a new `ItemsPayloadPayload`.
                         ///
                         /// - Parameters:
                         ///   - id: The ID of the item to trash.
                         ///   - version: The version you read. If the item has changed since, nothing is trashed. Leave it out to trash the item as it is.
+                        ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing is trashed. Requires `version`.
+                        ///   - from: The state you read the item in. If the item is in another state now, nothing is trashed and Marfa returns `409 state_conflict`. Leave it out to trash the item from whichever state it is in.
                         public init(
                             id: Swift.String,
-                            version: Swift.Int? = nil
+                            version: Swift.Int? = nil,
+                            fingerprint: Swift.String? = nil,
+                            from: Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayloadPayload.FromPayload? = nil
                         ) {
                             self.id = id
                             self.version = version
+                            self.fingerprint = fingerprint
+                            self.from = from
                         }
                         public enum CodingKeys: String, CodingKey {
                             case id
                             case version
+                            case fingerprint
+                            case from
                         }
                         public init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -10405,24 +10476,34 @@ public enum Operations {
                                 Swift.Int.self,
                                 forKey: .version
                             )
+                            self.fingerprint = try container.decodeIfPresent(
+                                Swift.String.self,
+                                forKey: .fingerprint
+                            )
+                            self.from = try container.decodeIfPresent(
+                                Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayloadPayload.FromPayload.self,
+                                forKey: .from
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
                                 "id",
-                                "version"
+                                "version",
+                                "fingerprint",
+                                "from"
                             ])
                         }
                     }
-                    /// The items to trash, at most 20. Naming one item twice with the same `version` counts it once.
+                    /// The items to trash, at most 20. Naming one item twice with the same `version`, `fingerprint` and `from` counts it once.
                     ///
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/items`.
                     public typealias ItemsPayload = [Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayloadPayload]
-                    /// The items to trash, at most 20. Naming one item twice with the same `version` counts it once.
+                    /// The items to trash, at most 20. Naming one item twice with the same `version`, `fingerprint` and `from` counts it once.
                     ///
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/items`.
                     public var items: Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayload
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
-                    ///   - items: The items to trash, at most 20. Naming one item twice with the same `version` counts it once.
+                    ///   - items: The items to trash, at most 20. Naming one item twice with the same `version`, `fingerprint` and `from` counts it once.
                     public init(items: Operations.TrashNamedItems.Input.Body.JsonPayload.ItemsPayload) {
                         self.items = items
                     }
@@ -11066,23 +11147,28 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/content/json/value1`.
                         public var value1: Components.Schemas.ItemStaleVersion?
                         /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/content/json/value2`.
-                        public var value2: Components.Schemas.InstanceChangedRefusal?
+                        public var value2: Components.Schemas.StateConflictRefusal?
                         /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/content/json/value3`.
-                        public var value3: Components.Schemas.IdempotencyKeyInFlightRefusal?
+                        public var value3: Components.Schemas.InstanceChangedRefusal?
+                        /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/content/json/value4`.
+                        public var value4: Components.Schemas.IdempotencyKeyInFlightRefusal?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - value1:
                         ///   - value2:
                         ///   - value3:
+                        ///   - value4:
                         public init(
                             value1: Components.Schemas.ItemStaleVersion? = nil,
-                            value2: Components.Schemas.InstanceChangedRefusal? = nil,
-                            value3: Components.Schemas.IdempotencyKeyInFlightRefusal? = nil
+                            value2: Components.Schemas.StateConflictRefusal? = nil,
+                            value3: Components.Schemas.InstanceChangedRefusal? = nil,
+                            value4: Components.Schemas.IdempotencyKeyInFlightRefusal? = nil
                         ) {
                             self.value1 = value1
                             self.value2 = value2
                             self.value3 = value3
+                            self.value4 = value4
                         }
                         public init(from decoder: any Swift.Decoder) throws {
                             var errors: [any Swift.Error] = []
@@ -11101,11 +11187,17 @@ public enum Operations {
                             } catch {
                                 errors.append(error)
                             }
+                            do {
+                                self.value4 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
                             try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
                                 [
                                     self.value1,
                                     self.value2,
-                                    self.value3
+                                    self.value3,
+                                    self.value4
                                 ],
                                 type: Self.self,
                                 codingPath: decoder.codingPath,
@@ -11116,6 +11208,7 @@ public enum Operations {
                             try self.value1?.encode(to: encoder)
                             try self.value2?.encode(to: encoder)
                             try self.value3?.encode(to: encoder)
+                            try self.value4?.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/content/application\/json`.
@@ -11148,7 +11241,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: a `version` is stale. `current` is that item now, and nothing is trashed.
+            /// - `version_conflict`: a `version` or `fingerprint` is stale. `current` is that item now, and nothing is trashed.
+            /// - `state_conflict`: an item is no longer in the state `from` names. `details.id` names it, `details.actual` is its state now, and nothing is trashed.
             /// - `idempotency_key_in_flight`: a request with this `Idempotency-Key` is still running, and this one wrote nothing. Retry.
             ///
             /// - Remark: Generated from `#/paths//items/trash-named/post(trashNamedItems)/responses/409`.
@@ -11920,12 +12014,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/restore/POST/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/restore/POST/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The version you read. If the item has changed since, nothing is restored. Leave it out to restore the item as it is.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.RestoreItem.Input.Query
@@ -12537,20 +12640,25 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/content/json/value1`.
-                        public var value1: Components.Schemas.InstanceChangedRefusal?
+                        public var value1: Components.Schemas.ItemStaleVersion?
                         /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/content/json/value2`.
-                        public var value2: Components.Schemas.IdempotencyKeyInFlightRefusal?
+                        public var value2: Components.Schemas.InstanceChangedRefusal?
+                        /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/content/json/value3`.
+                        public var value3: Components.Schemas.IdempotencyKeyInFlightRefusal?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - value1:
                         ///   - value2:
+                        ///   - value3:
                         public init(
-                            value1: Components.Schemas.InstanceChangedRefusal? = nil,
-                            value2: Components.Schemas.IdempotencyKeyInFlightRefusal? = nil
+                            value1: Components.Schemas.ItemStaleVersion? = nil,
+                            value2: Components.Schemas.InstanceChangedRefusal? = nil,
+                            value3: Components.Schemas.IdempotencyKeyInFlightRefusal? = nil
                         ) {
                             self.value1 = value1
                             self.value2 = value2
+                            self.value3 = value3
                         }
                         public init(from decoder: any Swift.Decoder) throws {
                             var errors: [any Swift.Error] = []
@@ -12564,10 +12672,16 @@ public enum Operations {
                             } catch {
                                 errors.append(error)
                             }
+                            do {
+                                self.value3 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
                             try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
                                 [
                                     self.value1,
-                                    self.value2
+                                    self.value2,
+                                    self.value3
                                 ],
                                 type: Self.self,
                                 codingPath: decoder.codingPath,
@@ -12577,6 +12691,7 @@ public enum Operations {
                         public func encode(to encoder: any Swift.Encoder) throws {
                             try self.value1?.encode(to: encoder)
                             try self.value2?.encode(to: encoder)
+                            try self.value3?.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/content/application\/json`.
@@ -12609,7 +12724,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
+            /// - `version_conflict`: `version` or `fingerprint` differs from the item. `current` is the item now; nothing moved.
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/restore/post(restoreItem)/responses/409`.
             ///
@@ -13380,12 +13496,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/purge/POST/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/purge/POST/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The version you read. If the item has changed since, nothing is deleted. Trashing doesn't change the version, so send the one you read before the trash.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.PurgeItem.Input.Query
@@ -14082,7 +14207,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: `version` is stale. `current` is the item now, and nothing is purged.
+            /// - `version_conflict`: `version` or `fingerprint` is stale. `current` is the item now, and nothing is purged.
             /// - `idempotency_key_in_flight`: a request with this `Idempotency-Key` is still running, and this one wrote nothing. Retry.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)/responses/409`.
@@ -14854,12 +14979,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/transition/POST/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/transition/POST/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The item version you read. If it differs, nothing moves. Leave it out to move the item as it is.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.TransitionItem.Input.Query
@@ -15679,7 +15813,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: `version` differs from the item. `current` is the item now; nothing moved.
+            /// - `version_conflict`: `version` or `fingerprint` differs from the item. `current` is the item now; nothing moved.
             /// - `state_conflict`: the item is no longer in the state `from` names. `details.actual` is its state now; nothing moved.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/transition/post(transitionItem)/responses/409`.
@@ -23927,6 +24061,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/version`.
                         public var version: Swift.Int?
+                        /// The fingerprint you read with `version`. If the item the entry finds holds other content at that version, the entry is refused. Leave it out to judge the entry by `version` alone.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/fingerprint`.
+                        public var fingerprint: Swift.String?
                         /// Tags to put on the item: at most 100, each up to 128 characters.
                         ///
                         /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/tags`.
@@ -23996,6 +24134,7 @@ public enum Operations {
                         ///   - source: The source to key and stamp the entry's item with, as in `POST /items`. Defaults to your credential's own; it can also name one of your key's `sources`, or an import source of the entry's type.
                         ///   - sourceId: The item's identifier at its source. With `source`, it is the natural key that matches an existing item.
                         ///   - version: The version of the item you read, the base Marfa merges your change onto. If the item has moved on since, Marfa merges a change that touches no field another writer changed, and refuses one that does as `version_conflict`, or as `ancestor_unavailable` when it no longer holds the version you name. `0` says you read no item; it creates one only where neither key matches, and under `upsert` is refused as `ancestor_unavailable` where an item does. Any other version for an item no `id` or natural key matches is refused as `item_not_found`. With an `id` and a version other than `0`, an entry whose natural key matches another item is refused as `validation_error`.
+                        ///   - fingerprint: The fingerprint you read with `version`. If the item the entry finds holds other content at that version, the entry is refused. Leave it out to judge the entry by `version` alone.
                         ///   - tags: Tags to put on the item: at most 100, each up to 128 characters.
                         ///   - readTags: The tags you read on the item. If the item now holds a different set, the entry is refused as `version_conflict` and writes nothing; order and repeats don't count. An entry that matches no item holds no tags, so only an empty list lets it create one. Leave it out to write whatever tags the item holds.
                         ///   - edges: Edge types to set, each mapped to the IDs of the items the item should now point to. An edge to an ID you still list stays as it is, with its properties. Types you don't name are untouched. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
@@ -24011,6 +24150,7 @@ public enum Operations {
                             source: Swift.String? = nil,
                             sourceId: Swift.String? = nil,
                             version: Swift.Int? = nil,
+                            fingerprint: Swift.String? = nil,
                             tags: [Swift.String]? = nil,
                             readTags: [Swift.String]? = nil,
                             edges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.EdgesPayload? = nil,
@@ -24026,6 +24166,7 @@ public enum Operations {
                             self.source = source
                             self.sourceId = sourceId
                             self.version = version
+                            self.fingerprint = fingerprint
                             self.tags = tags
                             self.readTags = readTags
                             self.edges = edges
@@ -24042,6 +24183,7 @@ public enum Operations {
                             case source
                             case sourceId = "source_id"
                             case version
+                            case fingerprint
                             case tags
                             case readTags = "read_tags"
                             case edges
@@ -36003,12 +36145,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tags/POST/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/tags/POST/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The item version you read. If it differs, no tag changes. Leave it out to change the tags of the item as it is.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.AddItemTags.Input.Query
@@ -36782,7 +36933,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `version_conflict`: `version` differs from the item. `current` is the item now; no tag changed.
+            /// `version_conflict`: `version` or `fingerprint` differs from the item. `current` is the item now; no tag changed.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/tags/post(addItemTags)/responses/409`.
             ///
@@ -39109,12 +39260,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The item version you read. If it differs, no tag changes. Leave it out to change the tags of the item as it is.
-                public init(version: Swift.Int? = nil) {
+                ///   - fingerprint: The fingerprint you read with `version`. If the item holds other content at that version, nothing changes. Requires `version`.
+                public init(
+                    version: Swift.Int? = nil,
+                    fingerprint: Swift.String? = nil
+                ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                 }
             }
             public var query: Operations.RemoveItemTag.Input.Query
@@ -39763,7 +39923,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `version_conflict`: `version` differs from the item. `current` is the item now; no tag changed.
+            /// `version_conflict`: `version` or `fingerprint` differs from the item. `current` is the item now; no tag changed.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/tags/{tag}/delete(removeItemTag)/responses/409`.
             ///
@@ -48258,7 +48418,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `row_changed`: a row doesn't match an operation's `expect` or a `delete`'s `version`. Marfa wrote nothing. `details.operation` names the operation. For `expect`, `details.row` gives the row's `values` now, `null` where empty. For `version`, `details.rows` gives each stale row's `version` now.
+            /// - `row_changed`: a row doesn't match an operation's `expect`, `version` or `fingerprint`; nothing was written. `details.operation` names the first, and `details.rows` each refused row's `version` and `fingerprint` before the batch. If it failed its `expect`, `details.row` gives the row's `values`.
             /// - `idempotency_key_in_flight`: a request with this `Idempotency-Key` is still being processed. Retry.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/tables/{table}/rows/post(writeTableRows)/responses/409`.
@@ -56829,12 +56989,21 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/edges/POST/query/from_version`.
                 public var fromVersion: Swift.Int?
+                /// The fingerprint you read with `from_version` of the item the edge points from. If that item holds other content at that version, the edge is not changed. Requires `from_version`.
+                ///
+                /// - Remark: Generated from `#/paths/edges/POST/query/from_fingerprint`.
+                public var fromFingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - fromVersion: The version you read of the item the edge points from. If it differs, the edge is not changed. Leave it out to use that item as it is.
-                public init(fromVersion: Swift.Int? = nil) {
+                ///   - fromFingerprint: The fingerprint you read with `from_version` of the item the edge points from. If that item holds other content at that version, the edge is not changed. Requires `from_version`.
+                public init(
+                    fromVersion: Swift.Int? = nil,
+                    fromFingerprint: Swift.String? = nil
+                ) {
                     self.fromVersion = fromVersion
+                    self.fromFingerprint = fromFingerprint
                 }
             }
             public var query: Operations.CreateEdge.Input.Query
@@ -57815,7 +57984,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `version_conflict`: `from_version` differs; `current` is the item the edge points from now.
+            /// - `version_conflict`: `from_version` or `from_fingerprint` differs; `current` is the item the edge points from now.
             /// - `id_reused`: `id` belongs to a different edge. `details.differs` lists the differing ends or type; an unreadable edge supplies only `details.existing_id`.
             ///
             /// - Remark: Generated from `#/paths//edges/post(createEdge)/responses/409`.
@@ -59735,6 +59904,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/requestBody/json/version`.
                     public var version: Swift.Int
+                    /// The fingerprint you read with `version`. If the edge holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
+                    ///
+                    /// - Remark: Generated from `#/paths/edges/{id}/PATCH/requestBody/json/fingerprint`.
+                    public var fingerprint: Swift.String?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -59742,22 +59915,26 @@ public enum Operations {
                     ///   - fromId: The ID of the item to move the edge's from end to. Only for an edge type where each item at the to end holds one edge (`one-to-one`, `one-to-many`). An update moves one end at a time.
                     ///   - toId: The ID of the item to move the edge's to end to. Only for an edge type where each item at the from end holds one edge (`one-to-one`, `many-to-one`). An update moves one end at a time.
                     ///   - version: The version of the edge your change is based on, from a read. If the edge has moved on, the update fails with `version_conflict`.
+                    ///   - fingerprint: The fingerprint you read with `version`. If the edge holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
                     public init(
                         properties: Operations.UpdateEdge.Input.Body.JsonPayload.PropertiesPayload? = nil,
                         fromId: Swift.String? = nil,
                         toId: Swift.String? = nil,
-                        version: Swift.Int
+                        version: Swift.Int,
+                        fingerprint: Swift.String? = nil
                     ) {
                         self.properties = properties
                         self.fromId = fromId
                         self.toId = toId
                         self.version = version
+                        self.fingerprint = fingerprint
                     }
                     public enum CodingKeys: String, CodingKey {
                         case properties
                         case fromId = "from_id"
                         case toId = "to_id"
                         case version
+                        case fingerprint
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -59777,11 +59954,16 @@ public enum Operations {
                             Swift.Int.self,
                             forKey: .version
                         )
+                        self.fingerprint = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .fingerprint
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "properties",
                             "from_id",
                             "to_id",
-                            "version"
+                            "version",
+                            "fingerprint"
                         ])
                     }
                 }
@@ -60499,7 +60681,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `version_conflict`: `version` is stale. `current` holds the edge as it stands.
+            /// `version_conflict`: `version` or `fingerprint` is stale. `current` holds the edge as it stands.
             ///
             /// - Remark: Generated from `#/paths//edges/{id}/patch(updateEdge)/responses/409`.
             ///
@@ -61270,21 +61452,35 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/edges/{id}/DELETE/query/version`.
                 public var version: Swift.Int?
+                /// The fingerprint you read with `version`. If the edge holds other content at that version, the delete fails with `version_conflict` and the edge stays. Requires `version`.
+                ///
+                /// - Remark: Generated from `#/paths/edges/{id}/DELETE/query/fingerprint`.
+                public var fingerprint: Swift.String?
                 /// The version you read of the item the edge points from. If it differs, the edge is not changed. Leave it out to use that item as it is.
                 ///
                 /// - Remark: Generated from `#/paths/edges/{id}/DELETE/query/from_version`.
                 public var fromVersion: Swift.Int?
+                /// The fingerprint you read with `from_version` of the item the edge points from. If that item holds other content at that version, the edge is not changed. Requires `from_version`.
+                ///
+                /// - Remark: Generated from `#/paths/edges/{id}/DELETE/query/from_fingerprint`.
+                public var fromFingerprint: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - version: The version of the edge you read. If the edge has changed since, the delete fails with `version_conflict` and the edge stays. Leave it out to delete the edge as it stands.
+                ///   - fingerprint: The fingerprint you read with `version`. If the edge holds other content at that version, the delete fails with `version_conflict` and the edge stays. Requires `version`.
                 ///   - fromVersion: The version you read of the item the edge points from. If it differs, the edge is not changed. Leave it out to use that item as it is.
+                ///   - fromFingerprint: The fingerprint you read with `from_version` of the item the edge points from. If that item holds other content at that version, the edge is not changed. Requires `from_version`.
                 public init(
                     version: Swift.Int? = nil,
-                    fromVersion: Swift.Int? = nil
+                    fingerprint: Swift.String? = nil,
+                    fromVersion: Swift.Int? = nil,
+                    fromFingerprint: Swift.String? = nil
                 ) {
                     self.version = version
+                    self.fingerprint = fingerprint
                     self.fromVersion = fromVersion
+                    self.fromFingerprint = fromFingerprint
                 }
             }
             public var query: Operations.DeleteEdge.Input.Query
@@ -61945,7 +62141,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `version_conflict`: `version` differs from the edge's, and `current` is that edge now, or `from_version` differs from the version of the item the edge points from, and `current` is that item now. No edge changed.
+            /// `version_conflict`: `version` or `fingerprint` differs from the edge's, and `current` is that edge now, or `from_version` or `from_fingerprint` differs from the item the edge points from, and `current` is that item now. No edge changed.
             ///
             /// - Remark: Generated from `#/paths//edges/{id}/delete(deleteEdge)/responses/409`.
             ///
@@ -62768,6 +62964,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/edges/bulk/POST/requestBody/json/EdgesPayload/version`.
                         public var version: Swift.Int?
+                        /// The fingerprint you read with `version`. If the edge holds other content at that version, the entry is refused. Requires `version`.
+                        ///
+                        /// - Remark: Generated from `#/paths/edges/bulk/POST/requestBody/json/EdgesPayload/fingerprint`.
+                        public var fingerprint: Swift.String?
                         /// Creates a new `EdgesPayloadPayload`.
                         ///
                         /// - Parameters:
@@ -62777,13 +62977,15 @@ public enum Operations {
                         ///   - edgeType: The identifier of the edge type, such as `parent-of`.
                         ///   - properties: The edge's properties. On an existing edge they merge over its own. Leave it out for none. A whole number whose digits a 64-bit float doesn't keep is refused: send it as a string.
                         ///   - version: The version of the existing edge your entry is based on. A stale value makes the entry `errored`, or rolls everything back when `atomic` is true.
+                        ///   - fingerprint: The fingerprint you read with `version`. If the edge holds other content at that version, the entry is refused. Requires `version`.
                         public init(
                             id: Swift.String? = nil,
                             fromId: Swift.String,
                             toId: Swift.String,
                             edgeType: Swift.String,
                             properties: Operations.BulkUpsertEdges.Input.Body.JsonPayload.EdgesPayloadPayload.PropertiesPayload? = nil,
-                            version: Swift.Int? = nil
+                            version: Swift.Int? = nil,
+                            fingerprint: Swift.String? = nil
                         ) {
                             self.id = id
                             self.fromId = fromId
@@ -62791,6 +62993,7 @@ public enum Operations {
                             self.edgeType = edgeType
                             self.properties = properties
                             self.version = version
+                            self.fingerprint = fingerprint
                         }
                         public enum CodingKeys: String, CodingKey {
                             case id
@@ -62799,6 +63002,7 @@ public enum Operations {
                             case edgeType = "edge_type"
                             case properties
                             case version
+                            case fingerprint
                         }
                     }
                     /// The entries to write, at most 5,000. The items they join must already exist. An entry with a key this operation doesn't declare is refused as `validation_error`, and `details.unknown_body_fields` names each key.
@@ -137918,6 +138122,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/requestBody/json/version`.
                     public var version: Swift.Int
+                    /// The fingerprint you read with `version`. If the folder holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
+                    ///
+                    /// - Remark: Generated from `#/paths/folders/{id}/PATCH/requestBody/json/fingerprint`.
+                    public var fingerprint: Swift.String?
                     /// A new title for the folder.
                     ///
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/requestBody/json/title`.
@@ -137981,6 +138189,7 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - version: The version of the folder you read. If the folder has changed since, Marfa merges your change where nothing collides.
+                    ///   - fingerprint: The fingerprint you read with `version`. If the folder holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
                     ///   - title: A new title for the folder.
                     ///   - query:
                     ///   - defaults:
@@ -137993,6 +138202,7 @@ public enum Operations {
                     ///   - outsideQuery: What a machine does with a new file whose item the query would not hold. `send` makes it an item and keeps it in the folder, flagged unmatched. `hold` leaves it on the disk, not sent and with no item, until it matches the query or the setting is `send`. A file that already has an item is never affected. Absent means `send`.
                     public init(
                         version: Swift.Int,
+                        fingerprint: Swift.String? = nil,
                         title: Swift.String? = nil,
                         query: Components.Schemas.FolderQuery? = nil,
                         defaults: Components.Schemas.FolderDefaults? = nil,
@@ -138005,6 +138215,7 @@ public enum Operations {
                         outsideQuery: Operations.UpdateFolder.Input.Body.JsonPayload.OutsideQueryPayload? = nil
                     ) {
                         self.version = version
+                        self.fingerprint = fingerprint
                         self.title = title
                         self.query = query
                         self.defaults = defaults
@@ -138018,6 +138229,7 @@ public enum Operations {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case version
+                        case fingerprint
                         case title
                         case query
                         case defaults
@@ -138034,6 +138246,10 @@ public enum Operations {
                         self.version = try container.decode(
                             Swift.Int.self,
                             forKey: .version
+                        )
+                        self.fingerprint = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .fingerprint
                         )
                         self.title = try container.decodeIfPresent(
                             Swift.String.self,
@@ -138077,6 +138293,7 @@ public enum Operations {
                         )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "version",
+                            "fingerprint",
                             "title",
                             "query",
                             "defaults",
@@ -138816,7 +139033,7 @@ public enum Operations {
                 }
             }
             /// - `version_conflict`: a setting you sent has changed since `version`. `conflicting_fields` names it.
-            /// - `ancestor_unavailable`: Marfa holds no snapshot of `version` to merge from.
+            /// - `ancestor_unavailable`: Marfa holds no snapshot of `version` to merge from, or `fingerprint` isn't that version's.
             ///
             /// - Remark: Generated from `#/paths//folders/{id}/patch(updateFolder)/responses/409`.
             ///
@@ -147652,6 +147869,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/requestBody/json/version`.
                     public var version: Swift.Int
+                    /// The fingerprint you read with `version`. If the view holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
+                    ///
+                    /// - Remark: Generated from `#/paths/views/{id}/PATCH/requestBody/json/fingerprint`.
+                    public var fingerprint: Swift.String?
                     /// A new title for the view.
                     ///
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/requestBody/json/title`.
@@ -147672,18 +147893,21 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - version: The version of the view you read. If the view has changed since, Marfa merges your change where nothing collides.
+                    ///   - fingerprint: The fingerprint you read with `version`. If the view holds other content at that version, nothing is written. Leave it out to judge the update by `version` alone.
                     ///   - title: A new title for the view.
                     ///   - query: A new query, which replaces the current one whole.
                     ///   - sort: A new sort, which replaces the current one whole.
                     ///   - group: A new grouping, which replaces the current one whole. `null` removes the grouping.
                     public init(
                         version: Swift.Int,
+                        fingerprint: Swift.String? = nil,
                         title: Swift.String? = nil,
                         query: Components.Schemas.ViewQuery? = nil,
                         sort: [Components.Schemas.ViewSort]? = nil,
                         group: Components.Schemas.MarfaNullableViewGroup? = nil
                     ) {
                         self.version = version
+                        self.fingerprint = fingerprint
                         self.title = title
                         self.query = query
                         self.sort = sort
@@ -147691,6 +147915,7 @@ public enum Operations {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case version
+                        case fingerprint
                         case title
                         case query
                         case sort
@@ -147701,6 +147926,10 @@ public enum Operations {
                         self.version = try container.decode(
                             Swift.Int.self,
                             forKey: .version
+                        )
+                        self.fingerprint = try container.decodeIfPresent(
+                            Swift.String.self,
+                            forKey: .fingerprint
                         )
                         self.title = try container.decodeIfPresent(
                             Swift.String.self,
@@ -147720,6 +147949,7 @@ public enum Operations {
                         )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "version",
+                            "fingerprint",
                             "title",
                             "query",
                             "sort",
@@ -148452,7 +148682,7 @@ public enum Operations {
                 }
             }
             /// - `version_conflict`: a setting you sent has changed since `version`. `conflicting_fields` names it.
-            /// - `ancestor_unavailable`: Marfa holds no snapshot of `version` to merge from.
+            /// - `ancestor_unavailable`: Marfa holds no snapshot of `version` to merge from, or `fingerprint` isn't that version's.
             ///
             /// - Remark: Generated from `#/paths//views/{id}/patch(updateView)/responses/409`.
             ///

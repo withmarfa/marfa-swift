@@ -627,6 +627,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Edge/version`.
             public var version: Swift.Int
+            /// A digest of the edge's type, ends and properties at this version: `1:` and 64 lowercase hexadecimal digits. `null` where Marfa hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Edge/fingerprint`.
+            public var fingerprint: Swift.String?
             /// Creates a new `Edge`.
             ///
             /// - Parameters:
@@ -638,6 +642,7 @@ extension Components {
             ///   - createdAt: When the edge was created, in UTC.
             ///   - updatedAt: When the edge last changed, in UTC.
             ///   - version: The edge's version. It goes up by one on every update, including one that changes nothing.
+            ///   - fingerprint: A digest of the edge's type, ends and properties at this version: `1:` and 64 lowercase hexadecimal digits. `null` where Marfa hasn't computed it yet.
             public init(
                 id: Swift.String,
                 fromId: Swift.String,
@@ -646,7 +651,8 @@ extension Components {
                 properties: Components.Schemas.Edge.PropertiesPayload,
                 createdAt: Swift.String,
                 updatedAt: Swift.String,
-                version: Swift.Int
+                version: Swift.Int,
+                fingerprint: Swift.String? = nil
             ) {
                 self.id = id
                 self.fromId = fromId
@@ -656,6 +662,7 @@ extension Components {
                 self.createdAt = createdAt
                 self.updatedAt = updatedAt
                 self.version = version
+                self.fingerprint = fingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -666,9 +673,10 @@ extension Components {
                 case createdAt = "created_at"
                 case updatedAt = "updated_at"
                 case version
+                case fingerprint
             }
         }
-        /// An edge of an item, as the writer read it, by its ID and version.
+        /// An edge of an item, as the writer read it, by its ID and version, and the fingerprint read with them.
         ///
         /// - Remark: Generated from `#/components/schemas/ReadEdge`.
         public struct ReadEdge: Codable, Hashable, Sendable {
@@ -680,21 +688,29 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ReadEdge/version`.
             public var version: Swift.Int
+            /// The fingerprint of the edge you read with `version`. If the edge holds other content at that version, nothing is written. Leave it out to compare the edge by `version` alone.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadEdge/fingerprint`.
+            public var fingerprint: Swift.String?
             /// Creates a new `ReadEdge`.
             ///
             /// - Parameters:
             ///   - id: The ID of an edge you read.
             ///   - version: The version of the edge you read.
+            ///   - fingerprint: The fingerprint of the edge you read with `version`. If the edge holds other content at that version, nothing is written. Leave it out to compare the edge by `version` alone.
             public init(
                 id: Swift.String,
-                version: Swift.Int
+                version: Swift.Int,
+                fingerprint: Swift.String? = nil
             ) {
                 self.id = id
                 self.version = version
+                self.fingerprint = fingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case id
                 case version
+                case fingerprint
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -706,9 +722,14 @@ extension Components {
                     Swift.Int.self,
                     forKey: .version
                 )
+                self.fingerprint = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .fingerprint
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "id",
-                    "version"
+                    "version",
+                    "fingerprint"
                 ])
             }
         }
@@ -806,6 +827,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/version`.
             public var version: Swift.Int
+            /// A digest of the item's content at this version: `1:` and 64 lowercase hexadecimal digits. Equal fingerprints mean equal content. `null` where Marfa withholds it from you or hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Item/fingerprint`.
+            public var fingerprint: Swift.String?
             /// The `version` the item's type had when the item was created. Marfa never changes it, even when the item moves to another type, and doesn't act on it.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/schema_version`.
@@ -953,6 +978,7 @@ extension Components {
             ///   - state: The item's lifecycle state.
             ///   - tier: The item's tier. It doesn't apply to `system.*` items, which carry `library`.
             ///   - version: The item's version. It starts at 1 and goes up by one on each update to the item's properties, `tier`, `occurred_at`, `source_id` or type. A change to its state, tags, extensions or edges leaves it as it is.
+            ///   - fingerprint: A digest of the item's content at this version: `1:` and 64 lowercase hexadecimal digits. Equal fingerprints mean equal content. `null` where Marfa withholds it from you or hasn't computed it yet.
             ///   - schemaVersion: The `version` the item's type had when the item was created. Marfa never changes it, even when the item moves to another type, and doesn't act on it.
             ///   - source: The source the item was written under: the writer's own, one its key claims, or an import source of the item's type. It never changes.
             ///   - sourceId: The item's identifier at its source. With `source`, it is the item's natural key. Absent if the writer set none.
@@ -980,6 +1006,7 @@ extension Components {
                 state: Components.Schemas.ItemState,
                 tier: Components.Schemas.Tier? = nil,
                 version: Swift.Int,
+                fingerprint: Swift.String? = nil,
                 schemaVersion: Swift.Int,
                 source: Swift.String,
                 sourceId: Swift.String? = nil,
@@ -1007,6 +1034,7 @@ extension Components {
                 self.state = state
                 self.tier = tier
                 self.version = version
+                self.fingerprint = fingerprint
                 self.schemaVersion = schemaVersion
                 self.source = source
                 self.sourceId = sourceId
@@ -1035,6 +1063,7 @@ extension Components {
                 case state
                 case tier
                 case version
+                case fingerprint
                 case schemaVersion = "schema_version"
                 case source
                 case sourceId = "source_id"
@@ -1364,6 +1393,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Version/version`.
             public var version: Swift.Int
+            /// The fingerprint of the item at this version, as the item's `fingerprint` gives it. `null` where Marfa hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Version/fingerprint`.
+            public var fingerprint: Swift.String?
             /// The item's properties at this version.
             ///
             /// - Remark: Generated from `#/components/schemas/Version/properties`.
@@ -1418,6 +1451,7 @@ extension Components {
             ///   - id: Unique identifier for the snapshot.
             ///   - itemId: The ID of the item.
             ///   - version: The item version the snapshot records.
+            ///   - fingerprint: The fingerprint of the item at this version, as the item's `fingerprint` gives it. `null` where Marfa hasn't computed it yet.
             ///   - properties: The item's properties at this version.
             ///   - _type: The type the item had at this version, which an item moved since no longer has. A snapshot is answered only to a credential that may read it.
             ///   - tier: The item's tier at this version.
@@ -1429,6 +1463,7 @@ extension Components {
                 id: Swift.String,
                 itemId: Swift.String,
                 version: Swift.Int,
+                fingerprint: Swift.String? = nil,
                 properties: Components.Schemas.Version.PropertiesPayload,
                 _type: Swift.String,
                 tier: Components.Schemas.Tier,
@@ -1440,6 +1475,7 @@ extension Components {
                 self.id = id
                 self.itemId = itemId
                 self.version = version
+                self.fingerprint = fingerprint
                 self.properties = properties
                 self._type = _type
                 self.tier = tier
@@ -1452,6 +1488,7 @@ extension Components {
                 case id
                 case itemId = "item_id"
                 case version
+                case fingerprint
                 case properties
                 case _type = "type"
                 case tier
@@ -1584,6 +1621,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConflictSnapshot/version`.
             public var version: Swift.Int
+            /// The fingerprint of the item at this version, as the item's `fingerprint` gives it. `null` where Marfa hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictSnapshot/fingerprint`.
+            public var fingerprint: Swift.String?
             /// The item's properties at this version.
             ///
             /// - Remark: Generated from `#/components/schemas/ConflictSnapshot/properties`.
@@ -1629,6 +1670,7 @@ extension Components {
             /// - Parameters:
             ///   - id: The ID of the item.
             ///   - version: The item version this side shows.
+            ///   - fingerprint: The fingerprint of the item at this version, as the item's `fingerprint` gives it. `null` where Marfa hasn't computed it yet.
             ///   - properties: The item's properties at this version.
             ///   - tier: The item's tier at this version.
             ///   - occurredAt: When the item happened, in UTC, at this version.
@@ -1637,6 +1679,7 @@ extension Components {
             public init(
                 id: Swift.String,
                 version: Swift.Int,
+                fingerprint: Swift.String? = nil,
                 properties: Components.Schemas.ConflictSnapshot.PropertiesPayload,
                 tier: Components.Schemas.Tier,
                 occurredAt: Swift.String,
@@ -1645,6 +1688,7 @@ extension Components {
             ) {
                 self.id = id
                 self.version = version
+                self.fingerprint = fingerprint
                 self.properties = properties
                 self.tier = tier
                 self.occurredAt = occurredAt
@@ -1654,6 +1698,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case id
                 case version
+                case fingerprint
                 case properties
                 case tier
                 case occurredAt = "occurred_at"
@@ -5867,6 +5912,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrashPreviewItem/version`.
             public var version: Swift.Int
+            /// The item's fingerprint at this version, as the item's `fingerprint` gives it. `null` where Marfa withholds it from you or hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrashPreviewItem/fingerprint`.
+            public var fingerprint: Swift.String?
             /// The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment or attachment whose hosts would all be in the trash.
             ///
             /// - Remark: Generated from `#/components/schemas/TrashPreviewItem/takes`.
@@ -5885,6 +5934,7 @@ extension Components {
             ///   - id: The ID of an item you named.
             ///   - _type: The item's type.
             ///   - version: The item's version.
+            ///   - fingerprint: The item's fingerprint at this version, as the item's `fingerprint` gives it. `null` where Marfa withholds it from you or hasn't computed it yet.
             ///   - takes: The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment or attachment whose hosts would all be in the trash.
             ///   - count: How many items you can read that trashing the named items would move to the trash with this item, the item itself included.
             ///   - truncated: `true` if `takes` was cut at its limit. Absent when it lists every item.
@@ -5892,6 +5942,7 @@ extension Components {
                 id: Swift.String,
                 _type: Swift.String,
                 version: Swift.Int,
+                fingerprint: Swift.String? = nil,
                 takes: [Components.Schemas.TrashPreviewEntry],
                 count: Swift.Int,
                 truncated: Swift.Bool? = nil
@@ -5899,6 +5950,7 @@ extension Components {
                 self.id = id
                 self._type = _type
                 self.version = version
+                self.fingerprint = fingerprint
                 self.takes = takes
                 self.count = count
                 self.truncated = truncated
@@ -5907,6 +5959,7 @@ extension Components {
                 case id
                 case _type = "type"
                 case version
+                case fingerprint
                 case takes
                 case count
                 case truncated
@@ -5928,25 +5981,33 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrashPreviewEntry/version`.
             public var version: Swift.Int
+            /// The item's fingerprint at this version, as the item's `fingerprint` gives it. `null` where Marfa withholds it from you or hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TrashPreviewEntry/fingerprint`.
+            public var fingerprint: Swift.String?
             /// Creates a new `TrashPreviewEntry`.
             ///
             /// - Parameters:
             ///   - id: Unique identifier for the item.
             ///   - _type: The item's type.
             ///   - version: The item's version.
+            ///   - fingerprint: The item's fingerprint at this version, as the item's `fingerprint` gives it. `null` where Marfa withholds it from you or hasn't computed it yet.
             public init(
                 id: Swift.String,
                 _type: Swift.String,
-                version: Swift.Int
+                version: Swift.Int,
+                fingerprint: Swift.String? = nil
             ) {
                 self.id = id
                 self._type = _type
                 self.version = version
+                self.fingerprint = fingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case id
                 case _type = "type"
                 case version
+                case fingerprint
             }
         }
         /// An error response.
@@ -22582,6 +22643,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TableRow/version`.
             public var version: Swift.Int
+            /// A digest of every value the row holds, whatever `columns` you name: `1:` and 64 lowercase hexadecimal digits. `null` if the row holds a value withheld from you, or where Marfa hasn't computed it yet.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TableRow/fingerprint`.
+            public var fingerprint: Swift.String?
             /// Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
             ///
             /// - Remark: Generated from `#/components/schemas/TableRow/withheld`.
@@ -22593,18 +22658,21 @@ extension Components {
             ///   - values: The row's values, keyed by column. A column with no value is left out.
             ///   - updatedAt: When the row last changed, in UTC.
             ///   - version: The row's version, which every change to the row raises. Compare versions only for equality: Marfa gives no version twice. Name it on a `delete` to remove the row only while it's unchanged.
+            ///   - fingerprint: A digest of every value the row holds, whatever `columns` you name: `1:` and 64 lowercase hexadecimal digits. `null` if the row holds a value withheld from you, or where Marfa hasn't computed it yet.
             ///   - withheld: Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
             public init(
                 id: Swift.String,
                 values: Components.Schemas.TableRow.ValuesPayload,
                 updatedAt: Swift.String,
                 version: Swift.Int,
+                fingerprint: Swift.String? = nil,
                 withheld: [Swift.String]? = nil
             ) {
                 self.id = id
                 self.values = values
                 self.updatedAt = updatedAt
                 self.version = version
+                self.fingerprint = fingerprint
                 self.withheld = withheld
             }
             public enum CodingKeys: String, CodingKey {
@@ -22612,6 +22680,7 @@ extension Components {
                 case values
                 case updatedAt = "updated_at"
                 case version
+                case fingerprint
                 case withheld
             }
         }
@@ -22802,10 +22871,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RowOperation/expect`.
             public var expect: Components.Schemas.RowOperation.ExpectPayload?
-            /// The row's version you read, for a `delete`. If the row has another version when the batch arrives, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` and a `patch` take none.
+            /// The row's version you read, or `0` on a `put` for a row you read as absent. If the row has another version, Marfa refuses the batch with `row_changed`, unless the operation leaves the row as it is. Deleting a missing row is `absent`.
             ///
             /// - Remark: Generated from `#/components/schemas/RowOperation/version`.
             public var version: Swift.Int?
+            /// The row's fingerprint you read with `version`, which must be 1 or more. If the row holds other content at that version, or a value you can't read, Marfa refuses the batch with `row_changed`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowOperation/fingerprint`.
+            public var fingerprint: Swift.String?
             /// Creates a new `RowOperation`.
             ///
             /// - Parameters:
@@ -22813,19 +22886,22 @@ extension Components {
             ///   - id: The ID of the row, a UUIDv7 in lowercase. Required for `patch` and `delete`. Leave it out of a `put` for Marfa to create one.
             ///   - values: The values, keyed by column. The row an operation leaves holds at most 65536 bytes (64 KiB) of values as JSON. On a `patch`, `null` clears a column. A `put` keeps each value that names an item you can't read. A `delete` takes none.
             ///   - expect: The values you read, keyed by column, for a `patch` or `delete`. `null` expects no value. If the row holds another value, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` takes none.
-            ///   - version: The row's version you read, for a `delete`. If the row has another version when the batch arrives, Marfa refuses the batch with `row_changed` and writes nothing. Deleting a row that isn't there is `absent`. A `put` and a `patch` take none.
+            ///   - version: The row's version you read, or `0` on a `put` for a row you read as absent. If the row has another version, Marfa refuses the batch with `row_changed`, unless the operation leaves the row as it is. Deleting a missing row is `absent`.
+            ///   - fingerprint: The row's fingerprint you read with `version`, which must be 1 or more. If the row holds other content at that version, or a value you can't read, Marfa refuses the batch with `row_changed`.
             public init(
                 op: Components.Schemas.RowOperation.OpPayload,
                 id: Swift.String? = nil,
                 values: Components.Schemas.RowOperation.ValuesPayload? = nil,
                 expect: Components.Schemas.RowOperation.ExpectPayload? = nil,
-                version: Swift.Int? = nil
+                version: Swift.Int? = nil,
+                fingerprint: Swift.String? = nil
             ) {
                 self.op = op
                 self.id = id
                 self.values = values
                 self.expect = expect
                 self.version = version
+                self.fingerprint = fingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case op
@@ -22833,6 +22909,7 @@ extension Components {
                 case values
                 case expect
                 case version
+                case fingerprint
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -22856,12 +22933,17 @@ extension Components {
                     Swift.Int.self,
                     forKey: .version
                 )
+                self.fingerprint = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .fingerprint
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "op",
                     "id",
                     "values",
                     "expect",
-                    "version"
+                    "version",
+                    "fingerprint"
                 ])
             }
         }
@@ -22904,33 +22986,49 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/version`.
                 public var version: Swift.Int?
+                /// The row's fingerprint at `version`, or `null` if the row holds a value withheld from you. Not there for a `delete`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/fingerprint`.
+                public var fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885?
                 /// The version the row held before the batch. Not there for a `delete`, or for a row the table didn't hold then.
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/previous_version`.
                 public var previousVersion: Swift.Int?
+                /// The row's fingerprint before the batch, or `null` if the row then held a value withheld from you. There when `previous_version` is.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/previous_fingerprint`.
+                public var previousFingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885?
                 /// Creates a new `ResultsPayloadPayload`.
                 ///
                 /// - Parameters:
                 ///   - id: The ID of the row.
                 ///   - outcome: `created`, `replaced`, `patched` or `deleted` for a change, `unchanged` when the row already held the values, `absent` for a delete of a row that wasn't there.
                 ///   - version: The version the operation left the row at. Not there for a `delete`.
+                ///   - fingerprint: The row's fingerprint at `version`, or `null` if the row holds a value withheld from you. Not there for a `delete`.
                 ///   - previousVersion: The version the row held before the batch. Not there for a `delete`, or for a row the table didn't hold then.
+                ///   - previousFingerprint: The row's fingerprint before the batch, or `null` if the row then held a value withheld from you. There when `previous_version` is.
                 public init(
                     id: Swift.String,
                     outcome: Components.Schemas.RowBatchResult.ResultsPayloadPayload.OutcomePayload,
                     version: Swift.Int? = nil,
-                    previousVersion: Swift.Int? = nil
+                    fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885? = nil,
+                    previousVersion: Swift.Int? = nil,
+                    previousFingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885? = nil
                 ) {
                     self.id = id
                     self.outcome = outcome
                     self.version = version
+                    self.fingerprint = fingerprint
                     self.previousVersion = previousVersion
+                    self.previousFingerprint = previousFingerprint
                 }
                 public enum CodingKeys: String, CodingKey {
                     case id
                     case outcome
                     case version
+                    case fingerprint
                     case previousVersion = "previous_version"
+                    case previousFingerprint = "previous_fingerprint"
                 }
             }
             /// One entry per operation, in the order you sent them.
@@ -23381,6 +23479,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/version`.
                 public var version: Swift.Int?
+                /// The row's fingerprint after the batch, or `null` if the row holds a value withheld from you. There when `version` is.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/fingerprint`.
+                public var fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885?
                 /// Present, as `true`, when the batch removed the row.
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/RowsPayload/deleted`.
@@ -23395,18 +23497,21 @@ extension Components {
                 ///   - id: The ID of the row.
                 ///   - values: The row's values after the batch.
                 ///   - version: The row's version after the batch. Not there for a removed row, or when `values_included` is `false`.
+                ///   - fingerprint: The row's fingerprint after the batch, or `null` if the row holds a value withheld from you. There when `version` is.
                 ///   - deleted: Present, as `true`, when the batch removed the row.
                 ///   - withheld: Present when a column of type `item` names an item you can't read: those columns, left out of `values`.
                 public init(
                     id: Swift.String,
                     values: Components.Schemas.RowsChangedFrame.RowsPayloadPayload.ValuesPayload? = nil,
                     version: Swift.Int? = nil,
+                    fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885? = nil,
                     deleted: Swift.Bool? = nil,
                     withheld: [Swift.String]? = nil
                 ) {
                     self.id = id
                     self.values = values
                     self.version = version
+                    self.fingerprint = fingerprint
                     self.deleted = deleted
                     self.withheld = withheld
                 }
@@ -23414,6 +23519,7 @@ extension Components {
                     case id
                     case values
                     case version
+                    case fingerprint
                     case deleted
                     case withheld
                 }
@@ -24281,21 +24387,45 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowUndoResult/ResultsPayload/outcome`.
                 public var outcome: Components.Schemas.RowUndoResult.ResultsPayloadPayload.OutcomePayload
+                /// The row's version after the undo, for `created` and `replaced`. `null` for `deleted`. Left out for `unchanged`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowUndoResult/ResultsPayload/version`.
+                public var version: Components.Schemas.MarfaNullableMarfaInlinef0765dbf409c74f0?
+                /// The digest of every value the row holds after the undo, for `created` and `replaced`. `null` for `deleted`, or where Marfa hasn't computed it. Left out for `unchanged`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowUndoResult/ResultsPayload/fingerprint`.
+                public var fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885?
+                /// The row's values after the undo, keyed by column, for `created` and `replaced`. `null` for `deleted`. Left out for `unchanged`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/RowUndoResult/ResultsPayload/values`.
+                public var values: Components.Schemas.MarfaNullableMarfaInline31b84d65b2ac1f54?
                 /// Creates a new `ResultsPayloadPayload`.
                 ///
                 /// - Parameters:
                 ///   - id: The ID of the row.
                 ///   - outcome: `created` when the undo put back a row the batch deleted, `replaced` when it put back values the batch changed, `deleted` when it removed a row the batch created, and `unchanged` when the row already stood as it was before the batch.
+                ///   - version: The row's version after the undo, for `created` and `replaced`. `null` for `deleted`. Left out for `unchanged`.
+                ///   - fingerprint: The digest of every value the row holds after the undo, for `created` and `replaced`. `null` for `deleted`, or where Marfa hasn't computed it. Left out for `unchanged`.
+                ///   - values: The row's values after the undo, keyed by column, for `created` and `replaced`. `null` for `deleted`. Left out for `unchanged`.
                 public init(
                     id: Swift.String,
-                    outcome: Components.Schemas.RowUndoResult.ResultsPayloadPayload.OutcomePayload
+                    outcome: Components.Schemas.RowUndoResult.ResultsPayloadPayload.OutcomePayload,
+                    version: Components.Schemas.MarfaNullableMarfaInlinef0765dbf409c74f0? = nil,
+                    fingerprint: Components.Schemas.MarfaNullableMarfaInline022f9ec8b80ec885? = nil,
+                    values: Components.Schemas.MarfaNullableMarfaInline31b84d65b2ac1f54? = nil
                 ) {
                     self.id = id
                     self.outcome = outcome
+                    self.version = version
+                    self.fingerprint = fingerprint
+                    self.values = values
                 }
                 public enum CodingKeys: String, CodingKey {
                     case id
                     case outcome
+                    case version
+                    case fingerprint
+                    case values
                 }
             }
             /// One entry per row the undone batch changed, by ID.
@@ -28208,7 +28338,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorRuns/on`.
             public var on: Components.Schemas.PluginConnectorRuns.OnPayload
-            /// How many minutes the connector's host waits between runs. The owner may choose another interval.
+            /// How many minutes the connector's host waits between runs, 15 when the plugin declares none. The owner may choose another interval.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorRuns/every_minutes`.
             public var everyMinutes: Swift.Int?
@@ -28216,7 +28346,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - on: Where the connector runs: `host`, a connector host the owner links.
-            ///   - everyMinutes: How many minutes the connector's host waits between runs. The owner may choose another interval.
+            ///   - everyMinutes: How many minutes the connector's host waits between runs, 15 when the plugin declares none. The owner may choose another interval.
             public init(
                 on: Components.Schemas.PluginConnectorRuns.OnPayload,
                 everyMinutes: Swift.Int? = nil
@@ -33897,6 +34027,28 @@ extension Components {
                 try self.value2?.encode(to: encoder)
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MarfaInline022f9ec8b80ec885`.
+        public typealias MarfaInline022f9ec8b80ec885 = Swift.String
+        /// - Remark: Generated from `#/components/schemas/MarfaInlinef0765dbf409c74f0`.
+        public typealias MarfaInlinef0765dbf409c74f0 = Swift.Int
+        /// - Remark: Generated from `#/components/schemas/MarfaInline31b84d65b2ac1f54`.
+        public struct MarfaInline31b84d65b2ac1f54: Codable, Hashable, Sendable {
+            /// A container of undocumented properties.
+            public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+            /// Creates a new `MarfaInline31b84d65b2ac1f54`.
+            ///
+            /// - Parameters:
+            ///   - additionalProperties: A container of undocumented properties.
+            public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                self.additionalProperties = additionalProperties
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                try encoder.encodeAdditionalProperties(additionalProperties)
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline00404e686415370f`.
         public typealias MarfaNullableMarfaInline00404e686415370f = MarfaNullable<Components.Schemas.MarfaInline00404e686415370f>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableViewGroup`.
@@ -33979,6 +34131,12 @@ extension Components {
         public typealias MarfaNullableMarfaInlinef5e21acab2df7137 = MarfaNullable<Components.Schemas.MarfaInlinef5e21acab2df7137>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMetadata`.
         public typealias MarfaNullableMetadata = MarfaNullable<Components.Schemas.Metadata>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline022f9ec8b80ec885`.
+        public typealias MarfaNullableMarfaInline022f9ec8b80ec885 = MarfaNullable<Components.Schemas.MarfaInline022f9ec8b80ec885>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInlinef0765dbf409c74f0`.
+        public typealias MarfaNullableMarfaInlinef0765dbf409c74f0 = MarfaNullable<Components.Schemas.MarfaInlinef0765dbf409c74f0>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline31b84d65b2ac1f54`.
+        public typealias MarfaNullableMarfaInline31b84d65b2ac1f54 = MarfaNullable<Components.Schemas.MarfaInline31b84d65b2ac1f54>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableUpdateCheckError`.
         public typealias MarfaNullableUpdateCheckError = MarfaNullable<Components.Schemas.UpdateCheckError>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableUpdateLatest`.
