@@ -225,7 +225,6 @@ enum Minted {
         Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
 }
-#endif
 
 extension String {
     // Compares bytes, not Unicode: `é` and `e` with a combining accent differ, as they do to the core.
@@ -251,3 +250,4 @@ extension JsonValue {
         }
     }
 }
+#endif
