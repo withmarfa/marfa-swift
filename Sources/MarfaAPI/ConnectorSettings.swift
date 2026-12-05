@@ -145,13 +145,14 @@ extension Server {
         for (key, change) in changes.sorted(by: { $0.key < $1.key }) {
             members.append((key, try change.json()))
         }
-        let holdsSecret = changes.values.contains { $0.secretValue != nil }
+        let secrets = changes.values.compactMap(\.secretValue)
         let data: Data
         do {
             data = try await connectorWrite(
                 "PATCH", path, body: .object(JSONObject(members)), instanceID: instanceID, timeout: timeout)
         } catch {
-            throw holdsSecret ? error.withoutServerText(keepingPaths: Set(changes.keys)) : error
+            throw secrets.isEmpty
+                ? error : error.withoutServerText(keepingPaths: Set(changes.keys), secrets: secrets)
         }
         return try connectorParse("the connector's settings", data, ConnectorSettings.init)
     }
@@ -213,15 +214,20 @@ extension JSONObject {
 extension MarfaError {
     // A server can echo a secret in any form (cut short, escaped, encoded, inside another secret), so no search for it
     // is trusted: everything the server or a redirect wrote goes, but for words that have the shape of a code or an ID
-    // and the setting names the caller sent.
-    fileprivate func withoutServerText(keepingPaths names: Set<String>) -> MarfaError {
+    // and the setting names the caller sent. A word equal to a sent secret, or holding one of four characters or more,
+    // goes too, since a secret can be code-shaped; a shorter secret inside a word tells nothing of it.
+    fileprivate func withoutServerText(keepingPaths names: Set<String>, secrets: [String]) -> MarfaError {
         let said = "\(fixedText.sentence); the answer's words are left out because the change held a secret"
-        let code = { (code: String) in FixedErrorText.isCode(code) ? code : "unknown" }
+        let clean = { (word: String) in
+            !secrets.contains { $0 == word || ($0.count >= 4 && word.contains($0)) }
+        }
+        let isCode = { (word: String) in FixedErrorText.isCode(word) && clean(word) }
+        let code = { (word: String) in isCode(word) ? word : "unknown" }
         let kept = { (answer: ServerAnswer?, details: JSONValue?) in
             answer.map {
                 ServerAnswer(
-                    status: $0.status, code: $0.code.flatMap { FixedErrorText.isCode($0) ? $0 : nil }, details: details,
-                    requestId: $0.requestId.flatMap { Self.isRequestID($0) ? $0 : nil })
+                    status: $0.status, code: $0.code.flatMap { isCode($0) ? $0 : nil }, details: details,
+                    requestId: $0.requestId.flatMap { Self.isRequestID($0) && clean($0) ? $0 : nil })
             }
         }
         let paths = { (details: JSONValue?) -> JSONValue? in
@@ -250,7 +256,7 @@ extension MarfaError {
             .redirected(origin: origin, status: status, location: nil, message: said, server: kept(answer, nil))
         case .contractMismatch(let served, let expected, let status, let writeSent, _, let answer):
             .contractMismatch(
-                served: served.flatMap { Int($0) != nil && $0.allSatisfy(\.isASCII) ? $0 : nil },
+                served: served.flatMap { Int($0) != nil && $0.allSatisfy(\.isASCII) && clean($0) ? $0 : nil },
                 expected: expected, status: status, writeSent: writeSent, message: said, server: kept(answer, nil))
         case .copyExpired(let reason, _, let answer):
             .copyExpired(reason: code(reason), message: said, server: kept(answer, nil))
