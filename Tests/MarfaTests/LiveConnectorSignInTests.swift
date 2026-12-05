@@ -165,6 +165,64 @@ struct LiveConnectorSignIn {
             throw SignInError.canceled
         }
         #expect(outcome.isReplaced && !outcome.isSignedIn && outcome.status.state == .pending)
+
+        try await refusedByTheProvider(own, app, plugin: name)
+    }
+
+    // The sheet is simulated: the provider sends the browser back to the server's callback refusing the sign-in, and
+    // the server's answer is followed only to the app's scheme. A release server asks only the provider the plugin
+    // names (no test hook moves it), so the provider can refuse here but cannot grant.
+    private static func refusedByTheProvider(_ own: OwnServer, _ app: Server, plugin name: String) async throws {
+        let arrived = Mutex<(status: Int, location: String?, sheetLeft: Bool)?>(nil)
+        let origin = own.url
+        let outcome = try await app.signInConnector(
+            ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout,
+            watch: SignInWatch(every: .milliseconds(200))
+        ) { url, scheme in
+            let state = try #require(
+                URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value)
+            let (status, location) = try await Callback.arrive(
+                at: origin, [URLQueryItem(name: "state", value: state), URLQueryItem(name: "error", value: "access_denied")])
+            arrived.withLock { $0 = (status, location, false) }
+            if let location, let back = URL(string: location), back.scheme == scheme { return back }
+            do {
+                try await Task.sleep(for: .seconds(60))
+            } catch {
+                arrived.withLock { $0?.sheetLeft = true }
+                throw error
+            }
+            throw SignInError.canceled
+        }
+        let seen = try #require(arrived.withLock { $0 })
+        #expect(seen.status == 400 && seen.location == nil)
+        #expect(outcome.status.state == .failed && outcome.status.reason == "access_denied")
+        #expect(outcome.status.id == outcome.started.id && !outcome.isSignedIn)
+        try await eventually("the watch closed the sheet") { arrived.withLock { $0?.sheetLeft == true } }
+        let token = try await app.connectorSettings(ofPlugin: name).settings.first { $0.name == "token" }
+        #expect(token?.state == .secret(.unset))
+    }
+
+    // Reads the callback as the browser would, without following a redirect.
+    private enum Callback {
+        private final class Stays: NSObject, URLSessionTaskDelegate, Sendable {
+            func urlSession(
+                _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                newRequest request: URLRequest
+            ) async -> URLRequest? { nil }
+        }
+
+        static func arrive(at origin: URL, _ query: [URLQueryItem]) async throws -> (Int, String?) {
+            var address = try #require(
+                URLComponents(url: origin.appending(path: "connect/oauth/callback"), resolvingAgainstBaseURL: false))
+            address.queryItems = query
+            var request = URLRequest(url: try #require(address.url))
+            request.setValue("text/html", forHTTPHeaderField: "Accept")
+            let session = URLSession(configuration: .ephemeral, delegate: Stays(), delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            let (_, response) = try await session.data(for: request)
+            let http = try #require(response as? HTTPURLResponse)
+            return (http.statusCode, http.value(forHTTPHeaderField: "Location"))
+        }
     }
 
     private final class Opened: Sendable {
