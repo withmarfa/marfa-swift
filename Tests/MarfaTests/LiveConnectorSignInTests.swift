@@ -116,7 +116,7 @@ struct LiveConnectorSignIn {
         #expect(answer?.status == 400)
         let sheetByKey = await failure {
             try await server.signInConnector(
-                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
+                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: Self.quickWatch
             ) { _, _ in throw SignInError.canceled }
         }
         #expect(sheetByKey?.fixedText.type == "app_sign_in_required")
@@ -141,7 +141,7 @@ struct LiveConnectorSignIn {
         let opened = Opened()
         let closed = await failure {
             try await app.signInConnector(
-                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
+                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: Self.quickWatch
             ) { url, scheme in
                 opened.add(url, scheme)
                 throw SignInError.canceled
@@ -158,7 +158,8 @@ struct LiveConnectorSignIn {
 
         let key = own.server
         let outcome = try await app.signInConnector(
-            ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
+            ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout,
+            watch: Self.quickWatch
         ) { _, _ in
             _ = try await key.startConnectorSignIn(ofPlugin: name, returningTo: "/")
             try await Task.sleep(for: .seconds(60))
@@ -172,17 +173,21 @@ struct LiveConnectorSignIn {
     // The sheet is simulated: the provider sends the browser back to the server's callback refusing the sign-in, and
     // the server's answer is followed only to the app's scheme. A release server asks only the provider the plugin
     // names (no test hook moves it), so the provider can refuse here but cannot grant.
+    private static let quickWatch = SignInWatch(every: .milliseconds(200))
+
     private static func refusedByTheProvider(_ own: OwnServer, _ app: Server, plugin name: String) async throws {
         let arrived = Mutex<(status: Int, location: String?, sheetLeft: Bool)?>(nil)
         let origin = own.url
         let outcome = try await app.signInConnector(
             ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout,
-            watch: SignInWatch(every: .milliseconds(200))
+            watch: Self.quickWatch
         ) { url, scheme in
-            let state = try #require(
-                URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value)
-            let (status, location) = try await Callback.arrive(
-                at: origin, [URLQueryItem(name: "state", value: state), URLQueryItem(name: "error", value: "access_denied")])
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            let state = try #require(query?.first { $0.name == "state" }?.value)
+            let refusal = [
+                URLQueryItem(name: "state", value: state), URLQueryItem(name: "error", value: "access_denied"),
+            ]
+            let (status, location) = try await Callback.arrive(at: origin, refusal)
             arrived.withLock { $0 = (status, location, false) }
             if let location, let back = URL(string: location), back.scheme == scheme { return back }
             do {
