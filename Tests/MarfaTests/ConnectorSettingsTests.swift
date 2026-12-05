@@ -54,6 +54,12 @@ struct Leak: Sendable, CustomTestStringConvertible {
             name: "in a refusal's details", secrets: ["token": "QZXJ-wvkp-9137"],
             reply: refused(
                 409, "write_contention", message: "busy", details: ["held": "QZXJ-wvkp-9137"])),
+        Leak(
+            name: "as a code-shaped refusal code", secrets: ["token": "hunter_two"],
+            reply: refused(400, "hunter_two")),
+        Leak(
+            name: "inside a request ID", secrets: ["token": "sk-QZXJwvkp9137"],
+            reply: refused(409, "write_contention", headers: ["X-Request-ID": "req-sk-QZXJwvkp9137"])),
     ]
 }
 
