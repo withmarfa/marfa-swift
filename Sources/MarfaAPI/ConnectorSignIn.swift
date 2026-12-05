@@ -116,8 +116,9 @@ extension Server {
     /// Signs the owner in to the service of the plugin's connector in the system's web authentication session, shown
     /// over `anchor`, and answers how the sign-in ended.
     ///
-    /// The sheet closes once the sign-in fails, expires or is replaced, and the outcome is read from the server, never
-    /// from the address the sheet returns.
+    /// While the sheet shows, the status is read every few seconds, and the sheet closes early once the sign-in fails,
+    /// expires or is replaced, or a read fails with an error that is not ``MarfaError/isTransient``, such as not found
+    /// or forbidden. The outcome is read from the server, never from the address the sheet returns.
     ///
     /// Throws, before any request:
     /// - ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key: open
@@ -126,7 +127,9 @@ extension Server {
     /// - ``MarfaError/signedOut(origin:message:)`` when the app is no longer signed in.
     ///
     /// Throws ``MarfaError/canceled(message:)`` when the owner closes the sheet while the sign-in waits, or the task is
-    /// canceled, and the error of the status read after the sheet closes. Needs `connectors.manage`.
+    /// canceled, which closes the sheet. Throws the error of a status read that is not ``MarfaError/isTransient``, and
+    /// of the read made once the sheet ends or the sign-in's ``ConnectorSignInStart/expiresAt`` has passed. Needs
+    /// `connectors.manage`.
     @MainActor
     public func signInConnector(
         ofPlugin name: String, presentingFrom anchor: ASPresentationAnchor,
@@ -136,18 +139,26 @@ extension Server {
         try await signInConnector(
             ofPlugin: name, presentingFrom: anchor,
             prefersEphemeralWebBrowserSession: prefersEphemeralWebBrowserSession,
-            expecting: instanceID, timeout: timeout, make: WebSession.system, every: .seconds(2))
+            expecting: instanceID, timeout: timeout, make: WebSession.system, watch: SignInWatch())
     }
 
-    /// As ``signInConnector(ofPlugin:presentingFrom:prefersEphemeralWebBrowserSession:expecting:timeout:)``, through
-    /// SwiftUI's `webAuthenticationSession` environment value.
+    /// Signs the owner in to the service of the plugin's connector through SwiftUI's `webAuthenticationSession`
+    /// environment value, and answers how the sign-in ended.
+    ///
+    /// The sheet is never closed early: the call waits until the browser returns to the app's redirect or the owner
+    /// closes the sheet, then reads the outcome from the server. To close the sheet once the sign-in fails, expires or
+    /// is replaced, use ``signInConnector(ofPlugin:presentingFrom:prefersEphemeralWebBrowserSession:expecting:timeout:)``.
+    ///
+    /// Throws before any request as that call does, and ``MarfaError/canceled(message:)`` when the owner closes the
+    /// sheet while the sign-in waits. Canceling the task throws ``MarfaError/canceled(message:)`` without waiting for
+    /// the sheet, which the system does not promise to close. Throws the error of the status read made once the sheet
+    /// ends. Needs `connectors.manage`.
     @MainActor
     public func signInConnector(
         ofPlugin name: String, using session: WebAuthenticationSession, expecting instanceID: String? = nil,
         timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorSignInOutcome {
-        try await signInConnector(ofPlugin: name, expecting: instanceID, timeout: timeout, every: .seconds(2)) {
-            url, scheme in
+        try await signInConnector(ofPlugin: name, expecting: instanceID, timeout: timeout, watch: nil) { url, scheme in
             do {
                 return try await session.authenticate(
                     using: url, callback: .customScheme(scheme), additionalHeaderFields: [:])
@@ -161,9 +172,9 @@ extension Server {
     func signInConnector(
         ofPlugin name: String, presentingFrom anchor: ASPresentationAnchor, prefersEphemeralWebBrowserSession: Bool,
         expecting instanceID: String?, timeout: Duration = Server.defaultTimeout, make: @escaping WebSession.Maker,
-        every interval: Duration
+        watch: SignInWatch
     ) async throws(MarfaError) -> ConnectorSignInOutcome {
-        try await signInConnector(ofPlugin: name, expecting: instanceID, timeout: timeout, every: interval) {
+        try await signInConnector(ofPlugin: name, expecting: instanceID, timeout: timeout, watch: watch) {
             url, scheme in
             try await WebSession.present(
                 url, scheme: scheme, anchor: anchor, ephemeral: prefersEphemeralWebBrowserSession, make: make)
@@ -178,9 +189,10 @@ extension Server {
         case canceled
     }
 
+    // With no `watch`, nothing but the browser's own answer ends the sheet.
     @MainActor
     func signInConnector(
-        ofPlugin name: String, expecting instanceID: String?, timeout: Duration, every interval: Duration,
+        ofPlugin name: String, expecting instanceID: String?, timeout: Duration, watch: SignInWatch?,
         browser: @escaping @MainActor @Sendable (_ url: URL, _ scheme: String) async throws -> URL
     ) async throws(MarfaError) -> ConnectorSignInOutcome {
         _ = try Server.pluginPath(name)
@@ -206,19 +218,10 @@ extension Server {
                 first.answer(.broke(.invalid(message: "the sign-in sheet failed: \(error)")))
             }
         }
-        let watch = Task {
-            while true {
-                do {
-                    try await Task.sleep(for: interval)
-                } catch {
-                    return
-                }
-                // A read that fails leaves the sheet open; the next one may answer.
-                if let status = try? await connectorSignIn(ofPlugin: name, timeout: timeout),
-                    status.id != start.id || status.state == .failed || status.state == .expired
-                {
-                    first.answer(.ended(status))
-                    return
+        let watching = watch.map { watch in
+            Task {
+                if let ending = await self.watchConnectorSignIn(ofPlugin: name, start, watch, timeout: timeout) {
+                    first.answer(ending)
                 }
             }
         }
@@ -228,7 +231,7 @@ extension Server {
             first.answer(.canceled)
         }
         sheet.cancel()
-        watch.cancel()
+        watching?.cancel()
 
         switch ending {
         case .canceled:
@@ -246,6 +249,31 @@ extension Server {
                 throw .canceled(message: "the owner closed the connector's sign-in before it ended")
             }
             return ConnectorSignInOutcome(started: start, status: status)
+        }
+    }
+
+    // Answers `nil` only once canceled. A read that may answer next time (a network failure, a `5xx`) is tried again,
+    // until the sign-in's expiry and its grace have passed; then one more read answers, whatever it says.
+    private func watchConnectorSignIn(
+        ofPlugin name: String, _ start: ConnectorSignInStart, _ watch: SignInWatch, timeout: Duration
+    ) async -> SheetEnding? {
+        let deadline = start.expiresAt.addingTimeInterval(watch.grace)
+        while true {
+            do {
+                try await Task.sleep(for: watch.every)
+            } catch {
+                return nil
+            }
+            let last = watch.now() >= deadline
+            do {
+                let status = try await connectorSignIn(ofPlugin: name, timeout: timeout)
+                if last || status.id != start.id || status.state == .failed || status.state == .expired {
+                    return .ended(status)
+                }
+            } catch {
+                if Task.isCancelled { return nil }
+                if last || !error.isTransient { return .broke(error) }
+            }
         }
     }
 
@@ -267,4 +295,11 @@ extension Server {
         }
         return (kept, scheme)
     }
+}
+
+struct SignInWatch: Sendable {
+    var every: Duration = .seconds(2)
+    // The device's clock may run ahead of the server's, which decides when the sign-in expires.
+    var grace: TimeInterval = 30
+    var now: @Sendable () -> Date = { Date() }
 }

@@ -144,14 +144,40 @@ private func appServer(_ scripted: ScriptedAuthServer, _ keychain: Keychain, red
     return try Server(url: scripted.url, credential: #require(try authorization.credential()))
 }
 
+// The device's clock, before the scripted start's expiry until it has been read `passesExpiryAt` times.
+private final class Clock: Sendable {
+    static let before = Date(timeIntervalSince1970: 1_795_339_900)
+    static let after = Date(timeIntervalSince1970: 1_795_340_500)
+
+    private let reads = Mutex(0)
+    private let passesExpiryAt: Int
+
+    init(passesExpiryAt: Int = .max) { self.passesExpiryAt = passesExpiryAt }
+
+    func now() -> Date {
+        reads.withLock {
+            $0 += 1
+            return $0 >= passesExpiryAt ? Self.after : Self.before
+        }
+    }
+
+    var watch: SignInWatch { SignInWatch(every: tick, now: now) }
+}
+
 @MainActor
 private func signIn(
     _ server: Server, _ log: SheetLog, _ behavior: FakeSheet.Behavior, ephemeral: Bool = false,
-    expecting instanceID: String? = nil
+    expecting instanceID: String? = nil, clock: Clock = Clock()
 ) async throws(MarfaError) -> ConnectorSignInOutcome {
     try await server.signInConnector(
         ofPlugin: "rss", presentingFrom: NSWindow(), prefersEphemeralWebBrowserSession: ephemeral,
-        expecting: instanceID, make: log.maker(behavior), every: tick)
+        expecting: instanceID, make: log.maker(behavior), watch: clock.watch)
+}
+
+private final class Flag: Sendable {
+    private let raised = Mutex(false)
+    func raise() { raised.withLock { $0 = true } }
+    var isRaised: Bool { raised.withLock { $0 } }
 }
 
 private func failure(_ call: () async throws -> some Any) async -> MarfaError? {
@@ -341,6 +367,95 @@ struct ConnectorSignInTests {
                 return
             }
             #expect(await closed(log))
+        }
+    }
+
+    @Test func aSignInPastItsExpiryEndsWithOneMoreRead() async throws {
+        let script = SignInScript(reads: [status("pending")])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let log = SheetLog()
+            let outcome = try await signIn(
+                try appServer(script.server, keychain), log, .staysOpen, clock: Clock(passesExpiryAt: 3))
+            #expect(outcome.status.state == .pending && !outcome.isSignedIn && !outcome.isReplaced)
+            #expect(await closed(log))
+            #expect(script.statusReads == 3)
+        }
+    }
+
+    @Test func theReadPastExpiryAnswersEvenWithAnErrorThatWouldBeTriedAgain() async throws {
+        let script = SignInScript(reads: [status("pending"), refused(503, "write_contention")])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let log = SheetLog()
+            let error = await failure {
+                try await signIn(
+                    try appServer(script.server, keychain), log, .staysOpen, clock: Clock(passesExpiryAt: 2))
+            }
+            #expect(error?.fixedText.code == "write_contention", "\(String(describing: error))")
+            #expect(await closed(log))
+            #expect(script.statusReads == 2)
+        }
+    }
+
+    @Test(arguments: [
+        (refused(404, "plugin_not_found"), "plugin_not_found"),
+        (refused(403, "forbidden", details: ["required_scope": "connectors.manage"]), "forbidden"),
+    ])
+    func aStatusReadRefusedAsNotFoundOrForbiddenEndsTheSignIn(reply: ScriptedAuthServer.Reply, code: String)
+        async throws
+    {
+        let script = SignInScript(reads: [status("pending"), reply])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let log = SheetLog()
+            let error = await failure { try await signIn(try appServer(script.server, keychain), log, .staysOpen) }
+            #expect(error?.fixedText.code == code, "\(String(describing: error))")
+            #expect(await closed(log))
+            #expect(script.statusReads == 2)
+        }
+    }
+
+    // The SwiftUI form's path: the status says the sign-in failed long before the sheet ends, and the sheet is left.
+    @Test func withNoWatchTheSheetEndsOnlyByItselfAndTheOutcomeIsReadAfter() async throws {
+        let script = SignInScript(reads: [status("failed", reason: "access_denied")])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let server = try appServer(script.server, keychain)
+            let returned = Flag()
+            let outcome = try await server.signInConnector(
+                ofPlugin: "rss", expecting: nil, timeout: Server.defaultTimeout, watch: nil
+            ) { url, scheme in
+                #expect(url.absoluteString == provider && scheme == "so.marfa.tests")
+                try await Task.sleep(for: .milliseconds(300))
+                returned.raise()
+                return callback
+            }
+            #expect(returned.isRaised)
+            #expect(outcome.status.state == .failed && outcome.status.reason == "access_denied")
+            #expect(script.statusReads == 1)
+        }
+    }
+
+    @Test(arguments: [("pending", false), ("signed_in", true)])
+    func withNoWatchClosingTheSheetDecidesFromTheStatus(word: String, signedIn: Bool) async throws {
+        let script = SignInScript(reads: [status(word)])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let server = try appServer(script.server, keychain)
+            var outcome: ConnectorSignInOutcome?
+            let error = await failure {
+                outcome = try await server.signInConnector(
+                    ofPlugin: "rss", expecting: nil, timeout: Server.defaultTimeout, watch: nil
+                ) { _, _ in
+                    try await Task.sleep(for: .milliseconds(100))
+                    throw SignInError.canceled
+                }
+            }
+            if signedIn {
+                #expect(outcome?.isSignedIn == true && error == nil)
+            } else {
+                guard case .canceled? = error else {
+                    Issue.record("expected canceled, got \(String(describing: error))")
+                    return
+                }
+            }
+            #expect(script.statusReads == 1)
         }
     }
 
