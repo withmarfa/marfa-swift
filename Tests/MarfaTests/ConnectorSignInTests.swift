@@ -144,20 +144,19 @@ private func appServer(_ scripted: ScriptedAuthServer, _ keychain: Keychain, red
     return try Server(url: scripted.url, credential: #require(try authorization.credential()))
 }
 
-// The device's clock, before the scripted start's expiry until it has been read `passesExpiryAt` times.
+// The device's monotonic clock: each read answers the next of `offsets` from when the clock was made, then the last.
+// The watch reads it once when the sign-in starts and once before each status read.
 private final class Clock: Sendable {
-    static let before = Date(timeIntervalSince1970: 1_795_339_900)
-    static let after = Date(timeIntervalSince1970: 1_795_340_500)
-
+    private let base = ContinuousClock.now
     private let reads = Mutex(0)
-    private let passesExpiryAt: Int
+    private let offsets: [Duration]
 
-    init(passesExpiryAt: Int = .max) { self.passesExpiryAt = passesExpiryAt }
+    init(_ offsets: [Duration] = [.zero]) { self.offsets = offsets }
 
-    func now() -> Date {
+    func now() -> ContinuousClock.Instant {
         reads.withLock {
             $0 += 1
-            return $0 >= passesExpiryAt ? Self.after : Self.before
+            return base + offsets[min($0, offsets.count) - 1]
         }
     }
 
@@ -375,8 +374,22 @@ struct ConnectorSignInTests {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let log = SheetLog()
             let outcome = try await signIn(
-                try appServer(script.server, keychain), log, .staysOpen, clock: Clock(passesExpiryAt: 3))
+                try appServer(script.server, keychain), log, .staysOpen,
+                clock: Clock([.zero, .zero, .zero, .seconds(700)]))
             #expect(outcome.status.state == .pending && !outcome.isSignedIn && !outcome.isReplaced)
+            #expect(await closed(log))
+            #expect(script.statusReads == 3)
+        }
+    }
+
+    // The scripted sign-in lives ten minutes by the server's clock, which a device clock set ahead must not shorten.
+    @Test func theExpiryIsTheServersLifetimeAndGraceOnTheDevicesOwnClock() async throws {
+        let script = SignInScript(reads: [status("pending")])
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let log = SheetLog()
+            let clock = Clock([.zero, .zero, .seconds(629), .seconds(631)])
+            let outcome = try await signIn(try appServer(script.server, keychain), log, .staysOpen, clock: clock)
+            #expect(outcome.status.state == .pending && !outcome.isSignedIn)
             #expect(await closed(log))
             #expect(script.statusReads == 3)
         }
@@ -388,7 +401,8 @@ struct ConnectorSignInTests {
             let log = SheetLog()
             let error = await failure {
                 try await signIn(
-                    try appServer(script.server, keychain), log, .staysOpen, clock: Clock(passesExpiryAt: 2))
+                    try appServer(script.server, keychain), log, .staysOpen,
+                    clock: Clock([.zero, .zero, .seconds(700)]))
             }
             #expect(error?.fixedText.code == "write_contention", "\(String(describing: error))")
             #expect(await closed(log))

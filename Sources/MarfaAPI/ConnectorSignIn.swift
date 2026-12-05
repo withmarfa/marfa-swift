@@ -207,6 +207,10 @@ extension Server {
 
         let first = FirstAnswer<SheetEnding>()
         let sheet = Task { @MainActor in
+            guard !Task.isCancelled else {
+                first.answer(.closed)
+                return
+            }
             do {
                 _ = try await browser(start.url, redirect.scheme)
                 first.answer(.returned)
@@ -254,21 +258,27 @@ extension Server {
 
     // Answers `nil` only once canceled. A read that may answer next time (a network failure, a `5xx`) is tried again,
     // until the sign-in's expiry and its grace have passed; then one more read answers, whatever it says.
+    // The expiry is the server's lifetime counted on the device's monotonic clock: the two wall clocks may disagree.
     private func watchConnectorSignIn(
         ofPlugin name: String, _ start: ConnectorSignInStart, _ watch: SignInWatch, timeout: Duration
     ) async -> SheetEnding? {
-        let deadline = start.expiresAt.addingTimeInterval(watch.grace)
+        let begun = watch.now()
+        var deadline: ContinuousClock.Instant?
         while true {
             do {
                 try await Task.sleep(for: watch.every)
             } catch {
                 return nil
             }
-            let last = watch.now() >= deadline
+            let now = watch.now()
+            let last = deadline.map { now >= $0 } ?? false
             do {
                 let status = try await connectorSignIn(ofPlugin: name, timeout: timeout)
                 if last || status.id != start.id || status.state == .failed || status.state == .expired {
                     return .ended(status)
+                }
+                if deadline == nil, let startedAt = status.startedAt, let expiresAt = status.expiresAt {
+                    deadline = begun + .seconds(expiresAt.timeIntervalSince(startedAt)) + watch.grace
                 }
             } catch {
                 if Task.isCancelled { return nil }
@@ -299,7 +309,6 @@ extension Server {
 
 struct SignInWatch: Sendable {
     var every: Duration = .seconds(2)
-    // The device's clock may run ahead of the server's, which decides when the sign-in expires.
-    var grace: TimeInterval = 30
-    var now: @Sendable () -> Date = { Date() }
+    var grace: Duration = .seconds(30)
+    var now: @Sendable () -> ContinuousClock.Instant = { .now }
 }
