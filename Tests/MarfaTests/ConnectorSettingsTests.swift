@@ -249,8 +249,13 @@ struct ConnectorSettingsTests {
             }
             let paths: JSONValue = .object(
                 JSONObject([
-                    ("errors", .array([.object(JSONObject([("path", .string("token"))])),
-                                       .object(JSONObject([("path", .string("e"))]))]))
+                    (
+                        "errors",
+                        .array([
+                            .object(JSONObject([("path", .string("token"))])),
+                            .object(JSONObject([("path", .string("e"))])),
+                        ])
+                    )
                 ]))
             #expect(code == "validation_error" && answer?.code == "validation_error")
             #expect(answer?.status == 400 && answer?.requestId == "01J9ZQ-request_1")
@@ -264,7 +269,9 @@ struct ConnectorSettingsTests {
                 404, "Plugin Not Found!", message: "no QZXJ", headers: ["X-Request-ID": "has space QZXJ"])
         }
         try await withServer(odd) { server in
-            let error = await failure { try await server.changeConnectorSettings(["token": .secret("QZXJ")], ofPlugin: "rss") }
+            let error = await failure {
+                try await server.changeConnectorSettings(["token": .secret("QZXJ")], ofPlugin: "rss")
+            }
             guard case .notFound(let code, _, let answer)? = error else {
                 Issue.record("expected not found, got \(String(describing: error))")
                 return
