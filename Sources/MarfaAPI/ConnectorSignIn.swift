@@ -60,7 +60,7 @@ public struct ConnectorSignInStatus: Sendable, Hashable {
 /// How a sign-in to a connector's service through the sheet ended.
 public struct ConnectorSignInOutcome: Sendable, Hashable {
     public let started: ConnectorSignInStart
-    /// The status the server answered once the sheet closed.
+    /// The status read that decided how the sign-in ended.
     public let status: ConnectorSignInStatus
 
     /// Whether a later sign-in, started elsewhere, replaced this one before it ended.
