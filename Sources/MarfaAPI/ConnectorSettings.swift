@@ -130,8 +130,11 @@ extension Server {
     ///
     /// The server stores every change or none. It refuses with ``MarfaError/validation(code:message:details:server:)``
     /// a setting the connector does not declare, a value that does not fit its kind, and a secret with white space at
-    /// either end. A value sent with ``ConnectorSettingChange/secret(_:)`` is cut from the error thrown. Needs
-    /// `connectors.manage`.
+    /// either end. Needs `connectors.manage`.
+    ///
+    /// When `changes` holds a ``ConnectorSettingChange/secret(_:)``, the error thrown keeps no words of the answer: its
+    /// message is a fixed sentence, and it keeps the case, the status, a `code` and request ID only in the shape of one,
+    /// and for a validation refusal the `path` of each `server.details.errors` entry that names a key of `changes`.
     @discardableResult
     public func changeConnectorSettings(
         _ changes: [String: ConnectorSettingChange], ofPlugin name: String, expecting instanceID: String? = nil,
@@ -142,13 +145,13 @@ extension Server {
         for (key, change) in changes.sorted(by: { $0.key < $1.key }) {
             members.append((key, try change.json()))
         }
-        let secrets = changes.values.compactMap(\.secretValue).filter { !$0.isEmpty }
+        let holdsSecret = changes.values.contains { $0.secretValue != nil }
         let data: Data
         do {
             data = try await connectorWrite(
                 "PATCH", path, body: .object(JSONObject(members)), instanceID: instanceID, timeout: timeout)
         } catch {
-            throw error.removing(secrets)
+            throw holdsSecret ? error.withoutServerText(keepingPaths: Set(changes.keys)) : error
         }
         return try connectorParse("the connector's settings", data, ConnectorSettings.init)
     }
@@ -208,73 +211,82 @@ extension JSONObject {
 }
 
 extension MarfaError {
-    // A server that echoes a value back puts it in the message, the details or a redirect's address, so each text the
-    // error carries has every secret cut out. An error of a case not listed here never carries the server's text.
-    fileprivate func removing(_ secrets: [String]) -> MarfaError {
-        guard !secrets.isEmpty else { return self }
-        let cut = { (text: String) in secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "<secret>") } }
-        let cutAnswer = { (answer: ServerAnswer?) in
+    // A server can echo a secret in any form (cut short, escaped, encoded, inside another secret), so no search for it
+    // is trusted: everything the server or a redirect wrote goes, but for words that have the shape of a code or an ID
+    // and the setting names the caller sent.
+    fileprivate func withoutServerText(keepingPaths names: Set<String>) -> MarfaError {
+        let said = "\(fixedText.sentence); the answer's words are left out because the change held a secret"
+        let code = { (code: String) in FixedErrorText.isCode(code) ? code : "unknown" }
+        let kept = { (answer: ServerAnswer?, details: JSONValue?) in
             answer.map {
                 ServerAnswer(
-                    status: $0.status, code: $0.code.map(cut), details: $0.details.map { $0.cut(cut) },
-                    requestId: $0.requestId.map(cut))
+                    status: $0.status, code: $0.code.flatMap { FixedErrorText.isCode($0) ? $0 : nil }, details: details,
+                    requestId: $0.requestId.flatMap { Self.isRequestID($0) ? $0 : nil })
             }
         }
+        let paths = { (details: JSONValue?) -> JSONValue? in
+            guard let errors = details?.object?["errors"]?.array else { return nil }
+            let named = errors.compactMap { $0.object?["path"]?.string }.filter(names.contains)
+            return .object(JSONObject([("errors", .array(named.map { .object(JSONObject([("path", .string($0))])) }))]))
+        }
         return switch self {
-        case .notFound(let code, let message, let server):
-            .notFound(code: cut(code), message: cut(message), server: cutAnswer(server))
-        case .unauthorized(let code, let message, let server):
-            .unauthorized(code: cut(code), message: cut(message), server: cutAnswer(server))
-        case .forbidden(let code, let message, let server):
-            .forbidden(code: cut(code), message: cut(message), server: cutAnswer(server))
-        case .validation(let code, let message, let details, let server):
+        case .notFound(let refused, _, let answer):
+            .notFound(code: code(refused), message: said, server: kept(answer, nil))
+        case .unauthorized(let refused, _, let answer):
+            .unauthorized(code: code(refused), message: said, server: kept(answer, nil))
+        case .forbidden(let refused, _, let answer):
+            .forbidden(code: code(refused), message: said, server: kept(answer, nil))
+        case .validation(let refused, _, let details, let answer):
             .validation(
-                code: cut(code), message: cut(message), details: details.map { $0.cut(cut) },
-                server: cutAnswer(server))
-        case .unknownType(let message, let server):
-            .unknownType(message: cut(message), server: cutAnswer(server))
-        case .rateLimited(let code, let message, let retryAfter, let server):
-            .rateLimited(
-                code: cut(code), message: cut(message), retryAfterSeconds: retryAfter, server: cutAnswer(server))
-        case .server(let status, let code, let message, let details, let server):
-            .server(
-                status: status, code: cut(code), message: cut(message), details: details.map { $0.cut(cut) },
-                server: cutAnswer(server))
-        case .unnamed(let status, let message, let server):
-            .unnamed(status: status, message: cut(message), server: cutAnswer(server))
-        case .redirected(let origin, let status, let location, let message, let server):
-            .redirected(
-                origin: origin, status: status, location: location.map(cut), message: cut(message),
-                server: cutAnswer(server))
-        case .contractMismatch(let served, let expected, let status, let writeSent, let message, let server):
+                code: code(refused), message: said, details: paths(details),
+                server: kept(answer, paths(answer?.details)))
+        case .unknownType(_, let answer): .unknownType(message: said, server: kept(answer, nil))
+        case .rateLimited(let refused, _, let retryAfter, let answer):
+            .rateLimited(code: code(refused), message: said, retryAfterSeconds: retryAfter, server: kept(answer, nil))
+        case .server(let status, let refused, _, _, let answer):
+            .server(status: status, code: code(refused), message: said, details: nil, server: kept(answer, nil))
+        case .unnamed(let status, _, let answer): .unnamed(status: status, message: said, server: kept(answer, nil))
+        case .redirected(let origin, let status, _, _, let answer):
+            .redirected(origin: origin, status: status, location: nil, message: said, server: kept(answer, nil))
+        case .contractMismatch(let served, let expected, let status, let writeSent, _, let answer):
             .contractMismatch(
-                served: served.map(cut), expected: expected, status: status, writeSent: writeSent,
-                message: cut(message), server: cutAnswer(server))
-        case .confirmationRequired(let maxAge, let message, let server):
-            .confirmationRequired(maxAgeSeconds: maxAge, message: cut(message), server: cutAnswer(server))
-        case .appSignInRequired(let message, let server):
-            .appSignInRequired(message: cut(message), server: cutAnswer(server))
-        case .versionConflict(let message, let server):
-            .versionConflict(message: cut(message), server: cutAnswer(server))
-        case .instanceChanged(let message, let server):
-            .instanceChanged(message: cut(message), server: cutAnswer(server))
-        case .network(let message): .network(message: cut(message))
-        case .decoding(let message): .decoding(message: cut(message))
-        case .canceled(let message): .canceled(message: cut(message))
-        case .signedOut(let origin, let message): .signedOut(origin: origin, message: cut(message))
-        default: self
+                served: served.flatMap { Int($0) != nil && $0.allSatisfy(\.isASCII) ? $0 : nil },
+                expected: expected, status: status, writeSent: writeSent, message: said, server: kept(answer, nil))
+        case .copyExpired(let reason, _, let answer):
+            .copyExpired(reason: code(reason), message: said, server: kept(answer, nil))
+        case .streamIncomplete(let reason, _, let answer):
+            .streamIncomplete(reason: code(reason), message: said, server: kept(answer, nil))
+        case .trashPlanChanged(_, let answer): .trashPlanChanged(message: said, server: kept(answer, nil))
+        case .versionConflict(_, let answer): .versionConflict(message: said, server: kept(answer, nil))
+        case .instanceChanged(_, let answer): .instanceChanged(message: said, server: kept(answer, nil))
+        case .confirmationRequired(let maxAge, _, let answer):
+            .confirmationRequired(maxAgeSeconds: maxAge, message: said, server: kept(answer, nil))
+        case .appSignInRequired(_, let answer): .appSignInRequired(message: said, server: kept(answer, nil))
+        case .serverTooOld: .serverTooOld(served: "", oldest: "", message: said)
+        case .io: .io(message: said)
+        case .network: .network(message: said)
+        case .noConnection: .noConnection(message: said)
+        case .decoding: .decoding(message: said)
+        case .canceled: .canceled(message: said)
+        case .invalid: .invalid(message: said)
+        case .signedOut(let origin, _): .signedOut(origin: origin, message: said)
+        case .noKeychain: .noKeychain(message: said)
+        case .renewalRefused(let reason, _): .renewalRefused(reason: reason, message: said)
+        case .fault: .fault(message: said)
+        case .keyChanging: .keyChanging(message: said)
+        case .closed: .closed(message: said)
+        case .noServer: .noServer(message: said)
+        case .store, .storeBusy, .storeDamaged, .storageFull, .noCursor, .hydrationIncomplete, .noCatalog, .wrongSchema,
+            .readingHandle, .unsentDiffers, .wrongServer, .bytesAbsent, .noRoom, .itemBeingRemoved, .firstSyncWaiting,
+            .syncPaused, .notAnswerable:
+            self
         }
     }
-}
 
-extension JSONValue {
-    fileprivate func cut(_ text: (String) -> String) -> JSONValue {
-        switch self {
-        case .string(let value): .string(text(value))
-        case .array(let values): .array(values.map { $0.cut(text) })
-        case .object(let object):
-            .object(JSONObject(object.members.map { (text($0.key), $0.value.cut(text)) }))
-        default: self
-        }
+    // The shape Marfa's server gives a request ID.
+    private static func isRequestID(_ text: String) -> Bool {
+        (1...128).contains(text.utf8.count)
+            && text.utf8.allSatisfy { $0 == 0x2D || $0 == 0x5F || (0x30...0x39).contains($0) || (0x41...0x5A).contains($0)
+                || (0x61...0x7A).contains($0) }
     }
 }

@@ -24,7 +24,7 @@ public struct FixedErrorText: Sendable, Hashable {
         }
     }
 
-    static func isCode(_ text: String) -> Bool {
+    package static func isCode(_ text: String) -> Bool {
         let bytes = Array(text.utf8)
         guard (1...48).contains(bytes.count) else { return false }
         return bytes.allSatisfy { ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x5F }
