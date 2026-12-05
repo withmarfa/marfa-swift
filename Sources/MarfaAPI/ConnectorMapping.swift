@@ -143,15 +143,24 @@ public struct ConnectorMappingKind: Sendable, Hashable {
         statusOverrides = take("status_overrides") { value in
             guard let object = value.object else { return nil }
             let pairs = object.compactMap { entry in entry.value.string.map { (entry.key, $0) } }
-            return pairs.count == object.count ? Dictionary(uniqueKeysWithValues: pairs) : nil
+            return pairs.count == object.count ? Self.distinct(pairs) : nil
         }
         fields = take("fields") { value in
-            value.object.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.key, ConnectorMappingField($0.value)) }) }
+            value.object.flatMap { Self.distinct($0.map { ($0.key, ConnectorMappingField($0.value)) }) }
         }
         tags = take("tags") { ConnectorMappingTags($0) }
         favorite = take("favorite", \.bool)
         ownerItems = take("owner_items", \.bool)
         unknownMembers = rest
+    }
+
+    // Swift compares keys by canonical equivalence, so two keys the server keeps apart can be equal here.
+    fileprivate static func distinct<Value>(_ pairs: [(String, Value)]) -> [String: Value]? {
+        var result: [String: Value] = [:]
+        for (key, value) in pairs {
+            guard result.updateValue(value, forKey: key) == nil else { return nil }
+        }
+        return result
     }
 
     var json: JSONValue {
@@ -188,7 +197,8 @@ public struct ConnectorPendingRewrite: Sendable, Hashable {
 /// A plugin connector's mapping: the owner's choice for each kind it brings.
 ///
 /// Edit the kinds of the mapping read and save it back: ``Server/saveConnectorMapping(_:ofPlugin:expecting:timeout:)``
-/// sends ``version``, ``kinds`` and ``unknownMembers`` whole, so a kind or member this build does not read is not lost.
+/// sends only ``version`` and ``kinds``, each kind with its own unknown members whole, so a member of a kind this build
+/// does not read is not lost.
 public struct ConnectorMapping: Sendable, Hashable {
     /// The mapping's version, `0` until one is saved.
     ///
@@ -199,7 +209,7 @@ public struct ConnectorMapping: Sendable, Hashable {
     ///
     /// A save does not send them.
     public let rewrites: [ConnectorPendingRewrite]
-    /// The members of the mapping this build does not read.
+    /// The members of the mapping this build does not read, which a save does not send.
     public var unknownMembers: JSONObject
 
     public init(
@@ -316,9 +326,10 @@ extension Server {
         timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorMapping {
         let path = try Server.pluginPath(name, "/connector/mapping")
-        var body = mapping.unknownMembers
-        body["version"] = .integer(Int64(mapping.version))
-        body["kinds"] = .object(JSONObject(mapping.kinds.sorted { $0.key < $1.key }.map { ($0.key, $0.value.json) }))
+        let body: JSONObject = [
+            "version": .integer(Int64(mapping.version)),
+            "kinds": .object(JSONObject(mapping.kinds.sorted { $0.key < $1.key }.map { ($0.key, $0.value.json) })),
+        ]
         let data = try await connectorWrite("PUT", path, body: .object(body), instanceID: instanceID, timeout: timeout)
         return try connectorParse("a connector's mapping", data, Server.readMapping)
     }
@@ -390,8 +401,8 @@ extension Server {
         for key in ["version", "kinds", "rewrites"] { rest[key] = nil }
         return ConnectorMapping(
             version: try object.count("version"),
-            kinds: Dictionary(
-                uniqueKeysWithValues: try kinds.map { entry in
+            kinds: try distinctOrFault(
+                try kinds.map { entry in
                     guard let kind = entry.value.object else { throw ConnectorReadFault() }
                     return (entry.key, ConnectorMappingKind(kind))
                 }),
@@ -400,7 +411,7 @@ extension Server {
                 return ConnectorPendingRewrite(
                     number: try rewrite.count("number"), version: try rewrite.count("version"),
                     kinds: try stringList(rewrite["kinds"]),
-                    from: Dictionary(uniqueKeysWithValues: try from.map { ($0.key, try stringList($0.value)) }),
+                    from: try distinctOrFault(try from.map { ($0.key, try stringList($0.value)) }),
                     requestedAt: try rewrite.date("requested_at"))
             }, unknownMembers: rest)
     }
@@ -425,6 +436,11 @@ extension Server {
             mapping: mapping, status: .init(try object.text("status")), result: result,
             error: try object.optionalText("error"), createdAt: try object.date("created_at"),
             expiresAt: try object.date("expires_at"), answeredAt: try object.optionalDate("answered_at"))
+    }
+
+    private static func distinctOrFault<Value>(_ pairs: [(String, Value)]) throws -> [String: Value] {
+        guard let result = ConnectorMappingKind.distinct(pairs) else { throw ConnectorReadFault() }
+        return result
     }
 
     private static func stringList(_ value: JSONValue?) throws -> [String] {

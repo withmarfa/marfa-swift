@@ -77,7 +77,8 @@ struct ConnectorMappingTests {
             #expect(sent.headers["X-Marfa-Instance-Id"] == "01a1011b-b5e5-7be6-8f3b-77492475b5a4")
             let body = try #require(try JSONValue(json: String(decoding: sent.body, as: UTF8.self)).object)
             #expect(body["rewrites"] == nil && body["version"] == .integer(3))
-            #expect(body["future_mapping"] == ["a": [1, 2]])
+            #expect(body["future_mapping"] == nil)
+            #expect(Set(body.members.map(\.key)) == ["version", "kinds"])
             let kinds = try #require(body["kinds"]?.object)
             let expected = try #require(try JSONValue(json: mappingJSON).object?["kinds"]?.object)
             #expect(kinds["other"].map(canonical) == expected["other"].map(canonical))
@@ -86,6 +87,50 @@ struct ConnectorMappingTests {
             feedBody["enabled"] = .bool(true)
             let unchanged = try #require(expected["feed"]?.object)
             #expect(canonical(.object(feedBody)) == canonical(.object(unchanged)))
+        }
+    }
+
+    @Test func keysEqualUnderUnicodeNormalizationAreKeptBytesForByteNotTrapped() async throws {
+        let composed = "\u{00e9}"
+        let decomposed = "e\u{0301}"
+        let json =
+            "{\"version\":1,\"kinds\":{\"feed\":{\"enabled\":true,"
+            + "\"status_overrides\":{\"\(composed)\":\"a\",\"\(decomposed)\":\"b\"},"
+            + "\"fields\":{\"\(composed)\":{\"from\":\"x\"},\"\(decomposed)\":{\"from\":\"y\"}}},"
+            + "\"fine\":{\"status_overrides\":{\"a\":\"b\"},\"fields\":{\"t\":{\"from\":\"t\"}}}},\"rewrites\":[]}"
+        let scripted = ScriptedAuthServer { _ in ok(json) }
+        try await withServer(scripted) { server in
+            let mapping = try await server.connectorMapping(ofPlugin: "rss")
+            let feed = try #require(mapping.kinds["feed"])
+            #expect(feed.statusOverrides == nil && feed.fields == nil)
+            #expect(feed.unknownMembers.members.map(\.key) == ["status_overrides", "fields"])
+            #expect(feed.enabled == true)
+            #expect(mapping.kinds["fine"]?.statusOverrides == ["a": "b"] && mapping.kinds["fine"]?.fields != nil)
+
+            try await server.saveConnectorMapping(mapping, ofPlugin: "rss")
+            let sent = try #require(scripted.requests.last)
+            let body = try #require(try JSONValue(json: String(decoding: sent.body, as: UTF8.self)).object)
+            let kinds = try #require(body["kinds"]?.object)
+            let expected = try #require(try JSONValue(json: json).object?["kinds"]?.object)
+            #expect(kinds["feed"].map(canonical) == expected["feed"].map(canonical))
+            let overrides = try #require(kinds["feed"]?.object?["status_overrides"]?.object)
+            #expect(overrides.members.map { Array($0.key.utf8) } == [composed, decomposed].map { Array($0.utf8) })
+        }
+    }
+
+    @Test func kindNamesEqualUnderNormalizationAreAnUnreadableAnswerNotATrap() async throws {
+        let json = "{\"version\":1,\"kinds\":{\"\u{00e9}\":{},\"e\u{0301}\":{}},\"rewrites\":[]}"
+        let scripted = ScriptedAuthServer { _ in ok(json) }
+        try await withServer(scripted) { server in
+            do {
+                _ = try await server.connectorMapping(ofPlugin: "rss")
+                Issue.record("a mapping with colliding kind names was read")
+            } catch {
+                guard case .decoding? = error as? MarfaError else {
+                    Issue.record("\(error)")
+                    return
+                }
+            }
         }
     }
 
