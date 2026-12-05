@@ -77,7 +77,8 @@ public struct ConnectorHost: Sendable, Hashable, Identifiable {
 
 /// A connector host and a one-time link that gives it its own key.
 ///
-/// The server shows `code` and `link` once, and they work once, until `expiresAt`.
+/// The server shows `code` and `link` once, and they work once, until `expiresAt`. Printing, dumping or reflecting the
+/// value shows neither.
 public struct ConnectorHostLink: Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible,
     CustomReflectable
 {
@@ -86,7 +87,6 @@ public struct ConnectorHostLink: Sendable, Hashable, CustomStringConvertible, Cu
     public let code: String
     public let expiresAt: Date
 
-    /// Never shows the link or the code.
     public var description: String { "ConnectorHostLink(host: \(host.id), expiresAt: \(expiresAt))" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: ["host": host.id, "expiresAt": expiresAt]) }

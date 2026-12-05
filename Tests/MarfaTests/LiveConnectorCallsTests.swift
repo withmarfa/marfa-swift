@@ -95,6 +95,7 @@ struct LiveConnectorCalls {
         #expect(try await server.mappingPreview(id: preview.id, ofPlugin: name).id == preview.id)
         #expect(try await server.mappingPreviews(ofPlugin: name).map(\.id).contains(preview.id))
 
+        #expect(try await server.connectors().filter { $0.source == name }.isEmpty)
         let nothing = "00000000-0000-7000-8000-000000000000"
         do {
             _ = try await server.connector(id: nothing)
