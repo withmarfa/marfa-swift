@@ -13,12 +13,48 @@ private func ok(_ text: String) -> ScriptedAuthServer.Reply {
     .raw(200, Data(text.utf8), headers: contract)
 }
 
-private func refused(_ status: Int, _ code: String, message: String? = nil, details: [String: any Sendable]? = nil)
-    -> ScriptedAuthServer.Reply
-{
+private func refused(
+    _ status: Int, _ code: String, message: String? = nil, details: [String: any Sendable]? = nil,
+    headers: [String: String] = [:]
+) -> ScriptedAuthServer.Reply {
     var error: [String: any Sendable] = ["code": code, "message": message ?? "scripted \(code)"]
     if let details { error["details"] = details }
-    return .json(status, ["error": error], headers: contract)
+    return .json(status, ["error": error], headers: contract.merging(headers) { $1 })
+}
+
+// A secret's whole text, its first four characters or its last four.
+private func holdsPart(of secrets: [String], _ text: String) -> Bool {
+    secrets.contains { text.contains($0) || text.contains($0.prefix(4)) || text.contains($0.suffix(4)) }
+}
+
+struct Leak: Sendable, CustomTestStringConvertible {
+    let name: String
+    let secrets: [String: String]
+    let reply: ScriptedAuthServer.Reply
+
+    var testDescription: String { name }
+
+    static let all = [
+        // The transport keeps the first 200 characters of a body it cannot read, which ends inside the secret.
+        Leak(
+            name: "cut by truncation", secrets: ["token": "QZXJ-wvkp-9137-ab"],
+            reply: .raw(502, Data((String(repeating: "x", count: 190) + "QZXJ-wvkp-9137-ab").utf8))),
+        Leak(
+            name: "percent-encoded in a redirect", secrets: ["token": "QZXJ wvkp/9137"],
+            reply: .raw(302, Data(), headers: ["Location": "https://elsewhere.example/?v=QZXJ%20wvkp%2F9137"])),
+        Leak(
+            name: "JSON-escaped in raw text", secrets: ["token": "QZXJ\"wvkp\\9137"],
+            reply: .raw(502, Data(#"{"echo":"QZXJ\"wvkp\\9137"}"#.utf8))),
+        Leak(
+            name: "overlapping secrets", secrets: ["token": "QKVW", "client_secret": "QKVWLONGERTAIL"],
+            reply: refused(
+                400, "validation_error", message: "echo QKVWLONGERTAIL",
+                details: ["errors": [["path": "client_secret", "message": "bad QKVWLONGERTAIL"]]])),
+        Leak(
+            name: "in a refusal's details", secrets: ["token": "QZXJ-wvkp-9137"],
+            reply: refused(
+                409, "write_contention", message: "busy", details: ["held": "QZXJ-wvkp-9137"])),
+    ]
 }
 
 private let settingsJSON = """
@@ -162,53 +198,93 @@ struct ConnectorSettingsTests {
         #expect(ConnectorSettingChange.secret(sentinel) != .secret("another"))
     }
 
-    // Each refusal echoes the secret, as no Marfa server does, to show the package removes it whatever answers.
-    @Test(arguments: [
-        refused(
-            400, "validation_error", message: "token \(sentinel) has white space",
-            details: ["errors": [["path": "token", "message": "bad \(sentinel)"]]]),
-        refused(503, "write_contention", message: "busy with \(sentinel)"),
-        .raw(502, Data("<html>proxy saw \(sentinel)</html>".utf8)),
-        .raw(302, Data(), headers: ["Location": "https://elsewhere.example/?v=\(sentinel)"]),
-    ])
-    func aRefusedChangeShowsTheSecretNowhere(_ reply: ScriptedAuthServer.Reply) async throws {
-        let scripted = ScriptedAuthServer { _ in reply }
+    // Each answer echoes a secret, as no Marfa server does, in a form a search for the secret's text cannot find.
+    @Test(arguments: Leak.all)
+    func aRefusedChangeShowsNoPartOfASecret(_ leak: Leak) async throws {
+        let scripted = ScriptedAuthServer { _ in leak.reply }
         try await withServer(scripted) { server in
-            let error = await failure {
-                try await server.changeConnectorSettings(
-                    ["token": .secret(sentinel), "feed_url": .text("https://example.com/a")], ofPlugin: "rss")
-            }
+            var changes = leak.secrets.mapValues { ConnectorSettingChange.secret($0) }
+            changes["feed_url"] = .text("https://example.com/a")
+            let error = await failure { try await server.changeConnectorSettings(changes, ofPlugin: "rss") }
             let refusal = try #require(error)
-            #expect(!shown(refusal).contains(sentinel), "\(shown(refusal))")
-            #expect(String(decoding: try #require(scripted.requests.first).body, as: UTF8.self).contains(sentinel))
+            let secrets = Array(leak.secrets.values)
+            #expect(!holdsPart(of: secrets, shown(refusal)), "\(shown(refusal))")
+            let sent = try JSONSerialization.jsonObject(with: try #require(scripted.requests.first).body)
+            #expect(leak.secrets.allSatisfy { (sent as? [String: Any])?[$0.key] as? String == $0.value })
         }
     }
 
-    @Test func aRefusalKeepsWhatItSaysOtherThanTheSecret() async throws {
+    // The witness: the same answers to a change with no secret keep the server's words, part of a secret included.
+    @Test(arguments: Leak.all)
+    func aRefusedChangeWithNoSecretKeepsTheServersWords(_ leak: Leak) async throws {
+        let scripted = ScriptedAuthServer { _ in leak.reply }
+        try await withServer(scripted) { server in
+            let changes = leak.secrets.mapValues { ConnectorSettingChange.text($0) }
+            let error = await failure { try await server.changeConnectorSettings(changes, ofPlugin: "rss") }
+            let refusal = try #require(error)
+            #expect(holdsPart(of: Array(leak.secrets.values), shown(refusal)), "\(shown(refusal))")
+        }
+    }
+
+    @Test func aRefusalOfAChangeWithASecretKeepsOnlyCodeShapedWordsAndTheNamesSent() async throws {
         let scripted = ScriptedAuthServer { _ in
             refused(
-                400, "validation_error", message: "token \(sentinel) has white space",
-                details: ["errors": [["path": "token", "message": "padded"]]])
+                400, "validation_error", message: "bad e and token",
+                details: [
+                    "errors": [
+                        ["path": "token", "message": "padded e"], ["path": "e", "message": "no setting e"],
+                        ["path": "elsewhere", "message": "ZZYQ"],
+                    ],
+                    "hint": "e",
+                ],
+                headers: ["X-Request-ID": "01J9ZQ-request_1"])
         }
         try await withServer(scripted) { server in
             let error = await failure {
-                try await server.changeConnectorSettings(["token": .secret(sentinel)], ofPlugin: "rss")
+                try await server.changeConnectorSettings(["token": .secret("e"), "e": .text("x")], ofPlugin: "rss")
             }
-            guard case .validation(let code, let message, _, let answer)? = error else {
+            guard case .validation(let code, let message, let details, let answer)? = error else {
                 Issue.record("expected validation, got \(String(describing: error))")
                 return
             }
-            #expect(code == "validation_error" && message.hasPrefix("token ") && message.hasSuffix(" has white space"))
-            #expect(answer?.status == 400 && answer?.details?.object?["errors"]?.array?.count == 1)
+            let paths: JSONValue = .object(
+                JSONObject([
+                    ("errors", .array([.object(JSONObject([("path", .string("token"))])),
+                                       .object(JSONObject([("path", .string("e"))]))]))
+                ]))
+            #expect(code == "validation_error" && answer?.code == "validation_error")
+            #expect(answer?.status == 400 && answer?.requestId == "01J9ZQ-request_1")
+            #expect(answer?.details == paths && details == nil)
+            #expect(!message.contains("bad") && !shown(error!).contains("padded") && !shown(error!).contains("ZZYQ"))
+            #expect(error?.fixedText.code == "validation_error" && error?.fixedText.type == "validation")
         }
-        let plain = ScriptedAuthServer { _ in refused(400, "validation_error", message: "mode \(sentinel) is no choice")
+
+        let odd = ScriptedAuthServer { _ in
+            refused(
+                404, "Plugin Not Found!", message: "no QZXJ", headers: ["X-Request-ID": "has space QZXJ"])
         }
-        try await withServer(plain) { server in
-            let error = await failure {
-                try await server.changeConnectorSettings(["mode": .text(sentinel)], ofPlugin: "rss")
+        try await withServer(odd) { server in
+            let error = await failure { try await server.changeConnectorSettings(["token": .secret("QZXJ")], ofPlugin: "rss") }
+            guard case .notFound(let code, _, let answer)? = error else {
+                Issue.record("expected not found, got \(String(describing: error))")
+                return
             }
-            let refusal = try #require(error)
-            #expect(shown(refusal).contains(sentinel))
+            #expect(code == "unknown" && answer?.code == nil && answer?.requestId == nil && answer?.status == 404)
+        }
+    }
+
+    @Test func aRefusalOfAChangeWithASecretStillReadsAsItsConnectorRefusal() async throws {
+        for (reply, refusal) in [
+            (refused(404, "plugin_not_found", message: "no QZXJ-wvkp"), ConnectorRefusal.pluginNotFound),
+            (refused(404, "connector_not_found", details: ["plugin": "QZXJ-wvkp"]), .connectorNotFound),
+        ] {
+            let scripted = ScriptedAuthServer { _ in reply }
+            try await withServer(scripted) { server in
+                let error = await failure {
+                    try await server.changeConnectorSettings(["token": .secret("QZXJ-wvkp")], ofPlugin: "rss")
+                }
+                #expect(error?.connectorRefusal == refusal && !shown(error!).contains("QZXJ"))
+            }
         }
     }
 
