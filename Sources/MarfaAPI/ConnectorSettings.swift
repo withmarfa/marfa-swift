@@ -17,7 +17,7 @@ public struct ConnectorSetting: Sendable, Hashable, Identifiable {
         case text
         case number
         case boolean
-        /// One of `choices`.
+        /// One of the choices it holds.
         case choice([String])
         /// A kind this build does not know, as the server names it.
         case other(String)
@@ -68,6 +68,9 @@ public struct ConnectorSettingChange: Sendable, Hashable, CustomStringConvertibl
     private init(_ value: Value) { self.value = value }
 
     public static func text(_ text: String) -> Self { Self(.text(text)) }
+    /// Text for a setting whose ``ConnectorSetting/isSecret`` is `true`.
+    ///
+    /// A ``text(_:)`` change sent to a secret setting is shown like any other text.
     public static func secret(_ secret: String) -> Self { Self(.secret(secret)) }
     public static func number(_ number: Int) -> Self { Self(.integer(Int64(number))) }
     /// A number that may hold a fraction.
@@ -127,7 +130,8 @@ extension Server {
     ///
     /// The server stores every change or none. It refuses with ``MarfaError/validation(code:message:details:server:)``
     /// a setting the connector does not declare, a value that does not fit its kind, and a secret with white space at
-    /// either end. No secret sent shows in the error thrown. Needs `connectors.manage`.
+    /// either end. A value sent with ``ConnectorSettingChange/secret(_:)`` is cut from the error thrown. Needs
+    /// `connectors.manage`.
     @discardableResult
     public func changeConnectorSettings(
         _ changes: [String: ConnectorSettingChange], ofPlugin name: String, expecting instanceID: String? = nil,
