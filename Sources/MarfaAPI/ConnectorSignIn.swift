@@ -51,7 +51,8 @@ public struct ConnectorSignInStatus: Sendable, Hashable {
     public let expiresAt: Date?
     /// When the owner's browser came back, or `nil` where it has not.
     public let endedAt: Date?
-    /// Why the service last refused the connector's access token, or `nil` where it has not since this sign-in.
+    /// Why the service refused the stored sign-in when the connector asked for an access token, such as
+    /// `invalid_grant`, until a new sign-in finishes, or `nil` where it has not.
     public let refusedReason: String?
     public let refusedAt: Date?
 }
@@ -72,9 +73,14 @@ extension Server {
     /// Starts a sign-in to the service of the plugin's connector, and answers the address to open in the owner's
     /// browser.
     ///
-    /// The provider sends the browser back to the server, which sends it on to `returnTo`: a path, an address on the
-    /// server's origin, or for an app signed in through ``Authorization``, its registered redirect exactly. A later
-    /// start replaces this one. Throws ``ConnectorRefusal/signInNotDeclared(plugin:)`` and
+    /// Once the service's token is stored, the server sends the browser to `returnTo` with `signed_in` added to its
+    /// query, or shows a page where `returnTo` is `nil`; a sign-in that fails shows a page.
+    ///
+    /// `returnTo` is a path, an address on the origin of the server's sign-in address, or for an app signed in through
+    /// ``Authorization``, its registered redirect exactly. The server refuses another with
+    /// ``MarfaError/validation(code:message:details:server:)``.
+    ///
+    /// A later start replaces this one. Throws ``ConnectorRefusal/signInNotDeclared(plugin:)`` and
     /// ``ConnectorRefusal/signInSettingsMissing(settings:)``. Needs `connectors.manage`.
     public func startConnectorSignIn(
         ofPlugin name: String, returningTo returnTo: String? = nil, expecting instanceID: String? = nil,
@@ -117,6 +123,7 @@ extension Server {
     /// - ``MarfaError/appSignInRequired(message:server:)`` for a server made from a key: open
     ///   ``ConnectorSignInStart/url`` from ``startConnectorSignIn(ofPlugin:returningTo:expecting:timeout:)`` instead.
     /// - ``MarfaError/invalid(message:)`` for a sign-in with no custom-scheme ``Authorization/Client/redirect``.
+    /// - ``MarfaError/signedOut(origin:message:)`` when the app is no longer signed in.
     ///
     /// Throws ``MarfaError/canceled(message:)`` when the owner closes the sheet while the sign-in waits, or the task is
     /// canceled, and the error of the status read after the sheet closes. Needs `connectors.manage`.
