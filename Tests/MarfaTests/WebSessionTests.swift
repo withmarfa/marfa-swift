@@ -125,6 +125,28 @@ struct WebSessionTests {
         }
     }
 
+    @Test func aTaskCanceledBeforeTheCallMakesNoSession() async throws {
+        let made = Mutex(0)
+        let window = anchor()
+        let address = address
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await WebSession.present(
+                address, scheme: "so.marfa.tests", anchor: window, ephemeral: false,
+                make: { _, _, _, _, completion in
+                    made.withLock { $0 += 1 }
+                    return QueueSession(answer: .canceled, completion: completion)
+                })
+        }
+        await #expect {
+            try await task.value
+        } throws: { error in
+            guard case SignInError.canceled = error else { return false }
+            return true
+        }
+        #expect(made.withLock { $0 } == 0)
+    }
+
     @Test(arguments: [QueueSession.Answer.silentWhenCanceled, .answersCancellationLate])
     fileprivate func cancellingTheTaskEndsTheSignInWhetherOrNotTheSessionAnswersItsCancellation(
         answer: QueueSession.Answer
