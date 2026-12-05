@@ -116,7 +116,7 @@ struct LiveConnectorSignIn {
         #expect(answer?.status == 400)
         let sheetByKey = await failure {
             try await server.signInConnector(
-                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, every: .milliseconds(200)
+                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
             ) { _, _ in throw SignInError.canceled }
         }
         #expect(sheetByKey?.fixedText.type == "app_sign_in_required")
@@ -141,7 +141,7 @@ struct LiveConnectorSignIn {
         let opened = Opened()
         let closed = await failure {
             try await app.signInConnector(
-                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, every: .milliseconds(200)
+                ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
             ) { url, scheme in
                 opened.add(url, scheme)
                 throw SignInError.canceled
@@ -158,7 +158,7 @@ struct LiveConnectorSignIn {
 
         let key = own.server
         let outcome = try await app.signInConnector(
-            ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, every: .milliseconds(200)
+            ofPlugin: name, expecting: nil, timeout: Server.defaultTimeout, watch: SignInWatch(every: .milliseconds(200))
         ) { _, _ in
             _ = try await key.startConnectorSignIn(ofPlugin: name, returningTo: "/")
             try await Task.sleep(for: .seconds(60))
