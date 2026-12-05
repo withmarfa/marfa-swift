@@ -183,6 +183,46 @@ struct FilterModel {
         }
     }
 
+    @Test func tenConditionsAcrossGroupsAreTakenAndElevenAreRefused() throws {
+        func expression(count: Int) -> FilterExpression {
+            let half = count / 2
+            return FilterExpression(
+                conditions: [
+                    .group(
+                        FilterExpression(
+                            join: .any,
+                            conditions: (0..<half).map { Self.condition(.property("a"), .eq, .number(Double($0))) })),
+                    .group(
+                        FilterExpression(
+                            join: .any,
+                            conditions: (half..<count).map {
+                                Self.condition(.property("b"), .eq, .number(Double($0)))
+                            })),
+                ])
+        }
+        #expect(try FilterExpression(decoding: expression(count: 10).encoded()) == expression(count: 10))
+        #expect { try expression(count: 11).encoded() } throws: { refusal($0)?.code == "validation_error" }
+    }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func aNumberThatIsNotFiniteIsRefusedAloneAndInAList(number: Double) {
+        let alone = FilterExpression(conditions: [Self.condition(.property("pages"), .eq, .number(number))])
+        #expect { try alone.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        let listed = FilterExpression(
+            conditions: [Self.condition(.property("pages"), .in, .list([.number(1), .number(number)]))])
+        #expect { try listed.encoded() } throws: { refusal($0)?.code == "validation_error" }
+    }
+
+    @Test func anEmptyGroupAndAnEmptyExpressionAreRefused() {
+        let one = Self.condition(.property("done"), .eq, .bool(true))
+        let emptyGroup = FilterExpression(conditions: [one, .group(FilterExpression(join: .any, conditions: []))])
+        #expect { try emptyGroup.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        #expect { try FilterExpression(conditions: []).encoded() } throws: { refusal($0)?.code == "validation_error" }
+        #expect { try FilterExpression(decoding: "properties.done eq true AND ()") } throws: {
+            refusal($0)?.code == "validation_error"
+        }
+    }
+
     @Test func aNullInAListIsRefusedWhenDecoded() {
         #expect { try FilterExpression(decoding: "properties.kind in [\"a\", null]") } throws: {
             refusal($0)?.code == "validation_error"
