@@ -20,7 +20,7 @@ public protocol APIProtocol: Sendable {
     func listItems(_ input: Operations.ListItems.Input) async throws -> Operations.ListItems.Output
     /// Create an item
     ///
-    /// Creates an item. If `source_id` matches an existing item under the same source, updates that item instead. A repeated `id`, or an update that leaves the item as it is, returns the stored item with `acknowledged: true` and writes nothing.
+    /// Creates an item. If `source_id` matches an item under the same source, updates it instead. A repeated `id`, or an update that changes nothing, returns the stored item with `acknowledged: true`. `conflicted_copy_of` writes a conflicted copy.
     ///
     /// - Remark: HTTP `POST /items`.
     /// - Remark: Generated from `#/paths//items/post(createItem)`.
@@ -1474,7 +1474,7 @@ extension APIProtocol {
     }
     /// Create an item
     ///
-    /// Creates an item. If `source_id` matches an existing item under the same source, updates that item instead. A repeated `id`, or an update that leaves the item as it is, returns the stored item with `acknowledged: true` and writes nothing.
+    /// Creates an item. If `source_id` matches an item under the same source, updates it instead. A repeated `id`, or an update that changes nothing, returns the stored item with `acknowledged: true`. `conflicted_copy_of` writes a conflicted copy.
     ///
     /// - Remark: HTTP `POST /items`.
     /// - Remark: Generated from `#/paths//items/post(createItem)`.

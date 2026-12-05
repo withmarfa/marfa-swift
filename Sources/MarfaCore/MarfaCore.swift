@@ -17515,14 +17515,14 @@ public enum FilterField: Equatable, Hashable {
     case property(name: String
     )
     /**
-     * `properties.<field>.<member>`, compared with `eq` only.
+     * `properties.<field>.<member>`, compared with `eq` or `in`.
      */
     case member(field: String, member: String
     )
     case tags
     case statusGroup
     /**
-     * Whether the item is a part of another, compared with `eq` or `neq` and a boolean.
+     * Whether the item is a part of another, compared with `eq`, `neq` or `in` and booleans.
      */
     case part
     case edge(edgeType: String, direction: EdgeDirection
