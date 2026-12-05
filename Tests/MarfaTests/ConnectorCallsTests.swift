@@ -120,6 +120,28 @@ struct ConnectorCallsTests {
         }
     }
 
+    @Test func aHostLinkShowsNeitherItsCodeNorItsLinkWhenPrinted() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ok(
+                "{\"host\":\(hostJSON),\"link\":\"https://x/connect#s3cretc0de\",\"code\":\"s3cretc0de\","
+                    + "\"expires_at\":\"2026-11-21T10:15:00.000Z\"}", status: 201)
+        }
+        try await withServer(scripted) { server in
+            let made = try await server.createConnectorHost(named: "Studio")
+            #expect(made.code == "s3cretc0de" && made.link.hasSuffix("#s3cretc0de"))
+            var dumped = ""
+            dump(made, to: &dumped)
+            let shown = [
+                String(describing: made), String(reflecting: made), "\(made)", dumped,
+                String(describing: Mirror(reflecting: made).children.map { "\($0.label ?? ""):\($0.value)" }),
+            ]
+            for text in shown {
+                #expect(!text.contains("s3cretc0de") && !text.contains("connect#") && !text.contains("code"))
+            }
+            #expect(String(describing: made).contains(made.host.id))
+        }
+    }
+
     @Test func removingAPluginSaysWhatWentAndWhatStayed() async throws {
         let scripted = ScriptedAuthServer { _ in
             ok(
@@ -245,13 +267,17 @@ struct ConnectorCallsTests {
             #expect(
                 await failure { try await server.createConnectorHost(named: String(repeating: "h", count: 101)) } != nil
             )
+            #expect(
+                await failure { try await server.createConnectorHost(named: String(repeating: "e\u{301}", count: 60)) }
+                    != nil)
             #expect(await failure { try await server.connectorHost(id: "") } != nil)
             #expect(await failure { try await server.connectorRuns(id: "c1", limit: 201) } != nil)
             #expect(scripted.requests.isEmpty)
             // The witness: inputs at the edges go out.
             _ = try await server.setConnectorInterval(5, ofPlugin: "a")
             _ = try await server.setConnectorInterval(1440, ofPlugin: String(repeating: "a", count: 64))
-            #expect(scripted.requests.count == 2)
+            _ = try? await server.createConnectorHost(named: String(repeating: "e\u{301}", count: 50))
+            #expect(scripted.requests.count == 3)
         }
     }
 

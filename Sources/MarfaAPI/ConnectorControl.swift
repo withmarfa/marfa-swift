@@ -78,11 +78,18 @@ public struct ConnectorHost: Sendable, Hashable, Identifiable {
 /// A connector host and a one-time link that gives it its own key.
 ///
 /// The server shows `code` and `link` once, and they work once, until `expiresAt`.
-public struct ConnectorHostLink: Sendable, Hashable {
+public struct ConnectorHostLink: Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable
+{
     public let host: ConnectorHost
     public let link: String
     public let code: String
     public let expiresAt: Date
+
+    /// Never shows the link or the code.
+    public var description: String { "ConnectorHostLink(host: \(host.id), expiresAt: \(expiresAt))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: ["host": host.id, "expiresAt": expiresAt]) }
 }
 
 /// What deleting a connector host removed.
@@ -206,7 +213,7 @@ extension Server {
         named name: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorHostLink {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 100 else {
+        guard !trimmed.isEmpty, trimmed.unicodeScalars.count <= 100 else {
             throw .invalid(message: "a host's name is 1 to 100 characters")
         }
         let data = try await connectorWrite(

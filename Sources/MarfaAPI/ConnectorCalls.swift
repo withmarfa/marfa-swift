@@ -5,7 +5,7 @@ struct ConnectorReadFault: Error {}
 
 extension Server {
     static func pluginPath(_ name: String, _ tail: String = "") throws(MarfaError) -> String {
-        guard name.count <= 64, name.wholeMatch(of: /[a-z][a-z0-9]*(-[a-z0-9]+)*/) != nil else {
+        guard name.unicodeScalars.count <= 64, name.wholeMatch(of: /[a-z][a-z0-9]*(-[a-z0-9]+)*/) != nil else {
             throw .invalid(
                 message: "a plugin's name is lowercase words and numbers joined by hyphens, up to 64 characters")
         }
