@@ -50,6 +50,10 @@ struct LiveConnectorCalls {
         #expect(try await server.connectorHost(id: host.host.id).connectors.map(\.plugin) == [name])
         #expect(try await server.connectorHosts().contains { $0.id == host.host.id })
 
+        let relinked = try await server.createConnectorHostLink(id: host.host.id)
+        #expect(relinked.code != host.code && !relinked.code.isEmpty && relinked.host.id == host.host.id)
+        #expect(relinked.host.linkExpiresAt != nil && relinked.expiresAt > Date())
+
         var control = try await server.connectorControl(ofPlugin: name)
         #expect(control.host == host.host.id && !control.isPaused)
         control = try await server.pauseConnector(ofPlugin: name)
@@ -91,7 +95,28 @@ struct LiveConnectorCalls {
         #expect(try await server.mappingPreview(id: preview.id, ofPlugin: name).id == preview.id)
         #expect(try await server.mappingPreviews(ofPlugin: name).map(\.id).contains(preview.id))
 
-        #expect(try await server.connectors().filter { $0.source == name }.count <= 1)
+        let nothing = "00000000-0000-7000-8000-000000000000"
+        do {
+            _ = try await server.connector(id: nothing)
+            Issue.record("a connector nothing holds was read")
+        } catch {
+            #expect(error.connectorRefusal == .connectorNotFound)
+        }
+        do {
+            _ = try await server.connectorRuns(id: nothing)
+            Issue.record("the runs of a connector nothing holds were read")
+        } catch {
+            #expect(error.connectorRefusal == .connectorNotFound)
+        }
+
+        let removedHost = try await server.deleteConnectorHost(id: host.host.id)
+        #expect(removedHost.id == host.host.id && removedHost.unassigned == [name])
+        do {
+            _ = try await server.connectorHost(id: host.host.id)
+            Issue.record("a deleted host was read")
+        } catch {
+            #expect(error.connectorRefusal == .connectorHostNotFound)
+        }
 
         let removal = try await server.removePlugin(named: name)
         #expect(removal.name == name && removal.removedConnector?.source == name)
