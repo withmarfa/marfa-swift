@@ -239,6 +239,9 @@ jobs:
             echo "::error::The package builds with warnings."
             exit 1
           fi
+          # An app compiles its Release configuration against every product, `MarfaTesting` included, whose
+          # sources sit inside `#if DEBUG`: a line left outside it builds in Debug and fails in Release.
+          swift build -c release --product MarfaTesting
           # The service is read from the tests, so the two cannot differ.
           service="$(sed -n 's/^ *let service = "\(.*\)"$/\1/p' Tests/MarfaTests/CredentialTests.swift)"
           [[ "${service}" =~ ^[a-z.-]+$ ]] || { echo "::error::CredentialTests.swift names no one service"; exit 1; }
