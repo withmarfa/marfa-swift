@@ -28208,15 +28208,25 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorRuns/on`.
             public var on: Components.Schemas.PluginConnectorRuns.OnPayload
+            /// How many minutes the connector's host waits between runs. The owner may choose another interval.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorRuns/every_minutes`.
+            public var everyMinutes: Swift.Int?
             /// Creates a new `PluginConnectorRuns`.
             ///
             /// - Parameters:
             ///   - on: Where the connector runs: `host`, a connector host the owner links.
-            public init(on: Components.Schemas.PluginConnectorRuns.OnPayload) {
+            ///   - everyMinutes: How many minutes the connector's host waits between runs. The owner may choose another interval.
+            public init(
+                on: Components.Schemas.PluginConnectorRuns.OnPayload,
+                everyMinutes: Swift.Int? = nil
+            ) {
                 self.on = on
+                self.everyMinutes = everyMinutes
             }
             public enum CodingKeys: String, CodingKey {
                 case on
+                case everyMinutes = "every_minutes"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -28224,8 +28234,13 @@ extension Components {
                     Components.Schemas.PluginConnectorRuns.OnPayload.self,
                     forKey: .on
                 )
+                self.everyMinutes = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .everyMinutes
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "on"
+                    "on",
+                    "every_minutes"
                 ])
             }
         }
@@ -28971,6 +28986,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/run_requested_at`.
                 public var runRequestedAt: Foundation.Date?
+                /// How many minutes the host waits between the connector's runs: the owner's choice where there is one, else the interval the installed bundle declares.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/run_every_minutes`.
+                public var runEveryMinutes: Swift.Int
                 /// The highest start sequence accepted for this host credential and connector key, or 0 if there is no report or live key.
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/sandbox_start_sequence`.
@@ -28987,6 +29006,7 @@ extension Components {
                 ///   - keyId: The ID of the current live key the host minted for the connector, or `null` if there is none.
                 ///   - paused: `true` if the owner paused the connector, so the host does not start it.
                 ///   - runRequestedAt: When the owner asked the connector to run now, in UTC, or `null` if no run is waiting.
+                ///   - runEveryMinutes: How many minutes the host waits between the connector's runs: the owner's choice where there is one, else the interval the installed bundle declares.
                 ///   - sandboxStartSequence: The highest start sequence accepted for this host credential and connector key, or 0 if there is no report or live key.
                 public init(
                     plugin: Swift.String,
@@ -28998,6 +29018,7 @@ extension Components {
                     keyId: Swift.String? = nil,
                     paused: Swift.Bool,
                     runRequestedAt: Foundation.Date? = nil,
+                    runEveryMinutes: Swift.Int,
                     sandboxStartSequence: Swift.Int
                 ) {
                     self.plugin = plugin
@@ -29009,6 +29030,7 @@ extension Components {
                     self.keyId = keyId
                     self.paused = paused
                     self.runRequestedAt = runRequestedAt
+                    self.runEveryMinutes = runEveryMinutes
                     self.sandboxStartSequence = sandboxStartSequence
                 }
                 public enum CodingKeys: String, CodingKey {
@@ -29021,6 +29043,7 @@ extension Components {
                     case keyId = "key_id"
                     case paused
                     case runRequestedAt = "run_requested_at"
+                    case runEveryMinutes = "run_every_minutes"
                     case sandboxStartSequence = "sandbox_start_sequence"
                 }
                 public init(from decoder: any Swift.Decoder) throws {
@@ -29061,6 +29084,10 @@ extension Components {
                         Foundation.Date.self,
                         forKey: .runRequestedAt
                     )
+                    self.runEveryMinutes = try container.decode(
+                        Swift.Int.self,
+                        forKey: .runEveryMinutes
+                    )
                     self.sandboxStartSequence = try container.decode(
                         Swift.Int.self,
                         forKey: .sandboxStartSequence
@@ -29075,6 +29102,7 @@ extension Components {
                         "key_id",
                         "paused",
                         "run_requested_at",
+                        "run_every_minutes",
                         "sandbox_start_sequence"
                     ])
                 }
@@ -31935,6 +31963,18 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/previews`.
             public var previews: Swift.Int
+            /// How many minutes the host waits between the connector's runs: the owner's choice where there is one, else the interval the plugin declares.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/run_every_minutes`.
+            public var runEveryMinutes: Swift.Int
+            /// The interval the installed plugin declares, or 15 where it declares none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/run_every_minutes_default`.
+            public var runEveryMinutesDefault: Swift.Int
+            /// The interval the owner chose, or `null` where they chose none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/run_every_minutes_set`.
+            public var runEveryMinutesSet: Swift.Int?
             /// The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/host_sandbox`.
@@ -31951,6 +31991,9 @@ extension Components {
             ///   - mappingVersion: The version of the connector's mapping, `0` until one is saved.
             ///   - rewrites: How many rewrite requests wait on the connector.
             ///   - previews: How many mapping previews wait on the connector.
+            ///   - runEveryMinutes: How many minutes the host waits between the connector's runs: the owner's choice where there is one, else the interval the plugin declares.
+            ///   - runEveryMinutesDefault: The interval the installed plugin declares, or 15 where it declares none.
+            ///   - runEveryMinutesSet: The interval the owner chose, or `null` where they chose none.
             ///   - hostSandbox: The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
             public init(
                 plugin: Swift.String,
@@ -31962,6 +32005,9 @@ extension Components {
                 mappingVersion: Swift.Int,
                 rewrites: Swift.Int,
                 previews: Swift.Int,
+                runEveryMinutes: Swift.Int,
+                runEveryMinutesDefault: Swift.Int,
+                runEveryMinutesSet: Swift.Int? = nil,
                 hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
             ) {
                 self.plugin = plugin
@@ -31973,6 +32019,9 @@ extension Components {
                 self.mappingVersion = mappingVersion
                 self.rewrites = rewrites
                 self.previews = previews
+                self.runEveryMinutes = runEveryMinutes
+                self.runEveryMinutesDefault = runEveryMinutesDefault
+                self.runEveryMinutesSet = runEveryMinutesSet
                 self.hostSandbox = hostSandbox
             }
             public enum CodingKeys: String, CodingKey {
@@ -31985,6 +32034,9 @@ extension Components {
                 case mappingVersion = "mapping_version"
                 case rewrites
                 case previews
+                case runEveryMinutes = "run_every_minutes"
+                case runEveryMinutesDefault = "run_every_minutes_default"
+                case runEveryMinutesSet = "run_every_minutes_set"
                 case hostSandbox = "host_sandbox"
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -32025,6 +32077,18 @@ extension Components {
                     Swift.Int.self,
                     forKey: .previews
                 )
+                self.runEveryMinutes = try container.decode(
+                    Swift.Int.self,
+                    forKey: .runEveryMinutes
+                )
+                self.runEveryMinutesDefault = try container.decode(
+                    Swift.Int.self,
+                    forKey: .runEveryMinutesDefault
+                )
+                self.runEveryMinutesSet = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .runEveryMinutesSet
+                )
                 self.hostSandbox = try container.decode(
                     Components.Schemas.MarfaNullableConnectorHostSandbox.self,
                     forKey: .hostSandbox
@@ -32039,6 +32103,9 @@ extension Components {
                     "mapping_version",
                     "rewrites",
                     "previews",
+                    "run_every_minutes",
+                    "run_every_minutes_default",
+                    "run_every_minutes_set",
                     "host_sandbox"
                 ])
             }
