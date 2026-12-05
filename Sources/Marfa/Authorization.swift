@@ -621,6 +621,11 @@ public struct Credential: Sendable, Hashable, CustomStringConvertible {
     /// Whether the owner approved `permission` for this sign-in; the server still decides each call.
     public func grants(_ permission: InstancePermission) -> Bool { scopes.contains(permission.rawValue) }
 
+    package func registeredRedirect() throws -> String? {
+        guard let kept = try place.read() else { throw SignInError.notSignedIn }
+        return kept.redirect
+    }
+
     func reauthorization() throws -> Authorization {
         guard let kept = try place.read() else { throw SignInError.notSignedIn }
         guard let redirect = kept.redirect.flatMap(URL.init(string:)) else { throw SignInError.noRedirect }
@@ -751,7 +756,7 @@ public enum SignInError: Error, Sendable, Hashable, CustomStringConvertible {
 }
 
 @MainActor
-protocol BrowserSession: AnyObject {
+package protocol BrowserSession: AnyObject {
     func start() -> Bool
     func cancel()
 }
@@ -759,10 +764,10 @@ protocol BrowserSession: AnyObject {
 extension ASWebAuthenticationSession: BrowserSession {}
 
 @MainActor
-final class WebSession: NSObject, ASWebAuthenticationPresentationContextProviding {
+package final class WebSession: NSObject, ASWebAuthenticationPresentationContextProviding {
     // `completion` is `Sendable` so it does not inherit main-actor isolation: the system calls it on a queue of
     // its own, where a main-actor closure stops the app.
-    typealias Maker =
+    package typealias Maker =
         @MainActor (
             _ url: URL, _ scheme: String, _ ephemeral: Bool, _ context: WebSession,
             _ completion: @escaping @Sendable (URL?, (any Error)?) -> Void
@@ -775,11 +780,11 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
         self.anchor = anchor
     }
 
-    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    nonisolated package func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated { anchor }
     }
 
-    static let system: Maker = { url, scheme, ephemeral, context, completion in
+    package static let system: Maker = { url, scheme, ephemeral, context, completion in
         let session = ASWebAuthenticationSession(
             url: url, callback: .customScheme(scheme), completionHandler: completion)
         session.presentationContextProvider = context
@@ -843,7 +848,7 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
         }
     }
 
-    static func present(
+    package static func present(
         _ url: URL, scheme: String, anchor: ASPresentationAnchor, ephemeral: Bool, make: Maker = system
     ) async throws -> URL {
         let context = WebSession(anchor: anchor)
