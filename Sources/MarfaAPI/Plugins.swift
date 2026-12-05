@@ -82,9 +82,9 @@ extension Server {
     /// Removes the install record of the plugin `name`, and answers what went and what stayed.
     ///
     /// The plugin's types and edge types stay with their items. A connector loses its key and registrations.
-    /// Needs `connectors.manage` for a plugin with a connector, and the server refuses a sign-in without it with
-    /// ``MarfaError/forbidden(code:message:server:)``. `instanceID` makes the server refuse with
-    /// ``MarfaError/instanceChanged(message:server:)`` when another instance answers.
+    /// Needs `schema.write`, and `connectors.manage` as well for a plugin with a connector; the server refuses a
+    /// sign-in without them with ``MarfaError/forbidden(code:message:server:)``. Throws
+    /// ``ConnectorRefusal/pluginNotFound`` for a plugin that is not installed.
     @discardableResult
     public func removePlugin(
         named name: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

@@ -323,9 +323,11 @@ extension Server {
         return try connectorParse("a connector's mapping", data, Server.readMapping)
     }
 
-    /// Counts the connector's items on each kind's target type and, unless `dryRun`, stores a request to rewrite them.
+    /// Counts the connector's items a rewrite would move onto each kind's target type and, unless `dryRun`, stores a
+    /// request to rewrite them.
     ///
-    /// The connector reads the request from the mapping's rewrites and clears it. `kinds` limits it to those kinds.
+    /// Items already on the target type are not counted, and a kind that is off counts 0. `kinds` limits it to those
+    /// kinds, else every enabled kind. The connector reads the request from the mapping's rewrites and clears it.
     /// Needs `connectors.manage`.
     public func rewriteConnectorItems(
         ofPlugin name: String, kinds: [String]? = nil, dryRun: Bool, expecting instanceID: String? = nil,

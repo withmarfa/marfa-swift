@@ -6,7 +6,7 @@ import Marfa
 ///
 /// A refusal every call can meet stays a ``MarfaError`` case: ``MarfaError/validation(code:message:details:server:)``,
 /// ``MarfaError/forbidden(code:message:server:)`` (a sign-in without `connectors.manage` names it in
-/// `details.required_scope`), ``MarfaError/instanceChanged(message:server:)`` and
+/// `server.details.required_scope`), ``MarfaError/instanceChanged(message:server:)`` and
 /// ``MarfaError/rateLimited(code:message:retryAfterSeconds:server:)``.
 public enum ConnectorRefusal: Sendable, Hashable {
     /// No plugin of that name is installed (404 `plugin_not_found`).

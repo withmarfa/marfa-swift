@@ -71,7 +71,8 @@ extension Server {
 
     /// The connector registration `id`, with its last heartbeat, last run and any hold on it.
     ///
-    /// Throws ``ConnectorRefusal/connectorNotFound``.
+    /// Throws ``ConnectorRefusal/connectorNotFound`` for an ID no registration has, and for another key's registration
+    /// without `connectors.manage`.
     public func connector(id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> Connector {
         let data = try await send(
             "GET", "/connectors/\(try Server.connectorID(id, "a connector's ID"))", timeout: timeout)
@@ -83,7 +84,7 @@ extension Server {
     ///
     /// `limit` is 1 to 200, and the server's default applies when it is `nil`. Throws
     /// ``MarfaError/invalid(message:)`` before a request is sent for a `limit` outside that, and
-    /// ``ConnectorRefusal/connectorNotFound``.
+    /// ``ConnectorRefusal/connectorNotFound`` as ``connector(id:timeout:)`` does.
     public func connectorRuns(
         id: String, after cursor: String? = nil, limit: Int? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorRunPage {
