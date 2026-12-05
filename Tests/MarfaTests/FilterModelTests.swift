@@ -12,11 +12,11 @@ struct FilterModel {
     @Test(arguments: [true, false], [FilterOperator.eq, .neq])
     func thePartFieldRoundTrips(value: Bool, comparison: FilterOperator) throws {
         let expression = FilterExpression(
-            conditions: [FilterCondition(field: .part, operator: comparison, value: .bool(value))])
+            conditions: [.condition(FilterCondition(field: .part, operator: comparison, value: .bool(value)))])
         let text = try expression.encoded()
         #expect(text == "part \(comparison == .eq ? "eq" : "neq") \(value)")
         #expect(try FilterExpression(decoding: text) == expression)
-        #expect(FilterField.part.operators == [.eq, .neq])
+        #expect(FilterField.part.operators == [.eq, .neq, .in])
     }
 
     @Test func aValueWithQuotesBackslashesCommasAndEmojiRoundTrips() throws {
@@ -24,8 +24,8 @@ struct FilterModel {
         let expression = FilterExpression(
             join: .any,
             conditions: [
-                FilterCondition(field: .property("title"), operator: .eq, value: .text(value)),
-                FilterCondition(field: .tags, operator: .contains, value: .text("a,b")),
+                .condition(FilterCondition(field: .property("title"), operator: .eq, value: .text(value))),
+                .condition(FilterCondition(field: .tags, operator: .contains, value: .text("a,b"))),
             ])
         let text = try expression.encoded()
         #expect(try FilterExpression(decoding: text) == expression)
@@ -35,12 +35,13 @@ struct FilterModel {
         let expression = FilterExpression(
             join: .all,
             conditions: [
-                FilterCondition(field: .system(.updatedAt), operator: .gte, value: .text("2026-01-01T00:00:00Z")),
-                FilterCondition(field: .property("pages"), operator: .gt, value: .number(12.5)),
-                FilterCondition(field: .property("done"), operator: .eq, value: .bool(true)),
-                FilterCondition(field: .statusGroup, operator: .neq, value: .text("completed")),
-                FilterCondition(field: .edge(type: "parent-of", direction: .backref), operator: .exists),
-                FilterCondition(field: .property("cover"), operator: .notExists),
+                .condition(
+                    FilterCondition(field: .system(.updatedAt), operator: .gte, value: .text("2026-01-01T00:00:00Z"))),
+                .condition(FilterCondition(field: .property("pages"), operator: .gt, value: .number(12.5))),
+                .condition(FilterCondition(field: .property("done"), operator: .eq, value: .bool(true))),
+                .condition(FilterCondition(field: .statusGroup, operator: .neq, value: .text("completed"))),
+                .condition(FilterCondition(field: .edge(type: "parent-of", direction: .backref), operator: .exists)),
+                .condition(FilterCondition(field: .property("cover"), operator: .notExists)),
             ])
         let text = try expression.encoded()
         let read = try FilterExpression(decoding: text)
@@ -50,20 +51,21 @@ struct FilterModel {
 
     @Test func aSingleConditionReadsBackWithTheJoinAll() throws {
         let one = FilterCondition(field: .system(.type), operator: .eq, value: .text("core.note"))
-        let read = try FilterExpression(decoding: FilterExpression(join: .any, conditions: [one]).encoded())
-        #expect(read == FilterExpression(join: .all, conditions: [one]))
+        let read = try FilterExpression(decoding: FilterExpression(join: .any, conditions: [.condition(one)]).encoded())
+        #expect(read == FilterExpression(join: .all, conditions: [.condition(one)]))
     }
 
     @Test func aTextOfExactlyTheLimitIsTakenAndOneUnitMoreIsRefusedWithTheServersCode() throws {
         func expression(units: Int) -> FilterExpression {
             let prefix = FilterExpression(
-                conditions: [FilterCondition(field: .property("t"), operator: .eq, value: .text(""))])
+                conditions: [.condition(FilterCondition(field: .property("t"), operator: .eq, value: .text("")))])
             let overhead = (try? prefix.encoded().utf16.count) ?? 0
             return FilterExpression(
                 conditions: [
-                    FilterCondition(
-                        field: .property("t"), operator: .eq,
-                        value: .text(String(repeating: "x", count: units - overhead)))
+                    .condition(
+                        FilterCondition(
+                            field: .property("t"), operator: .eq,
+                            value: .text(String(repeating: "x", count: units - overhead))))
                 ])
         }
         #expect(try expression(units: 2_048).encoded().utf16.count == 2_048)
@@ -77,7 +79,7 @@ struct FilterModel {
 
     @Test func aTextValueMayEndInABackslash() throws {
         let expression = FilterExpression(
-            conditions: [FilterCondition(field: .property("t"), operator: .eq, value: .text(#"ends\"#))])
+            conditions: [.condition(FilterCondition(field: .property("t"), operator: .eq, value: .text(#"ends\"#)))])
         #expect(try FilterExpression(decoding: expression.encoded()) == expression)
     }
 
@@ -92,6 +94,152 @@ struct FilterModel {
         let tags = FilterField.tags.operators
         #expect(!tags.isEmpty)
         #expect(FilterField.property("x").operators.contains(.exists))
+        #expect(FilterField.property("x").operators.contains(.in))
+    }
+
+    private static func condition(
+        _ field: FilterField, _ operator: FilterOperator, _ value: FilterValue? = nil
+    ) -> FilterNode {
+        .condition(FilterCondition(field: field, operator: `operator`, value: value))
+    }
+
+    @Test func aGroupedFilterRoundTripsAndKeepsItsJoins() throws {
+        let expression = FilterExpression(
+            join: .all,
+            conditions: [
+                Self.condition(.system(.type), .eq, .text("core.note")),
+                .group(
+                    FilterExpression(
+                        join: .any,
+                        conditions: [
+                            Self.condition(.property("done"), .eq, .bool(true)),
+                            Self.condition(.property("pages"), .gt, .number(10)),
+                        ])),
+            ])
+        let text = try expression.encoded()
+        #expect(text == #"type eq "core.note" AND (properties.done eq true OR properties.pages gt 10)"#)
+        #expect(try FilterExpression(decoding: text) == expression)
+    }
+
+    @Test func aGroupOfOneNodeReadsBackWithTheJoinAll() throws {
+        let one = Self.condition(.property("done"), .eq, .bool(true))
+        let expression = FilterExpression(
+            join: .any,
+            conditions: [one, .group(FilterExpression(join: .any, conditions: [one]))])
+        let read = try FilterExpression(decoding: expression.encoded())
+        #expect(read == FilterExpression(join: .any, conditions: [one, .group(FilterExpression(conditions: [one]))]))
+    }
+
+    @Test func aGroupInsideAGroupIsRefusedWhenEncodedAndWhenDecoded() throws {
+        let one = Self.condition(.property("done"), .eq, .bool(true))
+        let inner = FilterExpression(join: .any, conditions: [one, one])
+        let nested = FilterExpression(
+            conditions: [.group(FilterExpression(join: .any, conditions: [one, .group(inner)]))])
+        #expect { try nested.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        let text = #"(properties.a eq 1 AND (properties.b eq 2 OR properties.c eq 3))"#
+        #expect { try FilterExpression(decoding: text) } throws: {
+            refusal($0)?.code == "validation_error"
+        }
+    }
+
+    @Test(arguments: [FilterField.property("kind"), .tags, .system(.type)])
+    func anInListRoundTrips(field: FilterField) throws {
+        let list = FilterValue.list([.text("a"), .text(#"b "quoted", \"#), .text("c")])
+        let expression = FilterExpression(conditions: [Self.condition(field, .in, list)])
+        let text = try expression.encoded()
+        #expect(text.contains(" in ["))
+        #expect(try FilterExpression(decoding: text) == expression)
+    }
+
+    @Test func anInListOfNumbersAndOneValueRoundTrips() throws {
+        let numbers = FilterExpression(
+            conditions: [Self.condition(.property("pages"), .in, .list([.number(1), .number(2.5)]))])
+        #expect(try FilterExpression(decoding: numbers.encoded()) == numbers)
+        let single = FilterExpression(conditions: [Self.condition(.property("kind"), .in, .list([.text("a")]))])
+        #expect(try FilterExpression(decoding: single.encoded()) == single)
+    }
+
+    @Test func anInListOfFiftyIsTakenAndOfNoneOrFiftyOneIsRefused() throws {
+        func expression(count: Int) -> FilterExpression {
+            FilterExpression(
+                conditions: [
+                    Self.condition(.property("kind"), .in, .list((0..<count).map { .text("v\($0)") }))
+                ])
+        }
+        #expect(try FilterExpression(decoding: expression(count: 50).encoded()) == expression(count: 50))
+        for count in [0, 51] {
+            #expect { try expression(count: count).encoded() } throws: { refusal($0)?.code == "validation_error" }
+        }
+    }
+
+    @Test func anInWithoutAListOrAListWithoutInIsRefused() {
+        let cases: [(FilterOperator, FilterValue?)] = [
+            (.in, nil), (.in, .text("a")), (.eq, .list([.text("a")])), (.exists, .list([.text("a")])),
+            (.in, .list([.list([.text("a")])])),
+        ]
+        for (comparison, value) in cases {
+            let expression = FilterExpression(conditions: [Self.condition(.property("kind"), comparison, value)])
+            #expect { try expression.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        }
+    }
+
+    @Test func tenConditionsAcrossGroupsAreTakenAndElevenAreRefused() throws {
+        func expression(count: Int) -> FilterExpression {
+            let half = count / 2
+            return FilterExpression(
+                conditions: [
+                    .group(
+                        FilterExpression(
+                            join: .any,
+                            conditions: (0..<half).map { Self.condition(.property("a"), .eq, .number(Double($0))) })),
+                    .group(
+                        FilterExpression(
+                            join: .any,
+                            conditions: (half..<count).map {
+                                Self.condition(.property("b"), .eq, .number(Double($0)))
+                            })),
+                ])
+        }
+        #expect(try FilterExpression(decoding: expression(count: 10).encoded()) == expression(count: 10))
+        #expect { try expression(count: 11).encoded() } throws: { refusal($0)?.code == "validation_error" }
+    }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func aNumberThatIsNotFiniteIsRefusedAloneAndInAList(number: Double) {
+        let alone = FilterExpression(conditions: [Self.condition(.property("pages"), .eq, .number(number))])
+        #expect { try alone.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        let listed = FilterExpression(
+            conditions: [Self.condition(.property("pages"), .in, .list([.number(1), .number(number)]))])
+        #expect { try listed.encoded() } throws: { refusal($0)?.code == "validation_error" }
+    }
+
+    @Test func anEmptyGroupAndAnEmptyExpressionAreRefused() {
+        let one = Self.condition(.property("done"), .eq, .bool(true))
+        let emptyGroup = FilterExpression(conditions: [one, .group(FilterExpression(join: .any, conditions: []))])
+        #expect { try emptyGroup.encoded() } throws: { refusal($0)?.code == "validation_error" }
+        #expect { try FilterExpression(conditions: []).encoded() } throws: { refusal($0)?.code == "validation_error" }
+        #expect { try FilterExpression(decoding: "properties.done eq true AND ()") } throws: {
+            refusal($0)?.code == "validation_error"
+        }
+    }
+
+    @Test func aNullInAListIsRefusedWhenDecoded() {
+        #expect { try FilterExpression(decoding: "properties.kind in [\"a\", null]") } throws: {
+            refusal($0)?.code == "validation_error"
+        }
+    }
+
+    @Test func anInFilterSelectsTheItemsAnOrOfEqSelects() async throws {
+        let copy = try await WorkingCopy.open(store: temporaryStore())
+        for title in ["Keep", "Also", "Skip"] {
+            _ = try await copy.items.create(Draft(type: "core.note", properties: ["title": JSONValue.string(title)]))
+        }
+        let text = try FilterExpression(
+            conditions: [Self.condition(.property("title"), .in, .list([.text("Keep"), .text("Also")]))]
+        ).encoded()
+        let found = try await copy.items.list(ListFilters(types: ["core.note"], filter: text))
+        #expect(Set(found.map { $0.title }) == ["Keep", "Also"])
+        await copy.close()
     }
 
     @Test func anEncodedFilterIsTheTextAListingTakes() async throws {
@@ -99,7 +247,7 @@ struct FilterModel {
         _ = try await copy.items.create(Draft(type: "core.note", properties: ["title": "Keep"]))
         _ = try await copy.items.create(Draft(type: "core.note", properties: ["title": "Skip"]))
         let text = try FilterExpression(
-            conditions: [FilterCondition(field: .property("title"), operator: .eq, value: .text("Keep"))]
+            conditions: [.condition(FilterCondition(field: .property("title"), operator: .eq, value: .text("Keep")))]
         ).encoded()
         let found = try await copy.items.list(ListFilters(types: ["core.note"], filter: text))
         #expect(found.map { $0.title } == ["Keep"])

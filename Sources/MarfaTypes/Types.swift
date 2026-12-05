@@ -494,6 +494,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /plugins/{name}/connector/run`.
     /// - Remark: Generated from `#/paths//plugins/{name}/connector/run/post(runPluginConnector)`.
     func runPluginConnector(_ input: Operations.RunPluginConnector.Input) async throws -> Operations.RunPluginConnector.Output
+    /// Replace a connector's interval
+    ///
+    /// Stores how often the owner wants the plugin's connector to run, in minutes, in place of the interval the plugin declares. Returns the connector's state.
+    ///
+    /// - Remark: HTTP `PUT /plugins/{name}/connector/interval`.
+    /// - Remark: Generated from `#/paths//plugins/{name}/connector/interval/put(replacePluginConnectorInterval)`.
+    func replacePluginConnectorInterval(_ input: Operations.ReplacePluginConnectorInterval.Input) async throws -> Operations.ReplacePluginConnectorInterval.Output
+    /// Delete a connector's interval
+    ///
+    /// Deletes the owner's choice of how often the plugin's connector runs, so the interval the plugin declares applies. Returns the connector's state.
+    ///
+    /// - Remark: HTTP `DELETE /plugins/{name}/connector/interval`.
+    /// - Remark: Generated from `#/paths//plugins/{name}/connector/interval/delete(deletePluginConnectorInterval)`.
+    func deletePluginConnectorInterval(_ input: Operations.DeletePluginConnectorInterval.Input) async throws -> Operations.DeletePluginConnectorInterval.Output
     /// List mapping previews
     ///
     /// Returns the plugin's mapping previews that have not expired, oldest first. The connector lists the pending ones to find work. Needs `connectors.manage`, or the connector's own key.
@@ -2528,6 +2542,38 @@ extension APIProtocol {
         headers: Operations.RunPluginConnector.Input.Headers = .init()
     ) async throws -> Operations.RunPluginConnector.Output {
         try await runPluginConnector(Operations.RunPluginConnector.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Replace a connector's interval
+    ///
+    /// Stores how often the owner wants the plugin's connector to run, in minutes, in place of the interval the plugin declares. Returns the connector's state.
+    ///
+    /// - Remark: HTTP `PUT /plugins/{name}/connector/interval`.
+    /// - Remark: Generated from `#/paths//plugins/{name}/connector/interval/put(replacePluginConnectorInterval)`.
+    public func replacePluginConnectorInterval(
+        path: Operations.ReplacePluginConnectorInterval.Input.Path,
+        headers: Operations.ReplacePluginConnectorInterval.Input.Headers = .init(),
+        body: Operations.ReplacePluginConnectorInterval.Input.Body
+    ) async throws -> Operations.ReplacePluginConnectorInterval.Output {
+        try await replacePluginConnectorInterval(Operations.ReplacePluginConnectorInterval.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a connector's interval
+    ///
+    /// Deletes the owner's choice of how often the plugin's connector runs, so the interval the plugin declares applies. Returns the connector's state.
+    ///
+    /// - Remark: HTTP `DELETE /plugins/{name}/connector/interval`.
+    /// - Remark: Generated from `#/paths//plugins/{name}/connector/interval/delete(deletePluginConnectorInterval)`.
+    public func deletePluginConnectorInterval(
+        path: Operations.DeletePluginConnectorInterval.Input.Path,
+        headers: Operations.DeletePluginConnectorInterval.Input.Headers = .init()
+    ) async throws -> Operations.DeletePluginConnectorInterval.Output {
+        try await deletePluginConnectorInterval(Operations.DeletePluginConnectorInterval.Input(
             path: path,
             headers: headers
         ))

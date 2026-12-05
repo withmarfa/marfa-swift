@@ -7780,16 +7780,17 @@ public func FfiConverterTypeFilterCondition_lower(_ value: FilterCondition) -> R
 
 
 /**
- * The conditions of a filter and the one word that joins them.
- * The grammar joins every condition with `AND` or every one with `OR`, never both.
+ * One level of a filter: its conditions and groups, and the one word that joins them.
+ * The grammar joins every one with `AND` or every one with `OR`, never both.
+ * A group holds conditions only: a group inside a group is refused when the filter is encoded.
  */
 public struct FilterExpression: Equatable, Hashable {
     public var join: FilterJoin
-    public var conditions: [FilterCondition]
+    public var conditions: [FilterNode]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(join: FilterJoin, conditions: [FilterCondition]) {
+    public init(join: FilterJoin, conditions: [FilterNode]) {
         self.join = join
         self.conditions = conditions
     }
@@ -7811,13 +7812,13 @@ public struct FfiConverterTypeFilterExpression: FfiConverterRustBuffer {
         return
             try FilterExpression(
                 join: FfiConverterTypeFilterJoin.read(from: &buf), 
-                conditions: FfiConverterSequenceTypeFilterCondition.read(from: &buf)
+                conditions: FfiConverterSequenceTypeFilterNode.read(from: &buf)
         )
     }
 
     public static func write(_ value: FilterExpression, into buf: inout [UInt8]) {
         FfiConverterTypeFilterJoin.write(value.join, into: &buf)
-        FfiConverterSequenceTypeFilterCondition.write(value.conditions, into: &buf)
+        FfiConverterSequenceTypeFilterNode.write(value.conditions, into: &buf)
     }
 }
 
@@ -17698,6 +17699,82 @@ public func FfiConverterTypeFilterJoin_lower(_ value: FilterJoin) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A condition, or conditions in parentheses joined as the group says.
+ */
+
+public enum FilterNode: Equatable, Hashable {
+    
+    case condition(condition: FilterCondition
+    )
+    case group(group: FilterExpression
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension FilterNode: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFilterNode: FfiConverterRustBuffer {
+    typealias SwiftType = FilterNode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FilterNode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .condition(condition: try FfiConverterTypeFilterCondition.read(from: &buf)
+        )
+        
+        case 2: return .group(group: try FfiConverterTypeFilterExpression.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FilterNode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .condition(condition):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeFilterCondition.write(condition, into: &buf)
+            
+        
+        case let .group(group):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypeFilterExpression.write(group, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFilterNode_lift(_ buf: RustBuffer) throws -> FilterNode {
+    return try FfiConverterTypeFilterNode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFilterNode_lower(_ value: FilterNode) -> RustBuffer {
+    return FfiConverterTypeFilterNode.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum FilterOperator: Equatable, Hashable, CaseIterable {
     
@@ -17709,6 +17786,10 @@ public enum FilterOperator: Equatable, Hashable, CaseIterable {
     case lte
     case contains
     case startsWith
+    /**
+     * Takes a list of one to fifty values, and selects what an `OR` of `eq` on each selects, or of `contains` on `tags`.
+     */
+    case `in`
     case exists
     case notExists
 
@@ -17748,9 +17829,11 @@ public struct FfiConverterTypeFilterOperator: FfiConverterRustBuffer {
         
         case 8: return .startsWith
         
-        case 9: return .exists
+        case 9: return .`in`
         
-        case 10: return .notExists
+        case 10: return .exists
+        
+        case 11: return .notExists
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -17792,12 +17875,16 @@ public struct FfiConverterTypeFilterOperator: FfiConverterRustBuffer {
             writeInt(&buf, Int32(8))
         
         
-        case .exists:
+        case .`in`:
             writeInt(&buf, Int32(9))
         
         
-        case .notExists:
+        case .exists:
             writeInt(&buf, Int32(10))
+        
+        
+        case .notExists:
+            writeInt(&buf, Int32(11))
         
         }
     }
@@ -17830,6 +17917,11 @@ public enum FilterValue: Equatable, Hashable {
     )
     case bool(value: Bool
     )
+    /**
+     * The values of an `in` condition, each text, number or boolean.
+     */
+    case list(values: [FilterValue]
+    )
 
 
 
@@ -17860,6 +17952,9 @@ public struct FfiConverterTypeFilterValue: FfiConverterRustBuffer {
         case 3: return .bool(value: try FfiConverterBool.read(from: &buf)
         )
         
+        case 4: return .list(values: try FfiConverterSequenceTypeFilterValue.read(from: &buf)
+        )
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -17881,6 +17976,11 @@ public struct FfiConverterTypeFilterValue: FfiConverterRustBuffer {
         case let .bool(value):
             writeInt(&buf, Int32(3))
             FfiConverterBool.write(value, into: &buf)
+            
+        
+        case let .list(values):
+            writeInt(&buf, Int32(4))
+            FfiConverterSequenceTypeFilterValue.write(values, into: &buf)
             
         }
     }
@@ -23364,31 +23464,6 @@ fileprivate struct FfiConverterSequenceTypeFileStatus: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeFilterCondition: FfiConverterRustBuffer {
-    typealias SwiftType = [FilterCondition]
-
-    public static func write(_ value: [FilterCondition], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeFilterCondition.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FilterCondition] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [FilterCondition]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeFilterCondition.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeFlaggedFile: FfiConverterRustBuffer {
     typealias SwiftType = [FlaggedFile]
 
@@ -24439,6 +24514,31 @@ fileprivate struct FfiConverterSequenceTypeWaitingHeldFile: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFilterNode: FfiConverterRustBuffer {
+    typealias SwiftType = [FilterNode]
+
+    public static func write(_ value: [FilterNode], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFilterNode.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FilterNode] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FilterNode]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFilterNode.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFilterOperator: FfiConverterRustBuffer {
     typealias SwiftType = [FilterOperator]
 
@@ -24456,6 +24556,31 @@ fileprivate struct FfiConverterSequenceTypeFilterOperator: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeFilterOperator.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFilterValue: FfiConverterRustBuffer {
+    typealias SwiftType = [FilterValue]
+
+    public static func write(_ value: [FilterValue], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFilterValue.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FilterValue] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FilterValue]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFilterValue.read(from: &buf))
         }
         return seq
     }
