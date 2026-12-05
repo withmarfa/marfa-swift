@@ -331,7 +331,7 @@ extension Server {
     }()
 }
 
-final class FirstAnswer<Value: Sendable>: Sendable {
+package final class FirstAnswer<Value: Sendable>: Sendable {
     private enum State {
         case waiting
         case listening(CheckedContinuation<Value, Never>)
@@ -341,7 +341,9 @@ final class FirstAnswer<Value: Sendable>: Sendable {
 
     private let state = Mutex(State.waiting)
 
-    func answer(_ value: Value) {
+    package init() {}
+
+    package func answer(_ value: Value) {
         let listener = state.withLock { state -> CheckedContinuation<Value, Never>? in
             switch state {
             case .waiting:
@@ -356,7 +358,7 @@ final class FirstAnswer<Value: Sendable>: Sendable {
         listener?.resume(returning: value)
     }
 
-    var value: Value {
+    package var value: Value {
         get async {
             await withCheckedContinuation { continuation in
                 let ready = state.withLock { state -> Value? in
