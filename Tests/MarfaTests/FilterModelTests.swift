@@ -136,8 +136,8 @@ struct FilterModel {
         let nested = FilterExpression(
             conditions: [.group(FilterExpression(join: .any, conditions: [one, .group(inner)]))])
         #expect { try nested.encoded() } throws: { refusal($0)?.code == "validation_error" }
-        let text = #"((properties.a eq 1 OR properties.b eq 2) AND properties.c eq 3)"#
-        #expect { try FilterExpression(decoding: "(\(text) OR properties.d eq 4)") } throws: {
+        let text = #"(properties.a eq 1 AND (properties.b eq 2 OR properties.c eq 3))"#
+        #expect { try FilterExpression(decoding: text) } throws: {
             refusal($0)?.code == "validation_error"
         }
     }

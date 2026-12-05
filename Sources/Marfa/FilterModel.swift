@@ -114,7 +114,7 @@ public struct FilterCondition: Sendable, Hashable {
 public enum FilterField: Sendable, Hashable {
     case system(SystemField)
     case property(String)
-    /// A member of a property that holds an object, such as a field's `amount`.
+    /// A member of the objects in the list that a property holds.
     case member(field: String, member: String)
     case tags
     case statusGroup
@@ -225,8 +225,8 @@ public enum FilterOperator: Sendable, Hashable, CaseIterable {
     case lte
     case contains
     case startsWith
-    /// Takes a ``FilterValue/list(_:)`` of 1 to 50 values, and selects what ``eq`` on each value selects, or
-    /// ``contains`` on each for ``FilterField/tags``, joined by `any`.
+    /// Takes a ``FilterValue/list(_:)`` of 1 to 50 values, and selects what ``FilterOperator/eq`` on each value
+    /// selects, or ``FilterOperator/contains`` on each for ``FilterField/tags``, joined by `any`.
     case `in`
     case exists
     case notExists
