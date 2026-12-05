@@ -668,6 +668,50 @@ extension Components {
                 case version
             }
         }
+        /// An edge of an item, as the writer read it, by its ID and version.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ReadEdge`.
+        public struct ReadEdge: Codable, Hashable, Sendable {
+            /// The ID of an edge you read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadEdge/id`.
+            public var id: Swift.String
+            /// The version of the edge you read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ReadEdge/version`.
+            public var version: Swift.Int
+            /// Creates a new `ReadEdge`.
+            ///
+            /// - Parameters:
+            ///   - id: The ID of an edge you read.
+            ///   - version: The version of the edge you read.
+            public init(
+                id: Swift.String,
+                version: Swift.Int
+            ) {
+                self.id = id
+                self.version = version
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case version
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.version = try container.decode(
+                    Swift.Int.self,
+                    forKey: .version
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "version"
+                ])
+            }
+        }
         /// The sign-in that wrote an item version, first installed a plugin, or last changed an item's lifecycle state, named as it was then.
         ///
         /// - Remark: Generated from `#/components/schemas/Writer`.
