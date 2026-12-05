@@ -170,11 +170,11 @@ struct LiveConnectorSignIn {
         try await refusedByTheProvider(own, app, plugin: name)
     }
 
+    private static let quickWatch = SignInWatch(every: .milliseconds(200))
+
     // The sheet is simulated: the provider sends the browser back to the server's callback refusing the sign-in, and
     // the server's answer is followed only to the app's scheme. A release server asks only the provider the plugin
     // names (no test hook moves it), so the provider can refuse here but cannot grant.
-    private static let quickWatch = SignInWatch(every: .milliseconds(200))
-
     private static func refusedByTheProvider(_ own: OwnServer, _ app: Server, plugin name: String) async throws {
         let arrived = Mutex<(status: Int, location: String?, sheetLeft: Bool)?>(nil)
         let origin = own.url
