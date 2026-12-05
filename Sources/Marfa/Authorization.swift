@@ -851,6 +851,7 @@ package final class WebSession: NSObject, ASWebAuthenticationPresentationContext
     package static func present(
         _ url: URL, scheme: String, anchor: ASPresentationAnchor, ephemeral: Bool, make: Maker = system
     ) async throws -> URL {
+        guard !Task.isCancelled else { throw SignInError.canceled }
         let context = WebSession(anchor: anchor)
         let answer = Answer()
         return try await withTaskCancellationHandler {
