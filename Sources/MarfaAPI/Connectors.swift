@@ -16,11 +16,18 @@ public struct Connector: Sendable, Hashable, Identifiable {
     public let readOnlyTypes: [String]
     /// The most recently reported run, or `nil` where it has reported none.
     public let lastRun: ConnectorRun?
-    /// The source's current problems, by opaque key.
-    public let problems: [String: String]
+    /// The source's current problems, in the order the server answered them.
+    public let problems: [ConnectorProblem]
     /// When the hold on the connector lapses, or `nil` where no process holds it.
     public let holdExpiresAt: Date?
     public let hostSandbox: ConnectorHostSandbox?
+}
+
+/// A problem a connector reported for its source.
+public struct ConnectorProblem: Sendable, Hashable {
+    /// The connector's own key for the problem, kept byte for byte.
+    public let key: String
+    public let message: String
 }
 
 /// A run a connector reported.
@@ -65,8 +72,13 @@ extension Server {
     /// sign-in's own.
     public func connectors(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [Connector] {
         let data = try await send("GET", "/connectors", timeout: timeout)
-        let page: ConnectorPageWire = try connectorDecode("the connectors", data)
-        return page.data.map(\.model)
+        let call = "the connectors"
+        let page: ConnectorPageWire = try connectorDecode(call, data)
+        let problems = try connectorParse(call, data) { try $0.entries("data").map(Server.problems(of:)) }
+        guard problems.count == page.data.count else {
+            throw .decoding(message: "\(origin) answered \(call) in a form this build cannot read")
+        }
+        return zip(page.data, problems).map { $0.model(problems: $1) }
     }
 
     /// The connector registration `id`, with its last heartbeat, last run and any hold on it.
@@ -77,7 +89,7 @@ extension Server {
         let data = try await send(
             "GET", "/connectors/\(try Server.connectorID(id, "a connector's ID"))", timeout: timeout)
         let wire: ConnectorWire = try connectorDecode("a connector", data)
-        return wire.model
+        return wire.model(problems: try connectorParse("a connector", data, Server.problems(of:)))
     }
 
     /// The runs the connector `id` reported, newest first, one page at a time.
@@ -98,6 +110,17 @@ extension Server {
         let data = try await send("GET", path, query: query, timeout: timeout)
         let page: RunPageWire = try connectorDecode("a connector's runs", data)
         return ConnectorRunPage(runs: page.data.map(\.model), next: page.nextCursor)
+    }
+}
+
+extension Server {
+    // JSONDecoder keeps one of two keys equal under Unicode normalization; a problem's key is opaque, so read its bytes.
+    fileprivate static func problems(of connector: JSONObject) throws -> [ConnectorProblem] {
+        guard let object = connector["problems"]?.object else { throw ConnectorReadFault() }
+        return try object.members.map { member in
+            guard let message = member.value.string else { throw ConnectorReadFault() }
+            return ConnectorProblem(key: member.key, message: message)
+        }
     }
 }
 
@@ -151,12 +174,11 @@ private struct ConnectorWire: Decodable {
     let lastHeartbeatAt: Date?
     let readOnlyTypes: [String]
     let lastRun: RunWire?
-    let problems: [String: String]
     let holdExpiresAt: Date?
     let hostSandbox: SandboxWire?
 
     enum CodingKeys: String, CodingKey {
-        case id, source, name, description, problems
+        case id, source, name, description
         case keyId = "key_id"
         case registeredAt = "registered_at"
         case updatedAt = "updated_at"
@@ -167,7 +189,7 @@ private struct ConnectorWire: Decodable {
         case hostSandbox = "host_sandbox"
     }
 
-    var model: Connector {
+    func model(problems: [ConnectorProblem]) -> Connector {
         Connector(
             id: id, keyID: keyId, source: source, name: name, description: description, registeredAt: registeredAt,
             updatedAt: updatedAt, lastHeartbeatAt: lastHeartbeatAt, readOnlyTypes: readOnlyTypes,

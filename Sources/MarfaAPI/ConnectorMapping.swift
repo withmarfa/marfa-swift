@@ -210,15 +210,13 @@ public struct ConnectorMapping: Sendable, Hashable {
     /// A save does not send them.
     public let rewrites: [ConnectorPendingRewrite]
     /// The members of the mapping this build does not read, which a save does not send.
-    public var unknownMembers: JSONObject
+    public let unknownMembers: JSONObject
 
-    public init(
-        version: Int, kinds: [String: ConnectorMappingKind], unknownMembers: JSONObject = [:]
-    ) {
+    public init(version: Int, kinds: [String: ConnectorMappingKind]) {
         self.version = version
         self.kinds = kinds
         self.rewrites = []
-        self.unknownMembers = unknownMembers
+        self.unknownMembers = [:]
     }
 
     init(

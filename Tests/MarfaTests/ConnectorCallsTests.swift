@@ -185,7 +185,7 @@ struct ConnectorCallsTests {
         let connector = """
             {"id":"c1","key_id":"k1","source":"rss","name":"RSS","description":null,"registered_at":"2026-11-21T10:00:00Z",
              "updated_at":"2026-11-21T10:00:00Z","last_heartbeat_at":null,"read_only_types":[],"last_run":\(run),
-             "problems":{"a":"b"},"hold_expires_at":null,"host_sandbox":{"mode":"strict","warning":"w"}}
+             "problems":{"\\u00e9":"composed","e\\u0301":"decomposed"},"hold_expires_at":null,"host_sandbox":{"mode":"strict","warning":"w"}}
             """
         let scripted = ScriptedAuthServer { request in
             request.path.hasSuffix("/runs")
@@ -198,7 +198,10 @@ struct ConnectorCallsTests {
             #expect(scripted.requests.first?.query?.contains("limit=5") == true)
             let found = try await server.connector(id: "c1")
             #expect(found.hostSandbox?.mode == .other("strict") && found.lastRun?.summary == nil)
-            #expect(try await server.connectors().first?.problems == ["a": "b"])
+            // The two keys compare equal as Swift strings, so a dictionary would keep one.
+            let problems = try #require(try await server.connectors().first?.problems)
+            #expect(problems.map { Array($0.key.utf8) } == [[0xC3, 0xA9], [0x65, 0xCC, 0x81]])
+            #expect(problems.map(\.message) == ["composed", "decomposed"] && found.problems == problems)
         }
     }
 
