@@ -101,8 +101,8 @@ extension CopyDriver {
     ///
     /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, and the app is asked
     /// again if any write stands differently from what it was shown. Then the copy closes and `authorization` signs out,
-    /// when there is one. A store being removed goes last, only if its unsent writes are exactly those the app answered
-    /// for, none when none were shown; otherwise the result is ``SignOutResult/unsentChanged(_:)``.
+    /// when there is one. A store being removed goes last, only if each of its unsent writes is one the app answered
+    /// for; otherwise the result is ``SignOutResult/unsentChanged(_:)``.
     ///
     /// A failure while asking throws with the driver still running; a later failure throws with the copy closed and the
     /// store kept.
@@ -167,7 +167,7 @@ extension CopyDriver {
         }
         await close()
         let held = try await WorkingCopy.unsentWrites(in: store)
-        if removing, Set(held.writes.map(\.id)) != answered {
+        if removing, !Set(held.writes.map(\.id)).isSubset(of: answered) {
             return .unsentChanged(held)
         }
         _ = try await authorization?.signOut()

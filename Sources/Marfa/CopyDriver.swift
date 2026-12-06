@@ -422,8 +422,9 @@ public final class CopyDriver: Sendable {
         }
         var released = false
         for id in spent {
+            guard let done = try? await copy.queue.release(id, ifBlockedFor: .keySpent) else { continue }
             state.withLock { _ = $0.released.insert(id) }
-            if (try? await copy.queue.release(id, ifBlockedFor: .keySpent)) == true { released = true }
+            if done { released = true }
         }
         if released { await readCounts() }
         return released
@@ -520,6 +521,8 @@ public final class CopyDriver: Sendable {
 
     func endSigningOut() {
         state.withLock { $0.signingOut = false }
+        // A drain that came due while signing out sent nothing, so text saved meanwhile would wait for the next write.
+        scheduleDrain(after: .zero)
     }
 
     func savingText<T: Sendable>(_ body: @Sendable () async throws -> T) async rethrows -> T {

@@ -19,6 +19,25 @@ struct ACopyDriverAskingBeforeSigningOut {
         return created
     }
 
+    // The person answers after the drain delay, so the drain the saved text scheduled comes due while signing out and
+    // sends nothing.
+    @Test func textSavedDuringASignOutThatIsCanceledIsStillSent() async throws {
+        let rig = try await ACopyDriver.rig()
+        let result = try await rig.driver.signOut(
+            store: Self.store, using: nil,
+            savingTextWith: { _ = try await rig.driver.update(rig.id, rig.edit(["title": "typed"])) },
+            deciding: { _ in
+                try? await rig.letTimePass(.milliseconds(600))
+                try? await Task.sleep(for: .milliseconds(300))
+                return .cancel
+            })
+        #expect(result == .canceled)
+        #expect(ACopyDriver.updates(rig).count == 1)
+        try await eventually("the text saved during the sign-out was sent", within: 3) {
+            ACopyDriver.updates(rig).allSatisfy { $0.verdict == .accepted }
+        }
+    }
+
     @Test func textSavedByTheAppsHookIsInTheQuestionAndAnEditOutsideTheHookIsRefused() async throws {
         let rig = try await ACopyDriver.rig()
         let seen = Mutex<[QueuedWrite]>([])

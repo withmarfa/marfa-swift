@@ -152,13 +152,20 @@ struct ACopyDriver {
     }
 
     @Test func aSecondCloseWaitsForTheFirst() async throws {
-        let rig = try await Self.rig()
-        let first = Task { await rig.driver.close() }
-        await rig.driver.close()
-        await #expect(throws: (any Error).self, "a second close returned before the copy was closed") {
-            _ = try await rig.copy.items.get(rig.id)
+        for _ in 0..<20 {
+            let rig = try await Self.rig()
+            // Whichever call comes second, neither returns before the copy is closed.
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<2 {
+                    group.addTask {
+                        await rig.driver.close()
+                        await #expect(throws: (any Error).self, "a close returned before the copy was closed") {
+                            _ = try await rig.copy.items.get(rig.id)
+                        }
+                    }
+                }
+            }
         }
-        await first.value
     }
 
     #if canImport(AppKit)
