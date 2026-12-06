@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -370,6 +371,200 @@ struct APIKeyCallsTests {
                 return
             }
             #expect(answer?.details?.object?["required_scope"]?.string == "keys.mint")
+        }
+    }
+}
+
+private let appVendor = "app.acme"
+private let appDataPath = "/app-vendors/\(appVendor)/data"
+
+private func removal(removed: Int, types: Int, remaining: Int) -> ScriptedAuthServer.Reply {
+    .json(
+        200,
+        ["vendor": appVendor, "removed_items": removed, "removed_types": types, "remaining_items": remaining],
+        headers: contract)
+}
+
+private func pages(_ scripted: ScriptedAuthServer, _ replies: [ScriptedAuthServer.Reply]) {
+    let count = Mutex(0)
+    scripted.answer { _ in
+        let index = count.withLock { value in
+            defer { value += 1 }
+            return value
+        }
+        return replies[min(index, replies.count - 1)]
+    }
+}
+
+private let grantJSON = """
+    {"id":"grt_1","kind":"app","client_id":"client-1","client_name":"Acme","origins":["https://acme.test"],
+     "scopes":["content:read"],"vendors":["app.acme"],"status":"active",
+     "granted_at":"2026-11-01T00:00:00Z","last_used_at":null}
+    """
+
+@Suite(.timeLimit(.minutes(1)))
+struct AppCallsTests {
+    @Test func aRemovalRepeatsUntilNothingIsLeftAndAddsUpWhatEachCallRemoved() async throws {
+        let scripted = ScriptedAuthServer()
+        pages(
+            scripted,
+            [
+                removal(removed: 1000, types: 0, remaining: 1500), removal(removed: 1000, types: 0, remaining: 500),
+                removal(removed: 500, types: 3, remaining: 0),
+            ])
+        try await withServer(scripted) { server in
+            let result = try await server.removeAppData(vendor: appVendor, .ownerConfirmed, expecting: instance)
+            #expect(result.isComplete && result.removedItems == 2500 && result.removedTypes == 3)
+            let sent = scripted.requests(to: appDataPath)
+            #expect(sent.count == 3)
+            #expect(sent.allSatisfy { $0.method == "DELETE" && $0.headers["X-Marfa-Instance-Id"] == instance })
+        }
+    }
+
+    @Test func aFailureAfterAPageIsReturnedWithWhatTheServerAnsweredAndIsNotComplete() async throws {
+        let scripted = ScriptedAuthServer()
+        pages(scripted, [removal(removed: 1000, types: 0, remaining: 200), refused(409, "type_in_use")])
+        try await withServer(scripted) { server in
+            let result = try await server.removeAppData(vendor: appVendor, .ownerConfirmed)
+            #expect(!result.isComplete && result.removedItems == 1000 && result.remainingItems == 200)
+            #expect(result.stoppedBy?.ownerRefusal == .typeInUse)
+            #expect(scripted.requests(to: appDataPath).count == 2)
+        }
+    }
+
+    @Test func aRefusalOfTheFirstCallIsThrownAndAFirstCallOverTheCapIsTyped() async throws {
+        let scripted = ScriptedAuthServer()
+        pages(scripted, [refused(403, "forbidden")])
+        try await withServer(scripted) { server in
+            let error = await failure { try await server.removeAppData(vendor: appVendor, .ownerConfirmed) }
+            #expect(error?.code() == "forbidden")
+            #expect(scripted.requests(to: appDataPath).count == 1)
+            scripted.answer { _ in refused(400, "bulk_cap_exceeded", details: ["cap": 1000]) }
+            let capped = await failure { try await server.disconnect(grant: "grt_1", data: .remove(.ownerConfirmed)) }
+            #expect(capped?.ownerRefusal == .bulkCapExceeded(cap: 1000), "\(String(describing: capped))")
+        }
+    }
+
+    @Test func aServerThatRemovesNothingWhileItemsAreLeftStopsTheLoop() async throws {
+        let scripted = ScriptedAuthServer()
+        pages(scripted, [removal(removed: 0, types: 0, remaining: 7)])
+        try await withServer(scripted) { server in
+            let result = try await server.removeAppData(vendor: appVendor, .ownerConfirmed)
+            #expect(!result.isComplete && result.remainingItems == 7 && result.stoppedBy != nil)
+            #expect(scripted.requests(to: appDataPath).count == 1)
+            pages(scripted, [removal(removed: 0, types: 0, remaining: 0)])
+            let gone = try await server.removeAppData(vendor: appVendor, .ownerConfirmed)
+            #expect(gone.isComplete && gone.removedItems == 0)
+        }
+    }
+
+    @Test func theDataListSendsThePageAndReadsEveryStateAndAnUnknownStateIsKept() async throws {
+        let page = """
+            {"vendor":"app.acme","client_id":"client-1",
+             "types":[{"type":"app.acme.note","active":1,"archived":0,"trashed":1}],
+             "data":[{"id":"itm_1","type":"app.acme.note","version":1,"name":"One","source":"acme",
+                      "state":"trashed","created_at":"2026-11-01T00:00:00.5Z",
+                      "web_url":"https://marfa.example/i/itm_1","app_url":"marfa://instance-1/itm_1"},
+                     {"id":"itm_2","type":"app.acme.note","version":3,"name":"Two","source":"acme",
+                      "state":"frozen","created_at":"2026-11-01T00:00:00Z",
+                      "web_url":"https://marfa.example/i/itm_2","app_url":"marfa://instance-1/itm_2"}],
+             "next_cursor":"c2"}
+            """
+        let scripted = ScriptedAuthServer { _ in ok(page) }
+        try await withServer(scripted) { server in
+            let answer = try await server.appData(vendor: appVendor, after: "c1", limit: 10)
+            #expect(answer.types == [.init(type: "app.acme.note", active: 1, archived: 0, trashed: 1)])
+            #expect(answer.items.map(\.state) == [.trashed, .other("frozen")] && answer.next == "c2")
+            #expect(answer.items[0].createdAt == Date(timeIntervalSince1970: 1_793_491_200.5))
+            #expect(answer.items[0].webURL == URL(string: "https://marfa.example/i/itm_1"))
+            #expect(answer.clientID == "client-1")
+            let sentQuery = Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init))
+            #expect(sentQuery == ["limit=10", "cursor=c1"])
+            scripted.answer { _ in
+                ok("{\"vendor\":\"app.acme\",\"client_id\":null,\"types\":[],\"data\":[],\"next_cursor\":null}")
+            }
+            let empty = try await server.appData(vendor: appVendor)
+            #expect(empty.items.isEmpty && empty.types.isEmpty && empty.next == nil && empty.clientID == nil)
+            let tooMany = await failure { try await server.appData(vendor: appVendor, limit: 201) }
+            if case .invalid? = tooMany {} else { Issue.record("a page over the limit was sent") }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aDisconnectKeepsTheDataUnlessTheOwnerConfirmedRemovingIt(removing: Bool) async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"ok\":true}") }
+        try await withServer(scripted) { server in
+            let data: AppDataOnDisconnect = removing ? .remove(.ownerConfirmed) : .keep
+            try await server.disconnect(grant: "grt_1", data: data)
+            try await server.end(signIn: "sgn_1", data: data)
+            let sent = scripted.requests(to: "/grants/grt_1") + scripted.requests(to: "/owner/sign-ins/sgn_1")
+            #expect(sent.count == 2)
+            for request in sent {
+                #expect(request.method == "DELETE")
+                #expect((request.query ?? "").contains("remove_data=true") == removing)
+                #expect(!(request.query ?? "").contains("revoke_keys"))
+            }
+        }
+    }
+
+    @Test func aDisconnectByDefaultSendsNeitherChoice() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"ok\":true}") }
+        try await withServer(scripted) { server in
+            try await server.disconnect(grant: "grt_1")
+            try await server.end(signIn: "sgn_1", revokingKeys: true)
+            #expect(scripted.requests(to: "/grants/grt_1").first?.query ?? "" == "")
+            #expect(scripted.requests(to: "/owner/sign-ins/sgn_1").first?.query == "revoke_keys=true")
+        }
+    }
+
+    @Test func grantsAndVendorsReadTheirVendorsKindsAndClientName() async throws {
+        let vendors = """
+            {"data":[{"vendor":"app.acme","client_id":"client-1","software_id":null,"client_name":"Acme",
+                      "claimed_at":"2026-11-01T00:00:00.822Z"},
+                     {"vendor":"app.free","client_id":null,"software_id":null,"client_name":null,
+                      "claimed_at":"2026-11-01T00:00:00Z"}],"next_cursor":null}
+            """
+        let scripted = ScriptedAuthServer { request in
+            request.path == "/grants"
+                ? ok("{\"data\":[\(grantJSON),\(grantJSON.replacingOccurrences(of: "\"app\",", with: "\"kiosk\","))],\"next_cursor\":null}")
+                : ok(vendors)
+        }
+        try await withServer(scripted) { server in
+            let grants = try await server.appGrants()
+            #expect(grants.map(\.kind) == [.app, .other("kiosk")] && grants[0].vendors == [appVendor])
+            #expect(grants[0].scopes == ["content:read"] && grants[0].origins == ["https://acme.test"])
+            #expect(grants[0].status == "active" && grants[0].lastUsedAt == nil)
+            let held = try await server.appVendors()
+            #expect(held.map(\.vendor) == ["app.acme", "app.free"] && held[0].clientName == "Acme")
+            #expect(held[1].clientID == nil)
+            #expect(abs(held[0].claimedAt.timeIntervalSince1970 - 1_793_491_200.822) < 0.0005)
+        }
+    }
+
+    @Test func narrowingSendsTheScopesAndWhatTheCallerSawAndGivingAVendorNamesTheClient() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.method == "PATCH"
+                ? ok("{\"scopes\":[\"content:read\"],\"revoked_keys\":2}")
+                : ok(
+                    "{\"vendor\":\"app.acme\",\"client_id\":\"c9\",\"software_id\":null,\"client_name\":null,"
+                        + "\"claimed_at\":\"2026-11-01T00:00:00Z\"}")
+        }
+        try await withServer(scripted) { server in
+            let narrowed = try await server.narrow(grant: "grt_1", to: ["content:read"], expecting: ["content:read", "content:write"])
+            #expect(narrowed == NarrowedGrant(scopes: ["content:read"], revokedKeys: 2))
+            #expect(
+                scripted.requests[0].json as NSDictionary == [
+                    "scopes": ["content:read"], "expected_scopes": ["content:read", "content:write"],
+                ])
+            let given = try await server.give(vendor: appVendor, to: "c9", expecting: instance)
+            #expect(given.clientID == "c9" && scripted.requests[1].method == "PUT")
+            #expect(scripted.requests[1].path == "/app-vendors/app.acme" && scripted.requests[1].headers["X-Marfa-Instance-Id"] == instance)
+            scripted.answer { _ in refused(409, "conflict") }
+            #expect(await failure { try await server.narrow(grant: "grt_1", to: [], expecting: []) }?.ownerRefusal == .grantChanged)
+            scripted.answer { _ in refused(404, "grant_not_found") }
+            #expect(await failure { try await server.disconnect(grant: "x") }?.ownerRefusal == .grantNotFound)
+            scripted.answer { _ in refused(404, "not_found") }
+            #expect(await failure { try await server.appData(vendor: "app.none") }?.ownerRefusal == .appVendorNotFound)
         }
     }
 }
