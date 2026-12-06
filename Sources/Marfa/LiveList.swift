@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// How a ``LiveList`` reads its copy; the default reads the copy it follows.
 package struct LiveListReads: Sendable {
     package var ids: @Sendable (ListFilters, Sort?) async throws -> Rows<String>
     package var rows: @Sendable ([String]) async throws -> Rows<Item>
