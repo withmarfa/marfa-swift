@@ -293,9 +293,10 @@ public final class WorkingCopy: Sendable {
     ///
     /// While any sequence is held, a writer with a server follows the server's events, as a held ``changes()`` stream
     /// makes it, and retries a failed catch-up or an undelivered drain on its own; a ``CopyDriver`` drains after
-    /// the writes made through it, and without one the app drains after its own writes. The first sequence says
-    /// `.following` only once the server has answered. Releasing every sequence stops the follow and every retry.
-    /// ``close()`` ends each sequence with an update whose connection is `.closed`.
+    /// the writes made through it, and without one the app drains after its own writes.
+    ///
+    /// The first sequence says `.following` only once the server has answered. Releasing every sequence stops the
+    /// follow and every retry. ``close()`` ends each sequence with an update whose connection is `.closed`.
     public func updates() -> CopyUpdates {
         lifecycle.updates()
     }
