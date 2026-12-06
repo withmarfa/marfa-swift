@@ -513,11 +513,30 @@ public struct SearchHit: Sendable, Hashable {
     public var score: Double
     /// An excerpt as HTML: the text escaped and each match in `<mark>` tags.
     public var snippet: String
+    /// The table row that matched, where the hit is on a row rather than the item's own text; the item is the row's.
+    ///
+    /// Only ``Server/searchItems(_:filters:sort:after:limit:includeHidden:timeout:)`` sets it.
+    public var row: Row?
 
-    public init(item: Item, score: Double, snippet: String) {
+    /// A row of an item's table.
+    public struct Row: Sendable, Hashable {
+        public var table: String
+        public var id: String
+        /// The searchable column the snippet is drawn from.
+        public var column: String
+
+        public init(table: String, id: String, column: String) {
+            self.table = table
+            self.id = id
+            self.column = column
+        }
+    }
+
+    public init(item: Item, score: Double, snippet: String, row: Row? = nil) {
         self.item = item
         self.score = score
         self.snippet = snippet
+        self.row = row
     }
 
     package init(_ core: MarfaCore.SearchHit) {
