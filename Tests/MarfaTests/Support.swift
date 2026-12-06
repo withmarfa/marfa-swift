@@ -187,6 +187,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var instanceId: String?
         var serverOrigin: String?
         var pins: Set<String> = []
+        var notYetHeld: Set<String> = []
         var networkGate: DispatchSemaphore?
         var networkCalls = 0
         var probe: DropProbe?
@@ -416,6 +417,12 @@ final class FakeCore: Core, @unchecked Sendable {
     override func blob(hash: String) throws -> MarfaCore.BlobPath {
         goToServer()
         throw MarfaCore.MarfaError.Network(message: "offline")
+    }
+
+    override func get(id: String) throws -> MarfaCore.Item? {
+        let incomplete = state.withLock { $0.notYetHeld.contains(id) && !$0.pins.contains(id) }
+        if incomplete { throw MarfaCore.MarfaError.HydrationIncomplete(message: "the first hydration is running") }
+        return nil
     }
 
     override func pin(id: String) throws -> MarfaCore.PinReport {
