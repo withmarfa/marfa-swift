@@ -31,10 +31,18 @@ extension LiveWorkingCopies {
             #expect(shown.withLock { $0 }.map(\.kind) == [.createItem], "the unsent create was not listed")
             #expect(FileManager.default.fileExists(atPath: store.path))
             let itemId = try #require(shown.withLock { $0 }.first?.itemId)
-            _ = try await driver.updateAsRead(itemId, Edit(properties: ["body": "still running"], baseVersion: 0))
+            try await eventually("canceling sent the create at once") { driver.counts.unsent == 0 }
+            #expect(driver.counts.stuck == 0, "the server did not take the create")
 
-            let removed = try await driver.signOut(store: store, using: nil) { _ in .removeStore }
-            #expect(removed == .signedOut(unsent: 2, discarded: 0, storeRemoved: true))
+            // The manual clock never moves, so this edit stays unsent until the sign-out removes it.
+            let held = try #require(try await driver.item(itemId)).version
+            _ = try await driver.updateAsRead(itemId, Edit(properties: ["body": "still running"], baseVersion: held))
+            let removed = try await driver.signOut(store: store, using: nil) { question in
+                shown.withLock { $0 = question.writes }
+                return .removeStore
+            }
+            #expect(shown.withLock { $0 }.map(\.kind) == [.updateItem], "the unsent edit was not listed")
+            #expect(removed == .signedOut(unsent: 1, discarded: 0, storeRemoved: true))
             #expect(!FileManager.default.fileExists(atPath: store.path))
         }
 
