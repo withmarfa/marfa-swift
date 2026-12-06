@@ -300,6 +300,26 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func rereadEverythingListsOnceAndReadsTheWindowAgainAndNoMore(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(300, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let (lists, fetched) = (log.lists, log.fetched.count)
+
+        list.heard(CopyUpdate(reread: .everything, connection: .local, lastSynced: nil))
+        try await eventually("the list read again") { log.lists == lists + 1 && !list.isLoading }
+        try await Self.settled(list, rows: 0..<20)
+
+        #expect(log.lists == lists + 1)
+        let reread = log.fetched.count - fetched
+        #expect(reread >= 20 && reread <= LiveList.firstWindow + LiveList.margin)
+        #expect(list.count == 300)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func refreshReadsTheIDsAgain(kind: CopyKind) async throws {
         let copy = try await kind.open()
         _ = try await Self.notes(3, in: copy)

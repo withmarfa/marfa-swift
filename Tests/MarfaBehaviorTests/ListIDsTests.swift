@@ -16,7 +16,8 @@ struct ListIDs {
         }
         let sorts: [Sort?] = [
             nil, Sort(field: .createdAt, direction: .ascending), Sort(field: .updatedAt, direction: .descending),
-            Sort(field: .occurredAt, direction: .ascending), Sort(field: .property(name: "title"), direction: .ascending),
+            Sort(field: .occurredAt, direction: .ascending),
+            Sort(field: .property(name: "title"), direction: .ascending),
         ]
         let pages = [ListFilters(), ListFilters(limit: 2, offset: 1), ListFilters(limit: 3, offset: 5)]
         for sort in sorts {

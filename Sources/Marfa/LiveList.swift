@@ -58,8 +58,9 @@ public final class LiveList {
     /// Whether the IDs are being read for the first time or again.
     public private(set) var isLoading = true
 
-    /// Why the last read failed, and `nil` after a read succeeds. The IDs and rows stay what the last successful read
-    /// answered, and no row is read on demand while this is set.
+    /// Why the last read failed, and `nil` after a read succeeds.
+    ///
+    /// The IDs and rows stay what the last successful read answered, and no row is read on demand while this is set.
     public private(set) var error: (any Error)?
 
     /// What the copy is doing with its server, as the latest update said; `.connecting` until the first update arrives.
@@ -187,7 +188,7 @@ public final class LiveList {
         }
     }
 
-    private func heard(_ update: CopyUpdate) {
+    package func heard(_ update: CopyUpdate) {
         if connection != update.connection { connection = update.connection }
         switch update.reread {
         case .everything:
@@ -338,7 +339,8 @@ public final class LiveList {
         let nearest = ids.enumerated().filter { kept[$0.element] != nil }.sorted {
             abs($0.offset - centre) < abs($1.offset - centre)
         }.prefix(Self.heldLimit)
-        return Dictionary(uniqueKeysWithValues: nearest.compactMap { entry in kept[entry.element].map { (entry.element, $0) } })
+        return Dictionary(
+            uniqueKeysWithValues: nearest.compactMap { entry in kept[entry.element].map { (entry.element, $0) } })
     }
 
     private func finishWaiting() {

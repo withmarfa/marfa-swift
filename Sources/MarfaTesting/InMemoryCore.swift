@@ -135,7 +135,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
             return counts
         }
         let ordered = counts.sorted { left, right in
-            left.value != right.value ? left.value > right.value : left.key.utf8.lexicographicallyPrecedes(right.key.utf8)
+            if left.value != right.value { return left.value > right.value }
+            return left.key.utf8.lexicographicallyPrecedes(right.key.utf8)
         }
         return TagListing(tags: ordered.map { TagCount(tag: $0.key, count: $0.value) }, completeness: .complete)
     }
