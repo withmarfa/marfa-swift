@@ -98,7 +98,7 @@ public struct CreatedAPIKey: Sendable, Hashable, CustomStringConvertible, Custom
 ///
 /// A member left `nil` is not sent.
 ///
-/// A key made with none of `permissions`, the four access maps and `sources` gets everything the maker holds; one made
+/// A key made with none of `permissions`, the five access maps and `sources` gets everything the maker holds; one made
 /// with any of them holds only what they name.
 public struct NewAPIKey: Sendable, Hashable {
     public var label: String
