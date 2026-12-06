@@ -117,6 +117,18 @@ struct ACopyDriverHydrating {
         try await rig.driver.close()
     }
 
+    @Test func syncingNowOnACopyWaitingToHydrateTriesAtOnceWithoutWaitingOutTheBackoff() async throws {
+        let core = Self.needing()
+        core.state.withLock { $0.hydrateFails = Self.offline }
+        let rig = Self.rig(core)
+        try await eventually("first try") { rig.hydrations == 1 }
+        try await rig.passCopyWait()
+        _ = try await rig.nextWait()
+        await rig.driver.catchUpNow()
+        try await eventually("tried at once") { rig.hydrations == 2 }
+        try await rig.driver.close()
+    }
+
     @Test func aRateLimitWithALongerRetryAfterIsWaitedOutInFull() async throws {
         let core = Self.needing()
         core.state.withLock {

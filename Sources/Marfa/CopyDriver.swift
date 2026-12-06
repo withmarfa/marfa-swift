@@ -245,16 +245,17 @@ public final class CopyDriver: Sendable {
 
     // MARK: Hydrating
 
-    private func hydrateIfNeeded() {
+    private func hydrateIfNeeded(retryingNow: Bool = false) {
         enum Next {
             case nothing
             case run
             case wait(until: Duration)
         }
         let next = state.withLock { state -> Next in
-            guard !state.closed, !state.hydrating.running, !state.hydrating.held,
-                case .needsHydration = state.connection
-            else { return .nothing }
+            guard !state.closed, !state.hydrating.running, !state.hydrating.held else { return .nothing }
+            if !retryingNow {
+                guard case .needsHydration = state.connection else { return .nothing }
+            }
             if let notBefore = state.hydrating.notBefore, clock.now < notBefore {
                 if state.hydrating.retry != nil, state.hydrating.retryAt == notBefore { return .nothing }
                 return .wait(until: notBefore)
@@ -629,10 +630,10 @@ public final class CopyDriver: Sendable {
     /// Answers the time the copy last caught up, or `nil` when it could not, or when the server refused the key.
     @discardableResult
     public func catchUpNow() async -> Date? {
-        let connection = state.withLock { state -> CopyConnection? in
-            guard !state.closed, !state.catchingUp else { return nil }
+        let (connection, hydrationFailing) = state.withLock { state -> (CopyConnection?, Bool) in
+            guard !state.closed, !state.catchingUp else { return (nil, false) }
             state.catchingUp = true
-            return state.connection
+            return (state.connection, state.hydrating.attempts > 0)
         }
         guard let connection else { return nil }
         defer { state.withLock { $0.catchingUp = false } }
@@ -642,6 +643,10 @@ public final class CopyDriver: Sendable {
         case .needsHydration:
             state.withLock { $0.hydrating.notBefore = nil }
             hydrateIfNeeded()
+            return nil
+        case .offline where hydrationFailing:
+            state.withLock { $0.hydrating.notBefore = nil }
+            hydrateIfNeeded(retryingNow: true)
             return nil
         default:
             guard (try? await copy.catchUp()) != nil else { return nil }
