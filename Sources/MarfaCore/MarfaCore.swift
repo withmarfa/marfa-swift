@@ -1172,6 +1172,16 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func list(filters: ListFilters, sort: Sort?) throws  -> Listing
     
     /**
+     * The IDs `list` answers for the same filters and sort, in its order, without reading any item's properties or body. Read the rows on screen with `get`.
+     */
+    func listIds(filters: ListFilters, sort: Sort?) throws  -> IdListing
+    
+    /**
+     * Every tag on an active item the copy lists, with its item count, most carried first and then by tag, as the server's tag list answers. Hidden types are left out.
+     */
+    func listTags() throws  -> TagListing
+    
+    /**
      * The ID of the item a conflicted copy was made from, or `nil` where `id` is not a held conflicted copy outside the bin.
      */
     func originalOfConflictedCopy(id: String) throws  -> String?
@@ -2097,6 +2107,30 @@ open func list(filters: ListFilters, sort: Sort?)throws  -> Listing  {
             self.uniffiCloneHandle(),
         FfiConverterTypeListFilters_lower(filters),
         FfiConverterOptionTypeSort.lower(sort),$0
+    )
+})
+}
+    
+    /**
+     * The IDs `list` answers for the same filters and sort, in its order, without reading any item's properties or body. Read the rows on screen with `get`.
+     */
+open func listIds(filters: ListFilters, sort: Sort?)throws  -> IdListing  {
+    return try  FfiConverterTypeIdListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_list_ids(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeListFilters_lower(filters),
+        FfiConverterOptionTypeSort.lower(sort),$0
+    )
+})
+}
+    
+    /**
+     * Every tag on an active item the copy lists, with its item count, most carried first and then by tag, as the server's tag list answers. Hidden types are left out.
+     */
+open func listTags()throws  -> TagListing  {
+    return try  FfiConverterTypeTagListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_list_tags(
+            self.uniffiCloneHandle(),$0
     )
 })
 }
@@ -9942,6 +9976,63 @@ public func FfiConverterTypeHydrateReport_lower(_ value: HydrateReport) -> RustB
 
 
 /**
+ * The IDs a local list answers, in its order, and whether the copy was whole.
+ */
+public struct IdListing: Equatable, Hashable {
+    public var ids: [String]
+    public var completeness: Completeness
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ids: [String], completeness: Completeness) {
+        self.ids = ids
+        self.completeness = completeness
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension IdListing: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeIdListing: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> IdListing {
+        return
+            try IdListing(
+                ids: FfiConverterSequenceString.read(from: &buf), 
+                completeness: FfiConverterTypeCompleteness.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: IdListing, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.ids, into: &buf)
+        FfiConverterTypeCompleteness.write(value.completeness, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdListing_lift(_ buf: RustBuffer) throws -> IdListing {
+    return try FfiConverterTypeIdListing.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeIdListing_lower(_ value: IdListing) -> RustBuffer {
+    return FfiConverterTypeIdListing.lower(value)
+}
+
+
+/**
  * What the person chose beyond the file and the target. Nothing is guessed: a date such as 03/04/2026 is refused until a layout is given.
  */
 public struct ImportOptions: Equatable, Hashable {
@@ -14514,6 +14605,120 @@ public func FfiConverterTypeTableHold_lift(_ buf: RustBuffer) throws -> TableHol
 #endif
 public func FfiConverterTypeTableHold_lower(_ value: TableHold) -> RustBuffer {
     return FfiConverterTypeTableHold.lower(value)
+}
+
+
+/**
+ * A tag on active items and the number of items that carry it.
+ */
+public struct TagCount: Equatable, Hashable {
+    public var tag: String
+    public var count: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(tag: String, count: UInt64) {
+        self.tag = tag
+        self.count = count
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TagCount: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTagCount: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TagCount {
+        return
+            try TagCount(
+                tag: FfiConverterString.read(from: &buf), 
+                count: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TagCount, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.tag, into: &buf)
+        FfiConverterUInt64.write(value.count, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTagCount_lift(_ buf: RustBuffer) throws -> TagCount {
+    return try FfiConverterTypeTagCount.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTagCount_lower(_ value: TagCount) -> RustBuffer {
+    return FfiConverterTypeTagCount.lower(value)
+}
+
+
+/**
+ * The tags a local copy holds on active items, most carried first, and whether the copy was whole.
+ */
+public struct TagListing: Equatable, Hashable {
+    public var tags: [TagCount]
+    public var completeness: Completeness
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(tags: [TagCount], completeness: Completeness) {
+        self.tags = tags
+        self.completeness = completeness
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TagListing: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTagListing: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TagListing {
+        return
+            try TagListing(
+                tags: FfiConverterSequenceTypeTagCount.read(from: &buf), 
+                completeness: FfiConverterTypeCompleteness.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TagListing, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeTagCount.write(value.tags, into: &buf)
+        FfiConverterTypeCompleteness.write(value.completeness, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTagListing_lift(_ buf: RustBuffer) throws -> TagListing {
+    return try FfiConverterTypeTagListing.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTagListing_lower(_ value: TagListing) -> RustBuffer {
+    return FfiConverterTypeTagListing.lower(value)
 }
 
 
@@ -24214,6 +24419,31 @@ fileprivate struct FfiConverterSequenceTypeTableChoice: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeTagCount: FfiConverterRustBuffer {
+    typealias SwiftType = [TagCount]
+
+    public static func write(_ value: [TagCount], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeTagCount.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [TagCount] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [TagCount]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeTagCount.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeTrashPreviewItem: FfiConverterRustBuffer {
     typealias SwiftType = [TrashPreviewItem]
 
@@ -25031,6 +25261,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_list() != 8171) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_list_ids() != 30935) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_list_tags() != 31182) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_original_of_conflicted_copy() != 13448) {
