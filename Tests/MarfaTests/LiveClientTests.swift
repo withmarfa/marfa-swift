@@ -38,11 +38,12 @@ extension LiveWorkingCopies {
             #expect(gone?.code() == "not_found", "\(String(describing: gone))")
 
             let edge = "app.swift\(suffix).follows"
-            let made = try await api.register(edgeType: .init(id: edge, cardinality: .manyToMany))
-            #expect(made.id == edge)
-            #expect(try await api.edgeTypes().contains { $0.id == edge })
-            try await api.delete(edgeType: edge)
-            #expect(try await !api.edgeTypes().contains { $0.id == edge })
+            let server = try #require(Live.server)
+            let made = try await server.register(edgeType: NewEdgeType(id: edge, cardinality: .manyToMany))
+            #expect(made.edgeType.id == edge && made.isNew)
+            #expect(try await server.edgeTypes().contains { $0.id == edge })
+            try await server.delete(edgeType: edge)
+            #expect(try await !server.edgeTypes().contains { $0.id == edge })
         }
 
         private static func suffix() -> String {
@@ -54,17 +55,20 @@ extension LiveWorkingCopies {
         }
 
         @Test func anEdgeTypeNamesBothEndsAndAnUnregisteredReverseLabelIsTheLabel() async throws {
-            let api = Client(try #require(Live.server))
             let one = "app.swift\(Self.suffix()).parent"
             let two = "app.swift\(Self.suffix()).related"
 
-            let named = try await api.register(
-                edgeType: .init(id: one, label: "Children", reverseLabel: "Parent", cardinality: .oneToMany))
+            let server = try #require(Live.server)
+            let named = try await server.register(
+                edgeType: NewEdgeType(id: one, label: "Children", reverseLabel: "Parent", cardinality: .oneToMany)
+            ).edgeType
             #expect(named.label == "Children" && named.reverseLabel == "Parent")
-            let alike = try await api.register(edgeType: .init(id: two, label: "Related to", cardinality: .manyToMany))
+            let alike = try await server.register(
+                edgeType: NewEdgeType(id: two, label: "Related to", cardinality: .manyToMany)
+            ).edgeType
             #expect(alike.reverseLabel == "Related to", "no reverse label, so the label names both ends")
 
-            let listed = try await api.edgeTypes()
+            let listed = try await server.edgeTypes()
             #expect(listed.first { $0.id == one }?.reverseLabel == "Parent")
             #expect(listed.first { $0.id == two }?.reverseLabel == "Related to")
 
@@ -73,7 +77,7 @@ extension LiveWorkingCopies {
             let held = try await copy.catalog.edgeType(one)
             #expect(held.label == "Children" && held.reverseLabel == "Parent")
             #expect(try await copy.catalog.edgeType(two).reverseLabel == "Related to")
-            for id in [one, two] { try await api.delete(edgeType: id) }
+            for id in [one, two] { try await server.delete(edgeType: id) }
             await copy.close()
         }
 

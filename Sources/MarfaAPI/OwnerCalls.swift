@@ -174,7 +174,7 @@ public enum OwnerRefusal: Sendable, Hashable {
     ///
     /// `currentVersion` is the version to read the webhook again at; `nil` where the server named none.
     case webhookVersionConflict(currentVersion: Int?)
-    /// An app's access is not what the call expected, and nothing was narrowed (409 `conflict` with no `details.source`).
+    /// An app's access is not what the call expected, and nothing was narrowed (409 `conflict` with neither `details.source` nor `details.reason`).
     case grantChanged
     /// Another live key holds the `source` the new key named as its own (409 `conflict` naming `details.source`).
     case keySourceTaken(source: String?)
@@ -196,6 +196,8 @@ public enum OwnerRefusal: Sendable, Hashable {
     ///
     /// The owner can allow it in the instance's settings, which asks for a sign-in from the last fifteen minutes.
     case privateAddressRefused
+    /// The delivery cannot be sent again (409 `conflict` with `details.reason`).
+    case redeliveryRefused(reason: WebhookRedeliveryReason)
 }
 
 extension MarfaError {
@@ -214,8 +216,13 @@ extension MarfaError {
         case .versionConflict(_, let server):
             .webhookVersionConflict(currentVersion: server?.details?.object?["version"]?.integer.flatMap { Int(exactly: $0) })
         case .server(409, "conflict", _, let details, _):
-            details?.object?["source"] != nil
-                ? .keySourceTaken(source: details?.object?["source"]?.string) : .grantChanged
+            if let source = details?.object?["source"] {
+                .keySourceTaken(source: source.string)
+            } else if let reason = details?.object?["reason"]?.string {
+                .redeliveryRefused(reason: WebhookRedeliveryReason(reason))
+            } else {
+                .grantChanged
+            }
         case .server(409, "edge_type_in_use", _, _, _): .edgeTypeInUse
         case .server(409, "connector_source_held", _, let details, _):
             .sourceHeld(plugin: details?.object?["plugin"]?.string, keyID: details?.object?["key_id"]?.string)

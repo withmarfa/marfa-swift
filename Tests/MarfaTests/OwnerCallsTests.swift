@@ -568,3 +568,325 @@ struct AppCallsTests {
         }
     }
 }
+
+private let edgeTypeJSON = """
+    {"id":"app.acme.cites","label":"Cites","reverse_label":"Cited by","cardinality":"many-to-many",
+     "from_type_constraints":["core.note"],"to_type_constraints":["*"],"cascade_on_delete":"orphan",
+     "property_schema":{"page":{"type":"integer","required":true},"kind":{"type":"string","enum_values":["a","b"]}},
+     "reverse_name":"cited-by","written_from":"to","shipped":false,"acyclic":true,"flat":false,"count":4}
+    """
+
+@Suite(.timeLimit(.minutes(1)))
+struct EdgeTypeCallsTests {
+    @Test func edgeTypesReadAsTheCatalogModelWithTheirPropertiesAndAnEmptyListIsEmpty() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"data\":[\(edgeTypeJSON)],\"next_cursor\":null}") }
+        try await withServer(scripted) { server in
+            let types = try await server.edgeTypes()
+            let edge = try #require(types.first)
+            #expect(edge.id == "app.acme.cites" && edge.label == "Cites" && edge.reverseLabel == "Cited by")
+            #expect(edge.cardinality == "many-to-many" && edge.writtenFrom == .to && edge.acyclic && !edge.flat)
+            #expect(edge.fromTypeConstraints == ["core.note"] && edge.reverseName == "cited-by")
+            #expect(edge.properties.map(\.name) == ["page", "kind"] && edge.properties[0].required)
+            #expect(edge.properties[0].type == "integer" && edge.properties[1].required == false)
+            scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+            #expect(try await server.edgeTypes().isEmpty)
+            scripted.answer { _ in
+                ok("{\"data\":[\(edgeTypeJSON.replacingOccurrences(of: "\"to\"", with: "\"sideways\""))],\"next_cursor\":null}")
+            }
+            let failed = await failure { try await server.edgeTypes() }
+            if case .decoding? = failed {} else { Issue.record("an unknown writtenFrom was read") }
+        }
+    }
+
+    @Test func registeringSendsTheDefinitionAndTellsANewTypeFromAnExistingOne() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(edgeTypeJSON, status: 201) }
+        try await withServer(scripted) { server in
+            let made = try await server.register(
+                edgeType: NewEdgeType(
+                    id: "app.acme.cites", label: "Cites", reverseLabel: "Cited by", cardinality: .manyToMany,
+                    fromTypeConstraints: ["core.note"], cascadeOnDelete: .orphan, writtenFrom: .to,
+                    evolveConstraints: true),
+                expecting: instance)
+            #expect(made.isNew && made.edgeType.id == "app.acme.cites")
+            #expect(
+                scripted.requests[0].json as NSDictionary == [
+                    "id": "app.acme.cites", "label": "Cites", "reverse_label": "Cited by",
+                    "cardinality": "many-to-many", "from_type_constraints": ["core.note"],
+                    "cascade_on_delete": "orphan", "written_from": "to", "evolve_constraints": true,
+                ])
+            scripted.answer { _ in ok(edgeTypeJSON) }
+            #expect(try await server.register(edgeType: NewEdgeType(id: "app.acme.cites", cardinality: .oneToOne)).isNew == false)
+            let empty = await failure { try await server.register(edgeType: NewEdgeType(id: "", cardinality: .oneToOne)) }
+            if case .invalid? = empty {} else { Issue.record("an edge type with no ID was sent") }
+        }
+    }
+
+    @Test func deletingSendsForceAndTypesTheRefusals() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"ok\":true}") }
+        try await withServer(scripted) { server in
+            try await server.delete(edgeType: "app.acme.cites", force: true, expecting: instance)
+            #expect(scripted.requests[0].method == "DELETE" && scripted.requests[0].query == "force=true")
+            try await server.delete(edgeType: "app.acme.cites")
+            #expect(scripted.requests[1].query == nil)
+            scripted.answer { _ in refused(409, "edge_type_in_use") }
+            #expect(await failure { try await server.delete(edgeType: "x") }?.ownerRefusal == .edgeTypeInUse)
+            scripted.answer { _ in refused(404, "edge_type_not_found") }
+            #expect(await failure { try await server.delete(edgeType: "x") }?.ownerRefusal == .edgeTypeNotFound)
+        }
+    }
+
+    @Test func aFolderRevokedTwiceIsAnInvalidTransition() async throws {
+        let scripted = ScriptedAuthServer { _ in refused(400, "invalid_transition") }
+        try await withServer(scripted) { server in
+            let refusal = await failure { try await server.send("POST", "/folders/f1/revoke", timeout: .seconds(5)) }
+            #expect(refusal?.ownerRefusal == .invalidTransition)
+        }
+    }
+}
+
+private let webhookJSON = """
+    {"id":"w1","url":"https://hooks.example/in","events":["item.created","item.future"],"type_filter":null,
+     "secret":"REDACTED","active":true,"version":3,"created_at":"2026-11-21T10:00:00.000Z",
+     "updated_at":"2026-11-21T10:00:00Z"}
+    """
+
+private let secretValue = String(repeating: "s", count: 40)
+
+private let deliveryJSON = """
+    {"id":"d1","status":"failed","webhook_id":"w1","event_type":"item.created","status_code":502,"attempt":3,
+     "succeeded":false,"error":"bad gateway","created_at":"2026-11-21T10:00:00Z"}
+    """
+
+@Suite(.timeLimit(.minutes(1)))
+struct WebhookCallsTests {
+    @Test func aCreatedWebhookShowsItsSecretOnceAndNeverWhenPrinted() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ok(webhookJSON.replacingOccurrences(of: "REDACTED", with: secretValue), status: 201)
+        }
+        try await withServer(scripted) { server in
+            let made = try await server.createWebhook(
+                url: URL(string: "https://hooks.example/in")!, events: [.itemCreated, .edgeDeleted],
+                typeFilter: "core.note", secret: secretValue, expecting: instance)
+            #expect(made.secret == secretValue && made.webhook.id == "w1" && made.webhook.version == 3)
+            #expect(made.webhook.events == [.itemCreated, .other("item.future")] && made.webhook.isActive)
+            #expect(made.webhook.typeFilter == nil && made.webhook.maker == nil)
+            #expect(
+                scripted.requests[0].json as NSDictionary == [
+                    "url": "https://hooks.example/in", "events": ["item.created", "edge.deleted"],
+                    "type_filter": "core.note", "secret": secretValue,
+                ])
+            var dumped = ""
+            dump(made, to: &dumped)
+            for text in [String(describing: made), String(reflecting: made), "\(made)", dumped] {
+                #expect(!text.contains(secretValue) && !text.contains("sssss"))
+            }
+            #expect(String(describing: made).contains("w1"))
+        }
+    }
+
+    @Test func aWebhookNeedsEventsAndASecretOfAtLeast32CharactersAndANoSecretIsLeftToTheServer() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(webhookJSON, status: 201) }
+        try await withServer(scripted) { server in
+            let url = URL(string: "https://hooks.example/in")!
+            let none = await failure { try await server.createWebhook(url: url, events: []) }
+            let short = await failure { try await server.createWebhook(url: url, events: [.itemCreated], secret: "short") }
+            for refusal in [none, short] { if case .invalid? = refusal {} else { Issue.record("sent a webhook the server refuses") } }
+            #expect(scripted.requests.isEmpty)
+            _ = try await server.createWebhook(url: url, events: [.itemCreated])
+            #expect(scripted.requests[0].json["secret"] == nil && scripted.requests[0].json["type_filter"] == nil)
+        }
+    }
+
+    @Test func aPrivateAddressRefusalIsTypedAndPointsAtTheInstanceSetting() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            refused(
+                400, "validation_error",
+                message: "the address is not public; the owner can set allow_private_addresses")
+        }
+        try await withServer(scripted) { server in
+            let refusal = await failure {
+                try await server.createWebhook(url: URL(string: "http://192.168.1.2/in")!, events: [.itemCreated])
+            }
+            #expect(refusal?.ownerRefusal == .privateAddressRefused)
+            scripted.answer { _ in refused(400, "validation_error", message: "events must name a known event") }
+            let other = await failure {
+                try await server.createWebhook(url: URL(string: "https://x.test/in")!, events: [.itemCreated])
+            }
+            #expect(other?.ownerRefusal == nil)
+        }
+    }
+
+    @Test func webhooksReadWithTheirMakerAndAnUnknownMakerKindIsKept() async throws {
+        let listed = webhookJSON.dropLast() + ",\"maker\":{\"kind\":\"key\",\"id\":\"k1\",\"name\":null}}"
+        let other = webhookJSON.dropLast() + ",\"maker\":{\"kind\":\"robot\",\"id\":\"r1\",\"name\":\"R\"}}"
+        let scripted = ScriptedAuthServer { _ in ok("{\"data\":[\(listed),\(other)],\"next_cursor\":null}") }
+        try await withServer(scripted) { server in
+            let hooks = try await server.webhooks()
+            #expect(hooks.map(\.maker) == [.init(kind: .key, id: "k1", name: nil), .init(kind: .other("robot"), id: "r1", name: "R")])
+            scripted.answer { _ in ok(String(listed)) }
+            #expect(try await server.webhook(id: "w1").id == "w1" && scripted.requests.last?.path == "/webhooks/w1")
+            scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+            #expect(try await server.webhooks().isEmpty)
+        }
+    }
+
+    @Test func anUpdateNamesTheVersionAndOnlyWhatChangedAndAStaleVersionIsTypedWithTheCurrentOne() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(webhookJSON) }
+        try await withServer(scripted) { server in
+            _ = try await server.updateWebhook(
+                id: "w1", version: 3, url: URL(string: "https://hooks.example/new")!, typeFilter: .clear, isActive: false,
+                expecting: instance)
+            #expect(
+                scripted.requests[0].json as NSDictionary == [
+                    "version": 3, "url": "https://hooks.example/new", "type_filter": NSNull(), "active": false,
+                ])
+            scripted.answer { _ in refused(409, "version_conflict", details: ["version": 5]) }
+            #expect(
+                await failure { try await server.updateWebhook(id: "w1", version: 3, isActive: true) }?.ownerRefusal
+                    == .webhookVersionConflict(currentVersion: 5))
+            let none = await failure { try await server.updateWebhook(id: "w1", version: 3, events: []) }
+            if case .invalid? = none {} else { Issue.record("an update with no events was sent") }
+        }
+    }
+
+    @Test func replacingTheSecretAndDeletingAndTheMissingWebhook() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.method == "DELETE" ? ok("{\"ok\":true}") : ok(webhookJSON.replacingOccurrences(of: "REDACTED", with: secretValue))
+        }
+        try await withServer(scripted) { server in
+            let replaced = try await server.replaceWebhookSecret(id: "w1", secret: secretValue, version: 3, expecting: instance)
+            #expect(replaced.secret == secretValue && scripted.requests[0].path == "/webhooks/w1/secret")
+            #expect(scripted.requests[0].json as NSDictionary == ["secret": secretValue, "version": 3])
+            _ = try await server.replaceWebhookSecret(id: "w1")
+            #expect(scripted.requests[1].body.isEmpty || sent(scripted.requests[1]) == "{}")
+            try await server.deleteWebhook(id: "w1")
+            #expect(scripted.requests[2].method == "DELETE")
+            scripted.answer { _ in refused(404, "webhook_not_found") }
+            #expect(await failure { try await server.deleteWebhook(id: "x") }?.ownerRefusal == .webhookNotFound)
+        }
+    }
+
+    @Test func deliveriesPageAndAnUnknownStatusIsKeptAndARedeliveryRefusalSaysWhy() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.method == "POST"
+                ? ok(deliveryJSON.replacingOccurrences(of: "failed", with: "pending"), status: 202)
+                : ok("{\"data\":[\(deliveryJSON),\(deliveryJSON.replacingOccurrences(of: "failed", with: "parked"))],\"next_cursor\":\"n2\"}")
+        }
+        try await withServer(scripted) { server in
+            let page = try await server.webhookDeliveries(id: "w1", after: "n1", limit: 5)
+            #expect(page.deliveries.map(\.status) == [.failed, .other("parked")] && page.next == "n2")
+            #expect(page.deliveries[0].statusCode == 502 && page.deliveries[0].attempt == 3 && page.deliveries[0].error == "bad gateway")
+            #expect(page.deliveries[0].event == .itemCreated)
+            #expect(Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init)) == ["limit=5", "cursor=n1"])
+            let again = try await server.redeliver(delivery: "d1", ofWebhook: "w1", expecting: instance)
+            #expect(again.status == .pending && scripted.requests[1].path == "/webhooks/w1/deliveries/d1/redeliver")
+            for (reason, expected) in [
+                ("webhook_inactive", WebhookRedeliveryReason.webhookInactive),
+                ("credential_unavailable", .credentialUnavailable), ("delivery_not_failed", .deliveryNotFailed),
+                ("delivery_expired", .deliveryExpired), ("backlog_full", .backlogFull), ("odd", .other("odd")),
+            ] {
+                scripted.answer { _ in refused(409, "conflict", details: ["reason": reason]) }
+                #expect(
+                    await failure { try await server.redeliver(delivery: "d1", ofWebhook: "w1") }?.ownerRefusal
+                        == .redeliveryRefused(reason: expected))
+            }
+            scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+            #expect(try await server.webhookDeliveries(id: "w1").deliveries.isEmpty)
+        }
+    }
+
+    @Test func aRateLimitedCallCarriesItsRetryAfter() async throws {
+        let scripted = ScriptedAuthServer { _ in refused(429, "rate_limited", headers: ["Retry-After": "12"]) }
+        try await withServer(scripted) { server in
+            guard case .rateLimited(_, _, let seconds, _)? = await failure({ try await server.webhooks() }) else {
+                Issue.record("not limited")
+                return
+            }
+            #expect(seconds == 12)
+        }
+    }
+}
+
+private let endpointJSON = """
+    {"id":"e1","connector_id":"c1","label":null,"duplicate_header":"X-Event-Id","path":"/hooks/c1/abc",
+     "created_at":"2026-11-21T10:00:00Z","retired_at":null}
+    """
+
+private let inboundJSON = """
+    {"id":"i1","endpoint_id":"e1","received_at":"2026-11-21T10:00:00.250Z","method":"POST","query":"a=1",
+     "headers":[["content-type","application/json"],["x-event-id","7"]],"size":12,"sha256":"abc",
+     "duplicate_of":{"id":"i0","outcome":null},"handled_at":null,"outcome":null}
+    """
+
+@Suite(.timeLimit(.minutes(1)))
+struct InboundWebhookCallsTests {
+    @Test func endpointsAreCreatedListedAndRetiredWithTheirPath() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch request.method {
+            case "POST": ok(endpointJSON, status: 201)
+            case "DELETE": ok(endpointJSON.replacingOccurrences(of: "\"retired_at\":null", with: "\"retired_at\":\"2026-11-22T00:00:00Z\""))
+            default: ok("{\"data\":[\(endpointJSON)],\"next_cursor\":null}")
+            }
+        }
+        try await withServer(scripted) { server in
+            let made = try await server.createInboundEndpoint(
+                connector: "c1", label: "Stripe", duplicateHeader: "X-Event-Id", expecting: instance)
+            #expect(made.path == "/hooks/c1/abc" && made.duplicateHeader == "X-Event-Id" && made.retiredAt == nil)
+            #expect(scripted.requests[0].json as NSDictionary == ["label": "Stripe", "duplicate_header": "X-Event-Id"])
+            #expect(try await server.inboundEndpoints(connector: "c1").map(\.id) == ["e1"])
+            let retired = try await server.retire(inboundEndpoint: "e1", ofConnector: "c1", expecting: instance)
+            #expect(retired.retiredAt == Date(timeIntervalSince1970: 1_795_305_600))
+            #expect(scripted.requests[2].path == "/connectors/c1/endpoints/e1")
+            let bad = await failure { try await server.createInboundEndpoint(connector: "c1", duplicateHeader: "bad header") }
+            if case .invalid? = bad {} else { Issue.record("a header name with a space was sent") }
+            scripted.answer { _ in refused(404, "endpoint_not_found") }
+            #expect(await failure { try await server.retire(inboundEndpoint: "x", ofConnector: "c1") }?.ownerRefusal == .endpointNotFound)
+            scripted.answer { _ in refused(404, "connector_not_found") }
+            #expect(await failure { try await server.inboundEndpoints(connector: "x") }?.connectorRefusal == .connectorNotFound)
+        }
+    }
+
+    @Test func deliveriesReadWithTheirQueryAndAnUnknownOutcomeIsKept() async throws {
+        let handled = inboundJSON.replacingOccurrences(of: "\"outcome\":null}", with: "\"outcome\":\"shelved\"}")
+            .replacingOccurrences(of: "\"handled_at\":null", with: "\"handled_at\":\"2026-11-21T10:01:00Z\"")
+        let scripted = ScriptedAuthServer { _ in ok("{\"data\":[\(inboundJSON),\(handled)],\"next_cursor\":null}") }
+        try await withServer(scripted) { server in
+            let page = try await server.inboundDeliveries(
+                connector: "c1", state: .any, endpointID: "e1", after: "n1", limit: 10)
+            #expect(Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init))
+                == ["state=any", "endpoint_id=e1", "limit=10", "cursor=n1"])
+            #expect(page.next == nil && page.deliveries.count == 2)
+            let first = page.deliveries[0]
+            #expect(first.headers == [.init(name: "content-type", value: "application/json"), .init(name: "x-event-id", value: "7")])
+            #expect(first.duplicateOf == .init(id: "i0", outcome: nil) && first.handledAt == nil && first.outcome == nil)
+            #expect(first.receivedAt == Date(timeIntervalSince1970: 1_795_255_200.25) && first.size == 12)
+            #expect(page.deliveries[1].outcome == .other("shelved") && page.deliveries[1].handledAt != nil)
+            scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+            let empty = try await server.inboundDeliveries(connector: "c1")
+            #expect(empty.deliveries.isEmpty && scripted.requests.last?.query == nil)
+        }
+    }
+
+    @Test func aBodyComesBackExactlyAndMarkingHandledSendsTheOutcome() async throws {
+        let body = Data([0, 1, 2, 255, 10])
+        let scripted = ScriptedAuthServer { request in
+            request.method == "GET"
+                ? .raw(200, body, headers: contract.merging(["Content-Type": "application/octet-stream"]) { $1 })
+                : ok("{\"data\":[\(inboundJSON)]}")
+        }
+        try await withServer(scripted) { server in
+            #expect(try await server.inboundDeliveryBody(connector: "c1", delivery: "i1") == body)
+            #expect(scripted.requests[0].path == "/connectors/c1/deliveries/i1/body")
+            let marked = try await server.markInboundDeliveriesHandled(connector: "c1", ids: ["i1"], outcome: .processed, expecting: instance)
+            #expect(marked.map(\.id) == ["i1"] && scripted.requests[1].path == "/connectors/c1/deliveries/handled")
+            #expect(scripted.requests[1].json as NSDictionary == ["ids": ["i1"], "outcome": "processed"])
+            for ids in [[], (0..<201).map(String.init)] {
+                let refusal = await failure { try await server.markInboundDeliveriesHandled(connector: "c1", ids: ids, outcome: .rejected) }
+                if case .invalid? = refusal {} else { Issue.record("a batch the server refuses was sent") }
+            }
+            #expect(scripted.requests.count == 2)
+            scripted.answer { _ in refused(404, "delivery_not_found") }
+            #expect(await failure { try await server.inboundDeliveryBody(connector: "c1", delivery: "x") }?.ownerRefusal == .deliveryNotFound)
+        }
+    }
+}
