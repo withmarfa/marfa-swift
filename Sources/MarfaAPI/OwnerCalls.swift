@@ -174,8 +174,10 @@ public enum OwnerRefusal: Sendable, Hashable {
     ///
     /// `currentVersion` is the version to read the webhook again at; `nil` where the server named none.
     case webhookVersionConflict(currentVersion: Int?)
-    /// An app's access is not what `expecting` said, and nothing was narrowed (409 `conflict` from a grant call).
+    /// An app's access is not what the call expected, and nothing was narrowed (409 `conflict` with no `details.source`).
     case grantChanged
+    /// Another live key holds the `source` the new key named as its own (409 `conflict` naming `details.source`).
+    case keySourceTaken(source: String?)
     /// Edges of the edge type still exist, and the delete did not force (409 `edge_type_in_use`).
     case edgeTypeInUse
     /// A plugin's connector or a live key holds the source (409 `connector_source_held`).
@@ -211,7 +213,9 @@ extension MarfaError {
         case .notFound("delivery_not_found", _, _): .deliveryNotFound
         case .versionConflict(_, let server):
             .webhookVersionConflict(currentVersion: server?.details?.object?["version"]?.integer.flatMap { Int(exactly: $0) })
-        case .server(409, "conflict", _, _, _): .grantChanged
+        case .server(409, "conflict", _, let details, _):
+            details?.object?["source"] != nil
+                ? .keySourceTaken(source: details?.object?["source"]?.string) : .grantChanged
         case .server(409, "edge_type_in_use", _, _, _): .edgeTypeInUse
         case .server(409, "connector_source_held", _, let details, _):
             .sourceHeld(plugin: details?.object?["plugin"]?.string, keyID: details?.object?["key_id"]?.string)

@@ -252,3 +252,124 @@ struct OwnerPasskeyCallsTests {
         }
     }
 }
+
+private let keyJSON = """
+    {"id":"k1","label":"Backup","source":"backup","sources":["backup","sync"],
+     "permissions":["items.purge","keys.mint","connectors.host","time.travel"],"oauth_client_id":"c1",
+     "default_tier":"library","type_permissions":{"core.note":"write","core.secret":"none","core.future":"admin"},
+     "extension_permissions":{"core.note":"read"},"edge_permissions":{"*":"read"},"metadata_permissions":{},
+     "profile_permissions":{"name":"read"},
+     "enforcement_override":{"strict_mode":{"types":["core.note"]}},
+     "created_at":"2026-11-21T10:00:00.000Z","expires_at":"2026-12-21T10:00:00Z","last_used_at":null}
+    """
+
+@Suite(.timeLimit(.minutes(1)))
+struct APIKeyCallsTests {
+    @Test func aKeyReadsWithTypedPermissionsAndKeepsWhatABuildDoesNotKnow() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(keyJSON) }
+        try await withServer(scripted) { server in
+            let key = try await server.currentKey()
+            #expect(scripted.requests.first?.path == "/keys/current")
+            #expect(key.permissions == [.itemsPurge, .keysMint, .connectorsHost, .other("time.travel")])
+            #expect(key.typePermissions == ["core.note": .write, "core.secret": .none, "core.future": .other("admin")])
+            #expect(key.defaultTier == .library && key.sources == ["backup", "sync"] && key.oauthClientID == "c1")
+            #expect(key.createdAt == Date(timeIntervalSince1970: 1_795_255_200) && key.lastUsedAt == nil)
+            #expect(key.expiresAt == Date(timeIntervalSince1970: 1_797_847_200))
+            #expect(key.enforcementOverride?.object?["strict_mode"] != nil && key.metadataPermissions.isEmpty)
+            scripted.answer { _ in ok(keyJSON.replacingOccurrences(of: "\"library\"", with: "\"archive\"")) }
+            #expect(try await server.currentKey().defaultTier == .other("archive"))
+        }
+    }
+
+    @Test func listingAnEmptyPageGivesNoKeys() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+        try await withServer(scripted) { server in
+            let none = try await server.apiKeys()
+            #expect(none.isEmpty)
+            scripted.answer { _ in ok("{\"data\":[\(keyJSON)],\"next_cursor\":null}") }
+            let one = try await server.apiKeys()
+            #expect(one.map(\.id) == ["k1"])
+        }
+    }
+
+    @Test func aCreatedKeyShowsItsSecretOnceAndNeverWhenPrinted() async throws {
+        let created = keyJSON.replacingOccurrences(of: "{\"id\":\"k1\",", with: "{\"id\":\"k1\",\"key\":\"mk_s3cr3t-value\",")
+        let scripted = ScriptedAuthServer { _ in ok(created, status: 201) }
+        try await withServer(scripted) { server in
+            let made = try await server.createKey(
+                NewAPIKey(
+                    label: "Backup", source: "backup", sources: ["backup"], permissions: [.itemsPurge],
+                    defaultTier: .feed, typePermissions: ["core.note": .write], profilePermissions: ["name": .read],
+                    expiresAt: Date(timeIntervalSince1970: 1_797_847_200), ownerKey: true),
+                expecting: instance)
+            #expect(made.secret == "mk_s3cr3t-value" && made.key.id == "k1")
+            let sentBody = try #require(scripted.requests.first).json
+            #expect(sentBody["label"] as? String == "Backup" && sentBody["owner_key"] as? Bool == true)
+            #expect(sentBody["permissions"] as? [String] == ["items.purge"] && sentBody["default_tier"] as? String == "feed")
+            #expect(sentBody["type_permissions"] as? [String: String] == ["core.note": "write"])
+            #expect(sentBody["expires_at"] as? String == "2026-12-21T10:00:00Z")
+            #expect(sentBody["edge_permissions"] == nil && sentBody["enforcement_override"] == nil)
+            var dumped = ""
+            dump(made, to: &dumped)
+            for text in [String(describing: made), String(reflecting: made), "\(made)", dumped] {
+                #expect(!text.contains("s3cr3t") && !text.contains("mk_"))
+            }
+            #expect(String(describing: made).contains("k1"))
+        }
+    }
+
+    @Test func aKeyWithAnEmptyLabelOrSourceIsRefusedBeforeItIsSent() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(keyJSON, status: 201) }
+        try await withServer(scripted) { server in
+            for new in [NewAPIKey(label: "", source: "s"), NewAPIKey(label: "l", source: "")] {
+                let refusal = await failure { try await server.createKey(new) }
+                if case .invalid? = refusal {} else { Issue.record("a key the server would refuse was sent") }
+            }
+            #expect(scripted.requests.isEmpty)
+        }
+    }
+
+    @Test func aSourceAnotherKeyHoldsIsTypedAndAGrantConflictIsNot() async throws {
+        let scripted = ScriptedAuthServer { _ in refused(409, "conflict", details: ["source": "backup"]) }
+        try await withServer(scripted) { server in
+            #expect(await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
+                == .keySourceTaken(source: "backup"))
+            scripted.answer { _ in refused(409, "conflict") }
+            #expect(await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
+                == .grantChanged)
+        }
+    }
+
+    @Test func anUpdateSendsOnlyWhatChangesAndRevokingSendsADelete() async throws {
+        let scripted = ScriptedAuthServer { request in request.method == "DELETE" ? ok("{\"ok\":true}") : ok(keyJSON) }
+        try await withServer(scripted) { server in
+            _ = try await server.update(
+                key: "k1",
+                APIKeyChanges(
+                    label: "New", enforcementOverride: .clear, expiresAt: .clear, narrowOnly: true),
+                expecting: instance)
+            #expect(scripted.requests[0].method == "PATCH" && scripted.requests[0].path == "/keys/k1")
+            #expect(
+                scripted.requests[0].json as NSDictionary == [
+                    "label": "New", "expires_at": NSNull(), "enforcement_override": NSNull(), "narrow_only": true,
+                ])
+            try await server.revoke(key: "k1", expecting: instance)
+            #expect(scripted.requests[1].method == "DELETE" && scripted.requests[1].path == "/keys/k1")
+            let empty = await failure { try await server.update(key: "k1", APIKeyChanges()) }
+            if case .invalid? = empty {} else { Issue.record("an update of nothing was sent") }
+        }
+    }
+
+    @Test func aMissingKeyAndAMissingPermissionAreTyped() async throws {
+        let scripted = ScriptedAuthServer { _ in refused(404, "key_not_found") }
+        try await withServer(scripted) { server in
+            #expect(await failure { try await server.revoke(key: "x") }?.ownerRefusal == .keyNotFound)
+            scripted.answer { _ in refused(403, "forbidden", details: ["required_scope": "keys.mint"]) }
+            guard case .forbidden(_, _, let answer)? = await failure({ try await server.apiKeys() }) else {
+                Issue.record("not forbidden")
+                return
+            }
+            #expect(answer?.details?.object?["required_scope"]?.string == "keys.mint")
+        }
+    }
+}
