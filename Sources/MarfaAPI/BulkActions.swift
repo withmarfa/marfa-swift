@@ -151,10 +151,13 @@ extension Server {
     ///
     /// Read the job with ``bulkJob(_:timeout:)``, or wait for it with
     /// ``finishedBulkJob(_:pollingEvery:timeout:)``. Items the job already processed stay processed when it is
-    /// canceled. With `enableFanout` the changes also reach outbound webhooks. An `idempotencyKey` makes a repeat
-    /// of the same request answer the first job; a key first used for another request throws
-    /// ``OwnerRefusal/idempotencyKeyReused``. Throws ``OwnerRefusal/purgeNotConfirmed`` and
-    /// ``OwnerRefusal/tooManyMatches``.
+    /// canceled.
+    ///
+    /// With `enableFanout` the changes also reach outbound webhooks. An `idempotencyKey` makes a repeat
+    /// of the same request answer the first job.
+    ///
+    /// Throws ``OwnerRefusal/idempotencyKeyReused`` for a key first used for another request,
+    /// ``OwnerRefusal/purgeNotConfirmed`` and ``OwnerRefusal/tooManyMatches``.
     public func startBulkAction(
         _ action: BulkAction, matching filter: BulkFilter = BulkFilter(), maxItems: Int? = nil,
         enableFanout: Bool = false, idempotencyKey: String? = nil, expecting instanceID: String? = nil,

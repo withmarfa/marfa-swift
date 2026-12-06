@@ -411,10 +411,13 @@ extension Server {
     /// Changes the settings `change` names and answers the settings as stored.
     ///
     /// Needs `config.manage`. A change to a setting with ``ConfigKey/needsRecentSignIn`` waits for the owner's sign-in
-    /// from the last fifteen minutes. A change to `sign_in_address` is refused with
+    /// from the last fifteen minutes.
+    ///
+    /// A change to `sign_in_address` is refused with
     /// ``OwnerRefusal/signInAddressChangeUnconfirmed(consequences:)`` until ``ConfigChange/confirmsSignInAddressChange``
-    /// is set; ``Client/check(_:)`` and ``Client/apply(_:expecting:)`` take the owner through that in steps. Throws
-    /// ``OwnerRefusal/enforcementChanged`` for an enforcement change made on an old revision and
+    /// is set; ``Client/check(_:)`` and ``Client/apply(_:expecting:)`` take the owner through that in steps.
+    ///
+    /// Throws ``OwnerRefusal/enforcementChanged`` for an enforcement change made on an old revision and
     /// ``MarfaError/validation(code:message:details:server:)`` for a value the server refuses.
     public func updateConfig(
         _ change: ConfigChange, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

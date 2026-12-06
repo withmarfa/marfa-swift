@@ -3,11 +3,14 @@ import Marfa
 
 /// Why the server refused an owner call that is not about connectors, for the refusals an app tells apart.
 ///
-/// A refusal every call can meet stays a ``MarfaError`` case:
+/// A refusal every call can meet stays a ``MarfaError`` case.
+///
 /// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` and
-/// ``MarfaError/appSignInRequired(message:server:)`` for a call that needs a sign-in from the last fifteen minutes (a
-/// ``Server`` set up with ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs the owner in again by
-/// itself), ``MarfaError/forbidden(code:message:server:)`` (`server.details.required_scope` names the permission),
+/// ``MarfaError/appSignInRequired(message:server:)`` are for a call that needs a sign-in from the last fifteen
+/// minutes: a ``Server`` set up with ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` signs the owner in
+/// again by itself.
+///
+/// ``MarfaError/forbidden(code:message:server:)`` (`server.details.required_scope` names the permission),
 /// ``MarfaError/instanceChanged(message:server:)`` and ``MarfaError/rateLimited(code:message:retryAfterSeconds:server:)``.
 public enum OwnerRefusal: Sendable, Hashable {
     /// The server is restoring a backup or an archive, so it takes no write now (503 `write_contention`).

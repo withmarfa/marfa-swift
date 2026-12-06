@@ -217,8 +217,10 @@ extension Server {
     ///
     /// A server asks the owner to sign in again first: a ``Server`` set up with
     /// ``Server/confirming(from:prefersEphemeralWebBrowserSession:)`` does that, and any other throws
-    /// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``, where nothing was restored. With
-    /// `allowMissingFiles` a backup whose files are absent restores without them, named in
+    /// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``, where nothing was restored. A server
+    /// reached with an API key throws ``MarfaError/appSignInRequired(message:server:)``.
+    ///
+    /// With `allowMissingFiles` a backup whose files are absent restores without them, named in
     /// ``RestoreReport/blobsMissing``. Throws ``OwnerRefusal/backupNotFound``, ``OwnerRefusal/backupFilesMissing(blobs:)``
     /// and ``OwnerRefusal/backupPartsMissing(parts:)``.
     public func restoreBackup(
@@ -236,8 +238,9 @@ extension Server {
     ///
     /// The export streams to a temporary file and is moved to `destination` only once all of it has arrived, so a
     /// connection that drops leaves `destination` as it was and throws ``MarfaError/network(message:)``. An
-    /// archive that ends before its tar trailer counts as dropped. Raise `timeout`, which limits the time between
-    /// bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
+    /// archive that ends before its tar trailer counts as dropped.
+    ///
+    /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
     /// ``OwnerRefusal/entryUnrestorable(entry:)`` for an archive.
     @discardableResult
     public func exportArchive(
