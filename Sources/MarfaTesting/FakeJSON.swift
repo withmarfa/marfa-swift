@@ -181,6 +181,8 @@ enum Integers {
 }
 
 enum Refuse {
+    static let busy = MarfaCore.MarfaError.StoreBusy(message: "the store is busy")
+
     static func invalid(_ message: String) -> MarfaCore.MarfaError {
         .Invalid(message: message)
     }

@@ -67,6 +67,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var viewAnswers: [String: ViewAnswer?] = [:]
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
         var landedCreates: Set<String> = []
+        var busyCalls = 0
         var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
     }
 
