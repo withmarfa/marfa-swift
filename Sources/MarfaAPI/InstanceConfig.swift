@@ -136,7 +136,7 @@ public struct InstanceConfig: Sendable, Hashable {
     public let instanceID: String
     public let enforcement: Enforcement
     /// Send this back with a change to ``Enforcement``; the server refuses it with
-    /// ``OwnerRefusal/enforcementChanged`` once another change was made.
+    /// ``OwnerRefusal/changedSinceRead(currentVersion:)`` once another change was made.
     public let enforcementRevision: String
     public let typesWithoutWriter: [String]
     /// The secret settings that hold a value; the values are never answered.
@@ -417,13 +417,13 @@ extension Server {
     /// ``OwnerRefusal/signInAddressChangeUnconfirmed(consequences:)`` until ``ConfigChange/confirmsSignInAddressChange``
     /// is set; ``Client/check(_:)`` and ``Client/apply(_:expecting:)`` take the owner through that in steps.
     ///
-    /// Throws ``OwnerRefusal/enforcementChanged`` for an enforcement change made on an old revision and
+    /// Throws ``OwnerRefusal/changedSinceRead(currentVersion:)`` for an enforcement change made on an old revision and
     /// ``MarfaError/validation(code:message:details:server:)`` for a value the server refuses.
     public func updateConfig(
         _ change: ConfigChange, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> InstanceConfig {
         let data = try await ownerWrite(
-            "PATCH", "/config", body: change.body(replacing: false), instanceID: instanceID, timeout: timeout)
+            "PATCH", "/config", body: .object(change.body(replacing: false)), instanceID: instanceID, timeout: timeout)
         return try connectorParse("the settings", data, InstanceConfig.init)
     }
 
@@ -435,7 +435,8 @@ extension Server {
         _ replacement: ConfigChange, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> InstanceConfig {
         let data = try await ownerWrite(
-            "PUT", "/config", body: replacement.body(replacing: true), instanceID: instanceID, timeout: timeout)
+            "PUT", "/config", body: .object(replacement.body(replacing: true)), instanceID: instanceID, timeout: timeout
+        )
         return try connectorParse("the settings", data, InstanceConfig.init)
     }
 

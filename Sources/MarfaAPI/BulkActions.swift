@@ -133,14 +133,14 @@ extension Server {
     ///
     /// Needs permission to write the matched items.
     ///
-    /// Throws ``OwnerRefusal/tooManyMatches`` where more than `maxItems` (10,000 where none is given) match.
+    /// Throws ``OwnerRefusal/bulkCapExceeded(cap:)`` where more than `maxItems` (10,000 where none is given) match.
     public func previewBulkAction(
         _ action: BulkAction, matching filter: BulkFilter = BulkFilter(), maxItems: Int? = nil,
         expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> BulkActionResult {
         let body = try Server.bulkBody(action, filter, maxItems: maxItems, enableFanout: false, dryRun: true)
         let data = try await ownerWrite(
-            "POST", "/items/bulk-actions", body: body, instanceID: instanceID, timeout: timeout)
+            "POST", "/items/bulk-actions", body: .object(body), instanceID: instanceID, timeout: timeout)
         return try connectorParse("a bulk action preview", data) { object in
             guard object["id"] == nil else { throw ConnectorReadFault() }
             return try BulkActionResult(object)
@@ -157,7 +157,7 @@ extension Server {
     /// of the same request answer the first job.
     ///
     /// Throws ``OwnerRefusal/idempotencyKeyReused`` for a key first used for another request,
-    /// ``OwnerRefusal/purgeNotConfirmed`` and ``OwnerRefusal/tooManyMatches``.
+    /// ``OwnerRefusal/purgeNotConfirmed`` and ``OwnerRefusal/bulkCapExceeded(cap:)``.
     public func startBulkAction(
         _ action: BulkAction, matching filter: BulkFilter = BulkFilter(), maxItems: Int? = nil,
         enableFanout: Bool = false, idempotencyKey: String? = nil, expecting instanceID: String? = nil,
@@ -172,7 +172,8 @@ extension Server {
             headers["Idempotency-Key"] = idempotencyKey
         }
         let data = try await ownerWrite(
-            "POST", "/items/bulk-actions", body: body, instanceID: instanceID, headers: headers, timeout: timeout)
+            "POST", "/items/bulk-actions", body: .object(body), instanceID: instanceID, headers: headers,
+            timeout: timeout)
         return try connectorParse("a bulk action", data) { object in
             guard object["id"] != nil else { throw ConnectorReadFault() }
             return try BulkJob(object)
@@ -245,11 +246,6 @@ extension Server {
     ) throws(MarfaError) -> JSONObject {
         var body = JSONObject()
         var matching = JSONObject()
-        func date(_ value: Date) throws(MarfaError) -> JSONValue {
-            do { return .string(try ServerDates().encode(value)) } catch {
-                throw .invalid(message: "a date cannot be sent")
-            }
-        }
         if let type = filter.type { matching["type"] = .string(type) }
         if let state = filter.state {
             matching["state"] = .string(state.wireName)
@@ -257,8 +253,8 @@ extension Server {
         if let source = filter.source { matching["source"] = .string(source) }
         if let tier = filter.tier { matching["tier"] = .string(tier == .library ? "library" : "feed") }
         if !filter.tags.isEmpty { matching["tags"] = .array(filter.tags.map(JSONValue.string)) }
-        if let after = filter.occurredAfter { matching["occurred_after"] = try date(after) }
-        if let before = filter.occurredBefore { matching["occurred_before"] = try date(before) }
+        if let after = filter.occurredAfter { matching["occurred_after"] = .string(ServerDates.text(after)) }
+        if let before = filter.occurredBefore { matching["occurred_before"] = .string(ServerDates.text(before)) }
         if let expression = filter.expression { matching["filter"] = .string(expression) }
         body["filter"] = .object(matching)
         if dryRun { body["dry_run"] = .bool(true) }
@@ -288,7 +284,7 @@ extension Server {
             body["patch"] = .object(patch)
         case .updateOccurredAt(let time):
             body["action"] = .string("update_occurred_at")
-            body["occurred_at"] = try date(time)
+            body["occurred_at"] = .string(ServerDates.text(time))
         }
         return body
     }

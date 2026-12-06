@@ -256,8 +256,8 @@ extension Server {
         case .only(let state)?: add("state", state.wireName)
         }
         add("source", filter.source)
-        add("occurred_after", filter.occurredAfter.map { (try? ServerDates().encode($0)) ?? "" })
-        add("occurred_before", filter.occurredBefore.map { (try? ServerDates().encode($0)) ?? "" })
+        add("occurred_after", filter.occurredAfter.map { ServerDates.text($0) })
+        add("occurred_before", filter.occurredBefore.map { ServerDates.text($0) })
         if !includingFiles { add("files", "false") }
         return try await download(
             "/export", query: query, accepting: format == .archive ? "application/x-tar" : "application/x-ndjson",
@@ -269,7 +269,7 @@ extension Server {
     ///
     /// The file goes to the server without being read into memory. A sign-in older than fifteen minutes is asked
     /// again as ``restoreBackup(_:allowMissingFiles:expecting:timeout:)`` says. `timeout` limits the time between
-    /// bytes. Throws ``OwnerRefusal/linkTaken``, ``OwnerRefusal/connectorSourceHeld`` and
+    /// bytes. Throws ``OwnerRefusal/linkTaken``, ``OwnerRefusal/sourceHeld(plugin:keyID:)`` and
     /// ``OwnerRefusal/storeUnavailable``.
     public func restoreArchive(
         from file: URL, expecting instanceID: String? = nil, timeout: Duration = .seconds(120)

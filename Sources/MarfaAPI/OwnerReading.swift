@@ -103,7 +103,7 @@ extension Server {
     }
 
     func ownerWrite(
-        _ method: String, _ path: String, query: [URLQueryItem] = [], body: JSONObject? = nil, instanceID: String?,
+        _ method: String, _ path: String, query: [URLQueryItem] = [], body: JSONValue? = nil, instanceID: String? = nil,
         headers: [String: String] = [:], timeout: Duration
     ) async throws(MarfaError) -> Data {
         var headers = headers

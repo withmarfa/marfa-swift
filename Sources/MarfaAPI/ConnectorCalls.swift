@@ -26,7 +26,8 @@ extension Server {
     }
 
     func connectorWrite(
-        _ method: String, _ path: String, body: JSONValue? = nil, instanceID: String?, timeout: Duration
+        _ method: String, _ path: String, query: [URLQueryItem] = [], body: JSONValue? = nil, instanceID: String?,
+        timeout: Duration
     ) async throws(MarfaError) -> Data {
         let headers = try Server.instanceHeaders(instanceID)
         let bytes: Data?
@@ -35,7 +36,7 @@ extension Server {
         } catch {
             throw .invalid(message: "the request holds a value JSON cannot carry")
         }
-        return try await send(method, path, headers: headers, body: bytes, timeout: timeout)
+        return try await send(method, path, query: query, headers: headers, body: bytes, timeout: timeout)
     }
 
     func connectorDecode<Wire: Decodable>(_ call: String, _ data: Data) throws(MarfaError) -> Wire {

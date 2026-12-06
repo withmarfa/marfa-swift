@@ -85,7 +85,8 @@ extension Server {
         var body = JSONObject()
         if let signInAddress { body["sign_in_address"] = .string(signInAddress.rawValue) }
         if confirmingSignInAddressChange { body["confirm_sign_in_address_change"] = .bool(true) }
-        let data = try await ownerWrite("POST", "/cloud/link", body: body, instanceID: instanceID, timeout: timeout)
+        let data = try await ownerWrite(
+            "POST", "/cloud/link", body: .object(body), instanceID: instanceID, timeout: timeout)
         return try connectorParse("the start of a link to Marfa Cloud", data, CloudLink.init)
     }
 

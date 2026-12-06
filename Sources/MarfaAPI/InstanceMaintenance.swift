@@ -244,8 +244,8 @@ extension Server {
             guard text.count <= 200 else { throw .invalid(message: "the words to look for are at most 200 characters") }
             add("q", text)
         }
-        add("created_after", filter.createdAfter.map { (try? ServerDates().encode($0)) ?? "" })
-        add("created_before", filter.createdBefore.map { (try? ServerDates().encode($0)) ?? "" })
+        add("created_after", filter.createdAfter.map { ServerDates.text($0) })
+        add("created_before", filter.createdBefore.map { ServerDates.text($0) })
         if let limit = try Server.queryNumber("limit", limit, in: 1...200, what: "a page of the audit log") {
             query.append(limit)
         }

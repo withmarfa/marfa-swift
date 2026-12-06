@@ -1,7 +1,7 @@
 import Marfa
 import MarfaTypes
 
-/// Registers, changes and removes the server's item and edge types.
+/// Registers, changes and removes the server's item types.
 extension Client {
     /// Registers an item type, and answers it as the server stored it.
     ///
@@ -48,33 +48,6 @@ extension Client {
         -> Components.Schemas.NormalizedType
     {
         try await answer("normalizeType") { try await normalizeType(body: .json(definition)).ok.body.json }
-    }
-
-    /// Registers an edge type, or answers the one already registered with the same definition.
-    ///
-    /// `label` names the from end and `reverseLabel` the to end; a missing `reverseLabel` answers as the `label`.
-    public func register(edgeType definition: Components.Schemas.EdgeTypeRegistrationRequest) async throws
-        -> Components.Schemas.EdgeType
-    {
-        try await answer("registerEdgeType") {
-            let output = try await registerEdgeType(body: .json(definition))
-            if case .created(let created) = output { return try created.body.json }
-            return try output.ok.body.json
-        }
-    }
-
-    /// Every edge type the server holds.
-    public func edgeTypes() async throws -> [Components.Schemas.EdgeType] {
-        try await answer("listEdgeTypes") { try await listEdgeTypes().ok.body.json.data }
-    }
-
-    /// Deletes the edge type `id`.
-    ///
-    /// With `force`, it is deleted even while edges of it exist; they keep naming it.
-    public func delete(edgeType id: String, force: Bool = false) async throws {
-        try await answer("deleteEdgeType") {
-            _ = try await deleteEdgeType(path: .init(id: id), query: .init(force: force ? true : nil)).ok
-        }
     }
 }
 
