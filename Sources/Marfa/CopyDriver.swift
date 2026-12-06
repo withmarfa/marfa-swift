@@ -69,6 +69,7 @@ public final class CopyDriver: Sendable {
         var attempts = 0
         var notBefore: Duration?
         var retry: Task<Void, Never>?
+        var retryAt: Duration?
     }
 
     private struct Draining {
@@ -239,33 +240,35 @@ public final class CopyDriver: Sendable {
         enum Next {
             case nothing
             case run
-            case wait(Duration)
+            case wait(until: Duration)
         }
         let next = state.withLock { state -> Next in
             guard !state.closed, !state.hydrating.running, !state.hydrating.held,
                 case .needsHydration = state.connection
             else { return .nothing }
             if let notBefore = state.hydrating.notBefore, clock.now < notBefore {
-                return .wait(notBefore - clock.now)
+                if state.hydrating.retry != nil, state.hydrating.retryAt == notBefore { return .nothing }
+                return .wait(until: notBefore)
             }
             state.hydrating.running = true
             return .run
         }
         switch next {
         case .nothing: break
-        case .wait(let wait): scheduleHydrationRetry(after: wait)
+        case .wait(let until): scheduleHydrationRetry(until: until)
         case .run: Task { await self.hydrate() }
         }
     }
 
-    private func scheduleHydrationRetry(after wait: Duration) {
+    private func scheduleHydrationRetry(until: Duration) {
         let retry = Task { [weak self, clock] in
-            do { try await clock.sleep(for: wait) } catch { return }
+            do { try await clock.sleep(for: until - clock.now) } catch { return }
             self?.hydrateIfNeeded()
         }
         state.withLock { state in
             state.hydrating.retry?.cancel()
             state.hydrating.retry = retry
+            state.hydrating.retryAt = until
         }
     }
 

@@ -504,6 +504,8 @@ final class FakeCore: Core, @unchecked Sendable {
         }
     }
 
+    override func queue() throws -> [MarfaCore.QueuedWrite] { [] }
+
     override func discard(id: String) throws -> Bool {
         state.withLock { $0.refused.remove(id) != nil }
     }
