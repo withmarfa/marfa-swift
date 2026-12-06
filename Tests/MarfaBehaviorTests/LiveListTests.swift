@@ -226,6 +226,39 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func aHeldRowWantedWhileTheListShrinksInFlightIsNotACrash(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(5, in: copy)
+        let shrunk = Mutex<(gate: AsyncStream<Void>, count: Int)?>(nil)
+        let reads = LiveListReads(
+            ids: { filters, sort in
+                let listed = try await copy.items.listIDs(filters, sort: sort)
+                let taken = shrunk.withLock { state -> (gate: AsyncStream<Void>, count: Int)? in
+                    defer { state = nil }
+                    return state
+                }
+                guard let held = taken else { return listed }
+                for await _ in held.gate { break }
+                return Rows(Array(listed.rows.prefix(held.count)), completeness: listed.completeness)
+            },
+            rows: { ids in try await copy.items.get(ids, includingBin: true) })
+        let list = LiveList(copy, reads: reads)
+        try await Self.settled(list, rows: 0..<5)
+
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        shrunk.withLock { $0 = (gate, 2) }
+        let refreshing = Task { await list.refresh() }
+        try await eventually("the relist is held") { shrunk.withLock { $0 == nil } }
+        #expect(list.item(at: 4) != nil)
+        release.yield()
+        await refreshing.value
+
+        #expect(list.count == 2 && list.item(at: 4) == nil)
+        try await Self.settled(list, rows: 0..<2)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func aRefusedSortIsAnErrorAndNotACrash(kind: CopyKind) async throws {
         let copy = try await kind.open()
         _ = try await ItemsOffline.note("n", in: copy)

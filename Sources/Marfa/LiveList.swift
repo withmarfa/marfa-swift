@@ -166,7 +166,8 @@ public final class LiveList {
         startRead()
     }
 
-    private func want(_ range: Range<Int>) {
+    private func want(_ wanted: Range<Int>) {
+        let range = max(0, wanted.lowerBound)..<max(0, wanted.upperBound)
         guard !range.isEmpty else { return }
         guard let held = demand,
             range.lowerBound <= held.upperBound + Self.margin, held.lowerBound <= range.upperBound + Self.margin
@@ -304,7 +305,9 @@ public final class LiveList {
 
     private func rowsWanted() -> Bool {
         guard let demand else { return false }
-        return (demand.lowerBound..<min(demand.upperBound, ids.count)).contains { rows[ids[$0]] == nil }
+        let lower = max(0, demand.lowerBound)
+        let upper = min(demand.upperBound, ids.count)
+        return lower < upper && (lower..<upper).contains { rows[ids[$0]] == nil }
     }
 
     private func apply(_ plan: Plan, _ result: Result<Outcome, any Error>) {

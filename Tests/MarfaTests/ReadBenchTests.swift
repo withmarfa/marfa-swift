@@ -48,6 +48,9 @@ struct ReadBench {
         let fifty = try await copy.items.listIDs(filters).rows.prefix(50).map { $0 }
         let batch = try await Self.timed { _ = try await copy.items.get(fifty) }
 
+        let thousand = Array(try await copy.items.listIDs(filters).rows.prefix(1_000))
+        let links = try await Self.timed { _ = try await copy.items.links(in: thousand) }
+
         let opening = try await Self.timed {
             let list = LiveList(copy, filters: filters)
             while list.isLoading || (0..<20).contains(where: { list.item(at: $0) == nil }) {
@@ -63,6 +66,7 @@ struct ReadBench {
               of which decoding the rows: \(decode)
             \(lines.joined(separator: "\n"))
               items.get of 50 ids: \(batch)
+              items.links(in:) of 1,000 ids: \(links)
               LiveList from open to the first 20 rows: \(opening)
             """)
         await copy.close()
