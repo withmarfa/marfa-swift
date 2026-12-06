@@ -189214,21 +189214,35 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/revoke_keys`.
                 public var revokeKeys: Swift.Bool?
-                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, in the same write. Needs `items.purge`; a key also needs write on those types and `schema.write`. Omitting it, or `false`, keeps them.
+                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
                 ///
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/remove_data`.
                 public var removeData: Swift.Bool?
+                /// With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
+                ///
+                /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/dry_run`.
+                public var dryRun: Swift.Bool?
+                /// The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
+                ///
+                /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/confirm`.
+                public var confirm: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - revokeKeys: Also revoke every key the app minted, and every key those keys minted, but an owner's key (`owner_key`). Omitting it, or `false`, leaves them working.
-                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, in the same write. Needs `items.purge`; a key also needs write on those types and `schema.write`. Omitting it, or `false`, keeps them.
+                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                ///   - dryRun: With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
+                ///   - confirm: The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
                 public init(
                     revokeKeys: Swift.Bool? = nil,
-                    removeData: Swift.Bool? = nil
+                    removeData: Swift.Bool? = nil,
+                    dryRun: Swift.Bool? = nil,
+                    confirm: Swift.String? = nil
                 ) {
                     self.revokeKeys = revokeKeys
                     self.removeData = removeData
+                    self.dryRun = dryRun
+                    self.confirm = confirm
                 }
             }
             public var query: Operations.RevokeAppGrant.Input.Query
@@ -189289,13 +189303,58 @@ public enum Operations {
                 public var headers: Operations.RevokeAppGrant.Output.Ok.Headers
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/200/content`.
                 @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/200/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/200/content/json/value1`.
+                        public var value1: Components.Schemas.SignInEnded?
+                        /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/200/content/json/value2`.
+                        public var value2: Components.Schemas.EndingPreview?
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Components.Schemas.SignInEnded? = nil,
+                            value2: Components.Schemas.EndingPreview? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1?.encode(to: encoder)
+                            try self.value2?.encode(to: encoder)
+                        }
+                    }
                     /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/200/content/application\/json`.
-                    case json(Components.Schemas.SignInEnded)
+                    case json(Operations.RevokeAppGrant.Output.Ok.Body.JsonPayload)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.SignInEnded {
+                    public var json: Operations.RevokeAppGrant.Output.Ok.Body.JsonPayload {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -189319,7 +189378,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns `ok: true`. The app's grant is revoked. With `remove_data` `true`, also returns `data`: each namespace whose data was removed, and the other sign-ins that used it.
+            /// Returns `ok: true`. The app's grant is revoked. With `remove_data` `true`, also returns `data`: each namespace whose data was removed, and the other sign-ins that used it. With `dry_run` `true`, returns what ending would end and delete instead, and nothing ends.
             ///
             /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)/responses/200`.
             ///
@@ -189407,7 +189466,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: the query has a parameter this endpoint doesn't take, or `revoke_keys` or `remove_data` is neither `true` nor `false`, or is named more than once. Nothing is revoked.
+            /// - `validation_error`: the query has a parameter this endpoint doesn't take, `revoke_keys`, `remove_data` or `dry_run` isn't `true` or `false` or is named twice, or `confirm` is empty or comes with `dry_run`. Nothing is revoked.
             /// - `bulk_cap_exceeded`: with `remove_data`, the app holds more than 1,000 items. Nothing is revoked; delete them first with `DELETE /app-vendors/{vendor}/data`.
             ///
             /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)/responses/400`.
@@ -189731,13 +189790,58 @@ public enum Operations {
                 public var headers: Operations.RevokeAppGrant.Output.Conflict.Headers
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content`.
                 @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json/value1`.
+                        public var value1: Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal?
+                        /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json/value2`.
+                        public var value2: Components.Schemas.ConfirmationStaleRefusal?
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal? = nil,
+                            value2: Components.Schemas.ConfirmationStaleRefusal? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1?.encode(to: encoder)
+                            try self.value2?.encode(to: encoder)
+                        }
+                    }
                     /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/application\/json`.
-                    case json(Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal)
+                    case json(Operations.RevokeAppGrant.Output.Conflict.Body.JsonPayload)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal {
+                    public var json: Operations.RevokeAppGrant.Output.Conflict.Body.JsonPayload {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -189761,8 +189865,11 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or table column outside the app's namespaces names one of its types. Nothing is revoked.
-            /// - `type_has_subtypes`: with `remove_data`, a type outside the app's namespaces inherits from one of its types. Nothing is revoked.
+            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or table column outside the app's namespaces names one of its types.
+            /// - `type_has_subtypes`: with `remove_data`, a type outside them inherits from one.
+            /// - `confirmation_stale`: with `confirm`, what ending would end, `revoke_keys` or `remove_data` differs from the dry run that gave it.
+            ///
+            /// Nothing is revoked.
             ///
             /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)/responses/409`.
             ///
@@ -206125,21 +206232,35 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/revoke_keys`.
                 public var revokeKeys: Swift.Bool?
-                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, in the same write. Needs `items.purge`; a key also needs write on those types and `schema.write`. Omitting it, or `false`, keeps them.
+                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
                 ///
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/remove_data`.
                 public var removeData: Swift.Bool?
+                /// With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
+                ///
+                /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/dry_run`.
+                public var dryRun: Swift.Bool?
+                /// The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
+                ///
+                /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/confirm`.
+                public var confirm: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - revokeKeys: For an app, also revoke every key it minted but an owner's key (`owner_key`), as its `minted_by` entries show. Only an app takes it.
-                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, in the same write. Needs `items.purge`; a key also needs write on those types and `schema.write`. Omitting it, or `false`, keeps them.
+                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                ///   - dryRun: With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
+                ///   - confirm: The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
                 public init(
                     revokeKeys: Swift.Bool? = nil,
-                    removeData: Swift.Bool? = nil
+                    removeData: Swift.Bool? = nil,
+                    dryRun: Swift.Bool? = nil,
+                    confirm: Swift.String? = nil
                 ) {
                     self.revokeKeys = revokeKeys
                     self.removeData = removeData
+                    self.dryRun = dryRun
+                    self.confirm = confirm
                 }
             }
             public var query: Operations.EndSignIn.Input.Query
@@ -206209,13 +206330,58 @@ public enum Operations {
                 public var headers: Operations.EndSignIn.Output.Ok.Headers
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/200/content`.
                 @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/200/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/200/content/json/value1`.
+                        public var value1: Components.Schemas.SignInEnded?
+                        /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/200/content/json/value2`.
+                        public var value2: Components.Schemas.EndingPreview?
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Components.Schemas.SignInEnded? = nil,
+                            value2: Components.Schemas.EndingPreview? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1?.encode(to: encoder)
+                            try self.value2?.encode(to: encoder)
+                        }
+                    }
                     /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/200/content/application\/json`.
-                    case json(Components.Schemas.SignInEnded)
+                    case json(Operations.EndSignIn.Output.Ok.Body.JsonPayload)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.SignInEnded {
+                    public var json: Operations.EndSignIn.Output.Ok.Body.JsonPayload {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -206239,7 +206405,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns `ok: true`. The sign-in has ended. With `remove_data` `true`, also returns `data`: each namespace whose data was removed, and the other sign-ins that used it.
+            /// Returns `ok: true`. The sign-in has ended. With `remove_data` `true`, also returns `data`: each namespace whose data was removed, and the other sign-ins that used it. With `dry_run` `true`, returns what ending would end and delete instead, and nothing ends.
             ///
             /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)/responses/200`.
             ///
@@ -206327,7 +206493,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: `revoke_keys` or `remove_data` is neither `true` nor `false`, or is named more than once, or it is `true` and the ID names a browser or a key. Nothing ends.
+            /// - `validation_error`: `revoke_keys`, `remove_data` or `dry_run` isn't `true` or `false` or is named twice, either of the first two is `true` for a browser or a key, or `confirm` is empty or comes with `dry_run`. Nothing ends.
             /// - `bulk_cap_exceeded`: with `remove_data`, the app holds more than 1,000 items. Nothing ends; delete them first with `DELETE /app-vendors/{vendor}/data`.
             ///
             /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)/responses/400`.
@@ -206651,13 +206817,58 @@ public enum Operations {
                 public var headers: Operations.EndSignIn.Output.Conflict.Headers
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/409/content`.
                 @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/409/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/409/content/json/value1`.
+                        public var value1: Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal?
+                        /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/409/content/json/value2`.
+                        public var value2: Components.Schemas.ConfirmationStaleRefusal?
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal? = nil,
+                            value2: Components.Schemas.ConfirmationStaleRefusal? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1?.encode(to: encoder)
+                            try self.value2?.encode(to: encoder)
+                        }
+                    }
                     /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal)
+                    case json(Operations.EndSignIn.Output.Conflict.Body.JsonPayload)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal {
+                    public var json: Operations.EndSignIn.Output.Conflict.Body.JsonPayload {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -206681,9 +206892,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance. Rebuild the working copy from the instance at this address.
-            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or table column outside the app's namespaces names one of its types.
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance.
+            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or column outside the app's namespaces names one of its types.
             /// - `type_has_subtypes`: with `remove_data`, a type outside them inherits from one.
+            /// - `confirmation_stale`: `confirm` no longer matches what would end, `revoke_keys` or `remove_data`.
             ///
             /// Nothing ends.
             ///

@@ -2158,11 +2158,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/remaining_hidden`.
             public var remainingHidden: Swift.Bool?
-            /// On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains, `settings_error` names a refusal or, without `confirm`, a setting has a `reason`. Absent otherwise.
+            /// On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains or `settings_error` says why. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_rewritten`.
             public var settingsRewritten: Swift.Bool?
-            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
+            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a setting is one a move can't rewrite or a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error`.
             public struct SettingsErrorPayload: Codable, Hashable, Sendable {
@@ -2174,7 +2174,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error/message`.
                 public var message: Swift.String
-                /// More about the refusal, as the setting's own operation gives it.
+                /// More about the refusal, as the setting's own operation or a refused move gives it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error/details`.
                 public struct DetailsPayload: Codable, Hashable, Sendable {
@@ -2194,7 +2194,7 @@ extension Components {
                         try encoder.encodeAdditionalProperties(additionalProperties)
                     }
                 }
-                /// More about the refusal, as the setting's own operation gives it.
+                /// More about the refusal, as the setting's own operation or a refused move gives it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error/details`.
                 public var details: Components.Schemas.BulkActionResult.SettingsErrorPayload.DetailsPayload?
@@ -2203,7 +2203,7 @@ extension Components {
                 /// - Parameters:
                 ///   - code: A machine-readable code for the refusal. Use it in your logic.
                 ///   - message: A description of the refusal for a person to read. It can change, so don't match on it.
-                ///   - details: More about the refusal, as the setting's own operation gives it.
+                ///   - details: More about the refusal, as the setting's own operation or a refused move gives it.
                 public init(
                     code: Swift.String,
                     message: Swift.String,
@@ -2219,7 +2219,7 @@ extension Components {
                     case details
                 }
             }
-            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
+            /// On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a setting is one a move can't rewrite or a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionResult/settings_error`.
             public var settingsError: Components.Schemas.BulkActionResult.SettingsErrorPayload?
@@ -2238,8 +2238,8 @@ extension Components {
             ///   - settingsLeft: On a type move sent with `confirm`, every setting naming the old type when the job finished that the dry run didn't list, and each listed one Marfa couldn't rewrite, which has `error`. Marfa left each as it was. Absent otherwise.
             ///   - remaining: On a type move, how many items you can see are still of the old type when the job finished, in any state: those it left unchanged and any written since the move began. Absent otherwise.
             ///   - remainingHidden: On a type move, `true` if items your source filter hides are still of the old type. A move takes only items you can see. Absent otherwise.
-            ///   - settingsRewritten: On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains, `settings_error` names a refusal or, without `confirm`, a setting has a `reason`. Absent otherwise.
-            ///   - settingsError: On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
+            ///   - settingsRewritten: On a type move, `true` if Marfa rewrote `settings`. `false`, with none rewritten, if an old-type item remains or `settings_error` says why. Absent otherwise.
+            ///   - settingsError: On a type move, why Marfa rewrote none of `settings`: the new type is gone or, without `confirm`, a setting is one a move can't rewrite or a folder or view would refuse its rewrite. Fix that, then run the move again. Absent otherwise.
             public init(
                 action: Swift.String,
                 matched: Swift.Int,
@@ -28127,6 +28127,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSetting/secret`.
             public var secret: Swift.Bool?
+            /// `true` if the value spans several lines, so an app draws a multi-line field. Only a `text` setting takes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorSetting/multiline`.
+            public var multiline: Swift.Bool?
             /// The value the setting starts with, of its `kind`. A secret setting has none.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSetting/default`.
@@ -28146,6 +28150,7 @@ extension Components {
             ///   - label: The name people see for the setting.
             ///   - kind: What the setting holds: `text`, a `number`, `true` or `false` for `boolean`, or one of its `choices` for `choice`.
             ///   - secret: `true` if the setting holds a secret, which is `text` and has no `default`.
+            ///   - multiline: `true` if the value spans several lines, so an app draws a multi-line field. Only a `text` setting takes it.
             ///   - _default: The value the setting starts with, of its `kind`. A secret setting has none.
             ///   - required: `true` if the connector needs the setting set to run.
             ///   - choices: The values a `choice` setting takes. Present only for a `choice` setting.
@@ -28154,6 +28159,7 @@ extension Components {
                 label: Swift.String,
                 kind: Components.Schemas.PluginConnectorSetting.KindPayload,
                 secret: Swift.Bool? = nil,
+                multiline: Swift.Bool? = nil,
                 _default: OpenAPIRuntime.OpenAPIValueContainer? = nil,
                 required: Swift.Bool,
                 choices: [Swift.String]? = nil
@@ -28162,6 +28168,7 @@ extension Components {
                 self.label = label
                 self.kind = kind
                 self.secret = secret
+                self.multiline = multiline
                 self._default = _default
                 self.required = required
                 self.choices = choices
@@ -28171,6 +28178,7 @@ extension Components {
                 case label
                 case kind
                 case secret
+                case multiline
                 case _default = "default"
                 case required
                 case choices
@@ -28193,6 +28201,10 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .secret
                 )
+                self.multiline = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .multiline
+                )
                 self._default = try container.decodeIfPresent(
                     OpenAPIRuntime.OpenAPIValueContainer.self,
                     forKey: ._default
@@ -28210,6 +28222,7 @@ extension Components {
                     "label",
                     "kind",
                     "secret",
+                    "multiline",
                     "default",
                     "required",
                     "choices"
@@ -30407,6 +30420,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/required`.
             public var required: Swift.Bool
+            /// `true` if the value spans several lines.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/multiline`.
+            public var multiline: Swift.Bool
             /// The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set and for a secret Marfa can't read.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/value`.
@@ -30426,6 +30443,7 @@ extension Components {
             ///   - kind: What the setting holds.
             ///   - secret: `true` if the setting holds a secret.
             ///   - required: `true` if the connector needs a value to run.
+            ///   - multiline: `true` if the value spans several lines.
             ///   - value: The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set and for a secret Marfa can't read.
             ///   - set: `true` if a value Marfa can read is set.
             ///   - unreadable: `true` if a secret holds a value Marfa can't read. Treat it as unset; the owner sets it again.
@@ -30434,6 +30452,7 @@ extension Components {
                 kind: Components.Schemas.ConnectorOwnSetting.KindPayload,
                 secret: Swift.Bool,
                 required: Swift.Bool,
+                multiline: Swift.Bool,
                 value: OpenAPIRuntime.OpenAPIValueContainer,
                 set: Swift.Bool,
                 unreadable: Swift.Bool
@@ -30442,6 +30461,7 @@ extension Components {
                 self.kind = kind
                 self.secret = secret
                 self.required = required
+                self.multiline = multiline
                 self.value = value
                 self.set = set
                 self.unreadable = unreadable
@@ -30451,6 +30471,7 @@ extension Components {
                 case kind
                 case secret
                 case required
+                case multiline
                 case value
                 case set
                 case unreadable
@@ -30473,6 +30494,10 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .required
                 )
+                self.multiline = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .multiline
+                )
                 self.value = try container.decode(
                     OpenAPIRuntime.OpenAPIValueContainer.self,
                     forKey: .value
@@ -30490,6 +30515,7 @@ extension Components {
                     "kind",
                     "secret",
                     "required",
+                    "multiline",
                     "value",
                     "set",
                     "unreadable"
@@ -30590,6 +30616,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSettingValue/required`.
             public var required: Swift.Bool
+            /// `true` if the value spans several lines, so draw a multi-line field. Always `false` unless `kind` is `text`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorSettingValue/multiline`.
+            public var multiline: Swift.Bool
             /// The value the connector reads while none is set, or `null`. Always `null` for a secret.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSettingValue/default`.
@@ -30615,6 +30645,7 @@ extension Components {
             ///   - choices: The values a `choice` setting takes, or `null` for another kind.
             ///   - secret: `true` if the setting holds a secret, whose value Marfa never shows you.
             ///   - required: `true` if the connector needs a value to run.
+            ///   - multiline: `true` if the value spans several lines, so draw a multi-line field. Always `false` unless `kind` is `text`.
             ///   - _default: The value the connector reads while none is set, or `null`. Always `null` for a secret.
             ///   - value: The value set, or the `default` while none is set. Always `null` for a secret.
             ///   - set: `true` if a value is set. For a secret, `true` only if Marfa can read the value set.
@@ -30626,6 +30657,7 @@ extension Components {
                 choices: [Swift.String]? = nil,
                 secret: Swift.Bool,
                 required: Swift.Bool,
+                multiline: Swift.Bool,
                 _default: OpenAPIRuntime.OpenAPIValueContainer,
                 value: OpenAPIRuntime.OpenAPIValueContainer,
                 set: Swift.Bool,
@@ -30637,6 +30669,7 @@ extension Components {
                 self.choices = choices
                 self.secret = secret
                 self.required = required
+                self.multiline = multiline
                 self._default = _default
                 self.value = value
                 self.set = set
@@ -30649,6 +30682,7 @@ extension Components {
                 case choices
                 case secret
                 case required
+                case multiline
                 case _default = "default"
                 case value
                 case set
@@ -30680,6 +30714,10 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .required
                 )
+                self.multiline = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .multiline
+                )
                 self._default = try container.decode(
                     OpenAPIRuntime.OpenAPIValueContainer.self,
                     forKey: ._default
@@ -30703,6 +30741,7 @@ extension Components {
                     "choices",
                     "secret",
                     "required",
+                    "multiline",
                     "default",
                     "value",
                     "set",
@@ -33709,6 +33748,351 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case ok
                 case data
+            }
+        }
+        /// A vendor's data that ending an app would delete, with the sign-ins that still use it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EndingVendorData`.
+        public struct EndingVendorData: Codable, Hashable, Sendable {
+            /// The `app.<vendor>` namespace.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/vendor`.
+            public var vendor: Swift.String
+            /// The OAuth client ID of the app that holds the namespace.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/client_id`.
+            public var clientId: Swift.String?
+            /// Each type under the namespace, with its items counted by state.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/types`.
+            public var types: [Components.Schemas.AppVendorDataType]
+            /// How many items the namespace holds in every state.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/items`.
+            public var items: Swift.Int
+            /// How many links the removal deletes between the namespace's items and items it keeps. Those items stay. A link made, changed or removed since makes the `confirm` stale.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/links`.
+            public var links: Swift.Int
+            /// Each other sign-in of the app that uses the namespace. Empty when there is none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingVendorData/still_used_by`.
+            public var stillUsedBy: [Components.Schemas.VendorUser]
+            /// Creates a new `EndingVendorData`.
+            ///
+            /// - Parameters:
+            ///   - vendor: The `app.<vendor>` namespace.
+            ///   - clientId: The OAuth client ID of the app that holds the namespace.
+            ///   - types: Each type under the namespace, with its items counted by state.
+            ///   - items: How many items the namespace holds in every state.
+            ///   - links: How many links the removal deletes between the namespace's items and items it keeps. Those items stay. A link made, changed or removed since makes the `confirm` stale.
+            ///   - stillUsedBy: Each other sign-in of the app that uses the namespace. Empty when there is none.
+            public init(
+                vendor: Swift.String,
+                clientId: Swift.String? = nil,
+                types: [Components.Schemas.AppVendorDataType],
+                items: Swift.Int,
+                links: Swift.Int,
+                stillUsedBy: [Components.Schemas.VendorUser]
+            ) {
+                self.vendor = vendor
+                self.clientId = clientId
+                self.types = types
+                self.items = items
+                self.links = links
+                self.stillUsedBy = stillUsedBy
+            }
+            public enum CodingKeys: String, CodingKey {
+                case vendor
+                case clientId = "client_id"
+                case types
+                case items
+                case links
+                case stillUsedBy = "still_used_by"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.vendor = try container.decode(
+                    Swift.String.self,
+                    forKey: .vendor
+                )
+                self.clientId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .clientId
+                )
+                self.types = try container.decode(
+                    [Components.Schemas.AppVendorDataType].self,
+                    forKey: .types
+                )
+                self.items = try container.decode(
+                    Swift.Int.self,
+                    forKey: .items
+                )
+                self.links = try container.decode(
+                    Swift.Int.self,
+                    forKey: .links
+                )
+                self.stillUsedBy = try container.decode(
+                    [Components.Schemas.VendorUser].self,
+                    forKey: .stillUsedBy
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "vendor",
+                    "client_id",
+                    "types",
+                    "items",
+                    "links",
+                    "still_used_by"
+                ])
+            }
+        }
+        /// What ending a sign-in would end and delete. Nothing has ended.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EndingPreview`.
+        public struct EndingPreview: Codable, Hashable, Sendable {
+            /// What the ID names.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case browser = "browser"
+                case app = "app"
+                case key = "key"
+            }
+            /// What the ID names.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/kind`.
+            public var kind: Components.Schemas.EndingPreview.KindPayload
+            /// The sign-in the ID names.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/sign_in`.
+            public var signIn: Components.Schemas.SignIn
+            /// For an app, what it was approved for.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/scopes`.
+            public var scopes: [Swift.String]?
+            /// For an app, its webhooks, which are deleted with it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/webhooks`.
+            public var webhooks: [Components.Schemas.EndingWebhook]?
+            /// For an app, with `remove_data` `true`, every webhook that ending deletes because it names a type of the namespaces being deleted, whoever made it. It includes the app's own webhooks that name those types. A change to one makes the `confirm` stale.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/webhooks_dropped`.
+            public var webhooksDropped: [Components.Schemas.EndingWebhook]?
+            /// For an app, with `revoke_keys` `true`, the keys that are revoked with it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/keys`.
+            public var keys: [Components.Schemas.EndingKey]?
+            /// For an app, without `revoke_keys`, how many keys it made, which keep working.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/keys_kept`.
+            public var keysKept: Swift.Int?
+            /// For an app, with `remove_data` `true`, each namespace it holds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/data`.
+            public var data: [Components.Schemas.EndingVendorData]?
+            /// For an app, how many token chains end with it. The count is of now: the app refreshes them as it works.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/token_chains`.
+            public var tokenChains: Swift.Int?
+            /// For an app, whether ending it ends the credential that made this request.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/ends_this_connection`.
+            public var endsThisConnection: Swift.Bool?
+            /// Send it as `confirm` with the same `revoke_keys` and `remove_data` to end only what this answer shows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingPreview/confirm`.
+            public var confirm: Swift.String
+            /// Creates a new `EndingPreview`.
+            ///
+            /// - Parameters:
+            ///   - kind: What the ID names.
+            ///   - signIn: The sign-in the ID names.
+            ///   - scopes: For an app, what it was approved for.
+            ///   - webhooks: For an app, its webhooks, which are deleted with it.
+            ///   - webhooksDropped: For an app, with `remove_data` `true`, every webhook that ending deletes because it names a type of the namespaces being deleted, whoever made it. It includes the app's own webhooks that name those types. A change to one makes the `confirm` stale.
+            ///   - keys: For an app, with `revoke_keys` `true`, the keys that are revoked with it.
+            ///   - keysKept: For an app, without `revoke_keys`, how many keys it made, which keep working.
+            ///   - data: For an app, with `remove_data` `true`, each namespace it holds.
+            ///   - tokenChains: For an app, how many token chains end with it. The count is of now: the app refreshes them as it works.
+            ///   - endsThisConnection: For an app, whether ending it ends the credential that made this request.
+            ///   - confirm: Send it as `confirm` with the same `revoke_keys` and `remove_data` to end only what this answer shows.
+            public init(
+                kind: Components.Schemas.EndingPreview.KindPayload,
+                signIn: Components.Schemas.SignIn,
+                scopes: [Swift.String]? = nil,
+                webhooks: [Components.Schemas.EndingWebhook]? = nil,
+                webhooksDropped: [Components.Schemas.EndingWebhook]? = nil,
+                keys: [Components.Schemas.EndingKey]? = nil,
+                keysKept: Swift.Int? = nil,
+                data: [Components.Schemas.EndingVendorData]? = nil,
+                tokenChains: Swift.Int? = nil,
+                endsThisConnection: Swift.Bool? = nil,
+                confirm: Swift.String
+            ) {
+                self.kind = kind
+                self.signIn = signIn
+                self.scopes = scopes
+                self.webhooks = webhooks
+                self.webhooksDropped = webhooksDropped
+                self.keys = keys
+                self.keysKept = keysKept
+                self.data = data
+                self.tokenChains = tokenChains
+                self.endsThisConnection = endsThisConnection
+                self.confirm = confirm
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case signIn = "sign_in"
+                case scopes
+                case webhooks
+                case webhooksDropped = "webhooks_dropped"
+                case keys
+                case keysKept = "keys_kept"
+                case data
+                case tokenChains = "token_chains"
+                case endsThisConnection = "ends_this_connection"
+                case confirm
+            }
+        }
+        /// A webhook that ending an app deletes, or that deleting its data deletes.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EndingWebhook`.
+        public struct EndingWebhook: Codable, Hashable, Sendable {
+            /// Unique identifier for the webhook.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingWebhook/id`.
+            public var id: Swift.String
+            /// Where Marfa sends the events.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingWebhook/url`.
+            public var url: Swift.String
+            /// The events Marfa sends, such as `item.created`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingWebhook/events`.
+            public var events: [Swift.String]
+            /// The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingWebhook/type_filter`.
+            public var typeFilter: Swift.String?
+            /// Whether Marfa sends events.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingWebhook/active`.
+            public var active: Swift.Bool
+            /// Creates a new `EndingWebhook`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier for the webhook.
+            ///   - url: Where Marfa sends the events.
+            ///   - events: The events Marfa sends, such as `item.created`.
+            ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type.
+            ///   - active: Whether Marfa sends events.
+            public init(
+                id: Swift.String,
+                url: Swift.String,
+                events: [Swift.String],
+                typeFilter: Swift.String? = nil,
+                active: Swift.Bool
+            ) {
+                self.id = id
+                self.url = url
+                self.events = events
+                self.typeFilter = typeFilter
+                self.active = active
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case url
+                case events
+                case typeFilter = "type_filter"
+                case active
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.url = try container.decode(
+                    Swift.String.self,
+                    forKey: .url
+                )
+                self.events = try container.decode(
+                    [Swift.String].self,
+                    forKey: .events
+                )
+                self.typeFilter = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .typeFilter
+                )
+                self.active = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .active
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "url",
+                    "events",
+                    "type_filter",
+                    "active"
+                ])
+            }
+        }
+        /// An API key that ending an app with `revoke_keys` revokes.
+        ///
+        /// - Remark: Generated from `#/components/schemas/EndingKey`.
+        public struct EndingKey: Codable, Hashable, Sendable {
+            /// Unique identifier for the key.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingKey/id`.
+            public var id: Swift.String
+            /// The key's label.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingKey/label`.
+            public var label: Swift.String
+            /// The key's own source.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EndingKey/source`.
+            public var source: Swift.String
+            /// Creates a new `EndingKey`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier for the key.
+            ///   - label: The key's label.
+            ///   - source: The key's own source.
+            public init(
+                id: Swift.String,
+                label: Swift.String,
+                source: Swift.String
+            ) {
+                self.id = id
+                self.label = label
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case label
+                case source
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.label = try container.decode(
+                    Swift.String.self,
+                    forKey: .label
+                )
+                self.source = try container.decode(
+                    Swift.String.self,
+                    forKey: .source
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "label",
+                    "source"
+                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/MarfaNull`.
