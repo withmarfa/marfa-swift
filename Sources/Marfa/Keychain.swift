@@ -24,6 +24,10 @@ public struct Keychain: Sendable, Hashable {
     /// The data protection keychain, in `accessGroup`: a keychain access group or app group the app's
     /// entitlements name, such as `ABCDE12345.com.example.notes`, so an app and its extensions share what
     /// it keeps.
+    ///
+    /// On macOS the app needs the `keychain-access-groups` entitlement, or an app group, authorized by a provisioning
+    /// profile, and the data protection keychain exists only in a user login context. Without them its calls throw a
+    /// ``Failure`` (Apple's TN3137, "On Mac keychains").
     public init(accessGroup: String) {
         self.init(identity: "group \(accessGroup)") { query, _ in
             query[kSecUseDataProtectionKeychain] = true
