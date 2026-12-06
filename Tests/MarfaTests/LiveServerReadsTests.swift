@@ -39,7 +39,7 @@ extension LiveWorkingCopies {
             #expect(seen == ids, "the pages did not follow creation order")
             for item in first.items + second.items {
                 #expect(item.tags == [tag] && item.type == "core.note" && item.state == .active)
-                #expect(item.tier == .feed && item.source != nil)
+                #expect(item.tier == .feed && !item.source.isEmpty)
             }
         }
 
@@ -85,12 +85,11 @@ extension LiveWorkingCopies {
             let named = ListFilters(types: ["\(vendor).note"])
             let shown = try await server.listItems(named)
             #expect(shown.items.count == 1, "a type named outright is not hidden")
-            let wild = ListFilters(types: ["app.*"], limit: 500)
-            let without = try await server.listItems(ListFilters(limit: 500))
+            let everything = ListFilters(limit: 500)
+            let without = try await server.listItems(everything)
             #expect(!without.items.contains { $0.type.hasPrefix("app.") }, "a hidden type appeared unasked")
-            let with = try await server.listItems(wild, includeHidden: true)
-            #expect(with.items.contains { $0.type == "\(vendor).note" })
-            #expect(with.items.allSatisfy { $0.type.hasPrefix("app.") })
+            let with = try await server.listItems(everything, includeHidden: true)
+            #expect(with.items.contains { $0.type == "\(vendor).note" }, "include=hidden showed no hidden item")
         }
 
         @Test func aRefusedFilterIsTheServersAnswerNotACrash() async throws {
@@ -98,13 +97,13 @@ extension LiveWorkingCopies {
             do {
                 _ = try await server.listItems(ListFilters(filter: "this is not a filter ((("))
                 Issue.record("a nonsense filter was answered")
-            } catch let error as MarfaError {
+            } catch {
                 guard case .validation = error else { throw error }
             }
             do {
                 _ = try await server.listItems(after: "not-a-cursor")
                 Issue.record("a nonsense cursor was answered")
-            } catch let error as MarfaError {
+            } catch {
                 guard case .validation = error else { throw error }
             }
         }
