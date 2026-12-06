@@ -5,7 +5,7 @@ extension CopyDriver {
     public struct SignOutQuestion: Sendable, Hashable {
         /// Why the question is asked again after the app answered ``SignOutDecision/discard(_:)``.
         public enum Retry: Sendable, Hashable {
-            /// Discarding took some writes out and left the others standing differently.
+            /// Discarding took at least one write out, and writes the server has not taken remain.
             case changed
             /// The copy took none of the named writes out, so offering to discard them again does nothing.
             case nothingDiscarded

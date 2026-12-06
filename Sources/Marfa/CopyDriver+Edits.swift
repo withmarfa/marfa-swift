@@ -31,7 +31,6 @@ extension Edit {
     }
 }
 
-// What a write made through the driver came to, for a caller that wants the queued write.
 final class WriteOutcome: Sendable {
     private enum State {
         case waiting([CheckedContinuation<QueuedWrite, any Error>])
@@ -79,7 +78,7 @@ public struct EditReceipt: Sendable {
     ///
     /// Edits to one item made in quick succession on one version share one write. Throws the error the copy refused
     /// this edit with, and waits for the driver to queue the edit: one edit window, or longer while the copy is busy.
-    /// Throws `closed` when ``CopyDriver/close()`` could not queue the edit.
+    /// Throws the error that stopped ``CopyDriver/close()`` queuing the edit.
     public func queued() async throws -> QueuedWrite {
         try await outcome.value()
     }

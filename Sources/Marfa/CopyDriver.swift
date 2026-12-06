@@ -669,8 +669,9 @@ public final class CopyDriver: Sendable {
 
     /// Queues every waiting edit, stops the driver and closes the copy.
     ///
-    /// The driver takes no new write from the moment this starts. The copy closes even when an edit could not be
-    /// queued; that throws ``CloseError/editsNotQueued(_:)`` with each such edit whole.
+    /// The driver takes no new write from the moment this starts. The copy closes even when the copy could not take an
+    /// edit for now; that throws ``CloseError/editsNotQueued(_:)`` with each such edit whole. An edit the copy refuses
+    /// goes to ``takeRejectedEdits()``, as at any flush, and does not make this throw.
     public func close() async throws {
         let first = state.withLock { state -> Bool in
             guard !state.closing, !state.closed else { return false }
