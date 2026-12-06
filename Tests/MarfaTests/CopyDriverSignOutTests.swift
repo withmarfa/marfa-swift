@@ -33,14 +33,14 @@ struct ACopyDriverSigningOut {
         #expect(!FileManager.default.fileExists(atPath: store.path))
     }
 
-    @Test func theAppSeesEveryUnsentWriteIncludingAnEditStillWaiting() async throws {
+    @Test func theAppSeesEveryUnsentWriteIncludingAnEditMadeThroughTheDriver() async throws {
         let (store, driver) = try await Self.opened()
         try await Self.note("one", in: driver)
         let created = try await driver.write {
             try await $0.items.create(Draft(type: "core.note", properties: ["body": "two"]))
         }
         let id = try #require(created.itemId)
-        _ = try await driver.update(id, Edit(properties: ["body": "three"], baseVersion: 0))
+        _ = try await driver.updateAsRead(id, Edit(properties: ["body": "three"], baseVersion: 0))
         let seen = Mutex<[QueuedWrite]>([])
         _ = try await driver.signOut(store: store, using: nil) { question in
             seen.withLock { $0 = question.writes }
@@ -48,8 +48,8 @@ struct ACopyDriverSigningOut {
         }
         let writes = seen.withLock { $0 }
         #expect(writes.count == 3)
-        #expect(writes.filter { $0.kind == .updateItem }.count == 1, "the waiting edit was not queued for the list")
-        try await driver.close()
+        #expect(writes.filter { $0.kind == .updateItem }.count == 1)
+        await driver.close()
     }
 
     @Test func cancelingChangesNothingAndTheDriverKeepsWorking() async throws {
@@ -60,7 +60,7 @@ struct ACopyDriverSigningOut {
         #expect(FileManager.default.fileExists(atPath: store.path))
         try await Self.note("two", in: driver)
         #expect(driver.counts.unsent == 2)
-        try await driver.close()
+        await driver.close()
     }
 
     @Test func removingTheStoreGivesUpTheUnsentWritesAndSaysHowMany() async throws {
@@ -130,6 +130,6 @@ struct ACopyDriverSigningOut {
             return .cancel
         }
         #expect(refused.withLock { $0 } == true)
-        try await driver.close()
+        await driver.close()
     }
 }

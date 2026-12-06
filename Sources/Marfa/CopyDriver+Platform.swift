@@ -10,7 +10,6 @@ import UIKit
 
 enum PlatformSignal: Sendable {
     case resigned
-    case terminating
     case reachable
 }
 
@@ -71,16 +70,7 @@ struct PlatformSignals: Sendable {
     func start(_ driver: CopyDriver) -> [PlatformWatch] {
         let hear: @Sendable (PlatformSignal) -> Void = { [weak driver] signal in
             guard let driver else { return }
-            if case .terminating = signal {
-                let done = DispatchSemaphore(value: 0)
-                Task.detached {
-                    await driver.hear(signal)
-                    done.signal()
-                }
-                _ = done.wait(timeout: .now() + 3)
-            } else {
-                Task { await driver.hear(signal) }
-            }
+            Task { await driver.hear(signal) }
         }
         var watches = [paths.start { hear(.reachable) }]
         for (center, name, signal) in notifications {
@@ -94,14 +84,12 @@ struct PlatformSignals: Sendable {
     private var notifications: [(NotificationCenter, Notification.Name, PlatformSignal)] {
         #if canImport(AppKit)
         [
-            (center, NSApplication.willResignActiveNotification, .resigned),
-            (center, NSApplication.willTerminateNotification, .terminating),
+            (center, NSApplication.willResignActiveNotification, .resigned)
         ] + (workspace.map { [($0, NSWorkspace.didWakeNotification, PlatformSignal.reachable)] } ?? [])
         #elseif canImport(UIKit)
         [
             (center, UIApplication.willResignActiveNotification, .resigned),
             (center, UIApplication.didEnterBackgroundNotification, .resigned),
-            (center, UIApplication.willTerminateNotification, .terminating),
             (center, UIApplication.willEnterForegroundNotification, .reachable),
         ]
         #else

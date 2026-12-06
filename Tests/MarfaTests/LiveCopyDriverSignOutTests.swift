@@ -31,7 +31,7 @@ extension LiveWorkingCopies {
             #expect(shown.withLock { $0 }.map(\.kind) == [.createItem], "the unsent create was not listed")
             #expect(FileManager.default.fileExists(atPath: store.path))
             let itemId = try #require(shown.withLock { $0 }.first?.itemId)
-            _ = try await driver.update(itemId, Edit(properties: ["body": "still running"], baseVersion: 0))
+            _ = try await driver.updateAsRead(itemId, Edit(properties: ["body": "still running"], baseVersion: 0))
 
             let removed = try await driver.signOut(store: store, using: nil) { _ in .removeStore }
             #expect(removed == .signedOut(unsent: 2, discarded: 0, storeRemoved: true))

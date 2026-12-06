@@ -102,7 +102,7 @@ struct ACopyDriverAskingBeforeSigningOut {
         let write = try await Self.note(rig)
         let create = write.id
         let created = try #require(write.itemId)
-        _ = try await rig.driver.update(created, Edit(properties: ["title": "M"], baseVersion: 0))
+        _ = try await rig.driver.updateAsRead(created, Edit(properties: ["title": "M"], baseVersion: 0))
         await rig.driver.sendNow()
         let questions = Mutex<[CopyDriver.SignOutQuestion]>([])
         _ = try await rig.driver.signOut(store: Self.store, using: nil) { question in

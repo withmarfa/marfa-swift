@@ -20,8 +20,7 @@ struct ACopyDriver {
         ], titleField: "title", bodyField: "body")
 
     static let pace = CopyDriver.Pace(
-        editWindow: .milliseconds(300), drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5),
-        mostHydrationWait: .seconds(300))
+        drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5), mostHydrationWait: .seconds(300))
 
     struct Rig {
         let fake: FakeCopy
@@ -61,209 +60,107 @@ struct ACopyDriver {
         return Rig(fake: fake, clock: clock, driver: driver, id: id, version: version)
     }
 
-    // MARK: Merging
+    // MARK: Writing
 
-    @Test func aLaterValueOfAFieldWinsAndEveryOtherFieldSurvives() {
-        let first = Edit(properties: ["title": "B", "body": "b"], baseVersion: 3, occurredAt: "2026-01-01T00:00:00Z")
-        let second = Edit(properties: ["title": "C"], baseVersion: 4, tier: .feed)
-        let merged = first.merged(with: second)
-        #expect(merged.properties == ["title": "C", "body": "b"])
-        #expect(merged.tier == .feed)
-        #expect(merged.occurredAt == "2026-01-01T00:00:00Z")
-        #expect(merged.baseVersion == 3)
+    static func updates(_ rig: Rig) -> [QueuedWrite] {
+        rig.fake.writes.filter { $0.kind == .updateItem }
     }
 
-    @Test func aPropertyClearedAfterItWasSetIsClearedAndOneSetAfterItWasClearedIsSet() {
-        let set = Edit(properties: ["extra": "x"], baseVersion: 1)
-        let clear = Edit(clearProperties: ["extra"], baseVersion: 1)
-        let cleared = set.merged(with: clear)
-        #expect(cleared.properties["extra"] == nil)
-        #expect(cleared.clearProperties == ["extra"])
-        let reset = clear.merged(with: set)
-        #expect(reset.properties["extra"] == "x")
-        #expect(reset.clearProperties.isEmpty)
-    }
-
-    @Test func aNullClearsNothingSoItNeitherUndoesAnEarlierValueNorReachesTheMergedEdit() {
-        let set = Edit(properties: ["extra": "x"], baseVersion: 1)
-        let null = Edit(properties: ["extra": .null, "title": .null], baseVersion: 1)
-        let merged = set.merged(with: null)
-        #expect(merged.properties == ["extra": "x"])
-        #expect(merged.clearProperties.isEmpty)
-    }
-
-    @Test func aLaterClearOfTheTimeWinsOverAnEarlierTime() {
-        let timed = Edit(baseVersion: 1, occurredAt: "2026-01-01T00:00:00Z")
-        let cleared = timed.merged(with: Edit(baseVersion: 1, clearOccurredAt: true))
-        #expect(cleared.occurredAt == nil && cleared.clearOccurredAt)
-        let timedAgain = cleared.merged(with: Edit(baseVersion: 1, occurredAt: "2026-02-02T00:00:00Z"))
-        #expect(timedAgain.occurredAt == "2026-02-02T00:00:00Z" && !timedAgain.clearOccurredAt)
-    }
-
-    @Test func anEditThatSaysMoreThanFieldsIsNotCoalescible() {
-        #expect(Edit(baseVersion: 1).isCoalescible)
-        #expect(!Edit(baseVersion: 1, exact: true).isCoalescible)
-        #expect(!Edit(replaceProperties: true, baseVersion: 1).isCoalescible)
-        #expect(!Edit(baseVersion: 1, sourceId: "s").isCoalescible)
-        #expect(!Edit(baseVersion: 1, type: "core.task").isCoalescible)
-    }
-
-    // MARK: Coalescing
-
-    @Test func quickEditsToOneItemAreOneWriteCarryingEveryFieldAnyOfThemChanged() async throws {
+    @Test func anEditIsInTheQueueAndTheCopyBeforeTheCallReturns() async throws {
         let rig = try await Self.rig()
-        let one = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        let two = try await rig.driver.update(rig.id, rig.edit(["extra": "x"]))
-        let three = try await rig.driver.update(rig.id, rig.edit(["title": "C"]))
-        #expect(try await rig.stored().isEmpty, "nothing is queued before the window ends")
-
-        try await rig.letTimePass(.milliseconds(300))
-        let written = try await one.queued()
-        #expect(try await two.queued() == written)
-        #expect(try await three.queued() == written)
-        let writes = try await rig.stored()
-        #expect(writes.map(\.id) == [written.id])
-        let item = try #require(try await rig.copy.items.get(rig.id))
-        #expect(item.properties["title"] == "C")
-        #expect(item.properties["extra"] == "x")
-        #expect(item.properties["body"] == "a")
+        let queued = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        #expect(try await rig.stored() == [queued])
+        #expect(try await rig.copy.items.get(rig.id)?.properties["title"] == "B")
+        #expect(try await rig.driver.item(rig.id)?.properties["title"] == "B")
     }
 
-    @Test func aSetAndAClearOfDifferentFieldsBothSurvive() async throws {
+    @Test func eachEditIsItsOwnWrite() async throws {
         let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["extra": "x"]))
-        try await rig.driver.flush()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        _ = try await rig.driver.update(rig.id, rig.edit(clearing: ["extra"]))
-        try await rig.driver.flush()
-        let item = try #require(try await rig.copy.items.get(rig.id))
-        #expect(item.properties["title"] == "B")
-        #expect(item.properties["extra"] == nil)
+        let first = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        let second = try await rig.driver.update(rig.id, rig.edit(["body": "b"]))
+        #expect(first.id != second.id)
         #expect(try await rig.stored().count == 2)
     }
 
-    @Test func editsToTwoItemsAreTwoWrites() async throws {
-        let rig = try await Self.rig()
-        let other = try #require(
-            try await rig.driver.write {
-                try await $0.items.create(Draft(type: "core.note", properties: ["title": "Z", "body": "z"]))
-            }
-            .itemId)
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        _ = try await rig.driver.update(other, Edit(properties: ["title": "Y"], baseVersion: 0))
-        try await rig.driver.flush()
-        let writes = try await rig.stored().filter { $0.kind != .createItem }
-        #expect(Set(writes.compactMap(\.itemId)) == [rig.id, other])
-    }
-
-    @Test func anEditThatCannotBeFoldedIsQueuedAtOnceAfterTheOnesWaiting() async throws {
+    @Test func anEditReadAtAnOlderVersionIsQueuedAsRead() async throws {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        let exact = try await rig.driver.update(
-            rig.id, Edit(properties: ["extra": "x"], baseVersion: rig.version, exact: true))
-        let writes = try await rig.stored()
-        #expect(writes.count == 2)
-        #expect(try await exact.queued() == writes[1])
+        let write = try await rig.driver.updateAsRead(rig.id, rig.edit(["body": "b"]))
+        #expect(write.kind == .updateItem)
+        #expect(try await rig.stored().count == 2)
     }
 
-    @Test func aMergedEditTheCopyRefusesFallsBackToEachEditAndKeepsTheOnesThatAreValid() async throws {
+    @Test func anEditTheCopyRefusesThrowsAtOnceAndQueuesNothing() async throws {
         let rig = try await Self.rig()
-        var rejected = rig.driver.rejectedEdits().makeAsyncIterator()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        let bad = try await rig.driver.update(rig.id, rig.edit(clearing: ["body"]))
-        try await rig.driver.flush()
-        let item = try #require(try await rig.copy.items.get(rig.id))
-        #expect(item.properties["title"] == "B", "the valid edit was lost with the invalid one")
-        #expect(item.properties["body"] == "a")
-        let refused = await rejected.next()
-        #expect(refused?.itemId == rig.id)
-        #expect(refused?.edit.clearProperties == ["body"])
-        await #expect(throws: MarfaError.self) { _ = try await bad.queued() }
-    }
-
-    // MARK: Flush paths
-
-    @Test func theWindowEndingQueuesTheEdit() async throws {
-        let rig = try await Self.rig()
-        let receipt = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        await #expect(throws: MarfaError.self) {
+            _ = try await rig.driver.update(rig.id, rig.edit(clearing: ["body"]))
+        }
         #expect(try await rig.stored().isEmpty)
-        try await rig.letTimePass(.milliseconds(300))
-        _ = try await receipt.queued()
-        #expect(try await rig.stored().count == 1)
     }
 
-    @Test func flushQueuesEveryWaitingEdit() async throws {
+    @Test func aBurstOfEditsIsDrainedOnceAfterTheLastOne() async throws {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        #expect(try await rig.stored().isEmpty)
-        try await rig.driver.flush()
-        #expect(try await rig.stored().count == 1)
+        try await rig.letTimePass(.milliseconds(500))
+        _ = try await rig.driver.update(rig.id, rig.edit(["body": "b"]))
+        try await rig.letTimePass(.milliseconds(500))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(Self.updates(rig).allSatisfy { $0.verdict == nil }, "the drain ran before the burst ended")
+        try await rig.letTimePass(.milliseconds(100))
+        try await eventually("drained") {
+            Self.updates(rig).count == 2 && Self.updates(rig).allSatisfy { $0.verdict == .accepted }
+        }
     }
 
-    @Test func aDrainQueuesTheWaitingEditsFirstAndSendsThem() async throws {
+    @Test func aDriverThatIsReleasedLosesNoEdit() async throws {
+        let rig = try await Self.rig()
+        let fake = rig.fake
+        let (id, version) = (rig.id, rig.version)
+        var driver: CopyDriver? = CopyDriver(
+            copy: fake.copy, hydrating: CopyHydration(types: ["*"], tier: .all), pace: Self.pace,
+            clock: .init(ManualClock()), platform: .silent)
+        weak var watched = driver
+        _ = try await driver?.update(id, Edit(properties: ["title": "B"], baseVersion: version))
+        driver = nil
+        try await eventually("the driver was released") { watched == nil }
+        #expect(Self.updates(rig).count == 1)
+        #expect(try await fake.copy.items.get(id)?.properties["title"] == "B")
+    }
+
+    @Test func sendingNowSendsTheQueue() async throws {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
         let counts = await rig.driver.sendNow()
         #expect(counts == SyncCounts.none)
-        #expect(rig.fake.writes.filter { $0.kind != .createItem }.count == 1)
+        #expect(Self.updates(rig).count == 1)
         #expect(try await rig.copy.items.get(rig.id)?.properties["title"] == "B")
-    }
-
-    @Test func theDrainTheDriverSchedulesQueuesTheWaitingEditsBeforeItSends() async throws {
-        let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        try await rig.letTimePass(.milliseconds(600))
-        try await eventually("sent") {
-            rig.driver.counts == SyncCounts.none
-                && rig.fake.writes.contains { $0.itemId == rig.id && $0.verdict == .accepted }
-        }
-    }
-
-    @Test func readingThroughTheDriverSeesWaitingEditsAndReadingTheCopyDoesNot() async throws {
-        let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        #expect(try await rig.copy.items.get(rig.id)?.properties["title"] == "A")
-        #expect(try await rig.driver.item(rig.id)?.properties["title"] == "B")
-    }
-
-    @Test func aWriteThroughTheDriverQueuesTheWaitingEditsForItsItemFirst() async throws {
-        let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        let tagged = try await rig.driver.write(affecting: rig.id) { try await $0.tags.add("t", to: rig.id) }
-        let writes = try await rig.stored()
-        #expect(writes.map(\.kind).first == .updateItem)
-        #expect(writes.last == tagged)
-    }
-
-    @Test func closingQueuesTheWaitingEdits() async throws {
-        let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        try await rig.driver.close()
-        #expect(rig.fake.writes.filter { $0.kind != .createItem }.count == 1)
     }
 
     @Test func aClosedDriverTakesNoWrite() async throws {
         let rig = try await Self.rig()
-        try await rig.driver.close()
+        await rig.driver.close()
         await #expect(throws: MarfaError.self) { _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"])) }
     }
 
+    @Test func aSecondCloseWaitsForTheFirst() async throws {
+        let rig = try await Self.rig()
+        let first = Task { await rig.driver.close() }
+        await rig.driver.close()
+        await #expect(throws: (any Error).self, "a second close returned before the copy was closed") {
+            _ = try await rig.copy.items.get(rig.id)
+        }
+        await first.value
+    }
+
     #if canImport(AppKit)
-    @Test(arguments: [NSApplication.willResignActiveNotification, NSApplication.willTerminateNotification])
-    func theAppLeavingQueuesTheWaitingEdits(notification: Notification.Name) async throws {
+    @Test func theAppResigningSendsTheQueue() async throws {
         let center = NotificationCenter()
         let platform = PlatformSignals(paths: PlatformSignals.silent.paths, center: center, workspace: nil)
         let rig = try await Self.rig(platform: platform)
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        #expect(rig.fake.writes.filter { $0.kind != .createItem }.isEmpty)
-        center.post(name: notification, object: nil)
-        if notification == NSApplication.willTerminateNotification {
-            #expect(
-                rig.fake.writes.filter { $0.kind != .createItem }.count == 1,
-                "terminate returned before the edit was queued")
-        } else {
-            try await eventually("the edit was queued") { rig.fake.writes.filter { $0.kind != .createItem }.count == 1 }
-        }
+        #expect(Self.updates(rig).allSatisfy { $0.verdict == nil })
+        center.post(name: NSApplication.willResignActiveNotification, object: nil)
+        try await eventually("the queue was sent") { Self.updates(rig).allSatisfy { $0.verdict == .accepted } }
     }
     #endif
 
@@ -278,14 +175,6 @@ struct ACopyDriver {
         #expect(rig.driver.counts == SyncCounts(unsent: 1))
     }
 
-    @Test func aWaitingEditCountsAsUnsentBeforeItIsQueued() async throws {
-        let rig = try await Self.rig()
-        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        #expect(rig.driver.counts == SyncCounts(unsent: 1))
-        try await rig.driver.flush()
-        #expect(rig.driver.counts == SyncCounts(unsent: 1))
-    }
-
     @Test func aWriteBehindABlockedCreateIsWaitingAndTheCreateIsStuck() async throws {
         let rig = try await Self.rig()
         rig.fake.verdict = { write in
@@ -297,7 +186,7 @@ struct ACopyDriver {
             try await $0.items.create(Draft(type: "core.note", properties: ["title": "N", "body": "n"]))
         }
         let id = try #require(created.itemId)
-        _ = try await rig.driver.update(id, Edit(properties: ["title": "M"], baseVersion: 0))
+        _ = try await rig.driver.updateAsRead(id, Edit(properties: ["title": "M"], baseVersion: 0))
         let counts = await rig.driver.sendNow()
         #expect(counts == SyncCounts(unsent: 1, waiting: 1, stuck: 1))
     }

@@ -86,7 +86,7 @@ extension CopyDriver {
 
     /// Signs out in one call, asking the app what to do about unsent writes first.
     ///
-    /// Each round calls `savingText`, queues every waiting edit, and asks `deciding` about the writes the server has not
+    /// Each round calls `savingText`, and asks `deciding` about the writes the server has not
     /// taken, as often as the app answers ``SignOutDecision/sendFirst`` or a ``SignOutDecision/discard(_:)`` that
     /// leaves something to say. Nothing is signed out or removed before the app answers. With no unsent write
     /// `deciding` is not asked, unless the server took a write the app asked to discard, when the question has no
@@ -116,7 +116,6 @@ extension CopyDriver {
             var agreed: Agreement?
             reading: while true {
                 try await self.savingText(savingText)
-                try await flush()
                 let unsent = try await copy.queue.all().filter(Self.isUnsent)
                 if let agreement = agreed, unsent.allSatisfy({ agreement.standings[$0.id] == Standing($0) }) {
                     removing = agreement.removing ?? (unsent.isEmpty ? removingStore : false)
@@ -163,7 +162,7 @@ extension CopyDriver {
             endSigningOut()
             throw error
         }
-        try await close()
+        await close()
         let held = try await WorkingCopy.unsentWrites(in: store)
         if removing, Set(held.writes.map(\.id)) != answered {
             return .unsentChanged(held)
