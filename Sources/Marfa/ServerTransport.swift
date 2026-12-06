@@ -225,6 +225,22 @@ extension Server {
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
         timeout: Duration, token: String, answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
     ) async throws(MarfaError) -> ServerReply {
+        let request = try makeRequest(method, path, query: query, headers: headers, body: body)
+        let connection = Connection(base: signInSession, timeout: timeout)
+        let write = method != "GET" && method != "HEAD"
+        let first = try await exchange(request, token, connection)
+        if let taken = Self.taken(first, answering: answering, accepting: accepting) { return taken }
+        guard let refused = await refusal(first, write: write) else { return Self.reply(first) }
+        guard case .unauthorized = refused, let renewed = try await renewedToken(refused: token) else { throw refused }
+        let again = try await exchange(request, renewed, connection)
+        if let taken = Self.taken(again, answering: answering, accepting: nil) { return taken }
+        if let refusedAgain = await refusal(again, write: write) { throw refusedAgain }
+        return Self.reply(again)
+    }
+
+    package func makeRequest(
+        _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?
+    ) throws(MarfaError) -> URLRequest {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw .invalid(message: "the address of \(origin) is not one a request can be made to")
         }
@@ -245,17 +261,7 @@ extension Server {
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         ContractHeader.apply(to: &request, path: path)
-
-        let connection = Connection(base: signInSession, timeout: timeout)
-        let write = method != "GET" && method != "HEAD"
-        let first = try await exchange(request, token, connection)
-        if let taken = Self.taken(first, answering: answering, accepting: accepting) { return taken }
-        guard let refused = await refusal(first, write: write) else { return Self.reply(first) }
-        guard case .unauthorized = refused, let renewed = try await renewedToken(refused: token) else { throw refused }
-        let again = try await exchange(request, renewed, connection)
-        if let taken = Self.taken(again, answering: answering, accepting: nil) { return taken }
-        if let refusedAgain = await refusal(again, write: write) { throw refusedAgain }
-        return Self.reply(again)
+        return request
     }
 
     private static func reply(_ answer: (HTTPURLResponse, Data)) -> ServerReply {

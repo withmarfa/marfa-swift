@@ -1,0 +1,669 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import Marfa
+@testable import MarfaAPI
+
+private let contract = ["X-Marfa-Contract": String(marfaContractVersion)]
+private let service = "com.withmarfa.marfa-swift.tests"
+private let hash = "sha256:" + String(repeating: "a", count: 64)
+private let backupInstance = "01a1011b-b5e5-7be6-8f3b-77492475b5a4"
+
+private func ok(_ text: String, status: Int = 200, headers: [String: String] = [:]) -> ScriptedAuthServer.Reply {
+    .raw(status, Data(text.utf8), headers: contract.merging(headers) { $1 })
+}
+
+private func refused(
+    _ status: Int, _ code: String, details: [String: any Sendable]? = nil, headers: [String: String] = [:]
+) -> ScriptedAuthServer.Reply {
+    var error: [String: any Sendable] = ["code": code, "message": "scripted \(code)"]
+    if let details { error["details"] = details }
+    return .json(status, ["error": error], headers: contract.merging(headers) { $1 })
+}
+
+private func withServer(_ scripted: ScriptedAuthServer, _ body: @Sendable (Server) async throws -> Void) async throws {
+    try await inIsolatedKeychainAsync { keychain, _ async throws in
+        let authorization = try Authorization(
+            server: scripted.url, client: .init(name: "Owner tests", scopes: ["instance:read"]),
+            keychain: keychain, service: service, transport: scripted.transport())
+        try authorization.place.keep(
+            KeptSignIn(
+                clientId: "client-1", grantTypes: ["refresh_token"], redirect: nil, accessToken: "at-1",
+                refreshToken: "rt-1", scope: "instance:read offline_access",
+                tokenEndpoint: "\(scripted.origin)/oauth/token", revocationEndpoint: "\(scripted.origin)/oauth/revoke"))
+        try await body(try Server(url: scripted.url, credential: #require(try authorization.credential())))
+    }
+}
+
+private func failure(_ call: () async throws -> some Any) async -> MarfaError? {
+    do {
+        _ = try await call()
+        return nil
+    } catch {
+        return error as? MarfaError
+    }
+}
+
+extension MarfaError {
+    fileprivate var isInvalid: Bool {
+        if case .invalid = self { return true }
+        return false
+    }
+}
+
+private func scratchFile(_ name: String = UUID().uuidString) -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("owner-calls-\(name)")
+}
+
+private let backupJSON =
+    "{\"name\":\"b1\",\"instance_id\":\"\(backupInstance)\",\"created_at\":\"2026-12-01T10:00:00.000Z\",\"size_bytes\":4096}"
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerMaintenanceTests {
+    @Test func attentionKeepsAKindAnOlderBuildDoesNotKnow() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ok(
+                "{\"data\":[{\"kind\":\"backup\",\"reference\":\"r\",\"title\":\"t\",\"description\":\"d\"},"
+                    + "{\"kind\":\"quota\",\"reference\":\"q\",\"title\":\"t\",\"description\":\"d\"}]}")
+        }
+        try await withServer(scripted) { server in
+            let kinds = try await server.attention().map(\.kind)
+            #expect(kinds == [.backup, .other("quota")])
+        }
+        let none = ScriptedAuthServer { _ in ok("{\"data\":[]}") }
+        try await withServer(none) { server in
+            let items = try await server.attention()
+            #expect(items.isEmpty)
+        }
+    }
+
+    @Test func auditPagesEndAtANullCursorAndAnEmptyListReadsAsEmpty() async throws {
+        let entry = """
+            {"id":"a1","created_at":"2026-12-01T10:00:00.000Z","actor":{"kind":"passkey","id":"s1","name":"Ann"},
+             "key_id":null,"action":"config.update","resource_type":"config","resource_id":null,"client_ip":null,
+             "details":{"keys":["name"]}}
+            """
+        let scripted = ScriptedAuthServer { request in
+            request.query?.contains("cursor=c1") == true
+                ? ok("{\"data\":[],\"next_cursor\":null}") : ok("{\"data\":[\(entry)],\"next_cursor\":\"c1\"}")
+        }
+        try await withServer(scripted) { server in
+            let first = try await server.auditLog(AuditFilter(action: "config.update"), limit: 50)
+            #expect(first.entries.count == 1 && first.next == "c1")
+            #expect(first.entries[0].actor == .signIn(kind: .other("passkey"), id: "s1", name: "Ann"))
+            #expect(first.entries[0].createdAt == Date(timeIntervalSince1970: 1_796_119_200))
+            let query = try #require(scripted.requests.first?.query)
+            #expect(query.contains("action=config.update") && query.contains("limit=50"))
+            let last = try await server.auditLog(after: "c1")
+            #expect(last.entries.isEmpty && last.next == nil)
+            #expect(await failure { try await server.auditLog(limit: 201) }?.isInvalid == true)
+            #expect(await failure { try await server.auditLog(limit: 0) }?.isInvalid == true)
+            #expect(scripted.requests.count == 2)
+        }
+    }
+
+    @Test func aListThatCannotAskForAnotherPageRefusesToPassOffAShortOne() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("{\"data\":[],\"next_cursor\":\"more\"}") }
+        try await withServer(scripted) { server in
+            guard case .decoding? = await failure({ try await server.housekeepingJobs() }) else {
+                Issue.record("a named next page read as a whole answer")
+                return
+            }
+            guard case .decoding? = await failure({ try await server.backups() }) else {
+                Issue.record("a named next page read as a whole answer")
+                return
+            }
+            guard case .decoding? = await failure({ try await server.blobOrphans() }) else {
+                Issue.record("a named next page read as a whole answer")
+                return
+            }
+        }
+        let end = ScriptedAuthServer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
+        try await withServer(end) { server in
+            let jobs = try await server.housekeepingJobs()
+            let backups = try await server.backups()
+            #expect(jobs.isEmpty && backups.isEmpty)
+        }
+    }
+
+    @Test func housekeepingRunsAreRefusedWithTypedCases() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch request.path {
+            case "/housekeeping/ghost/run": refused(404, "housekeeping_job_not_found")
+            case "/housekeeping/busy/run": refused(409, "housekeeping_job_running")
+            case "/housekeeping/slow/run": refused(429, "rate_limited", headers: ["Retry-After": "7"])
+            default:
+                ok(
+                    "{\"name\":\"trash\",\"started_at\":\"2026-12-01T10:00:00Z\",\"finished_at\":\"2026-12-01T10:00:01Z\","
+                        + "\"outcome\":\"exploded\",\"result\":null,\"error\":\"boom\"}")
+            }
+        }
+        try await withServer(scripted) { server in
+            #expect(
+                await failure { try await server.runHousekeeping("ghost") }?.ownerRefusal == .housekeepingJobNotFound)
+            #expect(await failure { try await server.runHousekeeping("busy") }?.ownerRefusal == .housekeepingJobRunning)
+            guard case .rateLimited(_, _, let wait, _)? = await failure({ try await server.runHousekeeping("slow") })
+            else {
+                Issue.record("a 429 was not a rate limit")
+                return
+            }
+            #expect(wait == 7)
+            let run = try await server.runHousekeeping("trash")
+            #expect(run.outcome == .other("exploded") && run.error == "boom")
+            #expect(await failure { try await server.runHousekeeping("Bad Name") }?.isInvalid == true)
+        }
+    }
+
+    @Test func anUpdateWithNoneAvailableOrNoWayToApplyItIsTyped() async throws {
+        let status = """
+            {"release":"0.1.0","check_enabled":true,"checked_at":"2026-12-01T10:00:00Z","check_error":null,"latest":null,
+             "available":false,"method":"manual","step":"Run the installer","progress":{"state":"hovering","release":null},
+             "last":{"outcome":"rolled_back","release":"0.2.0","finished_at":"2026-12-01T09:00:00Z","reason":"health"}}
+            """
+        let scripted = ScriptedAuthServer { request in
+            switch (request.method, request.path) {
+            case ("GET", "/update"): ok(status)
+            default: refused(409, "update_not_ready")
+            }
+        }
+        try await withServer(scripted) { server in
+            let current = try await server.updateStatus()
+            #expect(!current.isAvailable && current.latest == nil && current.method == .manual)
+            #expect(current.progress.state == .other("hovering") && current.last?.outcome == .rolledBack)
+            #expect(await failure { try await server.startUpdate() }?.ownerRefusal == .updateNotReady)
+        }
+        let unable = ScriptedAuthServer { _ in
+            refused(409, "update_unavailable", details: ["release": "0.2.0", "step": "Run the installer"])
+        }
+        try await withServer(unable) { server in
+            #expect(
+                await failure { try await server.startUpdate() }?.ownerRefusal
+                    == .updateUnavailable(release: "0.2.0", step: "Run the installer"))
+        }
+    }
+
+    @Test func anEmptyBodyAnswerIsAReadingErrorNotACrash() async throws {
+        let scripted = ScriptedAuthServer { _ in ok("[]") }
+        try await withServer(scripted) { server in
+            guard case .decoding? = await failure({ try await server.metrics() }) else {
+                Issue.record("a malformed answer was not a decoding error")
+                return
+            }
+        }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerConfigTests {
+    private let config = """
+        {"instance_id":"i1","name":"Home","version_recent_days":7,"backup_path":"/data/b","enforcement_revision":"r1",
+         "enforcement":{"strict_mode":{"types":["x.a"]}},"secrets_set":["heartbeat_url"],"future_setting":{"a":1},
+         "telemetry_enabled":false,"addresses":["https://a.example"]}
+        """
+
+    @Test func aConfigReadsTypedAndKeepsWhatItDoesNotKnow() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(config) }
+        try await withServer(scripted) { server in
+            let read = try await server.config()
+            #expect(read[.versionRecentDays] == 7 && read[.name] == "Home" && read[.telemetryEnabled] == false)
+            #expect(read[.addresses] == ["https://a.example"] && read[.versionMaxVersions] == nil)
+            #expect(read.enforcement.strictMode == ["x.a"] && read.enforcementRevision == "r1")
+            #expect(read.secretsSet == ["heartbeat_url"])
+            #expect(read.otherSettings.keys == ["future_setting"])
+            #expect(
+                ConfigKey<String>.backupPath.needsRecentSignIn && !ConfigKey<Int>.versionRecentDays.needsRecentSignIn)
+            #expect(ConfigKey<String>.heartbeatUrl.isSecret)
+        }
+    }
+
+    @Test func aChangeSendsOnlyWhatItNamesAndAClearGoesOutAsNull() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(config) }
+        try await withServer(scripted) { server in
+            var change = ConfigChange()
+            change.set(.versionRecentDays, to: 9)
+            change.clear(.name)
+            #expect(!change.needsRecentSignIn)
+            _ = try await server.updateConfig(change, expecting: backupInstance)
+            var replacement = change
+            replacement.set(.backupPath, to: "/x")
+            #expect(replacement.needsRecentSignIn)
+            _ = try await server.replaceConfig(replacement)
+            #expect(scripted.requests[0].method == "PATCH" && scripted.requests[1].method == "PUT")
+            #expect(scripted.requests[0].json as NSDictionary == ["version_recent_days": 9, "name": NSNull()])
+            #expect(scripted.requests[1].json as NSDictionary == ["version_recent_days": 9, "backup_path": "/x"])
+            #expect(scripted.requests[0].headers["X-Marfa-Instance-Id"] == backupInstance)
+        }
+    }
+
+    @Test func aGatedSettingNeedsAFreshSignInAndAKeyIsToldToUseAnApp() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.json["backup_path"] != nil
+                ? .json(
+                    401, ["error": ["code": "insufficient_user_authentication", "message": "confirm"]],
+                    headers: contract.merging([
+                        "WWW-Authenticate": "Bearer error=\"insufficient_user_authentication\", max_age=900"
+                    ]) { $1 })
+                : refused(403, "app_sign_in_required")
+        }
+        try await withServer(scripted) { server in
+            var change = ConfigChange()
+            change.set(.backupPath, to: "/x")
+            guard case .confirmationRequired(let age, _, _)? = await failure({ try await server.updateConfig(change) })
+            else {
+                Issue.record("a gated setting was not a confirmation challenge")
+                return
+            }
+            #expect(age == 900)
+            var other = ConfigChange()
+            other.set(.name, to: "x")
+            guard case .appSignInRequired? = await failure({ try await server.updateConfig(other) }) else {
+                Issue.record("a key's refusal was not appSignInRequired")
+                return
+            }
+        }
+    }
+
+    @Test func aSignInAddressMoveIsRefusedUntilConfirmedAndNamesItsConsequences() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.json["confirm_sign_in_address_change"] == nil
+                ? refused(
+                    409, "sign_in_address_change_unconfirmed",
+                    details: [
+                        "consequences": [
+                            (["code": "passkeys_unusable", "sentence": "Passkeys stop working.", "count": 2]
+                                as [String: any Sendable])
+                        ]
+                    ])
+                : refused(409, "version_conflict")
+        }
+        try await withServer(scripted) { server in
+            var change = ConfigChange()
+            change.set(.signInAddress, to: "https://new.example")
+            let first = await failure { try await server.updateConfig(change) }?.ownerRefusal
+            guard case .signInAddressChangeUnconfirmed(let consequences)? = first else {
+                Issue.record("an unconfirmed move was not typed")
+                return
+            }
+            #expect(consequences.map(\.code) == [.passkeysUnusable] && consequences.first?.count == 2)
+            change.confirmsSignInAddressChange = true
+            #expect(await failure { try await server.updateConfig(change) }?.ownerRefusal == .enforcementChanged)
+        }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerBackupTests {
+    @Test func aBackupRunAndItsRefusalsAreTyped() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch request.path {
+            case "/backups":
+                request.method == "GET"
+                    ? ok("{\"data\":[\(backupJSON)],\"next_cursor\":null}")
+                    : ok(
+                        "{\"outcome\":\"put\",\"backup\":\(backupJSON),\"sent_bytes\":10,\"removed\":1,\"unremoved\":0,"
+                            + "\"blobs_lost\":[\"sha256:x\"],\"blobs_waiting\":2}")
+            case "/backups/folder/adopt":
+                refused(409, "no_backup_destination")
+            default:
+                refused(404, "backup_not_found")
+            }
+        }
+        try await withServer(scripted) { server in
+            let listed = try await server.backups()
+            #expect(listed.first?.size == 4096 && listed.first?.instanceID == backupInstance)
+            let run = try await server.runBackup()
+            #expect(run.outcome == .put && run.removed == 1 && run.blobsLost == ["sha256:x"] && run.blobsWaiting == 2)
+            #expect(await failure { try await server.adoptBackupFolder() }?.ownerRefusal == .noBackupDestination)
+            #expect(await failure { try await server.restoreBackup(listed[0]) }?.ownerRefusal == .backupNotFound)
+            #expect(scripted.requests.last?.path == "/backups/\(backupInstance)/b1/restore")
+        }
+    }
+
+    @Test func aRestoreReadsLeniently() async throws {
+        let scripted = ScriptedAuthServer { request in
+            if request.path == "/backups" { return ok("{\"data\":[\(backupJSON)],\"next_cursor\":null}") }
+            return request.query?.contains("allow_missing_files=true") == true
+                ? ok(
+                    "{\"imported\":3,\"edges_imported\":1.0,\"blobs_missing\":[\"sha256:x\"],"
+                        + "\"enforcement_added\":[\"strict_mode\",\"newest\"],"
+                        + "\"not_restored\":[{\"kind\":\"keys\",\"message\":\"Mint keys again\"},{\"kind\":\"zzz\",\"message\":\"m\"}],"
+                        + "\"previous_instance\":{\"instance_id\":\"p\",\"destination\":\"folder\",\"kept_by_previous_instance\":[\"b\"],\"message\":\"m\"},"
+                        + "\"backup\":{\"name\":\"b1\",\"instance_id\":\"\(backupInstance)\"},\"future\":1}")
+                : refused(409, "backup_files_missing", details: ["missing_blobs": ["sha256:x", "sha256:y"]])
+        }
+        try await withServer(scripted) { server in
+            let summary = try #require(try await server.backups().first)
+            #expect(
+                await failure { try await server.restoreBackup(summary) }?.ownerRefusal
+                    == .backupFilesMissing(blobs: ["sha256:x", "sha256:y"]))
+            let report = try await server.restoreBackup(summary, allowMissingFiles: true)
+            #expect(report.imported == 3 && report.edgesImported == 1 && report.duplicates == 0)
+            #expect(report.blobsMissing == ["sha256:x"] && report.enforcementAdded == [.strictMode, .other("newest")])
+            #expect(report.notRestored.map(\.kind) == [.keys, .other("zzz")])
+            #expect(report.previousInstance?.keptByPreviousInstance == ["b"] && report.backup?.name == "b1")
+        }
+    }
+
+    @Test func aRestoreRefusedForWantingAFreshSignInRestoresNothing() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            .json(
+                401, ["error": ["code": "insufficient_user_authentication", "message": "confirm it's you"]],
+                headers: contract.merging([
+                    "WWW-Authenticate": "Bearer error=\"insufficient_user_authentication\", max_age=900"
+                ]) { $1 })
+        }
+        try await withServer(scripted) { server in
+            let archive = scratchFile()
+            try Data(repeating: 0, count: 2048).write(to: archive)
+            defer { try? FileManager.default.removeItem(at: archive) }
+            guard
+                case .confirmationRequired(let age, _, _)? = await failure({
+                    try await server.restoreArchive(from: archive)
+                })
+            else {
+                Issue.record("an unconfirmed restore was not a confirmation challenge")
+                return
+            }
+            #expect(age == 900 && scripted.requests.count == 1)
+            let missing = scratchFile()
+            guard case .io? = await failure({ try await server.restoreArchive(from: missing) }) else {
+                Issue.record("a missing file was not an io error")
+                return
+            }
+            #expect(scripted.requests.count == 1)
+        }
+    }
+
+    @Test func aRestoreWhileAnotherRunsOrAStoreIsSlowIsTyped() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.method == "POST" && request.path == "/restore"
+                ? refused(503, "write_contention", details: ["reason": "restore_running"])
+                : refused(503, "blob_store_unavailable")
+        }
+        try await withServer(scripted) { server in
+            let archive = scratchFile()
+            try Data(repeating: 0, count: 1024).write(to: archive)
+            defer { try? FileManager.default.removeItem(at: archive) }
+            #expect(await failure { try await server.restoreArchive(from: archive) }?.ownerRefusal == .restoreRunning)
+            #expect(await failure { try await server.runBackup() }?.ownerRefusal == .storeUnavailable)
+        }
+    }
+
+    private static func tarEnd() -> Data { Data(repeating: 0, count: 1024) }
+
+    @Test func anArchiveStreamsToTheNamedFileOnlyOnceItEndsWhole() async throws {
+        var tar = Data(repeating: 7, count: 2048)
+        tar.append(Self.tarEnd())
+        let body = tar
+        let scripted = ScriptedAuthServer { _ in
+            .raw(
+                200, body,
+                headers: contract.merging(["Content-Type": "application/x-tar", "Content-Length": String(body.count)]) {
+                    $1
+                })
+        }
+        try await withServer(scripted) { server in
+            let destination = scratchFile()
+            defer { try? FileManager.default.removeItem(at: destination) }
+            let written = try await server.exportArchive(
+                to: destination, filter: ArchiveFilter(type: "x.a", state: .any))
+            let onDisk = try Data(contentsOf: destination)
+            #expect(written == Int64(body.count) && onDisk == body)
+            let query = try #require(scripted.requests.first?.query)
+            #expect(query.contains("format=archive") && query.contains("type=x.a") && query.contains("state=any"))
+        }
+    }
+
+    @Test func aCutOffDownloadLeavesTheDestinationAsItWas() async throws {
+        let whole = Data(repeating: 7, count: 4096) + Self.tarEnd()
+        let cutShort = ScriptedAuthServer { _ in
+            .raw(200, whole.prefix(3000), headers: contract.merging(["Content-Length": String(whole.count)]) { $1 })
+        }
+        let noLength = ScriptedAuthServer { _ in .raw(200, whole.prefix(3000), headers: contract) }
+        for scripted in [cutShort, noLength] {
+            try await withServer(scripted) { server in
+                let destination = scratchFile()
+                defer { try? FileManager.default.removeItem(at: destination) }
+                try Data("kept".utf8).write(to: destination)
+                guard case .network? = await failure({ try await server.exportArchive(to: destination) }) else {
+                    Issue.record("a cut-off archive did not throw a network error")
+                    return
+                }
+                #expect(try Data(contentsOf: destination) == Data("kept".utf8))
+                let siblings = try FileManager.default.contentsOfDirectory(
+                    atPath: destination.deletingLastPathComponent().path
+                )
+                .filter { $0.hasPrefix("owner-calls-") && $0 != destination.lastPathComponent }
+                #expect(siblings.isEmpty)
+            }
+        }
+    }
+
+    @Test func aRefusedExportWritesNothingAndATextExportNeedsNoTrailer() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.query?.contains("format=ndjson") == true
+                ? .raw(200, Data("{\"a\":1}\n".utf8), headers: contract) : refused(409, "enforcement_unreadable")
+        }
+        try await withServer(scripted) { server in
+            let destination = scratchFile()
+            defer { try? FileManager.default.removeItem(at: destination) }
+            #expect(
+                await failure { try await server.exportArchive(to: destination) }?.ownerRefusal
+                    == .enforcementUnreadable)
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            try await server.exportArchive(to: destination, format: .ndjson, includingFiles: false)
+            #expect(try String(contentsOf: destination, encoding: .utf8) == "{\"a\":1}\n")
+            #expect(scripted.requests.last?.query?.contains("files=false") == true)
+            let folder = scratchFile().appendingPathComponent("no/such/file")
+            guard case .io? = await failure({ try await server.exportArchive(to: folder) }) else {
+                Issue.record("a missing folder was not an io error")
+                return
+            }
+        }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerBlobCloudBulkTests {
+    @Test func aLinkCarriesItsExpiryAndTheHashIsCheckedBeforeSending() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.path.hasSuffix("/url")
+                ? ok("{\"url\":\"https://files.example/x?sig=1\",\"ttl_seconds\":604800}")
+                : refused(404, "blob_not_found")
+        }
+        try await withServer(scripted) { server in
+            let before = Date()
+            let link = try await server.blobLink(hash, lifetime: .seconds(10_000_000))
+            #expect(link.lifetime == .seconds(604_800) && link.url.host() == "files.example")
+            #expect(link.expiresAt >= before.addingTimeInterval(604_800))
+            #expect(scripted.requests[0].query == "ttl_seconds=10000000")
+            #expect(await failure { try await server.blobLink("abc") }?.isInvalid == true)
+            #expect(await failure { try await server.blobLink(hash, lifetime: .seconds(0)) }?.isInvalid == true)
+            #expect(scripted.requests.count == 1)
+            scripted.answer { _ in refused(404, "blob_not_found") }
+            #expect(await failure { try await server.blobLink(hash) }?.ownerRefusal == .blobNotFound)
+        }
+    }
+
+    @Test func copiesStoresAndOrphansReadAndACopyDeletionIsRefusedByRule() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch (request.method, request.path) {
+            case ("DELETE", _): refused(409, "copies_below_minimum")
+            case (_, let path) where path.hasSuffix("/copies"):
+                ok(
+                    "{\"data\":[{\"store_id\":\"s1\",\"kind\":\"tape\",\"detached\":false,\"recorded_at\":\"2026-12-01T10:00:00Z\",\"verified_at\":null}],\"next_cursor\":null}"
+                )
+            case (_, "/blobs/stores"):
+                ok(
+                    "{\"data\":[{\"id\":\"s1\",\"kind\":\"disk\",\"locator\":\"/blobs\",\"attached_at\":\"2026-12-01T10:00:00Z\",\"detached_at\":null,\"error\":null}],\"next_cursor\":null,\"min_copies\":2}"
+                )
+            default:
+                ok(
+                    "{\"data\":[{\"hash\":\"\(hash)\",\"mime_type\":\"image/png\",\"size_bytes\":9,\"reported_at\":\"2026-12-01T10:00:00Z\"}],\"next_cursor\":null}"
+                )
+            }
+        }
+        try await withServer(scripted) { server in
+            let copies = try await server.blobCopies(hash)
+            #expect(copies.first?.kind == .other("tape") && copies.first?.verifiedAt == nil)
+            #expect(try await server.blobStores().minCopies == 2)
+            #expect(try await server.blobOrphans().first?.size == 9)
+            #expect(
+                await failure { try await server.deleteBlobCopy(hash, in: "s1") }?.ownerRefusal == .copiesBelowMinimum)
+            #expect(
+                scripted.requests.last?.path == "/blobs/\(hash.replacingOccurrences(of: ":", with: "%3A"))/copies/s1"
+                    || scripted.requests.last?.path.hasSuffix("/copies/s1") == true)
+        }
+    }
+
+    @Test func theCloudLinkReadsEveryStateAndKeepsAnUnknownOne() async throws {
+        let linking = """
+            {"state":"linking","linking":{"user_code":"ABCD","approval_url":"https://cloud.example/approve","expires_at":"2026-12-01T10:15:00Z"}}
+            """
+        let linked = """
+            {"state":"hibernating","name":"home","address":"https://home.cloud.example","linked_at":"2026-12-01T10:00:00Z",
+             "connector":{"state":"connected","since":"2026-12-01T10:00:00Z"},
+             "sign_in_address":{"state":"waiting","address":"https://home.cloud.example",
+              "next_step":{"request":{"method":"PATCH","path":"/config","body":{"sign_in_address":"https://home.cloud.example","confirm_sign_in_address_change":true}},"command":"marfa config"}}}
+            """
+        let scripted = ScriptedAuthServer { request in
+            switch request.method {
+            case "POST":
+                request.json["sign_in_address"] == nil ? refused(409, "cloud_link_exists") : ok(linking, status: 201)
+            case "DELETE": ok("{\"state\":\"not_linked\",\"service_told\":false}")
+            default: ok(linked)
+            }
+        }
+        try await withServer(scripted) { server in
+            let read = try await server.cloudLink()
+            #expect(read.state == .other("hibernating") && read.connector?.state == .connected)
+            #expect(read.signInAddress?.nextStep?.command == "marfa config")
+            let started = try await server.startCloudLink(signInAddress: .keep)
+            #expect(started.approval?.userCode == "ABCD" && started.state == .linking)
+            #expect(await failure { try await server.startCloudLink() }?.ownerRefusal == .cloudLinkExists)
+            #expect(try await server.unlinkCloud(confirmingSignInAddressChange: true) == false)
+            #expect(scripted.requests.last?.query == "confirm_sign_in_address_change=true")
+        }
+        let down = ScriptedAuthServer { _ in refused(503, "cloud_unavailable", details: ["reason": "unreachable"]) }
+        try await withServer(down) { server in
+            #expect(
+                await failure { try await server.startCloudLink() }?.ownerRefusal
+                    == .cloudUnavailable(reason: "unreachable"))
+        }
+    }
+
+    private let job = """
+        {"id":"j1","action":"transition","status":"%@","matched":3,"processed":3,"succeeded":3,"errored":0,
+         "started_at":"2026-12-01T10:00:00Z","finished_at":"2026-12-01T10:00:02Z"}
+        """
+
+    private func jobJSON(_ status: String) -> String { job.replacingOccurrences(of: "%@", with: status) }
+
+    @Test func aPreviewAndAJobAreToldApartAndTheBodyCarriesTheAction() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.json["dry_run"] as? Bool == true
+                ? ok(
+                    "{\"action\":\"purge\",\"matched\":2,\"succeeded\":0,\"errored\":0,\"dry_run\":true,\"ids\":[\"a\",\"b\"]}"
+                )
+                : ok(jobJSON("queued"), status: 202)
+        }
+        try await withServer(scripted) { server in
+            let preview = try await server.previewBulkAction(
+                .purge(confirmed: false), matching: BulkFilter(state: .trashed, tags: ["x"]))
+            #expect(preview.isDryRun && preview.ids == ["a", "b"])
+            let sent = scripted.requests[0].json
+            #expect(sent["action"] as? String == "purge" && sent["confirm"] == nil)
+            #expect((sent["filter"] as? NSDictionary) == ["state": "trashed", "tags": ["x"]])
+            let started = try await server.startBulkAction(
+                .purge(confirmed: true, expectedIDs: ["a"]), idempotencyKey: "k1")
+            #expect(started.id == "j1" && started.status == .queued && !started.isFinished)
+            #expect(scripted.requests[1].json["confirm"] as? String == "PURGE")
+            #expect(scripted.requests[1].headers["Idempotency-Key"] == "k1")
+            #expect(
+                await failure { try await server.startBulkAction(.updateTags(add: [], remove: [])) }?.isInvalid == true)
+            #expect(
+                await failure { try await server.startBulkAction(.transition(to: .archived), maxItems: 0) }?.isInvalid
+                    == true)
+        }
+    }
+
+    @Test func bulkRefusalsAreTyped() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch request.json["max_items"] as? Int {
+            case 1?: refused(400, "bulk_cap_exceeded", details: ["cap": 1])
+            case 2?: refused(422, "idempotency_key_reused")
+            default: refused(400, "bulk_confirmation_required")
+            }
+        }
+        try await withServer(scripted) { server in
+            #expect(
+                await failure { try await server.startBulkAction(.purge(confirmed: false)) }?.ownerRefusal
+                    == .purgeNotConfirmed)
+            #expect(
+                await failure { try await server.startBulkAction(.purge(confirmed: true), maxItems: 1) }?.ownerRefusal
+                    == .tooManyMatches)
+            #expect(
+                await failure {
+                    try await server.startBulkAction(.purge(confirmed: true), maxItems: 2, idempotencyKey: "k")
+                }?.ownerRefusal == .idempotencyKeyReused)
+        }
+    }
+
+    @Test func aJobFinishingOrBeingCanceledWhilePolledEndsTheWait() async throws {
+        let polls = Mutex(0)
+        let scripted = ScriptedAuthServer { request in
+            if request.method == "POST" { return ok(jobJSON("canceled")) }
+            return polls.withLock {
+                $0 += 1
+                return $0 < 3 ? ok(jobJSON("in_progress")) : ok(jobJSON($0 == 3 ? "canceled" : "completed"))
+            }
+        }
+        try await withServer(scripted) { server in
+            let queued = try await server.bulkJob("j1")
+            #expect(queued.status == .inProgress)
+            let finished = try await server.finishedBulkJob(queued, pollingEvery: .milliseconds(5))
+            #expect(finished.status == .canceled && finished.isFinished && polls.withLock { $0 } == 3)
+            #expect(try await server.cancelBulkJob("j1").status == .canceled)
+            #expect(scripted.requests.last?.path == "/items/bulk-actions/jobs/j1/cancel")
+            scripted.answer { _ in refused(404, "bulk_job_not_found") }
+            #expect(await failure { try await server.bulkJob("nope") }?.ownerRefusal == .bulkJobNotFound)
+        }
+    }
+
+    @Test func aWaitStopsWhenItsTaskIsCanceledAndTheJobGoesOn() async throws {
+        let scripted = ScriptedAuthServer { _ in ok(jobJSON("in_progress")) }
+        try await withServer(scripted) { server in
+            let running = try await server.bulkJob("j1")
+            let waiting = Task { try await server.finishedBulkJob(running, pollingEvery: .seconds(30)) }
+            waiting.cancel()
+            do {
+                _ = try await waiting.value
+                Issue.record("a canceled wait finished")
+            } catch let error as MarfaError {
+                guard case .canceled = error else {
+                    Issue.record("a canceled wait threw \(error)")
+                    return
+                }
+            }
+            #expect(scripted.requests.allSatisfy { $0.method == "GET" })
+        }
+    }
+
+    @Test func emptyingTheTrashReadsOnePageAtATimeAndNamesWhatStayed() async throws {
+        let scripted = ScriptedAuthServer { request in
+            request.query?.contains("cursor=c1") == true
+                ? ok("{\"purged\":0,\"failures\":[],\"next_cursor\":null}")
+                : ok(
+                    "{\"purged\":5,\"failures\":[{\"id\":\"i1\",\"code\":\"internal_error\",\"message\":\"m\",\"details\":{\"write_outcome\":\"unknown\"}},"
+                        + "{\"id\":\"i2\",\"code\":\"version_conflict\",\"message\":\"m\"}],\"next_cursor\":\"c1\"}")
+        }
+        try await withServer(scripted) { server in
+            let first = try await server.emptyTrash()
+            #expect(first.purged == 5 && first.next == "c1")
+            #expect(first.failures.map(\.outcomeIsUnknown) == [true, false])
+            let last = try await server.emptyTrash(after: "c1")
+            #expect(last.purged == 0 && last.failures.isEmpty && last.next == nil)
+        }
+    }
+}
