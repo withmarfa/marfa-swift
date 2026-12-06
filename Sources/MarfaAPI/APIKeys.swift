@@ -144,7 +144,6 @@ public struct NewAPIKey: Sendable, Hashable {
 /// A member left `nil` stays as it is; each other member replaces its value.
 public struct APIKeyChanges: Sendable, Hashable {
     public var label: String?
-    public var source: String?
     public var sources: [String]?
     public var permissions: [KeyPermission]?
     public var defaultTier: KeyTier?
@@ -159,7 +158,7 @@ public struct APIKeyChanges: Sendable, Hashable {
     public var narrowOnly: Bool?
 
     public init(
-        label: String? = nil, source: String? = nil, sources: [String]? = nil, permissions: [KeyPermission]? = nil,
+        label: String? = nil, sources: [String]? = nil, permissions: [KeyPermission]? = nil,
         defaultTier: KeyTier? = nil, typePermissions: [String: AccessLevel]? = nil,
         extensionPermissions: [String: AccessLevel]? = nil, edgePermissions: [String: AccessLevel]? = nil,
         metadataPermissions: [String: AccessLevel]? = nil, profilePermissions: [String: AccessLevel]? = nil,
@@ -167,7 +166,6 @@ public struct APIKeyChanges: Sendable, Hashable {
         narrowOnly: Bool? = nil
     ) {
         self.label = label
-        self.source = source
         self.sources = sources
         self.permissions = permissions
         self.defaultTier = defaultTier
@@ -221,7 +219,7 @@ extension Server {
     /// `keys.mint` or `keys.manage`.
     public func apiKeys(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [APIKey] {
         let data = try await send("GET", "/keys", timeout: timeout)
-        return try connectorParse("the keys", data) { try $0.entries("data").map(Server.apiKey) }
+        return try wholeList("the keys", data, Server.apiKey)
     }
 
     /// The key that signs this client's calls.
@@ -240,7 +238,6 @@ extension Server {
         timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> APIKey {
         var members = changes.label.member("label") { .string($0) }
-        members += changes.source.member("source") { .string($0) }
         members += changes.sources.member("sources") { .texts($0) }
         members += changes.permissions.member("permissions") { .texts($0.map(\.rawValue)) }
         members += changes.defaultTier.member("default_tier") { .string($0.rawValue) }

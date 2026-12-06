@@ -692,3 +692,94 @@ struct OwnerBlobCloudBulkTests {
         }
     }
 }
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerCareReviewTests {
+    @Test func anUploadThatGetsAnUnrecognisedAnswerReportsAWriteWasSent() async throws {
+        let scripted = ScriptedAuthServer { _ in .raw(200, Data("{}".utf8)) }
+        try await withOwnerServer(scripted) { server in
+            let archive = scratchFile()
+            try Data(repeating: 0, count: 1024).write(to: archive)
+            defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
+            guard
+                case .contractMismatch(_, _, _, let writeSent, _, _)? = await ownerFailure({
+                    try await server.restoreArchive(from: archive)
+                })
+            else {
+                Issue.record("an unrecognised answer to a restore was not a contract mismatch")
+                return
+            }
+            #expect(writeSent)
+            let destination = scratchFile()
+            defer { try? FileManager.default.removeItem(at: destination.deletingLastPathComponent()) }
+            guard
+                case .contractMismatch(_, _, _, let readSent, _, _)? = await ownerFailure({
+                    try await server.exportArchive(to: destination)
+                })
+            else {
+                Issue.record("an unrecognised answer to an export was not a contract mismatch")
+                return
+            }
+            #expect(!readSent)
+        }
+    }
+
+    @Test func aWaitStopsAtAJobStatusThisBuildDoesNotKnow() async throws {
+        let job = """
+            {"id":"j1","action":"transition","status":"paused","matched":3,"processed":1,"succeeded":1,"errored":0,
+             "started_at":"2026-12-01T10:00:00Z"}
+            """
+        let scripted = ScriptedAuthServer { _ in ownerOK(job) }
+        try await withOwnerServer(scripted) { server in
+            let unknown = try await server.bulkJob("j1")
+            #expect(unknown.status == .other("paused") && !unknown.isFinished)
+            let answered = try await server.finishedBulkJob(unknown, pollingEvery: .milliseconds(5))
+            #expect(answered.status == .other("paused"))
+            #expect(scripted.requests.count == 1)
+        }
+    }
+
+    @Test func aBlobLinkNeverPrintsItsAddress() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ownerOK("{\"url\":\"https://files.example/x?sig=topsecretsig\",\"ttl_seconds\":60}")
+        }
+        try await withOwnerServer(scripted) { server in
+            let link = try await server.blobLink(hash)
+            var dumped = ""
+            dump(link, to: &dumped)
+            for text in [String(describing: link), String(reflecting: link), "\(link)", dumped] {
+                #expect(!text.contains("topsecretsig") && !text.contains("files.example"))
+            }
+            #expect(link.url.query == "sig=topsecretsig")
+        }
+    }
+
+    @Test func aConfigChangeNeverPrintsASecretValueAndGatesEveryStepUpSetting() {
+        var change = ConfigChange()
+        change.set(.heartbeatUrl, to: "https://beat.example/hunter2")
+        change.set(.otelExporterOtlpHeaders, to: "authorization=hunter2")
+        change.set(.versionRecentDays, to: 9)
+        var dumped = ""
+        dump(change, to: &dumped)
+        for text in [String(describing: change), String(reflecting: change), "\(change)", dumped] {
+            #expect(!text.contains("hunter2") && !text.contains("beat.example"))
+            #expect(text.contains("version_recent_days") && text.contains("9"))
+        }
+        #expect(!change.needsRecentSignIn)
+
+        for key in [
+            ConfigKey<Bool>.allowPrivateAddresses.name, ConfigKey<Bool>.objectStorePathStyle.name,
+            ConfigKey<String>.backupPath.name, ConfigKey<String>.signInAddress.name,
+            ConfigKey<String>.objectStoreBucket.name, ConfigKey<String>.objectStoreEndpoint.name,
+            ConfigKey<String>.objectStorePrefix.name, ConfigKey<String>.objectStoreRegion.name,
+        ] {
+            #expect(KnownSettings.needingRecentSignIn.contains(key))
+        }
+        var moving = ConfigChange()
+        moving.set(.signInAddress, to: "https://marfa.example")
+        #expect(moving.needsRecentSignIn && ConfigKey<String>.signInAddress.needsRecentSignIn)
+        #expect(!ConfigKey<String>.objectStoreAccessKeyId.needsRecentSignIn)
+        #expect(!ConfigKey<String>.objectStoreSecretAccessKey.needsRecentSignIn)
+        #expect(ConfigKey<String>.heartbeatUrl.isSecret && !ConfigKey<String>.name.isSecret)
+    }
+}

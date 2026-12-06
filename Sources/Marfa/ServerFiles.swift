@@ -41,7 +41,7 @@ extension Server {
                     throw MarfaError.network(message: "\(self.origin) did not answer with http")
                 }
                 if let refused = await self.refused(
-                    response, body: { String(decoding: data.prefix(64 * 1024), as: UTF8.self) })
+                    response, write: true, body: { String(decoding: data.prefix(64 * 1024), as: UTF8.self) })
                 {
                     throw refused
                 }
@@ -90,7 +90,7 @@ extension Server {
                 if pending.count >= chunk { try flush() }
             }
             try flush()
-            if let refused = await refused(response, body: { String(decoding: failure, as: UTF8.self) }) {
+            if let refused = await refused(response, write: false, body: { String(decoding: failure, as: UTF8.self) }) {
                 throw refused
             }
             let expected = response.expectedContentLength
@@ -109,7 +109,7 @@ extension Server {
         }
     }
 
-    private func refused(_ response: HTTPURLResponse, body: () -> String) async -> MarfaError? {
+    private func refused(_ response: HTTPURLResponse, write: Bool, body: () -> String) async -> MarfaError? {
         await Marfa.refusal(
             status: UInt16(clamping: response.statusCode),
             contract: response.value(forHTTPHeaderField: ContractHeader.name),
@@ -118,7 +118,7 @@ extension Server {
             retryAfter: response.value(forHTTPHeaderField: "Retry-After"),
             date: response.value(forHTTPHeaderField: "Date"),
             challenge: response.value(forHTTPHeaderField: "WWW-Authenticate"),
-            requestId: response.value(forHTTPHeaderField: "X-Request-ID"), origin: origin, write: false, body: body)
+            requestId: response.value(forHTTPHeaderField: "X-Request-ID"), origin: origin, write: write, body: body)
     }
 
     // The same renewal and confirmation a buffered call gets: one new token after a refused one, and one sign-in

@@ -2,7 +2,11 @@ import Foundation
 import Marfa
 
 /// An address where a sender posts to a connector without a credential.
-public struct InboundEndpoint: Sendable, Hashable, Identifiable {
+///
+/// Printing, dumping or reflecting the value shows no `path`, which is the credential.
+public struct InboundEndpoint: Sendable, Hashable, Identifiable, CustomStringConvertible,
+    CustomDebugStringConvertible, CustomReflectable
+{
     public let id: String
     public let connectorID: String
     public let label: String?
@@ -15,6 +19,17 @@ public struct InboundEndpoint: Sendable, Hashable, Identifiable {
     public let path: String
     public let createdAt: Date
     public let retiredAt: Date?
+
+    public var description: String { "InboundEndpoint(id: \(id), connectorID: \(connectorID))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(
+            self,
+            children: [
+                "id": id, "connectorID": connectorID, "label": label as Any, "duplicateHeader": duplicateHeader as Any,
+                "createdAt": createdAt, "retiredAt": retiredAt as Any,
+            ], displayStyle: .struct)
+    }
 }
 
 /// How a connector handled an inbound delivery.

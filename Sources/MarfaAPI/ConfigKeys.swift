@@ -3,7 +3,7 @@ import Foundation
 // Every setting the server's `/config` names, by its wire name.
 extension ConfigKey where Value == Bool {
     public static var allowPrivateAddresses: ConfigKey<Bool> {
-        ConfigKey<Bool>("allow_private_addresses", needsRecentSignIn: true)
+        ConfigKey<Bool>("allow_private_addresses")
     }
     public static var blobCleanupEnabled: ConfigKey<Bool> { ConfigKey<Bool>("blob_cleanup_enabled") }
     public static var enrichmentEnabled: ConfigKey<Bool> { ConfigKey<Bool>("enrichment_enabled") }
@@ -12,7 +12,7 @@ extension ConfigKey where Value == Bool {
     public static var heartbeatEnabled: ConfigKey<Bool> { ConfigKey<Bool>("heartbeat_enabled") }
     public static var mcpFetchEnabled: ConfigKey<Bool> { ConfigKey<Bool>("mcp_fetch_enabled") }
     public static var objectStorePathStyle: ConfigKey<Bool> {
-        ConfigKey<Bool>("object_store_path_style", needsRecentSignIn: true)
+        ConfigKey<Bool>("object_store_path_style")
     }
     public static var rateLimitEnabled: ConfigKey<Bool> { ConfigKey<Bool>("rate_limit_enabled") }
     public static var telemetryEnabled: ConfigKey<Bool> { ConfigKey<Bool>("telemetry_enabled") }
@@ -66,48 +66,48 @@ extension ConfigKey where Value == Int {
 }
 
 extension ConfigKey where Value == String {
-    public static var backupPath: ConfigKey<String> { ConfigKey<String>("backup_path", needsRecentSignIn: true) }
-    public static var heartbeatUrl: ConfigKey<String> { ConfigKey<String>("heartbeat_url", isSecret: true) }
+    public static var backupPath: ConfigKey<String> { ConfigKey<String>("backup_path") }
+    public static var heartbeatUrl: ConfigKey<String> { ConfigKey<String>("heartbeat_url") }
     public static var name: ConfigKey<String> { ConfigKey<String>("name") }
     public static var objectStoreAccessKeyId: ConfigKey<String> { ConfigKey<String>("object_store_access_key_id") }
     public static var objectStoreBucket: ConfigKey<String> {
-        ConfigKey<String>("object_store_bucket", needsRecentSignIn: true)
+        ConfigKey<String>("object_store_bucket")
     }
     public static var objectStoreEndpoint: ConfigKey<String> {
-        ConfigKey<String>("object_store_endpoint", needsRecentSignIn: true)
+        ConfigKey<String>("object_store_endpoint")
     }
     public static var objectStorePrefix: ConfigKey<String> {
-        ConfigKey<String>("object_store_prefix", needsRecentSignIn: true)
+        ConfigKey<String>("object_store_prefix")
     }
     public static var objectStoreRegion: ConfigKey<String> {
-        ConfigKey<String>("object_store_region", needsRecentSignIn: true)
+        ConfigKey<String>("object_store_region")
     }
     public static var objectStoreSecretAccessKey: ConfigKey<String> {
-        ConfigKey<String>("object_store_secret_access_key", isSecret: true)
+        ConfigKey<String>("object_store_secret_access_key")
     }
     public static var otelExporterOtlpEndpoint: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_endpoint", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_endpoint")
     }
     public static var otelExporterOtlpHeaders: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_headers", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_headers")
     }
     public static var otelExporterOtlpLogsEndpoint: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_logs_endpoint", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_logs_endpoint")
     }
     public static var otelExporterOtlpLogsHeaders: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_logs_headers", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_logs_headers")
     }
     public static var otelExporterOtlpMetricsEndpoint: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_metrics_endpoint", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_metrics_endpoint")
     }
     public static var otelExporterOtlpMetricsHeaders: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_metrics_headers", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_metrics_headers")
     }
     public static var otelExporterOtlpTracesEndpoint: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_traces_endpoint", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_traces_endpoint")
     }
     public static var otelExporterOtlpTracesHeaders: ConfigKey<String> {
-        ConfigKey<String>("otel_exporter_otlp_traces_headers", isSecret: true)
+        ConfigKey<String>("otel_exporter_otlp_traces_headers")
     }
     public static var otelResourceAttributes: ConfigKey<String> { ConfigKey<String>("otel_resource_attributes") }
     public static var otelServiceName: ConfigKey<String> { ConfigKey<String>("otel_service_name") }
@@ -120,6 +120,18 @@ extension ConfigKey where Value == [String] {
 }
 
 enum KnownSettings {
+    static let secrets: Set<String> = [
+        "heartbeat_url", "object_store_secret_access_key", "otel_exporter_otlp_endpoint",
+        "otel_exporter_otlp_headers", "otel_exporter_otlp_logs_endpoint", "otel_exporter_otlp_logs_headers",
+        "otel_exporter_otlp_metrics_endpoint", "otel_exporter_otlp_metrics_headers",
+        "otel_exporter_otlp_traces_endpoint", "otel_exporter_otlp_traces_headers",
+    ]
+
+    static let needingRecentSignIn: Set<String> = [
+        "allow_private_addresses", "backup_path", "object_store_bucket", "object_store_endpoint",
+        "object_store_path_style", "object_store_prefix", "object_store_region", "sign_in_address",
+    ]
+
     static let names: Set<String> = [
         "addresses",
         "allow_private_addresses",

@@ -142,15 +142,13 @@ extension Server {
     /// Needs `grants.manage`.
     public func appGrants(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [AppGrant] {
         let data = try await send("GET", "/grants", timeout: timeout)
-        return try connectorParse("the app grants", data) {
-            try $0.entries("data").map { grant in
-                AppGrant(
-                    id: try grant.text("id"), kind: AppGrantKind(try grant.text("kind")),
-                    clientID: try grant.text("client_id"), clientName: try grant.optionalText("client_name"),
-                    origins: try grant.texts("origins"), scopes: try grant.texts("scopes"),
-                    vendors: try grant.texts("vendors"), status: try grant.text("status"),
-                    grantedAt: try grant.date("granted_at"), lastUsedAt: try grant.optionalDate("last_used_at"))
-            }
+        return try wholeList("the app grants", data) { grant in
+            AppGrant(
+                id: try grant.text("id"), kind: AppGrantKind(try grant.text("kind")),
+                clientID: try grant.text("client_id"), clientName: try grant.optionalText("client_name"),
+                origins: try grant.texts("origins"), scopes: try grant.texts("scopes"),
+                vendors: try grant.texts("vendors"), status: try grant.text("status"),
+                grantedAt: try grant.date("granted_at"), lastUsedAt: try grant.optionalDate("last_used_at"))
         }
     }
 

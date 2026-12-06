@@ -21,8 +21,9 @@ public enum OwnerRefusal: Sendable, Hashable {
     case writeContention
     /// A file store did not answer in time, or has not finished an earlier write (503 `blob_store_unavailable`).
     case storeUnavailable
-    /// What the call meant to change changed while it ran, and nothing was kept; read it again and decide (409
-    /// `conflict`, which names neither a `source` nor a `reason`).
+    /// What the call meant to change was taken, full or changed, and nothing was kept; read it again and decide (409
+    /// `conflict`, which names neither a `source` nor a `reason`, as for an edge type, an endpoint, a grant or a
+    /// restore).
     case changedDuringCall
 
     /// No newer release has been found, or the check is off (409 `update_not_ready`).
@@ -127,6 +128,9 @@ public enum OwnerRefusal: Sendable, Hashable {
     ///
     /// The owner can allow it in the instance's settings, which asks for a sign-in from the last fifteen minutes.
     case privateAddressRefused
+    /// The key or app already holds the most webhooks it may (409 `conflict` with `details.reason` `webhook_cap`);
+    /// `cap` where the server names it.
+    case webhookCap(cap: Int?)
     /// The delivery cannot be sent again (409 `conflict` with `details.reason`).
     case redeliveryRefused(reason: WebhookRedeliveryReason)
 }
@@ -164,6 +168,8 @@ extension MarfaError {
         case .server(409, "conflict", _, let details, _):
             if let source = details?.object?["source"] {
                 .keySourceTaken(source: source.string)
+            } else if details?.object?["reason"]?.string == "webhook_cap" {
+                .webhookCap(cap: details?.object?["cap"]?.integer.flatMap { Int(exactly: $0) })
             } else if let reason = details?.object?["reason"]?.string {
                 .redeliveryRefused(reason: WebhookRedeliveryReason(reason))
             } else {

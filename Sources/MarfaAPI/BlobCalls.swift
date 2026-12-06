@@ -5,12 +5,20 @@ import Marfa
 ///
 /// The link keeps working for its whole lifetime even if the credential that asked for it is revoked, so share it
 /// only as far as the file may go.
-public struct BlobLink: Sendable, Hashable {
+///
+/// Printing, dumping or reflecting the value shows no address, which is the credential.
+public struct BlobLink: Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let url: URL
     /// The lifetime the server used, which is at most seven days whatever was asked for.
     public let lifetime: Duration
     /// When the link stops working, by this device's clock at the moment the answer was read.
     public let expiresAt: Date
+
+    public var description: String { "BlobLink(expiresAt: \(expiresAt))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["lifetime": lifetime, "expiresAt": expiresAt], displayStyle: .struct)
+    }
 }
 
 /// One store's copy of a file.

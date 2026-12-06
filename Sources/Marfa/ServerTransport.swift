@@ -233,7 +233,7 @@ extension Server {
         guard let refused = await refusal(first, write: write) else { return Self.reply(first) }
         guard case .unauthorized = refused, let renewed = try await renewedToken(refused: token) else { throw refused }
         let again = try await exchange(request, renewed, connection)
-        if let taken = Self.taken(again, answering: answering, accepting: nil) { return taken }
+        if let taken = Self.taken(again, answering: answering, accepting: accepting) { return taken }
         if let refusedAgain = await refusal(again, write: write) { throw refusedAgain }
         return Self.reply(again)
     }

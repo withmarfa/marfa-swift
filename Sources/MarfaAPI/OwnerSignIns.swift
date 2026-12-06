@@ -91,7 +91,7 @@ extension Server {
     /// Needs `sign_ins.manage`.
     public func signIns(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [SignIn] {
         let data = try await send("GET", "/owner/sign-ins", timeout: timeout)
-        return try connectorParse("the sign-ins", data) { try $0.entries("data").map(Server.signIn) }
+        return try wholeList("the sign-ins", data, Server.signIn)
     }
 
     /// Renames an app or a key, and answers the sign-in.
@@ -155,7 +155,7 @@ extension Server {
     /// Needs the owner's browser session or `sign_ins.manage`.
     public func ownerPasskeys(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [OwnerPasskey] {
         let data = try await send("GET", "/owner/passkeys", timeout: timeout)
-        return try connectorParse("the passkeys", data) { try $0.entries("data").map(Server.passkey) }
+        return try wholeList("the passkeys", data, Server.passkey)
     }
 
     /// Renames a passkey, and answers it.

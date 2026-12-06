@@ -71,10 +71,10 @@ public struct ConfigKey<Value: SettingValue>: Sendable, Hashable {
     /// Whether the server never answers the setting's value, and names it in ``InstanceConfig/secretsSet`` once set.
     public let isSecret: Bool
 
-    init(_ name: String, needsRecentSignIn: Bool = false, isSecret: Bool = false) {
+    init(_ name: String) {
         self.name = name
-        self.needsRecentSignIn = needsRecentSignIn
-        self.isSecret = isSecret
+        self.needsRecentSignIn = KnownSettings.needingRecentSignIn.contains(name)
+        self.isSecret = KnownSettings.secrets.contains(name)
     }
 }
 
@@ -170,7 +170,11 @@ public struct InstanceConfig: Sendable, Hashable {
 /// A change to the settings.
 ///
 /// Name what to change; a setting left out stays as it is.
-public struct ConfigChange: Sendable, Hashable {
+///
+/// Printing, dumping or reflecting the value shows no secret setting's value.
+public struct ConfigChange: Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable
+{
     private var members = JSONObject()
     /// The enforcement levers to put on, with the revision they were read at; every lever left `nil` goes off.
     public var enforcement: (levers: Enforcement, revision: String)?
@@ -203,17 +207,28 @@ public struct ConfigChange: Sendable, Hashable {
 
     /// Whether any setting this changes needs the owner signed in within the last fifteen minutes.
     public var needsRecentSignIn: Bool {
-        members.keys.contains { ConfigChange.gated.contains($0) }
+        members.keys.contains { KnownSettings.needingRecentSignIn.contains($0) }
+    }
+
+    public var description: String {
+        let shown = members.members.map { "\($0.key): \(redacted($0.key, $0.value))" }
+        return "ConfigChange(\(shown.joined(separator: ", ")))"
+    }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(
+            self, children: members.members.map { (label: $0.key, value: redacted($0.key, $0.value)) },
+            displayStyle: .struct)
+    }
+
+    private func redacted(_ name: String, _ value: JSONValue) -> String {
+        guard !KnownSettings.secrets.contains(name) else { return value == .null ? "null" : "<redacted>" }
+        return String(describing: value)
     }
 
     private mutating func write(_ name: String, _ value: JSONValue) {
         members[name] = value
     }
-
-    private static let gated: Set<String> = [
-        "backup_path", "object_store_bucket", "object_store_region", "object_store_endpoint",
-        "object_store_path_style", "object_store_prefix", "allow_private_addresses",
-    ]
 
     func body(replacing: Bool) -> JSONObject {
         var body = JSONObject()

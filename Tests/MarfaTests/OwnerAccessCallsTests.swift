@@ -937,3 +937,85 @@ struct InboundWebhookCallsTests {
         }
     }
 }
+
+@Suite(.timeLimit(.minutes(1)))
+struct OwnerAccessReviewTests {
+    @Test func aCreatedEdgeTypeIsNewEvenWhenTheSignInWasRenewedFirst() async throws {
+        let scripted = ScriptedAuthServer { request in
+            switch (request.path, request.headers["Authorization"]) {
+            case ("/oauth/token", _):
+                .json(200, ["access_token": "at-2", "refresh_token": "rt-2", "token_type": "Bearer"])
+            case (_, "Bearer at-2"): ownerOK(edgeTypeJSON, status: 201)
+            default: ownerRefused(401, "unauthorized")
+            }
+        }
+        try await withOwnerServer(scripted) { server in
+            let made = try await server.register(
+                edgeType: NewEdgeType(id: "app.acme.cites", cardinality: .manyToMany))
+            #expect(made.isNew)
+            #expect(scripted.requests(to: "/edge-types").count == 2)
+        }
+    }
+
+    @Test func aWebhookCapIsTypedWithItsCapAndRedeliveryReasonsStayApart() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ownerRefused(409, "conflict", details: ["reason": "webhook_cap", "cap": 100])
+        }
+        try await withOwnerServer(scripted) { server in
+            let url = URL(string: "https://hooks.example/in")!
+            #expect(
+                await ownerFailure { try await server.createWebhook(url: url, events: [.itemCreated]) }?.ownerRefusal
+                    == .webhookCap(cap: 100))
+            scripted.answer { _ in ownerRefused(409, "conflict", details: ["reason": "webhook_cap"]) }
+            #expect(
+                await ownerFailure { try await server.createWebhook(url: url, events: [.itemCreated]) }?.ownerRefusal
+                    == .webhookCap(cap: nil))
+            scripted.answer { _ in ownerRefused(409, "conflict", details: ["reason": "delivery_expired"]) }
+            #expect(
+                await ownerFailure { try await server.createWebhook(url: url, events: [.itemCreated]) }?.ownerRefusal
+                    == .redeliveryRefused(reason: .deliveryExpired))
+            scripted.answer { _ in ownerRefused(409, "conflict") }
+            #expect(
+                await ownerFailure { try await server.createWebhook(url: url, events: [.itemCreated]) }?.ownerRefusal
+                    == .changedDuringCall)
+        }
+    }
+
+    @Test func listsThatTakeNoCursorRefuseAPageTheyCannotAsk() async throws {
+        let scripted = ScriptedAuthServer { _ in ownerOK("{\"data\":[],\"next_cursor\":\"more\"}") }
+        try await withOwnerServer(scripted) { server in
+            for (name, call) in [
+                ("sign-ins", { _ = try await server.signIns() } as () async throws -> Void),
+                ("passkeys", { _ = try await server.ownerPasskeys() }),
+                ("keys", { _ = try await server.apiKeys() }),
+                ("grants", { _ = try await server.appGrants() }),
+                ("webhooks", { _ = try await server.webhooks() }),
+            ] {
+                do {
+                    try await call()
+                    Issue.record("\(name) answered a short list for a page it cannot ask for")
+                } catch let error as MarfaError {
+                    if case .decoding = error {} else { Issue.record("\(name) threw \(error)") }
+                }
+            }
+            scripted.answer { _ in ownerOK("{\"data\":[],\"next_cursor\":null}") }
+            let keys = try await server.apiKeys()
+            let hooks = try await server.webhooks()
+            #expect(keys.isEmpty && hooks.isEmpty)
+        }
+    }
+
+    @Test func anEndpointPathNeverPrints() async throws {
+        let scripted = ScriptedAuthServer { _ in ownerOK(endpointJSON, status: 201) }
+        try await withOwnerServer(scripted) { server in
+            let made = try await server.createInboundEndpoint(connector: "c1")
+            #expect(made.path == "/hooks/c1/abc")
+            var dumped = ""
+            dump(made, to: &dumped)
+            for text in [String(describing: made), String(reflecting: made), "\(made)", dumped] {
+                #expect(!text.contains("abc") && !text.contains("/hooks"))
+            }
+            #expect(String(describing: made).contains("e1"))
+        }
+    }
+}

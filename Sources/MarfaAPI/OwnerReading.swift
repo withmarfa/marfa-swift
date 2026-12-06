@@ -102,6 +102,16 @@ extension Server {
         }
     }
 
+    func wholeList<Model>(_ call: String, _ data: Data, _ read: (JSONObject) throws -> Model)
+        throws(MarfaError) -> [Model]
+    {
+        let listing = try connectorParse(call, data) { object in
+            (try object.entries("data").map(read), object)
+        }
+        try wholeAnswer(call, listing.1)
+        return listing.0
+    }
+
     func ownerWrite(
         _ method: String, _ path: String, query: [URLQueryItem] = [], body: JSONValue? = nil, instanceID: String? = nil,
         headers: [String: String] = [:], timeout: Duration

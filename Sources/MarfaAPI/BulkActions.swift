@@ -110,6 +110,13 @@ public struct BulkJob: Sendable, Hashable {
         case .queued, .inProgress, .other: false
         }
     }
+
+    fileprivate var isRunning: Bool {
+        switch status {
+        case .queued, .inProgress: true
+        case .completed, .failed, .canceled, .other: false
+        }
+    }
 }
 
 /// One page of emptying the trash.
@@ -203,14 +210,16 @@ extension Server {
         return try connectorParse("the cancellation of a bulk action job", data, BulkJob.init)
     }
 
-    /// Reads the job every `interval` until it has finished, completed, failed or canceled by anyone, and answers it.
+    /// Reads the job every `interval` until it has completed, failed or been canceled by anyone, and answers it.
+    ///
+    /// A job whose status this build does not know is answered as it stands, with ``BulkJobStatus/other(_:)``.
     ///
     /// Canceling the task stops the waiting and throws ``MarfaError/canceled(message:)``; the job goes on.
     public func finishedBulkJob(
         _ job: BulkJob, pollingEvery interval: Duration = .seconds(1), timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> BulkJob {
         var current = job
-        while !current.isFinished {
+        while current.isRunning {
             do {
                 try await Task.sleep(for: interval)
             } catch {

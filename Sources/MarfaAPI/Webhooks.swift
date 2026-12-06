@@ -146,7 +146,7 @@ extension Server {
     /// The webhooks the credential can read.
     public func webhooks(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [Webhook] {
         let data = try await send("GET", "/webhooks", timeout: timeout)
-        return try connectorParse("the webhooks", data) { try $0.entries("data").map(Server.webhook) }
+        return try wholeList("the webhooks", data, Server.webhook)
     }
 
     /// One webhook.
@@ -161,7 +161,8 @@ extension Server {
     ///
     /// `secret` is at least 32 characters; leave it out and the server makes one. A webhook with no events or a
     /// shorter secret throws ``MarfaError/invalid(message:)`` and sends nothing. A URL the instance will not reach
-    /// throws ``OwnerRefusal/privateAddressRefused`` for an address that is not public. Needs `webhooks.manage`.
+    /// throws ``OwnerRefusal/privateAddressRefused`` for an address that is not public, and a key or app that already
+    /// holds the most webhooks throws ``OwnerRefusal/webhookCap(cap:)``. Needs `webhooks.manage`.
     public func createWebhook(
         url: URL, events: [WebhookEvent], typeFilter: String? = nil, secret: String? = nil,
         expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
