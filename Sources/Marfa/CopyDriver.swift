@@ -43,11 +43,13 @@ public struct CopyHydration: Sendable, Hashable {
 /// network path becomes satisfied and when the Mac wakes or the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)`` and ``write(affecting:_:)``, and read through ``item(_:)``. Edits to one item made
-/// within a short window are queued as one write that carries every field any of them changed.
+/// within a short window on one version are queued as one write that carries every field any of them changed.
 ///
-/// Edits wait in memory until the window ends, so reading the item with `copy.items.get` or writing it through `copy`
-/// directly does not see them; call ``flush()`` first. The driver queues every waiting edit before each drain, when the app resigns
-/// active or enters the background, on terminate, on ``signOut(store:using:removingStore:deciding:)`` and on
+/// An edit waits in memory only until the window ends or until something else needs the queue to be in order, so
+/// reading the item with `copy.items.get` or writing it through `copy` directly does not see it; call ``flush()``
+/// first. A write through the driver to an item with a waiting edit queues that edit first and throws when it cannot,
+/// so no write overtakes an edit. The driver queues every waiting edit before each drain, when the app resigns active or
+/// enters the background, on terminate, on ``signOut(store:using:removingStore:savingTextWith:deciding:)`` and on
 /// ``close()``.
 ///
 /// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, so the copy follows its server.
@@ -93,8 +95,12 @@ public final class CopyDriver: Sendable {
         var hydrating = Hydrating()
         var draining = Draining()
         var released: Set<String> = []
+        var closing = false
         var closed = false
         var signingOut = false
+        var savingText = 0
+        var generation = 0
+        var rejected: [RejectedEdit] = []
         var catchingUp = false
         var following: Task<Void, Never>?
         var watchers: [PlatformWatch] = []
@@ -321,34 +327,58 @@ public final class CopyDriver: Sendable {
         scheduleDrain(after: .zero)
     }
 
-    /// Queues an edit to the item, joining any edit to it still waiting.
+    /// Queues an edit to the item, joining any edit to it still waiting on the same version.
     ///
     /// An edit that retypes or re-keys the item, replaces its properties or is `exact` is queued at once, after the
-    /// edits waiting for the item. Throws `closed` once the driver is closed or signing out.
+    /// edit waiting for the item. So is a waiting edit read at another version, before this one is held. Edits are
+    /// queued through ``Items/updateAsRead(_:_:)``, so a version that moved while one waited does not refuse it.
+    /// Throws what the copy throws when the edit waiting for the item cannot be queued, and `closed` once the driver is
+    /// closing, closed or signing out.
     public func update(_ id: String, _ edit: Edit) async throws -> EditReceipt {
-        try admit()
+        try await flushing.run { try await self.admitEdit(id, edit) }
+    }
+
+    private func admitEdit(_ id: String, _ edit: Edit) async throws -> EditReceipt {
         guard edit.isCoalescible else {
-            await flush(item: id)
-            let written = try await copy.items.update(id, edit)
+            try admit()
+            try await flushLocked(id)
+            let written = try await queue(id, edit)
             await wrote()
             return EditReceipt(outcome: .resolved(written))
         }
-        let (outcome, published) = state.withLock {
-            state -> (WriteOutcome, (SyncCounts, [AsyncStream<SyncCounts>.Continuation])?) in
-            if var held = state.buffer[id] {
-                held.add(edit)
+        while true {
+            let step = try state.withLock {
+                state -> (WriteOutcome?, (SyncCounts, [AsyncStream<SyncCounts>.Continuation])?) in
+                try Self.refusal(of: state)
+                if var held = state.buffer[id] {
+                    guard held.baseVersion == edit.baseVersion else { return (nil, nil) }
+                    let outcome = WriteOutcome()
+                    held.add(edit, outcome: outcome)
+                    state.buffer[id] = held
+                    return (outcome, nil)
+                }
+                let outcome = WriteOutcome()
+                state.generation += 1
+                var held = BufferedEdits([.init(edit: edit, outcome: outcome)], generation: state.generation)
+                held.timer = timer(for: id, generation: held.generation, after: pace.editWindow)
                 state.buffer[id] = held
-                return (held.outcomes[0], nil)
+                return (outcome, publish(&state))
             }
-            let outcome = WriteOutcome()
-            var held = BufferedEdits(edit, outcome: outcome)
-            held.timer = timer(for: id, after: pace.editWindow)
-            state.buffer[id] = held
-            return (outcome, publish(&state))
+            guard let outcome = step.0 else {
+                try await flushLocked(id)
+                continue
+            }
+            announce(step.1)
+            scheduleDrain(after: pace.drainDelay)
+            return EditReceipt(outcome: outcome)
         }
-        announce(published)
-        scheduleDrain(after: pace.drainDelay)
-        return EditReceipt(outcome: outcome)
+    }
+
+    // The write is made apart from the caller's task, so a caller that is canceled cannot cancel the write of an edit
+    // it did not make.
+    private func queue(_ id: String, _ edit: Edit) async throws -> QueuedWrite {
+        let items = copy.items
+        return try await Task { try await items.updateAsRead(id, edit) }.value
     }
 
     /// Runs a write on the copy, then updates the counts and schedules a drain.
@@ -359,7 +389,7 @@ public final class CopyDriver: Sendable {
         affecting item: String? = nil, _ body: @Sendable (WorkingCopy) async throws -> T
     ) async throws -> T {
         try admit()
-        if let item { await flush(item: item) } else { await flush() }
+        if let item { try await flush(item: item) } else { try await flush() }
         let result = try await body(copy)
         await wrote()
         return result
@@ -367,10 +397,12 @@ public final class CopyDriver: Sendable {
 
     /// Reads the item as the person sees it, with every edit waiting for it queued.
     ///
+    /// Throws when a waiting edit cannot be queued, since the read would not show it.
+    ///
     /// An item the copy does not hold yet, because the first hydration is still running, is fetched and pinned, so
     /// the read never throws `hydrationIncomplete`. The pin stays until ``WorkingCopy/unpin(_:)``.
     public func item(_ id: String) async throws -> Item? {
-        await flush(item: id)
+        try await flush(item: id)
         do {
             return try await copy.items.get(id)
         } catch MarfaError.hydrationIncomplete {
@@ -380,12 +412,12 @@ public final class CopyDriver: Sendable {
     }
 
     private func admit() throws {
-        let refusal = state.withLock { state -> String? in
-            if state.closed { return "the driver is closed" }
-            if state.signingOut { return "the driver is signing out" }
-            return nil
-        }
-        if let refusal { throw MarfaError.closed(message: refusal) }
+        try state.withLock { try Self.refusal(of: $0) }
+    }
+
+    private static func refusal(of state: State) throws {
+        if state.closing || state.closed { throw MarfaError.closed(message: "the driver is closed") }
+        if state.signingOut && state.savingText == 0 { throw MarfaError.closed(message: "the driver is signing out") }
     }
 
     private func wrote() async {
@@ -396,93 +428,118 @@ public final class CopyDriver: Sendable {
     // MARK: Flushing
 
     /// Queues every edit still waiting in memory.
-    public func flush() async {
+    ///
+    /// Throws the first error of an edit the copy could not take for now; that edit stays waiting and is tried again.
+    public func flush() async throws {
+        try await flushing.run { try await self.flushAll() }
+    }
+
+    /// Queues the edits still waiting for one item, as ``flush()`` does.
+    public func flush(item id: String) async throws {
+        try await flushing.run { try await self.flushLocked(id) }
+    }
+
+    private func flushAll() async throws {
+        let ids = state.withLock { Array($0.buffer.keys) }
+        var first: (any Error)?
+        for id in ids {
+            do { try await flushLocked(id) } catch { first = first ?? error }
+        }
+        if let first { throw first }
+    }
+
+    private func flushFromTimer(item id: String, generation: Int) async {
         await flushing.run {
-            let ids = self.state.withLock { Array($0.buffer.keys) }
-            for id in ids { await self.flushLocked(id) }
+            let fired = self.state.withLock { state -> Bool in
+                guard state.buffer[id]?.generation == generation else { return false }
+                state.buffer[id]?.timer = nil
+                return true
+            }
+            if fired { try? await self.flushLocked(id) }
         }
     }
 
-    /// Queues the edits still waiting for one item.
-    public func flush(item id: String) async {
-        await flushing.run { await self.flushLocked(id) }
-    }
-
-    private func flushFromTimer(item id: String) async {
-        await flushing.run { await self.flushLocked(id, ownTimer: true) }
-    }
-
-    private func timer(for id: String, after wait: Duration) -> Task<Void, Never> {
+    private func timer(for id: String, generation: Int, after wait: Duration) -> Task<Void, Never> {
         Task { [weak self, clock] in
             do { try await clock.sleep(for: wait) } catch { return }
-            await self?.flushFromTimer(item: id)
+            await self?.flushFromTimer(item: id, generation: generation)
         }
     }
 
-    // The timer that calls this must not cancel itself: the cancellation would reach the write it is making.
-    private func flushLocked(_ id: String, ownTimer: Bool = false) async {
+    // Runs under `flushing`. An edit the copy cannot take for now goes back to waiting, before anything made later.
+    private func flushLocked(_ id: String) async throws {
         guard
             let taken = state.withLock({ state -> BufferedEdits? in
                 guard let taken = state.buffer.removeValue(forKey: id) else { return nil }
-                if !ownTimer { taken.timer?.cancel() }
+                taken.timer?.cancel()
                 return taken
             })
         else { return }
-        var written: QueuedWrite?
-        var failure: (any Error)?
-        var retry: BufferedEdits?
         do {
-            written = try await copy.items.update(id, taken.merged)
-        } catch let error as MarfaError where error.isTransient {
-            retry = taken
-            failure = error
+            let written = try await queue(id, taken.merged)
+            for part in taken.parts { part.outcome.resolve(.success(written)) }
+        } catch where Self.isRetriable(error) {
+            hold(id, taken.parts, failures: taken.failures + 1)
+            throw error
         } catch {
-            failure = error
             if taken.parts.count > 1 {
-                (written, failure) = await writeApart(id, taken.parts)
+                try await writeApart(id, taken)
             } else {
-                reject(id, taken.merged, error)
+                refuse(id, taken.parts[0], error)
             }
         }
-        if var retry {
-            retry.failures += 1
-            let wait = min(pace.editWindow * (1 << min(retry.failures, 10)), .seconds(30))
-            retry.timer = timer(for: id, after: wait)
-            let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
-                if let newer = state.buffer[id] {
-                    newer.timer?.cancel()
-                    retry.absorb(newer)
-                }
-                state.buffer[id] = retry
-                return publish(&state)
-            }
-            announce(published)
-            return
-        }
-        let result: Result<QueuedWrite, any Error> =
-            written.map { .success($0) } ?? .failure(failure ?? MarfaError.closed(message: "the edit was not queued"))
-        for outcome in taken.outcomes { outcome.resolve(result) }
         await wrote()
     }
 
-    private func writeApart(_ id: String, _ parts: [Edit]) async -> (QueuedWrite?, (any Error)?) {
-        var last: QueuedWrite?
-        var firstFailure: (any Error)?
-        for part in parts {
+    private func writeApart(_ id: String, _ taken: BufferedEdits) async throws {
+        for (index, part) in taken.parts.enumerated() {
             do {
-                last = try await copy.items.update(id, part)
+                part.outcome.resolve(.success(try await queue(id, part.edit)))
+            } catch where Self.isRetriable(error) {
+                hold(id, Array(taken.parts[index...]), failures: taken.failures + 1)
+                throw error
             } catch {
-                firstFailure = firstFailure ?? error
-                reject(id, part, error)
+                refuse(id, part, error)
             }
         }
-        return (last, last == nil ? firstFailure : nil)
     }
 
-    private func reject(_ id: String, _ edit: Edit, _ error: any Error) {
+    private static func isRetriable(_ error: any Error) -> Bool {
+        guard let error = error as? MarfaError else { return true }
+        return error.isTransient
+    }
+
+    private func hold(_ id: String, _ parts: [BufferedEdits.Part], failures: Int) {
+        let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
+            state.generation += 1
+            var held = BufferedEdits(parts, generation: state.generation, failures: failures)
+            let wait = min(pace.editWindow * (1 << min(failures, 10)), .seconds(30))
+            held.timer = timer(for: id, generation: held.generation, after: wait)
+            state.buffer[id] = held
+            return publish(&state)
+        }
+        announce(published)
+    }
+
+    private func refuse(_ id: String, _ part: BufferedEdits.Part, _ error: any Error) {
+        part.outcome.resolve(.failure(error))
         guard let error = error as? MarfaError else { return }
-        let sinks = state.withLock { Array($0.rejectedSinks.values) }
-        for sink in sinks { sink.yield(RejectedEdit(itemId: id, edit: edit, error: error)) }
+        let rejected = RejectedEdit(itemId: id, edit: part.edit, error: error)
+        let sinks = state.withLock { state -> [AsyncStream<RejectedEdit>.Continuation] in
+            state.rejected.append(rejected)
+            return Array(state.rejectedSinks.values)
+        }
+        for sink in sinks { sink.yield(rejected) }
+    }
+
+    /// The edits the copy refused that no one has taken yet, each whole, oldest first.
+    ///
+    /// ``rejectedEdits()`` tells an app only while it listens; this keeps every refusal until it is taken.
+    public func takeRejectedEdits() -> [RejectedEdit] {
+        state.withLock { state in
+            defer { state.rejected = [] }
+            return state.rejected
+        }
     }
 
     // MARK: Draining
@@ -517,7 +574,7 @@ public final class CopyDriver: Sendable {
         }
         guard claimed else { return }
         while true {
-            await flush()
+            try? await flush()
             if shouldDrain { _ = try? await copy.queue.drain() }
             let released = await releaseSpentKeys()
             let again = state.withLock { state -> Bool in
@@ -533,7 +590,7 @@ public final class CopyDriver: Sendable {
     private var shouldDrain: Bool {
         state.withLock { state in
             if case .keyRefused = state.connection { return false }
-            return !state.closed
+            return !state.closed && !state.signingOut
         }
     }
 
@@ -554,10 +611,10 @@ public final class CopyDriver: Sendable {
         return released
     }
 
-    /// Queues every waiting edit, sends the queue once and answers the counts.
+    /// Queues every waiting edit it can, sends the queue once and answers the counts.
     @discardableResult
     public func sendNow() async -> SyncCounts {
-        await flush()
+        try? await flush()
         if shouldDrain { _ = try? await copy.queue.drain() }
         while await releaseSpentKeys() {
             if shouldDrain { _ = try? await copy.queue.drain() }
@@ -595,7 +652,7 @@ public final class CopyDriver: Sendable {
     func hear(_ signal: PlatformSignal) async {
         switch signal {
         case .resigned: await sendNow()
-        case .terminating: await flush()
+        case .terminating: try? await flush()
         case .reachable: await catchUpNow()
         }
     }
@@ -603,8 +660,17 @@ public final class CopyDriver: Sendable {
     // MARK: Closing
 
     /// Queues every waiting edit, stops the driver and closes the copy.
-    public func close() async {
-        await flush()
+    ///
+    /// The driver takes no new write from the moment this starts. The copy closes even when an edit could not be
+    /// queued; that throws ``CloseError/editsNotQueued(_:)`` with each such edit whole.
+    public func close() async throws {
+        let first = state.withLock { state -> Bool in
+            guard !state.closing, !state.closed else { return false }
+            state.closing = true
+            return true
+        }
+        guard first else { return }
+        let unqueued = await flushing.run { await self.queueEverythingOrGiveUp() }
         let (tasks, watchers, sinks) = state.withLock { state in
             state.closed = true
             let tasks = [state.following, state.hydrating.retry, state.draining.timer].compactMap { $0 }
@@ -619,11 +685,33 @@ public final class CopyDriver: Sendable {
         for sink in sinks.0 { sink.finish() }
         for sink in sinks.1 { sink.finish() }
         await copy.close()
+        if !unqueued.isEmpty { throw CloseError.editsNotQueued(unqueued) }
+    }
+
+    private func queueEverythingOrGiveUp() async -> [RejectedEdit] {
+        var failure: (any Error)?
+        while failure == nil, state.withLock({ !$0.buffer.isEmpty }) {
+            do { try await flushAll() } catch { failure = error }
+        }
+        let left = state.withLock { state -> [String: BufferedEdits] in
+            defer { state.buffer = [:] }
+            for held in state.buffer.values { held.timer?.cancel() }
+            return state.buffer
+        }
+        let reason = failure as? MarfaError ?? MarfaError.closed(message: "the driver closed before the edit was queued")
+        var edits: [RejectedEdit] = []
+        for (id, held) in left {
+            for part in held.parts {
+                part.outcome.resolve(.failure(reason))
+                edits.append(RejectedEdit(itemId: id, edit: part.edit, error: reason))
+            }
+        }
+        return edits
     }
 
     func beginSigningOut() throws {
         try state.withLock { state in
-            guard !state.closed, !state.signingOut else {
+            guard !state.closing, !state.closed, !state.signingOut else {
                 throw MarfaError.closed(message: "the driver is closed or already signing out")
             }
             state.signingOut = true
@@ -632,5 +720,11 @@ public final class CopyDriver: Sendable {
 
     func endSigningOut() {
         state.withLock { $0.signingOut = false }
+    }
+
+    func savingText<T: Sendable>(_ body: @Sendable () async throws -> T) async rethrows -> T {
+        state.withLock { $0.savingText += 1 }
+        defer { state.withLock { $0.savingText -= 1 } }
+        return try await body()
     }
 }

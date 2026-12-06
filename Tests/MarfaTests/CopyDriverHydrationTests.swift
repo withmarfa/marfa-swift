@@ -90,14 +90,14 @@ struct ACopyDriverHydrating {
         #expect(options.types == ["app.test.entry"])
         #expect(options.tier == .all)
         #expect(options.edgeTypes == ["app.test.link"])
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aCopyThatIsAlreadyHydratedIsNotHydratedAgain() async throws {
         let rig = Self.rig()
         try await eventually("following") { rig.core.state.withLock { $0.catchUps } == 1 }
         #expect(rig.hydrations == 0)
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aFailedHydrationIsTriedAgainAfterFiveThenTenSecondsAndSoOn() async throws {
@@ -114,7 +114,7 @@ struct ACopyDriverHydrating {
             try await eventually("tried again") { rig.hydrations == attempt + 2 }
         }
         #expect(waits == [5, 10, 20, 40].map { Duration.seconds($0) })
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aRateLimitWithALongerRetryAfterIsWaitedOutInFull() async throws {
@@ -134,7 +134,7 @@ struct ACopyDriverHydrating {
         #expect(rig.hydrations == 1, "tried again before the server allowed it")
         rig.clock.advance(by: .seconds(1))
         try await eventually("tried again") { rig.hydrations == 2 }
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aRefusedKeyStopsHydratingUntilTheAppUsesAnotherKey() async throws {
@@ -152,7 +152,7 @@ struct ACopyDriverHydrating {
 
         try await rig.driver.use(.stub("new-key"))
         try await eventually("hydrated with the new key") { new.state.withLock { $0.hydrations.count } == 1 }
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aNetworkPathBecomingSatisfiedCatchesUpAtOnce() async throws {
@@ -160,7 +160,7 @@ struct ACopyDriverHydrating {
         try await eventually("following") { rig.core.state.withLock { $0.catchUps } == 1 }
         rig.paths.satisfy()
         try await eventually("caught up") { rig.core.state.withLock { $0.catchUps } == 2 }
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func aWakeCatchesUpAtOnce() async throws {
@@ -171,7 +171,7 @@ struct ACopyDriverHydrating {
         workspace.post(name: NSNotification.Name("NSWorkspaceDidWakeNotification"), object: nil)
         try await eventually("caught up") { rig.core.state.withLock { $0.catchUps } == 2 }
         #endif
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 
     @Test func anItemOpenedDuringTheFirstHydrationIsPinnedAndRead() async throws {
@@ -188,6 +188,6 @@ struct ACopyDriverHydrating {
         #expect(threw, "the item was readable before the driver pinned it")
         _ = try await rig.driver.item("itm1")
         #expect(core.state.withLock { $0.pins.contains("itm1") })
-        await rig.driver.close()
+        try await rig.driver.close()
     }
 }

@@ -178,7 +178,7 @@ struct ACopyDriver {
         let refused = await rejected.next()
         #expect(refused?.itemId == rig.id)
         #expect(refused?.edit.clearProperties == ["body"])
-        _ = try await bad.queued()
+        await #expect(throws: MarfaError.self) { _ = try await bad.queued() }
     }
 
     // MARK: Flush paths
@@ -238,13 +238,13 @@ struct ACopyDriver {
     @Test func closingQueuesTheWaitingEdits() async throws {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-        await rig.driver.close()
+        try await rig.driver.close()
         #expect(rig.fake.writes.filter { $0.kind != .createItem }.count == 1)
     }
 
     @Test func aClosedDriverTakesNoWrite() async throws {
         let rig = try await Self.rig()
-        await rig.driver.close()
+        try await rig.driver.close()
         await #expect(throws: MarfaError.self) { _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"])) }
     }
 

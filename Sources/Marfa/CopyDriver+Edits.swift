@@ -77,8 +77,9 @@ public struct EditReceipt: Sendable {
 
     /// The queued write that carries the edit, once the driver has queued it.
     ///
-    /// Several edits to one item made in quick succession share one write. Throws the error the copy refused the edit
-    /// with, and waits for the driver to queue the edit: one edit window, or longer while the copy is busy.
+    /// Edits to one item made in quick succession on one version share one write. Throws the error the copy refused
+    /// this edit with, and waits for the driver to queue the edit: one edit window, or longer while the copy is busy.
+    /// Throws `closed` when ``CopyDriver/close()`` could not queue the edit.
     public func queued() async throws -> QueuedWrite {
         try await outcome.value()
     }
@@ -92,27 +93,37 @@ public struct RejectedEdit: Sendable {
 }
 
 struct BufferedEdits {
-    var parts: [Edit]
+    struct Part {
+        var edit: Edit
+        var outcome: WriteOutcome
+    }
+
+    var parts: [Part]
     var merged: Edit
-    var outcomes: [WriteOutcome]
+    var generation: Int
     var timer: Task<Void, Never>?
     var failures = 0
 
-    init(_ edit: Edit, outcome: WriteOutcome) {
-        parts = [edit]
-        merged = edit
-        outcomes = [outcome]
+    var baseVersion: Int64 { parts[0].edit.baseVersion }
+
+    init(_ parts: [Part], generation: Int, failures: Int = 0) {
+        self.parts = parts
+        merged = parts.dropFirst().reduce(parts[0].edit) { $0.merged(with: $1.edit) }
+        self.generation = generation
+        self.failures = failures
     }
 
-    mutating func add(_ edit: Edit) {
-        parts.append(edit)
+    mutating func add(_ edit: Edit, outcome: WriteOutcome) {
+        parts.append(Part(edit: edit, outcome: outcome))
         merged = merged.merged(with: edit)
     }
+}
 
-    mutating func absorb(_ later: BufferedEdits) {
-        parts += later.parts
-        outcomes += later.outcomes
-        merged = parts.dropFirst().reduce(parts[0]) { $0.merged(with: $1) }
+extension CopyDriver {
+    /// Why ``CopyDriver/close()`` could not queue every edit still waiting.
+    public enum CloseError: Error, Sendable {
+        /// The copy is closed, and these edits, each whole, were never queued.
+        case editsNotQueued([RejectedEdit])
     }
 }
 
