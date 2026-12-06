@@ -78,7 +78,7 @@ public struct EditReceipt: Sendable {
     /// The queued write that carries the edit, once the driver has queued it.
     ///
     /// Several edits to one item made in quick succession share one write. Throws the error the copy refused the edit
-    /// with, and waits for the driver to queue the edit, at most one edit window.
+    /// with, and waits for the driver to queue the edit: one edit window, or longer while the copy is busy.
     public func queued() async throws -> QueuedWrite {
         try await outcome.value()
     }

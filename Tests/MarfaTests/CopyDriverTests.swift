@@ -353,7 +353,7 @@ struct ACopyDriver {
         #expect(sent.count == 2 && Set(sent).count == 2, "the write went once more under a fresh key")
     }
 
-    @Test func aWriteWhoseFreshKeyIsSpentToToIsNotReleasedAgain() async throws {
+    @Test func aWriteWhoseFreshKeyIsSpentTooIsNotReleasedAgain() async throws {
         let rig = try await Self.rig()
         let calls = Mutex(0)
         rig.fake.verdict = { _ in

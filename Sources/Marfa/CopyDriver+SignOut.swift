@@ -44,8 +44,8 @@ extension CopyDriver {
     ///
     /// Then the copy closes, the unsent writes are read from `store`, and `authorization` signs out, when there is
     /// one. A store the app chose to remove goes last, only if its unsent writes are still those the app answered
-    /// for; otherwise the result is ``SignOutResult/unsentChanged(_:)``. A failure throws, with the copy closed and the
-    /// store kept.
+    /// for; otherwise the result is ``SignOutResult/unsentChanged(_:)``. A failure while asking throws with the driver
+    /// still running; a later failure throws with the copy closed and the store kept.
     public func signOut(
         store: URL, using authorization: Authorization?, removingStore: Bool = true,
         deciding decide: @Sendable (SignOutQuestion) async -> SignOutDecision

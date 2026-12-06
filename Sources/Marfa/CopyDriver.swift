@@ -45,8 +45,8 @@ public struct CopyHydration: Sendable, Hashable {
 /// Write through ``update(_:_:)`` and ``write(affecting:_:)``, and read through ``item(_:)``. Edits to one item made
 /// within a short window are queued as one write that carries every field any of them changed.
 ///
-/// Edits wait in memory until the window ends, so reading the item with `copy.items.get` or writing it through `copy` directly does not
-/// see them; call ``flush()`` first. The driver queues every waiting edit before each drain, when the app resigns
+/// Edits wait in memory until the window ends, so reading the item with `copy.items.get` or writing it through `copy`
+/// directly does not see them; call ``flush()`` first. The driver queues every waiting edit before each drain, when the app resigns
 /// active or enters the background, on terminate, on ``signOut(store:using:removingStore:deciding:)`` and on
 /// ``close()``.
 ///
