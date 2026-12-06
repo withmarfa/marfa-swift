@@ -85,6 +85,9 @@ extension Server {
     ///
     /// `duplicateHeader` is a header name; `label` is 1 to 200 characters. Either left malformed throws
     /// ``MarfaError/invalid(message:)`` and sends nothing. Throws ``ConnectorRefusal/connectorNotFound``.
+    ///
+    /// Only the connector's own key can make an endpoint; the owner's key throws
+    /// ``MarfaError/forbidden(code:message:server:)``.
     public func createInboundEndpoint(
         connector id: String, label: String? = nil, duplicateHeader: String? = nil,
         expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

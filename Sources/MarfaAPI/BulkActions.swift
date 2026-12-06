@@ -124,7 +124,9 @@ public struct TrashEmptying: Sendable, Hashable {
 
     public let purged: Int
     public let failures: [Failure]
-    /// Where the next page starts, or `nil` at the end.
+    /// Where the next page starts, or `nil` once the whole trash has been tried.
+    ///
+    /// The trash still holds every item named in ``failures``; `nil` does not mean it is empty.
     public let next: String?
 }
 
