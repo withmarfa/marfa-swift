@@ -145,12 +145,12 @@ extension Server {
     // finishes on its own, so the token it keeps is never lost.
     package func send(
         _ method: String, _ path: String, query: [URLQueryItem] = [], headers: [String: String] = [:],
-        body: Data? = nil, timeout: Duration, openWhenSignedOut: Bool = false,
+        body: Data? = nil, timeout: Duration, openWhenSignedOut: Bool = false, anonymous: Bool = false,
         accepting: (@Sendable (_ status: UInt16, _ body: Data) -> Bool)? = nil
     ) async throws(MarfaError) -> Data {
         try await exchanged(
             method, path, query: query, headers: headers, body: body, timeout: timeout,
-            openWhenSignedOut: openWhenSignedOut, answering: false, accepting: accepting
+            openWhenSignedOut: openWhenSignedOut, anonymous: anonymous, answering: false, accepting: accepting
         ).data
     }
 
@@ -161,25 +161,29 @@ extension Server {
     ) async throws(MarfaError) -> ServerReply {
         try await exchanged(
             method, path, query: query, headers: headers, body: body, timeout: timeout, openWhenSignedOut: false,
-            answering: true, accepting: nil)
+            anonymous: false, answering: true, accepting: nil)
     }
 
     private func exchanged(
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
-        timeout: Duration, openWhenSignedOut: Bool, answering: Bool,
+        timeout: Duration, openWhenSignedOut: Bool, anonymous: Bool, answering: Bool,
         accepting: (@Sendable (UInt16, Data) -> Bool)?
     ) async throws(MarfaError) -> ServerReply {
         let mark = confirmationMark()
         let token: String
-        do {
-            token = try currentToken()
-        } catch .signedOut where openWhenSignedOut {
+        if anonymous {
             token = ""
+        } else {
+            do {
+                token = try currentToken()
+            } catch .signedOut where openWhenSignedOut {
+                token = ""
+            }
         }
         do {
             return try await timed(
                 method, path, query: query, headers: headers, body: body, timeout: timeout, token: token,
-                answering: answering, accepting: accepting)
+                anonymous: anonymous, answering: answering, accepting: accepting)
         } catch .confirmationRequired(let maxAge, let message, let answer) {
             // The sheet waits for a person, so the call's time limit starts again once it closes.
             let confirmed = try await confirmedToken(
@@ -187,20 +191,21 @@ extension Server {
                 challenge: .confirmationRequired(maxAgeSeconds: maxAge, message: message, server: answer))
             return try await timed(
                 method, path, query: query, headers: headers, body: body, timeout: timeout, token: confirmed,
-                answering: answering, accepting: accepting)
+                anonymous: anonymous, answering: answering, accepting: accepting)
         }
     }
 
     private func timed(
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
-        timeout: Duration, token: String, answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
+        timeout: Duration, token: String, anonymous: Bool, answering: Bool,
+        accepting: (@Sendable (UInt16, Data) -> Bool)?
     ) async throws(MarfaError) -> ServerReply {
         let first = FirstAnswer<Result<ServerReply, MarfaError>>()
         let work = Task {
             do throws(MarfaError) {
                 let reply = try await unlimited(
                     method, path, query: query, headers: headers, body: body, timeout: timeout, token: token,
-                    answering: answering, accepting: accepting)
+                    anonymous: anonymous, answering: answering, accepting: accepting)
                 first.answer(.success(reply))
             } catch {
                 first.answer(.failure(error))
@@ -223,7 +228,8 @@ extension Server {
 
     private func unlimited(
         _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?,
-        timeout: Duration, token: String, answering: Bool, accepting: (@Sendable (UInt16, Data) -> Bool)?
+        timeout: Duration, token: String, anonymous: Bool, answering: Bool,
+        accepting: (@Sendable (UInt16, Data) -> Bool)?
     ) async throws(MarfaError) -> ServerReply {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw .invalid(message: "the address of \(origin) is not one a request can be made to")
@@ -241,6 +247,8 @@ extension Server {
         var request = URLRequest(url: target)
         request.httpMethod = method
         request.httpBody = body
+        // A call that carries no sign-in carries no cookie either, so nothing in the session's storage speaks for it.
+        if anonymous { request.httpShouldHandleCookies = false }
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -251,7 +259,9 @@ extension Server {
         let first = try await exchange(request, token, connection)
         if let taken = Self.taken(first, answering: answering, accepting: accepting) { return taken }
         guard let refused = await refusal(first, write: write) else { return Self.reply(first) }
-        guard case .unauthorized = refused, let renewed = try await renewedToken(refused: token) else { throw refused }
+        guard case .unauthorized = refused, !anonymous, let renewed = try await renewedToken(refused: token) else {
+            throw refused
+        }
         let again = try await exchange(request, renewed, connection)
         if let taken = Self.taken(again, answering: answering, accepting: nil) { return taken }
         if let refusedAgain = await refusal(again, write: write) { throw refusedAgain }
