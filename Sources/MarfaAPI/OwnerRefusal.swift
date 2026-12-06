@@ -157,6 +157,7 @@ extension MarfaError {
         case .validation("bulk_cap_exceeded", _, _, let server):
             .bulkCapExceeded(cap: server?.details?.object?["cap"]?.integer.flatMap { Int(exactly: $0) })
         case .validation("invalid_transition", _, _, _): .invalidTransition
+        // The server marks this refusal only by naming the setting in the message (`events/address-refusal-setting`).
         case .validation("validation_error", let message, _, _) where message.contains("allow_private_addresses"):
             .privateAddressRefused
         case .validation("idempotency_key_reused", _, _, _): .idempotencyKeyReused
