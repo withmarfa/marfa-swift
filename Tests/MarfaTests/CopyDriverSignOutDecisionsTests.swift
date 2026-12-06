@@ -19,13 +19,6 @@ struct ACopyDriverAskingBeforeSigningOut {
         return created
     }
 
-    @Test func theQuestionAndItsDecisionBelongToTheDriver() {
-        let question: CopyDriver.SignOutQuestion = .init(writes: [], retry: nil)
-        let decision: CopyDriver.SignOutDecision = .cancel
-        #expect(question.retry == nil)
-        #expect(decision == .cancel)
-    }
-
     @Test func textSavedByTheAppsHookIsInTheQuestionAndAnEditOutsideTheHookIsRefused() async throws {
         let rig = try await ACopyDriver.rig()
         let seen = Mutex<[QueuedWrite]>([])

@@ -12,7 +12,6 @@ extension InMemoryCore {
         try Checks.links(draft.properties, call: "items.create")
         if draft.sourceId != nil { throw FakeCopyError.unsupported(call: "items.create(sourceId:)") }
         return try state.withLock { state in
-            try state.failIfBusy()
             try Checks.tags(draft.tags)
             try Properties.keptAsWritten(draft.properties)
             if let id = draft.id, !ItemID.isValid(id) {
@@ -111,7 +110,6 @@ extension InMemoryCore {
         }
         let named = try edit.occurredAt.map(Checks.occurred)
         return try state.withLock { state in
-            try state.failIfBusy()
             guard var held = state.items[id], held.state != .trashed else { throw Refuse.item(id) }
             try Checks.writable(held.type)
             if let type = edit.type { try Checks.writable(type) }
@@ -258,7 +256,6 @@ extension InMemoryCore {
 
     private func trash(_ id: String, as kind: WriteKind) throws -> QueuedWrite {
         try state.withLock { state in
-            try state.failIfBusy()
             guard var held = state.items[id] else { throw Refuse.item(id) }
             let body = JsonObject(members: [JsonMember(key: "version", value: .integer(held.version))])
             let at = Minted.now()
@@ -340,7 +337,6 @@ extension InMemoryCore {
         body: ([String]) -> JsonObject
     ) throws -> QueuedWrite {
         try state.withLock { state in
-            try state.failIfBusy()
             guard var held = state.items[id] else { throw Refuse.item(id) }
             let read = held.tags
             let before = held.tags.count
@@ -877,11 +873,3 @@ extension MarfaCore.Item {
     }
 }
 #endif
-
-extension InMemoryCore.State {
-    mutating func failIfBusy() throws {
-        guard busyCalls > 0 else { return }
-        busyCalls -= 1
-        throw Refuse.busy
-    }
-}

@@ -85,9 +85,18 @@ struct ACopyDriver {
     @Test func anEditReadAtAnOlderVersionIsQueuedAsRead() async throws {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        await rig.driver.sendNow()
+        #expect(try await rig.copy.items.get(rig.id)?.version != rig.version)
         let write = try await rig.driver.updateAsRead(rig.id, rig.edit(["body": "b"]))
         #expect(write.kind == .updateItem)
-        #expect(try await rig.stored().count == 2)
+        #expect(write.body["version"] == .integer(rig.version))
+    }
+
+    @Test func anExactEditAtAnOlderVersionIsRefused() async throws {
+        let rig = try await Self.rig()
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        await rig.driver.sendNow()
+        await #expect(throws: MarfaError.self) { _ = try await rig.driver.update(rig.id, rig.edit(["body": "b"])) }
     }
 
     @Test func anEditTheCopyRefusesThrowsAtOnceAndQueuesNothing() async throws {

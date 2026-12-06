@@ -222,7 +222,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         #expect(questions.last?.retry == .changed)
     }
 
-    @Test func discardingARefusedBatchOfRowWritesTakesItOnce() async throws {
+    @Test func discardingTwoRefusedEditsTakesBoth() async throws {
         let (fake, ids) = try await Self.fake(2)
         fake.verdict = { _ in .refused(Self.refusal) }
         let first = try await Self.edit(ids[0], "x", in: fake)

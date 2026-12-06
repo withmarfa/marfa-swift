@@ -123,11 +123,6 @@ public final class FakeCopy: Sendable {
         }
     }
 
-    /// Makes the next `count` calls that queue a create, an update, a delete, a trash or a tag change throw `storeBusy`.
-    public func failNextWrites(_ count: Int) {
-        core.state.withLock { $0.busyCalls = count }
-    }
-
     /// The IDs of the items the server holds although their creates are blocked or dead.
     ///
     /// Withdrawing such a create shows the item at version 1.

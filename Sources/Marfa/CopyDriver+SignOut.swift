@@ -36,9 +36,11 @@ extension CopyDriver {
         ///
         /// A blocked or dead write is withdrawn first, which refuses the writes waiting on it. Then each named refused
         /// write is discarded, until none more can be. A write that is neither, and a write blocked for a refused sign-in,
-        /// is left. The question is asked again only when the copy took no write out, the server took one the app
-        /// named, or a write left stands differently from what the app was shown; otherwise the sign-out goes on and
-        /// leaves the store, with what is left.
+        /// is left.
+        ///
+        /// The question is asked again only when the copy took no write out, the server took one the app named, or a
+        /// write left stands differently from what the app was shown. Otherwise the sign-out goes on and leaves the
+        /// store, with what is left.
         case discard(Set<String>)
         /// Sign out and leave the store, with its unsent writes, for the next sign-in to this server.
         ///
@@ -86,11 +88,12 @@ extension CopyDriver {
 
     /// Signs out in one call, asking the app what to do about unsent writes first.
     ///
-    /// Each round calls `savingText`, and asks `deciding` about the writes the server has not
-    /// taken, as often as the app answers ``SignOutDecision/sendFirst`` or a ``SignOutDecision/discard(_:)`` that
-    /// leaves something to say. Nothing is signed out or removed before the app answers. With no unsent write
-    /// `deciding` is not asked, unless the server took a write the app asked to discard, when the question has no
-    /// writes and a ``SignOutQuestion/sentInstead``.
+    /// Each round calls `savingText`, and asks `deciding` about the writes the server has not taken, as often as the
+    /// app answers ``SignOutDecision/sendFirst`` or a ``SignOutDecision/discard(_:)`` that leaves something to say.
+    /// Nothing is signed out or removed before the app answers.
+    ///
+    /// With no unsent write `deciding` is not asked, unless the server took a write the app asked to discard, when the
+    /// question has no writes and a ``SignOutQuestion/sentInstead``.
     ///
     /// The driver takes no write from the app meanwhile, except while `savingText` runs, which is where an app saves
     /// text a person is still typing through ``update(_:_:)``. A `savingText` that throws stops the sign-out with the

@@ -39,11 +39,11 @@ public struct CopyHydration: Sendable, Hashable {
 /// It hydrates when ``CopyConnection/needsHydration(_:)`` shows, waiting longer after each failure and never sooner
 /// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one. It drains the queue
 /// a short while after the last write made through it, releases a write blocked on a spent key once, and catches up at
-/// once when the network path becomes satisfied and when the Mac wakes or the app returns to the foreground.
+/// once when the network path becomes satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
-/// and a driver that is released loses none. Each edit is its own write for now.
+/// and a driver that is released loses none.
 ///
 /// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, so the copy follows its server.
 public final class CopyDriver: Sendable {
@@ -319,9 +319,9 @@ public final class CopyDriver: Sendable {
         try await write { try await $0.items.updateAsRead(id, edit) }
     }
 
-    /// Runs a write on the copy, then updates the counts and schedules a drain.
+    /// Runs a write on the copy, updates the counts before it returns, and schedules a drain.
     ///
-    /// The counts are updated before this returns. Throws `closed` once the driver is closing, closed or signing out.
+    /// Throws `closed` once the driver is closing, closed or signing out.
     public func write<T: Sendable>(_ body: @Sendable (WorkingCopy) async throws -> T) async throws -> T {
         try admit()
         let result = try await body(copy)
@@ -332,7 +332,8 @@ public final class CopyDriver: Sendable {
     /// Reads the item.
     ///
     /// An item the copy does not hold yet, because the first hydration is still running, is fetched and pinned, so
-    /// the read never throws `hydrationIncomplete`. The pin stays until ``WorkingCopy/unpin(_:)``.
+    /// the read never throws `hydrationIncomplete`. The pin stays until ``WorkingCopy/unpin(_:)``. Meanwhile an item
+    /// the server does not hold, or holds in the bin, throws `notFound` as ``WorkingCopy/pin(_:)`` does.
     public func item(_ id: String) async throws -> Item? {
         do {
             return try await copy.items.get(id)
@@ -442,7 +443,8 @@ public final class CopyDriver: Sendable {
 
     /// Sends the queue, then asks the server for what changed, or hydrates when the copy needs it.
     ///
-    /// Answers the time the copy last caught up, or `nil` when it could not, or when the server refused the key.
+    /// Answers the time the copy last caught up, or `nil` when it could not, when it hydrates instead, when another
+    /// call is already catching up, or when the server refused the key.
     @discardableResult
     public func catchUpNow() async -> Date? {
         let (connection, hydrationFailing) = state.withLock { state -> (CopyConnection?, Bool) in
