@@ -152,7 +152,6 @@ public final class LiveList {
             }
         }
         tasks.replaceFollow(task)
-        startRead()
     }
 
     private func restart() {

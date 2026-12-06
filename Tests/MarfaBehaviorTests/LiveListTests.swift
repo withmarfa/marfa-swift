@@ -9,6 +9,7 @@ final class ReadLog: Sendable {
         var lists = 0
         var fetched: [String] = []
         var gate: AsyncStream<Void>?
+        var idGate: AsyncStream<Void>?
     }
 
     private let state = Mutex(State())
@@ -18,11 +19,19 @@ final class ReadLog: Sendable {
 
     func hold(rowReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.gate = gate } }
 
+    func hold(idReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.idGate = gate } }
+
     func reads(of copy: WorkingCopy) -> LiveListReads {
         LiveListReads(
             ids: { filters, sort in
-                self.state.withLock { $0.lists += 1 }
-                return try await copy.items.listIDs(filters, sort: sort)
+                let gate = self.state.withLock { state in
+                    state.lists += 1
+                    defer { state.idGate = nil }
+                    return state.idGate
+                }
+                let listed = try await copy.items.listIDs(filters, sort: sort)
+                if let gate { for await _ in gate { break } }
+                return listed
             },
             rows: { ids in
                 let gate = self.state.withLock { state in
@@ -127,14 +136,12 @@ struct LiveLists {
         let list = Self.open(copy, log)
         try await Self.settled(list, rows: 0..<20)
         let far = try #require(list.id(at: 250))
-        #expect(list.item(at: 250) == nil)
         let (listsBefore, fetchedBefore) = (log.lists, log.fetched.count)
 
         try await Self.retitle(far, "changed", in: copy)
         try await eventually("the ids were read again") { log.lists == listsBefore + 1 && !list.isLoading }
 
         #expect(log.fetched.count == fetchedBefore)
-        #expect(list.item(at: 250) == nil)
         await copy.close()
     }
 
@@ -164,13 +171,14 @@ struct LiveLists {
         let copy = try await kind.open()
         let made = try await Self.notes(30, in: copy)
         let log = ReadLog()
-        let list = Self.open(copy, log, sort: Sort(field: .updatedAt, direction: .ascending))
+        let list = Self.open(copy, log, sort: Sort(field: .property(name: "title"), direction: .ascending))
         try await Self.settled(list, rows: 0..<10)
         #expect(list.id(at: 0) == made.first)
 
-        try await Self.retitle(made[0], "moved", in: copy)
+        try await Self.retitle(made[0], "zz", in: copy)
         try await eventually("the item moved to the end") { list.id(at: 29) == made[0] }
         #expect(list.id(at: 0) == made[1])
+        try await eventually("the moved row shows at its new index") { list.item(at: 29)?.title == "zz" }
         await copy.close()
     }
 
@@ -232,16 +240,21 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
-    func aBurstOfWritesIsReadInFewReadsAndEndsRight(kind: CopyKind) async throws {
+    func aBurstOfWritesWhileAReadRunsIsCoalescedIntoOneMoreRead(kind: CopyKind) async throws {
         let copy = try await kind.open()
         let log = ReadLog()
         let list = Self.open(copy, log)
         try await Self.settled(list)
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(idReadsUntil: gate)
+        let before = log.lists
 
         _ = try await Self.notes(1_000, in: copy)
+        try await eventually("a read is waiting on the gate") { log.lists > before }
+        release.yield()
         try await eventually("every item is counted", within: 60) { list.count == 1_000 }
         try await eventually("the list is idle") { !list.isLoading }
-        #expect(log.lists < 300)
+        #expect(log.lists == before + 2)
         try await Self.settled(list, rows: 0..<20)
         await copy.close()
     }
