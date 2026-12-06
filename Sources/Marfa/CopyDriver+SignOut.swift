@@ -5,7 +5,8 @@ extension CopyDriver {
     public struct SignOutQuestion: Sendable, Hashable {
         /// Why the question is asked again after the app answered ``SignOutDecision/discard(_:)``.
         public enum Retry: Sendable, Hashable {
-            /// Discarding took at least one write out, and writes the server has not taken remain.
+            /// Discarding took at least one write out and left a write standing differently from what the app was shown,
+            /// or the server took a write the app asked to discard.
             case changed
             /// The copy took none of the named writes out, so offering to discard them again does nothing.
             case nothingDiscarded
@@ -15,16 +16,29 @@ extension CopyDriver {
         public var writes: [QueuedWrite]
         /// Why the question is asked again, or `nil` the first time.
         public var retry: Retry?
+        /// How many of the writes the app asked to discard the server took before the copy could discard them.
+        ///
+        /// `writes` is then without them, and may be empty.
+        public var sentInstead: Int
+
+        public init(writes: [QueuedWrite], retry: Retry? = nil, sentInstead: Int = 0) {
+            self.writes = writes
+            self.retry = retry
+            self.sentInstead = sentInstead
+        }
     }
 
     /// What the app decides about unsent writes before signing out.
     public enum SignOutDecision: Sendable, Hashable {
         /// Send them now, then ask again about any the server did not take.
         case sendFirst
-        /// Take the named writes out of the queue, then ask again about the rest.
+        /// Take the named writes out of the queue and keep the rest in the store.
         ///
         /// A blocked or dead write is withdrawn first, which refuses the writes waiting on it. Then each named refused
-        /// write is discarded, until none more can be. A write that is neither is left.
+        /// write is discarded, until none more can be. A write that is neither, and a write blocked for a refused sign-in,
+        /// is left. The question is asked again only when the copy took no write out, the server took one the app
+        /// named, or a write left stands differently from what the app was shown; otherwise the sign-out goes on and
+        /// leaves the store, with what is left.
         case discard(Set<String>)
         /// Sign out and leave the store, with its unsent writes, for the next sign-in to this server.
         ///
@@ -43,6 +57,9 @@ extension CopyDriver {
     public enum SignOutResult: Sendable, Hashable {
         /// Signed out. `unsent` is how many writes were unsent in the store when it closed, whether kept or removed, and
         /// `discarded` how many the app had taken out.
+        ///
+        /// A create the server already had, withdrawn by a discard, leaves the queue as accepted and counts in
+        /// `discarded` although the server keeps it.
         case signedOut(unsent: Int, discarded: Int, storeRemoved: Bool)
         /// Nothing changed: the app canceled, and the driver is still running.
         case canceled
@@ -64,14 +81,16 @@ extension CopyDriver {
 
     private struct Agreement {
         var standings: [String: Standing]
-        var removing: Bool
+        var removing: Bool?
     }
 
     /// Signs out in one call, asking the app what to do about unsent writes first.
     ///
     /// Each round calls `savingText`, queues every waiting edit, and asks `deciding` about the writes the server has not
-    /// taken, as often as the app answers ``SignOutDecision/sendFirst`` or ``SignOutDecision/discard(_:)``. Nothing is
-    /// signed out or removed before the app answers. With no unsent write `deciding` is not asked.
+    /// taken, as often as the app answers ``SignOutDecision/sendFirst`` or a ``SignOutDecision/discard(_:)`` that
+    /// leaves something to say. Nothing is signed out or removed before the app answers. With no unsent write
+    /// `deciding` is not asked, unless the server took a write the app asked to discard, when the question has no
+    /// writes and a ``SignOutQuestion/sentInstead``.
     ///
     /// The driver takes no write from the app meanwhile, except while `savingText` runs, which is where an app saves
     /// text a person is still typing through ``update(_:_:)``. A `savingText` that throws stops the sign-out with the
@@ -95,40 +114,49 @@ extension CopyDriver {
         var discarded = 0
         do {
             var agreed: Agreement?
-            var retry: SignOutQuestion.Retry?
-            while true {
+            reading: while true {
                 try await self.savingText(savingText)
                 try await flush()
                 let unsent = try await copy.queue.all().filter(Self.isUnsent)
                 if let agreement = agreed, unsent.allSatisfy({ agreement.standings[$0.id] == Standing($0) }) {
-                    removing = agreement.removing
+                    removing = agreement.removing ?? (unsent.isEmpty ? removingStore : false)
                     answered = Set(unsent.map(\.id))
                     break
                 }
                 if unsent.isEmpty {
-                    removing = agreed?.removing ?? removingStore
+                    removing = removingStore
                     answered = []
                     break
                 }
-                agreed = nil
-                answered = Set(unsent.map(\.id))
-                let decision = await decide(SignOutQuestion(writes: unsent, retry: retry))
-                switch decision {
-                case .cancel:
-                    endSigningOut()
-                    return .canceled
-                case .sendFirst:
-                    retry = nil
-                    _ = try? await copy.queue.drain()
-                case .discard(let ids):
-                    let taken = try await discard(ids, from: unsent)
-                    discarded += taken
-                    retry = taken == 0 ? .nothingDiscarded : .changed
-                case .keepStore, .removeStore:
-                    retry = nil
-                    agreed = Agreement(
-                        standings: Dictionary(uniqueKeysWithValues: unsent.map { ($0.id, Standing($0)) }),
-                        removing: decision == .removeStore)
+                var question = SignOutQuestion(writes: unsent)
+                while true {
+                    let decision = await decide(question)
+                    switch decision {
+                    case .cancel:
+                        endSigningOut()
+                        return .canceled
+                    case .sendFirst:
+                        agreed = nil
+                        _ = try? await copy.queue.drain()
+                        continue reading
+                    case .keepStore, .removeStore:
+                        agreed = Agreement(
+                            standings: Self.standings(of: question.writes), removing: decision == .removeStore)
+                        continue reading
+                    case .discard(let ids):
+                        let taken = try await discard(ids, from: question.writes)
+                        discarded += taken
+                        let after = try await copy.queue.all()
+                        let left = after.filter(Self.isUnsent)
+                        let sentInstead = after.count { ids.contains($0.id) && !Self.isUnsent($0) }
+                        let standings = Self.standings(of: question.writes.filter { !ids.contains($0.id) })
+                        agreed = Agreement(standings: standings, removing: nil)
+                        guard
+                            taken == 0 || sentInstead > 0 || left.contains(where: { standings[$0.id] != Standing($0) })
+                        else { continue reading }
+                        question = SignOutQuestion(
+                            writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead)
+                    }
                 }
             }
         } catch {
@@ -148,11 +176,16 @@ extension CopyDriver {
         return .signedOut(unsent: held.writes.count, discarded: discarded, storeRemoved: true)
     }
 
+    private static func standings(of writes: [QueuedWrite]) -> [String: Standing] {
+        Dictionary(writes.map { ($0.id, Standing($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
     private func discard(_ ids: Set<String>, from unsent: [QueuedWrite]) async throws -> Int {
         let queue = copy.queue
         var gone = Set<String>()
         for write in unsent where ids.contains(write.id) && !gone.contains(write.id) {
             switch write.verdict {
+            case .blocked(.credentialRefused, _)?: break
             case .blocked?, .dead?:
                 guard var withdrawn = try await Self.absentAsGone({ try await queue.withdraw(write.id) }) else {
                     gone.insert(write.id)

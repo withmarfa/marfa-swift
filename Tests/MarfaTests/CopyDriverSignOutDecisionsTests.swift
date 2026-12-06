@@ -76,27 +76,6 @@ struct ACopyDriverAskingBeforeSigningOut {
         if asked.count == 2 { #expect(asked[1].writes.first?.verdict != asked[0].writes.first?.verdict) }
     }
 
-    @Test func discardingARefusedWriteTakesItOutAndAsksAgainAboutTheRest() async throws {
-        let rig = try await ACopyDriver.rig()
-        rig.fake.verdict = { _ in .refused(Self.refusal) }
-        let first = try await Self.note(rig).id
-        _ = try await Self.note(rig)
-        await rig.driver.sendNow()
-        let questions = Mutex<[CopyDriver.SignOutQuestion]>([])
-        _ = try await rig.driver.signOut(store: Self.store, using: nil) { question in
-            let count = questions.withLock { list -> Int in
-                list.append(question)
-                return list.count
-            }
-            return count == 1 ? .discard([first]) : .cancel
-        }
-        let asked = questions.withLock { $0 }
-        #expect(asked.count == 2)
-        #expect(asked.first?.writes.count == 2)
-        #expect(asked.last?.writes.count == 1)
-        #expect(asked.last?.retry == .changed)
-    }
-
     @Test func discardingWhatTheCopyWillNotTakeOutSaysNothingWasDiscarded() async throws {
         let rig = try await ACopyDriver.rig()
         rig.fake.verdict = { _ in nil }

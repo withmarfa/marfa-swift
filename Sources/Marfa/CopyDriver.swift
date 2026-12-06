@@ -97,6 +97,7 @@ public final class CopyDriver: Sendable {
         var released: Set<String> = []
         var closing = false
         var closed = false
+        var closeTask: Task<Void, any Error>?
         var signingOut = false
         var savingText = 0
         var generation = 0
@@ -297,17 +298,17 @@ public final class CopyDriver: Sendable {
                 state.hydrating.attempts = 0
                 state.hydrating.notBefore = clock.now + pace.firstHydrationWait
             case .failure(let error):
-                guard let error = error as? MarfaError else { return }
-                if error.isKeyRefusal {
+                let refusal = error as? MarfaError
+                if refusal?.isKeyRefusal == true {
                     state.hydrating.held = true
                     return
                 }
-                if case .closed = error { return }
+                if case .closed? = refusal { return }
                 state.hydrating.attempts += 1
                 let backoff = min(
                     pace.firstHydrationWait * (1 << min(state.hydrating.attempts - 1, 30)), pace.mostHydrationWait)
                 var wait = backoff
-                if case .rateLimited(_, _, let seconds?, _) = error { wait = max(wait, .seconds(seconds)) }
+                if case .rateLimited(_, _, let seconds?, _)? = refusal { wait = max(wait, .seconds(seconds)) }
                 state.hydrating.notBefore = clock.now + wait
             }
         }
@@ -672,13 +673,20 @@ public final class CopyDriver: Sendable {
     /// The driver takes no new write from the moment this starts. The copy closes even when the copy could not take an
     /// edit for now; that throws ``CloseError/editsNotQueued(_:)`` with each such edit whole. An edit the copy refuses
     /// goes to ``takeRejectedEdits()``, as at any flush, and does not make this throw.
+    ///
+    /// A call made while another is closing waits for it and gets its result.
     public func close() async throws {
-        let first = state.withLock { state -> Bool in
-            guard !state.closing, !state.closed else { return false }
+        let closing = state.withLock { state -> Task<Void, any Error> in
+            if let closing = state.closeTask { return closing }
             state.closing = true
-            return true
+            let closing = Task { try await self.performClose() }
+            state.closeTask = closing
+            return closing
         }
-        guard first else { return }
+        try await closing.value
+    }
+
+    private func performClose() async throws {
         let unqueued = await flushing.run { await self.queueEverythingOrGiveUp() }
         let (tasks, watchers, sinks) = state.withLock { state in
             state.closed = true

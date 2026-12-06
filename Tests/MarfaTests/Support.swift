@@ -168,6 +168,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var pullsAt: String?
         var changedItems: [String] = []
         var hydrateFails: MarfaCore.MarfaError?
+        var hydrateThrows: (any Error)?
         var hydrateInPlace = false
         var hydration = MarfaCore.Hydration.complete
         var edgeWriteFails: MarfaCore.MarfaError?
@@ -338,6 +339,7 @@ final class FakeCore: Core, @unchecked Sendable {
             return first > 0 ? failure : nil
         }
         held?.wait()
+        if let thrown = state.withLock({ $0.hydrateThrows }) { throw thrown }
         if let failure { throw failure }
         state.withLock { state in
             if state.hydrationCompletes {

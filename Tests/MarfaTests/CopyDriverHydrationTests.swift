@@ -117,6 +117,19 @@ struct ACopyDriverHydrating {
         try await rig.driver.close()
     }
 
+    @Test func aFailureThatIsNotAMarfaErrorIsWaitedOutToo() async throws {
+        struct Odd: Error {}
+        let core = Self.needing()
+        core.state.withLock { $0.hydrateThrows = Odd() }
+        let rig = Self.rig(core)
+        try await eventually("first try") { rig.hydrations == 1 }
+        let wait = try await rig.nextWait()
+        #expect(wait > .zero)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.hydrations == 1, "tried again without waiting")
+        try await rig.driver.close()
+    }
+
     @Test func syncingNowOnACopyWaitingToHydrateTriesAtOnceWithoutWaitingOutTheBackoff() async throws {
         let core = Self.needing()
         core.state.withLock { $0.hydrateFails = Self.offline }

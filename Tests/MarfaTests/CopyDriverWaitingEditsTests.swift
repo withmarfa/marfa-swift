@@ -155,7 +155,24 @@ struct ACopyDriverWithWaitingEdits {
         let rig = try await ACopyDriver.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
         rig.fake.failNextWrites(1)
-        await #expect(throws: (any Error).self) { try await rig.driver.close() }
+        do {
+            try await rig.driver.close()
+            Issue.record("close dropped an edit silently")
+        } catch CopyDriver.CloseError.editsNotQueued(let edits) {
+            #expect(edits.map(\.itemId) == [rig.id])
+            #expect(edits.first?.edit.properties["title"] == "B")
+        }
+    }
+
+    @Test func aSecondCloseWaitsForTheFirstAndGetsItsResult() async throws {
+        let rig = try await ACopyDriver.rig()
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        rig.fake.failNextWrites(1)
+        let first = Task { try await rig.driver.close() }
+        var threw = false
+        do { try await rig.driver.close() } catch { threw = true }
+        #expect(threw, "a second close returned without the first one's result")
+        await #expect(throws: CopyDriver.CloseError.self) { try await first.value }
     }
 
     @Test func anEditAdmittedWhileTheDriverCloses() async throws {
@@ -167,8 +184,6 @@ struct ACopyDriverWithWaitingEdits {
             }
             try? await rig.driver.close()
             let admitted = await late.value
-            let held = try? await rig.copy.items.get(rig.id)
-            _ = held
             let queued = rig.fake.writes.filter { $0.kind == .updateItem }
             let carriesExtra = queued.contains { $0.body["properties"]?.object?["extra"] == "x" }
             #expect(!admitted || carriesExtra, "an edit the driver accepted was dropped by close")
