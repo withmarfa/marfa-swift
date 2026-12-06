@@ -119,6 +119,29 @@ final class InMemoryCore: CoreProtocol, Sendable {
     }
 
     func list(filters: ListFilters, sort: Sort?) throws -> Listing {
+        Listing(items: try selected(filters, sort), completeness: .complete)
+    }
+
+    func listIds(filters: ListFilters, sort: Sort?) throws -> IdListing {
+        IdListing(ids: try selected(filters, sort).map(\.id), completeness: .complete)
+    }
+
+    func listTags() throws -> TagListing {
+        let counts = state.withLock { state in
+            var counts: [String: UInt64] = [:]
+            for item in state.items.values where item.state == .active && !Self.isHidden(item.type) {
+                for tag in Set(item.tags) { counts[tag, default: 0] += 1 }
+            }
+            return counts
+        }
+        let ordered = counts.sorted { left, right in
+            if left.value != right.value { return left.value > right.value }
+            return left.key.utf8.lexicographicallyPrecedes(right.key.utf8)
+        }
+        return TagListing(tags: ordered.map { TagCount(tag: $0.key, count: $0.value) }, completeness: .complete)
+    }
+
+    private func selected(_ filters: ListFilters, _ sort: Sort?) throws -> [Item] {
         if filters.filter != nil { throw FakeCopyError.unsupported(call: "items.list(filter:)") }
         let order = try Self.order(filters, sort)
         let occurredAfter = try filters.occurredAfter.map(Checks.occurred)
@@ -153,7 +176,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
             if let limit = filters.limit { found = Array(found.prefix(Int(limit))) }
             return found
         }
-        return Listing(items: listed, completeness: .complete)
+        return listed
     }
 
     func getItems(ids: [String], includeBin: Bool) throws -> Listing {

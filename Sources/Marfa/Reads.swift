@@ -1,4 +1,15 @@
 extension Items {
+    /// The IDs ``list(_:sort:)`` answers for the same `filters` and `sort`, in its order, without reading any item's
+    /// properties or body.
+    ///
+    /// It refuses what `list` refuses. Read the rows on screen with ``get(_:includingBin:)``.
+    public func listIDs(_ filters: ListFilters = ListFilters(), sort: Sort? = nil) async throws -> Rows<String> {
+        try await holder.run { core in
+            let listed = try core.listIds(filters: filters.core, sort: sort?.core)
+            return Rows(listed.ids, completeness: Completeness(listed.completeness))
+        }
+    }
+
     /// Each item the copy holds of `ids`, once each, in the order first named, read from one snapshot.
     ///
     /// An ID the copy doesn't hold is left out, and so is an item in the bin unless `includingBin`. Unlike
@@ -118,5 +129,32 @@ public struct ChangedRows: Sendable, Hashable {
     /// Nothing changed since the cursor.
     public var isEmpty: Bool {
         items.isEmpty && removedItems.isEmpty && edges.isEmpty && removedEdges.isEmpty && tables.isEmpty
+    }
+}
+
+/// A tag and the number of active items that carry it.
+public struct TagCount: Sendable, Hashable {
+    public var tag: String
+    public var count: Int
+
+    public init(tag: String, count: Int) {
+        self.tag = tag
+        self.count = count
+    }
+}
+
+extension Tags {
+    /// Every tag on an active item of a type that is not hidden, with its item count, most carried first and then by
+    /// tag in byte order, as the server's tag list answers.
+    ///
+    /// Read from the copy with no request. While a hydration fills the copy it counts the items that have arrived and
+    /// says `.partial`.
+    public func counts() async throws -> Rows<TagCount> {
+        try await holder.run { core in
+            let listed = try core.listTags()
+            return Rows(
+                listed.tags.map { TagCount(tag: $0.tag, count: Int(clamping: $0.count)) },
+                completeness: Completeness(listed.completeness))
+        }
     }
 }
