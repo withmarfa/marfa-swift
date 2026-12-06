@@ -168,6 +168,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var pullsAt: String?
         var changedItems: [String] = []
         var hydrateFails: MarfaCore.MarfaError?
+        var hydrateThrows: (any Error)?
         var hydrateInPlace = false
         var hydration = MarfaCore.Hydration.complete
         var edgeWriteFails: MarfaCore.MarfaError?
@@ -187,6 +188,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var instanceId: String?
         var serverOrigin: String?
         var pins: Set<String> = []
+        var notYetHeld: Set<String> = []
         var networkGate: DispatchSemaphore?
         var networkCalls = 0
         var probe: DropProbe?
@@ -337,6 +339,7 @@ final class FakeCore: Core, @unchecked Sendable {
             return first > 0 ? failure : nil
         }
         held?.wait()
+        if let thrown = state.withLock({ $0.hydrateThrows }) { throw thrown }
         if let failure { throw failure }
         state.withLock { state in
             if state.hydrationCompletes {
@@ -418,6 +421,12 @@ final class FakeCore: Core, @unchecked Sendable {
         throw MarfaCore.MarfaError.Network(message: "offline")
     }
 
+    override func get(id: String) throws -> MarfaCore.Item? {
+        let incomplete = state.withLock { $0.notYetHeld.contains(id) && !$0.pins.contains(id) }
+        if incomplete { throw MarfaCore.MarfaError.HydrationIncomplete(message: "the first hydration is running") }
+        return nil
+    }
+
     override func pin(id: String) throws -> MarfaCore.PinReport {
         goToServer()
         let added = state.withLock { $0.pins.insert(id).inserted }
@@ -496,6 +505,8 @@ final class FakeCore: Core, @unchecked Sendable {
             return UInt64(named.count)
         }
     }
+
+    override func queue() throws -> [MarfaCore.QueuedWrite] { [] }
 
     override func discard(id: String) throws -> Bool {
         state.withLock { $0.refused.remove(id) != nil }
