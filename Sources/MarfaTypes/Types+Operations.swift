@@ -160866,7 +160866,7 @@ public enum Operations {
     }
     /// Get a connector's own settings
     ///
-    /// Returns each setting of the plugin's connector, every secret's value included. Only the key its connector host minted gets an answer, checked as Marfa answers. Read it at the start of each run.
+    /// Returns each setting of the plugin's connector, every secret's value included except a sign-in's refresh token, which is `null`. Only the key its connector host minted gets an answer, checked as Marfa answers.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/settings`.
     /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)`.
@@ -160972,7 +160972,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the connector's settings, its secrets included.
+            /// Returns the connector's settings.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)/responses/200`.
             ///

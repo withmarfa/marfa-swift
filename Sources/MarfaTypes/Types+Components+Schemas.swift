@@ -30424,7 +30424,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/multiline`.
             public var multiline: Swift.Bool
-            /// The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set and for a secret Marfa can't read.
+            /// The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/value`.
             public var value: OpenAPIRuntime.OpenAPIValueContainer
@@ -30444,7 +30444,7 @@ extension Components {
             ///   - secret: `true` if the setting holds a secret.
             ///   - required: `true` if the connector needs a value to run.
             ///   - multiline: `true` if the value spans several lines.
-            ///   - value: The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set and for a secret Marfa can't read.
+            ///   - value: The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token.
             ///   - set: `true` if a value Marfa can read is set.
             ///   - unreadable: `true` if a secret holds a value Marfa can't read. Treat it as unset; the owner sets it again.
             public init(
@@ -30522,7 +30522,7 @@ extension Components {
                 ])
             }
         }
-        /// The settings of a plugin's connector, its secrets included, as its own key reads them.
+        /// The settings of a plugin's connector as its own key reads them, with every secret but a sign-in's refresh token.
         ///
         /// - Remark: Generated from `#/components/schemas/ConnectorOwnSettings`.
         public struct ConnectorOwnSettings: Codable, Hashable, Sendable {
