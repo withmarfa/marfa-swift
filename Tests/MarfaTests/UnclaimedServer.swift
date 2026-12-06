@@ -32,8 +32,9 @@ final class UnclaimedServer: @unchecked Sendable {
         let log = state.appending(path: "server.log")
         manager.createFile(atPath: log.path, contents: nil)
 
+        // No setting of the developer's shell about telemetry or the server reaches this one.
         var environment = ProcessInfo.processInfo.environment.filter {
-            !["OTEL_", "MARFA_OTEL_", "MARFA_POSTHOG_"].contains(where: $0.key.hasPrefix)
+            !["OTEL_", "MARFA_"].contains(where: $0.key.hasPrefix)
         }
         environment["MARFA_DATABASE_PATH"] = state.appending(path: "marfa.db").path
         environment["MARFA_BLOB_PATH"] = state.appending(path: "blobs").path
