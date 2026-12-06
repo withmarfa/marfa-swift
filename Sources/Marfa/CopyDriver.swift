@@ -47,10 +47,10 @@ public struct CopyHydration: Sendable, Hashable {
 ///
 /// An edit waits in memory only until the window ends or until something else needs the queue to be in order, so
 /// reading the item with `copy.items.get` or writing it through `copy` directly does not see it; call ``flush()``
-/// first. A write through the driver to an item with a waiting edit queues that edit first and throws when it cannot,
-/// so no write overtakes an edit. The driver queues every waiting edit before each drain, when the app resigns active or
-/// enters the background, on terminate, on ``signOut(store:using:removingStore:savingTextWith:deciding:)`` and on
-/// ``close()``.
+/// first. A write through the driver to an item with a waiting edit queues that edit first and throws when it cannot.
+///
+/// The driver queues every waiting edit before each drain, when the app resigns active or enters the background, on
+/// terminate, on ``signOut(store:using:removingStore:savingTextWith:deciding:)`` and on ``close()``.
 ///
 /// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, so the copy follows its server.
 public final class CopyDriver: Sendable {
@@ -331,10 +331,11 @@ public final class CopyDriver: Sendable {
     /// Queues an edit to the item, joining any edit to it still waiting on the same version.
     ///
     /// An edit that retypes or re-keys the item, replaces its properties or is `exact` is queued at once, after the
-    /// edit waiting for the item. So is a waiting edit read at another version, before this one is held. Edits are
-    /// queued through ``Items/updateAsRead(_:_:)``, so a version that moved while one waited does not refuse it.
-    /// Throws what the copy throws when the edit waiting for the item cannot be queued, and `closed` once the driver is
-    /// closing, closed or signing out.
+    /// edit waiting for the item. So is a waiting edit read at another version, before this one is held.
+    ///
+    /// Edits are queued through ``Items/updateAsRead(_:_:)``, so a version that moved while one waited does not refuse
+    /// it. Throws what the copy throws when the edit waiting for the item cannot be queued, and `closed` once the driver
+    /// is closing, closed or signing out.
     public func update(_ id: String, _ edit: Edit) async throws -> EditReceipt {
         try await flushing.run { try await self.admitEdit(id, edit) }
     }
@@ -479,10 +480,11 @@ public final class CopyDriver: Sendable {
         do {
             let written = try await queue(id, taken.merged)
             for part in taken.parts { part.outcome.resolve(.success(written)) }
-        } catch where Self.isRetriable(error) {
-            hold(id, taken.parts, failures: taken.failures + 1)
-            throw error
         } catch {
+            if Self.isRetriable(error) {
+                hold(id, taken.parts, failures: taken.failures + 1)
+                throw error
+            }
             if taken.parts.count > 1 {
                 try await writeApart(id, taken)
             } else {
@@ -496,10 +498,11 @@ public final class CopyDriver: Sendable {
         for (index, part) in taken.parts.enumerated() {
             do {
                 part.outcome.resolve(.success(try await queue(id, part.edit)))
-            } catch where Self.isRetriable(error) {
-                hold(id, Array(taken.parts[index...]), failures: taken.failures + 1)
-                throw error
             } catch {
+                if Self.isRetriable(error) {
+                    hold(id, Array(taken.parts[index...]), failures: taken.failures + 1)
+                    throw error
+                }
                 refuse(id, part, error)
             }
         }
@@ -703,7 +706,8 @@ public final class CopyDriver: Sendable {
             for held in state.buffer.values { held.timer?.cancel() }
             return state.buffer
         }
-        let reason = failure as? MarfaError ?? MarfaError.closed(message: "the driver closed before the edit was queued")
+        let closed = MarfaError.closed(message: "the driver closed before the edit was queued")
+        let reason = failure as? MarfaError ?? closed
         var edits: [RejectedEdit] = []
         for (id, held) in left {
             for part in held.parts {

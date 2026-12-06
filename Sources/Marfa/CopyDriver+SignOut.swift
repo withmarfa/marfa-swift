@@ -71,17 +71,19 @@ extension CopyDriver {
     ///
     /// Each round calls `savingText`, queues every waiting edit, and asks `deciding` about the writes the server has not
     /// taken, as often as the app answers ``SignOutDecision/sendFirst`` or ``SignOutDecision/discard(_:)``. Nothing is
-    /// signed out or removed before the app answers. The driver takes no write from the app meanwhile, except while
-    /// `savingText` runs, which is where an app saves text a person is still typing through ``update(_:_:)``. A
-    /// `savingText` that throws stops the sign-out with the driver still running. With no unsent write `deciding` is not
-    /// asked, and the store is removed when `removingStore` is `true`.
+    /// signed out or removed before the app answers. With no unsent write `deciding` is not asked.
     ///
-    /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, `savingText` once more,
-    /// and the app is asked again if any write stands differently from what it was shown. Then the copy closes, the
-    /// unsent writes are read from `store`, and `authorization` signs out, when there is one. A store being removed goes
-    /// last, only if its unsent writes are exactly those the app answered for, none included when none were shown;
-    /// otherwise the result is ``SignOutResult/unsentChanged(_:)``. A failure while asking throws with the driver still
-    /// running; a later failure throws with the copy closed and the store kept.
+    /// The driver takes no write from the app meanwhile, except while `savingText` runs, which is where an app saves
+    /// text a person is still typing through ``update(_:_:)``. A `savingText` that throws stops the sign-out with the
+    /// driver still running.
+    ///
+    /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, and the app is asked
+    /// again if any write stands differently from what it was shown. Then the copy closes and `authorization` signs out,
+    /// when there is one. A store being removed goes last, only if its unsent writes are exactly those the app answered
+    /// for, none when none were shown; otherwise the result is ``SignOutResult/unsentChanged(_:)``.
+    ///
+    /// A failure while asking throws with the driver still running; a later failure throws with the copy closed and the
+    /// store kept.
     public func signOut(
         store: URL, using authorization: Authorization?, removingStore: Bool = true,
         savingTextWith savingText: @Sendable () async throws -> Void = {},
@@ -105,6 +107,7 @@ extension CopyDriver {
                 }
                 if unsent.isEmpty {
                     removing = agreed?.removing ?? removingStore
+                    answered = []
                     break
                 }
                 agreed = nil
