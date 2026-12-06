@@ -52,8 +52,10 @@ extension MarfaError {
     }
 }
 
-private func scratchFile(_ name: String = UUID().uuidString) -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("owner-calls-\(name)")
+private func scratchFile() -> URL {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-calls-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    return folder.appendingPathComponent("file")
 }
 
 private let backupJSON =
@@ -356,7 +358,7 @@ struct OwnerBackupTests {
         try await withServer(scripted) { server in
             let archive = scratchFile()
             try Data(repeating: 0, count: 2048).write(to: archive)
-            defer { try? FileManager.default.removeItem(at: archive) }
+            defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
             guard
                 case .confirmationRequired(let age, _, _)? = await failure({
                     try await server.restoreArchive(from: archive)
@@ -384,7 +386,7 @@ struct OwnerBackupTests {
         try await withServer(scripted) { server in
             let archive = scratchFile()
             try Data(repeating: 0, count: 1024).write(to: archive)
-            defer { try? FileManager.default.removeItem(at: archive) }
+            defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
             #expect(await failure { try await server.restoreArchive(from: archive) }?.ownerRefusal == .restoreRunning)
             #expect(await failure { try await server.runBackup() }?.ownerRefusal == .storeUnavailable)
         }
@@ -405,7 +407,7 @@ struct OwnerBackupTests {
         }
         try await withServer(scripted) { server in
             let destination = scratchFile()
-            defer { try? FileManager.default.removeItem(at: destination) }
+            defer { try? FileManager.default.removeItem(at: destination.deletingLastPathComponent()) }
             let written = try await server.exportArchive(
                 to: destination, filter: ArchiveFilter(type: "x.a", state: .any))
             let onDisk = try Data(contentsOf: destination)
@@ -424,18 +426,16 @@ struct OwnerBackupTests {
         for scripted in [cutShort, noLength] {
             try await withServer(scripted) { server in
                 let destination = scratchFile()
-                defer { try? FileManager.default.removeItem(at: destination) }
+                defer { try? FileManager.default.removeItem(at: destination.deletingLastPathComponent()) }
                 try Data("kept".utf8).write(to: destination)
                 guard case .network? = await failure({ try await server.exportArchive(to: destination) }) else {
                     Issue.record("a cut-off archive did not throw a network error")
                     return
                 }
                 #expect(try Data(contentsOf: destination) == Data("kept".utf8))
-                let siblings = try FileManager.default.contentsOfDirectory(
-                    atPath: destination.deletingLastPathComponent().path
-                )
-                .filter { $0.hasPrefix("owner-calls-") && $0 != destination.lastPathComponent }
-                #expect(siblings.isEmpty)
+                let beside = try FileManager.default.contentsOfDirectory(
+                    atPath: destination.deletingLastPathComponent().path)
+                #expect(beside == [destination.lastPathComponent])
             }
         }
     }
@@ -447,7 +447,7 @@ struct OwnerBackupTests {
         }
         try await withServer(scripted) { server in
             let destination = scratchFile()
-            defer { try? FileManager.default.removeItem(at: destination) }
+            defer { try? FileManager.default.removeItem(at: destination.deletingLastPathComponent()) }
             #expect(
                 await failure { try await server.exportArchive(to: destination) }?.ownerRefusal
                     == .enforcementUnreadable)
