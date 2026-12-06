@@ -153,12 +153,14 @@ public enum AccessLevel: Sendable, Hashable, WireName {
 
 /// Why the server refused an owner call, for the refusals an app tells apart.
 ///
-/// A refusal every call can meet stays a ``MarfaError`` case: ``MarfaError/validation(code:message:details:server:)``,
-/// ``MarfaError/forbidden(code:message:server:)`` (the permission a call lacks is `server.details.required_scope`),
-/// ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)`` for a call that needs a sign-in from the last
-/// fifteen minutes, ``MarfaError/instanceChanged(message:server:)`` and
-/// ``MarfaError/rateLimited(code:message:retryAfterSeconds:server:)``. A connector the server does not know stays
-/// ``ConnectorRefusal/connectorNotFound``.
+/// A refusal every call can meet stays a ``MarfaError`` case:
+/// - ``MarfaError/validation(code:message:details:server:)``
+/// - ``MarfaError/forbidden(code:message:server:)``, where `server.details.required_scope` names the permission
+/// - ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``, for a call that needs a recent sign-in
+/// - ``MarfaError/instanceChanged(message:server:)``
+/// - ``MarfaError/rateLimited(code:message:retryAfterSeconds:server:)``
+///
+/// A connector the server does not know stays ``ConnectorRefusal/connectorNotFound``.
 public enum OwnerRefusal: Sendable, Hashable {
     /// No sign-in has that ID (404 `sign_in_not_found`).
     case signInNotFound
