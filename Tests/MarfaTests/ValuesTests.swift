@@ -53,8 +53,8 @@ struct Values {
     }
 
     @Test func recordsCarryEveryFieldTheCoreDeclares() {
-        func same<T>(_ value: T, _ core: Any) -> Bool {
-            let mine = Set(Mirror(reflecting: value).children.compactMap(\.label))
+        func same<T>(_ value: T, _ core: Any, serverOnly: Set<String> = []) -> Bool {
+            let mine = Set(Mirror(reflecting: value).children.compactMap(\.label)).subtracting(serverOnly)
             let theirs = Set(Mirror(reflecting: core).children.compactMap(\.label))
             if mine != theirs { Issue.record("\(T.self): \(mine.symmetricDifference(theirs).sorted())") }
             return mine == theirs
@@ -79,7 +79,7 @@ struct Values {
         #expect(same(Marfa.ListFilters(), Marfa.ListFilters().core))
         #expect(same(Marfa.SearchFilters(), Marfa.SearchFilters().core))
         let hit = Marfa.SearchHit(item: item, score: 1, snippet: "")
-        #expect(same(hit, hit.core))
+        #expect(same(hit, hit.core, serverOnly: ["row"]))
         let page = Marfa.BinPage(items: [], nextCursor: nil)
         #expect(same(page, page.core))
         let group = Marfa.ViewGroup(key: Marfa.JSONValue.null, count: 0)
