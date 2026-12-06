@@ -32,14 +32,16 @@ extension Server {
     /// Lists items on the server itself, for types outside an app's copy, the hidden ones, or before its first
     /// hydration has finished.
     ///
-    /// `filters` and `sort` mean what they do for a copy's list, and the server decides what it accepts: it answers a
+    /// `filters` and `sort` mean what they do for a copy's list. The server decides what it accepts, and answers a
     /// filter, a sort or a cursor it refuses with ``MarfaError/validation(code:message:details:server:)``, and a key
-    /// that may not read a type with ``MarfaError/forbidden(code:message:server:)``. `filters.offset` has no meaning
-    /// here, since the server pages by cursor, and is refused ``MarfaError/invalid(message:)`` before a request. Without
-    /// `filters.limit` the server's default of 50 applies, and 500 is its most.
+    /// that may not read a type with ``MarfaError/forbidden(code:message:server:)``.
+    ///
+    /// `filters.offset` has no meaning here, since the server pages by cursor, so it is refused with
+    /// ``MarfaError/invalid(message:)`` before a request. Without `filters.limit` the server's default of 50 applies.
     ///
     /// Without `includeHidden` the server leaves out `system.*` and `app.*` items, unless `filters.types` names one.
-    /// An item's `title` and `body` are `nil`: they come from a type's display hints, which only a copy applies. The server answers each item's tags with it.
+    /// An item's `title` and `body` are `nil`, since only a copy applies a type's display hints. The server answers
+    /// each item's tags with it.
     public func listItems(
         _ filters: ListFilters = ListFilters(), sort: Sort? = nil, after cursor: String? = nil,
         includeHidden: Bool = false, timeout: Duration = Server.defaultTimeout
