@@ -304,6 +304,8 @@ public final class CopyDriver: Sendable {
 
     /// Queues an edit to the item, as ``Items/update(_:_:)`` does, and drains soon after.
     ///
+    /// Each edit is its own queued write; edits to one field are not merged into one.
+    ///
     /// Throws what the copy throws, which is a refusal when `edit.baseVersion` is not the version the copy holds, and
     /// `closed` once the driver is closing, closed or signing out.
     public func update(_ id: String, _ edit: Edit) async throws -> QueuedWrite {
