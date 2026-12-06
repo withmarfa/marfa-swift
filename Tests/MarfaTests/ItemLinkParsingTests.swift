@@ -94,8 +94,10 @@ private let item = "0195f3a2-8d11-7e42-8b5c-1a2b3c4d5e6f"
         #expect(link.url.absoluteString == "\(origin)/i/\(item)")
     }
 
-    @Test func aTextWithNonASCIIBytesIsRefused() {
+    @Test func aTextWithNonASCIIBytesIsRefusedButAURLWithAUnicodeHostIsItsPunycode() throws {
         #expect(ItemWebLink(parsing: "https://marfa.exämple/i/\(item)") == nil)
+        let unicode = try #require(URL(string: "https://marfa.exämple/i/\(item)"))
+        #expect(ItemWebLink(unicode)?.origin == "https://marfa.xn--exmple-cua")
     }
 
     @Test(arguments: [

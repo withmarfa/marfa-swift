@@ -54,6 +54,10 @@ public enum OwnerClaimRefusal: Sendable, Hashable {
     /// Too many setup codes were tried from this address (429 `rate_limited`); try again after `retryAfterSeconds`,
     /// where the server says.
     case rateLimited(retryAfterSeconds: UInt64?)
+    /// The claim came from off the instance's machine and the instance has no sign-in address (403 `forbidden`).
+    ///
+    /// Claim from the server's own machine, or have the host set `MARFA_CLAIM_ADDRESS` first.
+    case needsSignInAddress
 
     public struct FieldMessage: Sendable, Hashable {
         public let field: OwnerClaimField
@@ -68,10 +72,13 @@ public enum OwnerClaimRefusal: Sendable, Hashable {
 
 extension MarfaError {
     /// What a claim was refused for, or `nil` for every other error, such as a lost connection.
+    ///
+    /// A 429 from any call gives ``OwnerClaimRefusal/rateLimited(retryAfterSeconds:)``, so use it on a claim's error only.
     public var ownerClaimRefusal: OwnerClaimRefusal? {
         switch self {
         case .unauthorized("setup_proof_invalid", _, _): return .setupCodeRefused
         case .server(409, "owner_exists", _, _, _): return .alreadyClaimed
+        case .forbidden("forbidden", _, _): return .needsSignInAddress
         case .rateLimited(_, _, let retryAfter, _): return .rateLimited(retryAfterSeconds: retryAfter)
         case .validation("validation_error", _, _, let answer):
             let errors = answer?.details?.object?["errors"]?.array ?? []

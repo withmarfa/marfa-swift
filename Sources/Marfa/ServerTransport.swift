@@ -247,8 +247,6 @@ extension Server {
         var request = URLRequest(url: target)
         request.httpMethod = method
         request.httpBody = body
-        // A call that carries no sign-in carries no cookie either, so nothing in the session's storage speaks for it.
-        if anonymous { request.httpShouldHandleCookies = false }
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")

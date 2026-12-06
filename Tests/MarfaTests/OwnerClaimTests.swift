@@ -106,6 +106,15 @@ struct OwnerClaimTests {
         }
     }
 
+    @Test func aClaimFromOffTheMachineWithNoSignInAddressIsTyped() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer { _ in refusal(403, "forbidden") }
+            let error = await claimError(try signedIn(scripted, keychain))
+            #expect(error?.ownerClaimRefusal == .needsSignInAddress, "\(String(describing: error))")
+            #expect(scripted.requests.map(\.path) == ["/owner"], "a refused claim tried to renew the sign-in")
+        }
+    }
+
     @Test func eachRefusedFieldIsNamedWithItsMessage() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let details =

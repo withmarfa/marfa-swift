@@ -20,6 +20,9 @@ public struct ItemAppLink: Sendable, Hashable {
     }
 
     /// The link `url` spells, or `nil` where `url.absoluteString` is not exactly such a link.
+    ///
+    /// Foundation writes a Unicode host in punycode, so a `URL` made from one reads as its punycode origin, where
+    /// ``init(parsing:)`` refuses the same text.
     public init?(_ url: URL) {
         self.init(parsing: url.absoluteString)
     }
@@ -67,6 +70,9 @@ public struct ItemWebLink: Sendable, Hashable {
     }
 
     /// The link `url` spells, or `nil` where `url.absoluteString` is not exactly such a link.
+    ///
+    /// Foundation writes a Unicode host in punycode, so a `URL` made from one reads as its punycode origin, where
+    /// ``init(parsing:)`` refuses the same text.
     public init?(_ url: URL) {
         self.init(parsing: url.absoluteString)
     }
