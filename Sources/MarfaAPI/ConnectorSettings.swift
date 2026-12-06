@@ -190,12 +190,12 @@ extension ConnectorSetting {
 }
 
 extension JSONObject {
-    fileprivate func flag(_ key: String) throws -> Bool {
+    func flag(_ key: String) throws -> Bool {
         guard let value = self[key]?.bool else { throw ConnectorReadFault() }
         return value
     }
 
-    fileprivate func texts(_ key: String) throws -> [String] {
+    func texts(_ key: String) throws -> [String] {
         guard let values = self[key]?.array else { throw ConnectorReadFault() }
         return try values.map {
             guard let text = $0.string else { throw ConnectorReadFault() }

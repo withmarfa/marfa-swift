@@ -141,29 +141,29 @@ struct LiveAppData {
         var pages = 0
         var cursor: String?
         repeat {
-            let page = try await owner.appData(vendor: vendor, limit: 200, cursor: cursor)
-            #expect(page.types.map(\._type) == [type])
+            let page = try await own.server.appData(vendor: vendor, after: cursor, limit: 200)
+            #expect(page.types.map(\.type) == [type])
             #expect(page.types.first?.active == 1_050)
-            listed += page.data.count
+            listed += page.items.count
             pages += 1
-            cursor = page.nextCursor
+            cursor = page.next
         } while cursor != nil && pages < 10
         #expect(listed == 1_050)
         #expect(pages == 6)
 
-        let removal = try await owner.removeAppData(vendor: vendor, .ownerConfirmed)
+        let removal = try await own.server.removeAppData(vendor: vendor, .ownerConfirmed)
         #expect(removal.isComplete)
         #expect(removal.removedItems == 1_050)
         #expect(removal.removedTypes == 1)
-        let emptied = try await owner.appData(vendor: vendor)
-        #expect(emptied.types.isEmpty && emptied.data.isEmpty)
-        let again = try await owner.removeAppData(vendor: vendor, .ownerConfirmed)
+        let emptied = try await own.server.appData(vendor: vendor)
+        #expect(emptied.types.isEmpty && emptied.items.isEmpty)
+        let again = try await own.server.removeAppData(vendor: vendor, .ownerConfirmed)
         #expect(again.isComplete && again.removedItems == 0)
 
         _ = try await Client(app).register(itemType: .init(fields: fields, id: type))
         try await bulkCreate(3, of: type, on: app)
-        try await owner.disconnect(grant: grant.id)
-        let kept = try await owner.appData(vendor: vendor)
+        try await own.server.disconnect(grant: grant.id)
+        let kept = try await own.server.appData(vendor: vendor)
         #expect(kept.types.first?.active == 3)
 
         try await removedWithItsData(own, keychain, owner)
@@ -186,9 +186,9 @@ struct LiveAppData {
         try await bulkCreate(2, of: type, on: app)
         let signIn = try #require(
             try await owner.listSignIns().ok.body.json.data.first { $0.kind == .app && $0.name == "\(appName) 2" })
-        try await owner.end(signIn: signIn.id, data: .remove(.ownerConfirmed))
-        let left = try await owner.appData(vendor: vendor)
-        #expect(left.types.isEmpty && left.data.isEmpty)
+        try await own.server.end(signIn: signIn.id, data: .remove(.ownerConfirmed))
+        let left = try await own.server.appData(vendor: vendor)
+        #expect(left.types.isEmpty && left.items.isEmpty)
     }
 
     private static func bulkCreate(_ count: Int, of type: String, on server: Server) async throws {

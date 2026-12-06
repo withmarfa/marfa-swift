@@ -31,10 +31,12 @@ struct ServerDates: DateTranscoder {
     private static let whole = Date.ISO8601FormatStyle()
     private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
-    func encode(_ date: Date) throws -> String {
+    static func text(_ date: Date) -> String {
         date.timeIntervalSince1970.rounded(.down) == date.timeIntervalSince1970
-            ? Self.whole.format(date) : Self.fractional.format(date)
+            ? whole.format(date) : fractional.format(date)
     }
+
+    func encode(_ date: Date) throws -> String { Self.text(date) }
 
     func decode(_ text: String) throws -> Date {
         if let date = try? Self.fractional.parse(text) { return date }
