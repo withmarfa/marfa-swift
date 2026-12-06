@@ -210,7 +210,7 @@ struct ReadSchedule {
 
 // Held apart from the query so its `deinit`, which cannot touch main actor state, can cancel them. The tasks hold
 // the query weakly and this not at all, or `deinit` would never run.
-private final class Tasks: Sendable {
+final class Tasks: Sendable {
     private let held = Mutex<(follow: Task<Void, Never>?, read: Task<Void, Never>?)>((nil, nil))
 
     func replaceFollow(_ task: Task<Void, Never>) {

@@ -1,0 +1,349 @@
+import Foundation
+import Observation
+
+/// How a ``LiveList`` reads its copy; the default reads the copy it follows.
+package struct LiveListReads: Sendable {
+    package var ids: @Sendable (ListFilters, Sort?) async throws -> Rows<String>
+    package var rows: @Sendable ([String]) async throws -> Rows<Item>
+
+    init(copy: WorkingCopy) {
+        ids = { filters, sort in try await copy.items.listIDs(filters, sort: sort) }
+        rows = { ids in try await copy.items.get(ids, includingBin: true) }
+    }
+
+    package init(
+        ids: @escaping @Sendable (ListFilters, Sort?) async throws -> Rows<String>,
+        rows: @escaping @Sendable ([String]) async throws -> Rows<Item>
+    ) {
+        self.ids = ids
+        self.rows = rows
+    }
+}
+
+/// The ordered item IDs a filter and sort select, and the rows on screen, read from a working copy and kept current as
+/// the copy changes.
+///
+/// Create it on the main actor. It holds every ID but reads a row only when a view asks for it with
+/// ``item(at:)`` or ``prefetch(_:)``, a window of rows plus a margin around it, so its cost follows the screen and not
+/// the list.
+///
+/// On a copy update it reads the IDs again when any item was added, removed or changed, since an edit can move an item
+/// or take it out of the filter, and reads again only the held rows the update names. After
+/// ``Reread/everything`` it reads the IDs again and the rows around the window, and drops the rows it held.
+@MainActor @Observable
+public final class LiveList {
+    /// The copy the list reads.
+    public let copy: WorkingCopy
+
+    /// The items the list selects.
+    ///
+    /// Assigning it clears the list and reads the IDs again at once.
+    public var filters: ListFilters {
+        didSet { restart() }
+    }
+
+    /// The order of the list; the copy's own order for `nil`.
+    ///
+    /// Assigning it clears the list and reads the IDs again at once.
+    public var sort: Sort? {
+        didSet { restart() }
+    }
+
+    /// How many items the list selects.
+    public var count: Int { ids.count }
+
+    /// Whether the copy was whole when the IDs were read; `.partial` before the first read.
+    public private(set) var completeness = Completeness.partial
+
+    /// Whether the IDs are being read for the first time or again.
+    public private(set) var isLoading = true
+
+    /// Why the last read failed, and `nil` after a read succeeds. The IDs and rows stay what the last successful read
+    /// answered, and no row is read on demand while this is set.
+    public private(set) var error: (any Error)?
+
+    /// What the copy is doing with its server, as the latest update said; `.connecting` until the first update arrives.
+    public private(set) var connection = CopyConnection.connecting
+
+    private var ids: [String] = []
+    private var rows: [String: Item] = [:]
+
+    @ObservationIgnored private var schedule = ReadSchedule()
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var pending = Pending()
+    @ObservationIgnored private var focus = 0..<LiveList.firstWindow
+    @ObservationIgnored private var demand: Range<Int>?
+    @ObservationIgnored private var absent: Set<String> = []
+    @ObservationIgnored private var fetchRequested = false
+    nonisolated private let tasks = Tasks()
+    private let reads: LiveListReads
+
+    nonisolated static let batch = 100
+    package nonisolated static let margin = 25
+    nonisolated static let heldLimit = 600
+    package nonisolated static let firstWindow = 20
+
+    private struct Pending {
+        var relist = true
+        var everything = true
+        var changed: Set<String> = []
+
+        static let limit = 5_000
+    }
+
+    /// Reads the IDs `filters` and `sort` select from `copy` and keeps them current until the list is released.
+    public init(_ copy: WorkingCopy, filters: ListFilters = ListFilters(), sort: Sort? = nil) {
+        self.copy = copy
+        self.filters = filters
+        self.sort = sort
+        reads = LiveListReads(copy: copy)
+        start()
+    }
+
+    package init(_ copy: WorkingCopy, filters: ListFilters = ListFilters(), sort: Sort? = nil, reads: LiveListReads) {
+        self.copy = copy
+        self.filters = filters
+        self.sort = sort
+        self.reads = reads
+        start()
+    }
+
+    /// The ID at `index`, or `nil` past the end of the list.
+    public func id(at index: Int) -> String? {
+        ids.indices.contains(index) ? ids[index] : nil
+    }
+
+    /// The row at `index`, or `nil` before it is read or past the end of the list.
+    ///
+    /// A row not read yet is read, with the rows around it, and the list changes when they arrive.
+    public func item(at index: Int) -> Item? {
+        guard ids.indices.contains(index) else { return nil }
+        want(index..<index + 1)
+        guard let row = rows[ids[index]] else {
+            if !absent.contains(ids[index]) { requestFetch() }
+            return nil
+        }
+        return row
+    }
+
+    /// Tells the list which indices are on screen, so it reads their rows, and the rows around them, ahead of the
+    /// view asking.
+    ///
+    /// Indices past the end of the list are left out.
+    public func prefetch(_ visible: Range<Int>) {
+        want(visible)
+        requestFetch()
+    }
+
+    /// Reads now, and returns after a read that began after this call.
+    public func refresh() async {
+        pending.relist = true
+        changed()
+        guard schedule.running else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    private func start() {
+        let updates = copy.updates()
+        let task = Task { @concurrent [weak self] in
+            for await update in updates {
+                guard let list = self else { return }
+                await list.heard(update)
+            }
+        }
+        tasks.replaceFollow(task)
+        startRead()
+    }
+
+    private func restart() {
+        ids = []
+        rows = [:]
+        absent = []
+        completeness = .partial
+        error = nil
+        focus = 0..<Self.firstWindow
+        demand = nil
+        pending = Pending()
+        startRead()
+    }
+
+    private func want(_ range: Range<Int>) {
+        guard !range.isEmpty else { return }
+        guard let held = demand,
+            range.lowerBound <= held.upperBound + Self.margin, held.lowerBound <= range.upperBound + Self.margin
+        else {
+            demand = range
+            return
+        }
+        demand = min(held.lowerBound, range.lowerBound)..<max(held.upperBound, range.upperBound)
+    }
+
+    private func requestFetch() {
+        guard error == nil, !fetchRequested else { return }
+        fetchRequested = true
+        Task { [weak self] in
+            guard let list = self else { return }
+            list.fetchRequested = false
+            list.changed()
+        }
+    }
+
+    private func heard(_ update: CopyUpdate) {
+        if connection != update.connection { connection = update.connection }
+        switch update.reread {
+        case .everything:
+            pending.relist = true
+            pending.everything = true
+            changed()
+        case .parts(let parts):
+            let rows = parts.rows
+            if !rows.items.isEmpty || !rows.removedItems.isEmpty { pending.relist = true }
+            if parts.catalog { pending.relist = true }
+            pending.changed.formUnion(rows.items)
+            pending.changed.formUnion(rows.removedItems)
+            if pending.changed.count > Pending.limit {
+                pending.relist = true
+                pending.everything = true
+            }
+            if pending.relist || !pending.changed.isEmpty { changed() }
+        }
+    }
+
+    private func changed() {
+        if schedule.heard() { startRead() }
+    }
+
+    private struct Plan {
+        var relist: Bool
+        var dropAll: Bool
+        var changed: Set<String>
+        var window: Range<Int>
+        var listed: [String]
+        var held: [String: Item]
+        var absent: Set<String>
+    }
+
+    private struct Outcome {
+        var listed: [String]
+        var completeness: Completeness?
+        var fresh: [String: Item]
+        var missing: Set<String>
+    }
+
+    private func startRead() {
+        let number = schedule.start()
+        if let demand {
+            focus = demand
+            self.demand = nil
+        }
+        let taken = pending
+        pending = Pending(relist: false, everything: false)
+        let plan = Plan(
+            relist: taken.relist, dropAll: taken.everything, changed: taken.changed, window: focus, listed: ids,
+            held: rows, absent: absent)
+        if plan.relist { isLoading = true }
+        let (reads, filters, sort) = (reads, filters, sort)
+        let task = Task { @concurrent [weak self] in
+            let result: Result<Outcome, any Error>
+            do {
+                result = .success(try await Self.read(plan, reads, filters, sort))
+            } catch {
+                result = .failure(error)
+            }
+            await self?.finishRead(number, plan, result)
+        }
+        tasks.replaceRead(task)
+    }
+
+    nonisolated private static func read(_ plan: Plan, _ reads: LiveListReads, _ filters: ListFilters, _ sort: Sort?)
+        async throws -> Outcome
+    {
+        var listed = plan.listed
+        var completeness: Completeness?
+        if plan.relist {
+            let answer = try await reads.ids(filters, sort)
+            listed = answer.rows
+            completeness = answer.completeness
+        }
+        let held = plan.dropAll ? [:] : plan.held
+        let lower = max(0, plan.window.lowerBound - Self.margin)
+        let upper = min(listed.count, plan.window.upperBound + Self.margin)
+        var wanted: [String] = lower < upper ? Array(listed[lower..<upper]) : []
+        wanted = wanted.filter { held[$0] == nil || plan.changed.contains($0) }
+        if !plan.relist { wanted = wanted.filter { !plan.absent.contains($0) } }
+        let listedSet = plan.relist ? Set(listed) : []
+        let stale = held.keys.filter {
+            plan.changed.contains($0) && (!plan.relist || listedSet.contains($0))
+        }
+        var fetching = Set(wanted)
+        fetching.formUnion(stale)
+        let order = listed.filter(fetching.contains)
+
+        var fresh: [String: Item] = [:]
+        for start in stride(from: 0, to: order.count, by: Self.batch) {
+            let chunk = Array(order[start..<min(order.count, start + Self.batch)])
+            for item in try await reads.rows(chunk).rows { fresh[item.id] = item }
+        }
+        return Outcome(
+            listed: listed, completeness: completeness, fresh: fresh, missing: Set(order).subtracting(fresh.keys))
+    }
+
+    private func finishRead(_ number: Int, _ plan: Plan, _ result: Result<Outcome, any Error>) {
+        switch schedule.end(number) {
+        case .obsolete:
+            return
+        case .again:
+            apply(plan, result)
+            startRead()
+        case .idle:
+            apply(plan, result)
+            isLoading = false
+            finishWaiting()
+            if demand != nil, rowsWanted() { requestFetch() }
+        }
+    }
+
+    private func rowsWanted() -> Bool {
+        guard let demand else { return false }
+        return (demand.lowerBound..<min(demand.upperBound, ids.count)).contains { rows[ids[$0]] == nil }
+    }
+
+    private func apply(_ plan: Plan, _ result: Result<Outcome, any Error>) {
+        switch result {
+        case .success(let outcome):
+            if plan.relist {
+                if ids != outcome.listed { ids = outcome.listed }
+                if let completeness = outcome.completeness, self.completeness != completeness {
+                    self.completeness = completeness
+                }
+                absent = []
+            }
+            let listed = plan.relist ? Set(outcome.listed) : nil
+            var kept = plan.dropAll ? [:] : rows
+            if let listed { kept = kept.filter { listed.contains($0.key) } }
+            for (id, item) in outcome.fresh where listed?.contains(id) ?? true { kept[id] = item }
+            absent.formUnion(outcome.missing)
+            if plan.dropAll || !outcome.fresh.isEmpty || kept.count != rows.count { rows = trimmed(kept) }
+            if error != nil { error = nil }
+        case .failure(let failure):
+            pending.relist = pending.relist || plan.relist
+            pending.everything = pending.everything || plan.dropAll
+            pending.changed.formUnion(plan.changed)
+            error = failure
+        }
+    }
+
+    private func trimmed(_ kept: [String: Item]) -> [String: Item] {
+        guard kept.count > Self.heldLimit else { return kept }
+        let centre = (focus.lowerBound + focus.upperBound) / 2
+        let nearest = ids.enumerated().filter { kept[$0.element] != nil }.sorted {
+            abs($0.offset - centre) < abs($1.offset - centre)
+        }.prefix(Self.heldLimit)
+        return Dictionary(uniqueKeysWithValues: nearest.compactMap { entry in kept[entry.element].map { (entry.element, $0) } })
+    }
+
+    private func finishWaiting() {
+        guard !schedule.running else { return }
+        for waiter in waiting.drain() { waiter.resume() }
+    }
+}

@@ -1,0 +1,324 @@
+#if DEBUG
+import Foundation
+import Marfa
+import Synchronization
+import Testing
+
+final class ReadLog: Sendable {
+    private struct State {
+        var lists = 0
+        var fetched: [String] = []
+        var gate: AsyncStream<Void>?
+    }
+
+    private let state = Mutex(State())
+
+    var lists: Int { state.withLock { $0.lists } }
+    var fetched: [String] { state.withLock { $0.fetched } }
+
+    func hold(rowReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.gate = gate } }
+
+    func reads(of copy: WorkingCopy) -> LiveListReads {
+        LiveListReads(
+            ids: { filters, sort in
+                self.state.withLock { $0.lists += 1 }
+                return try await copy.items.listIDs(filters, sort: sort)
+            },
+            rows: { ids in
+                let gate = self.state.withLock { state in
+                    state.fetched += ids
+                    defer { state.gate = nil }
+                    return state.gate
+                }
+                if let gate { for await _ in gate { break } }
+                return try await copy.items.get(ids, includingBin: true)
+            })
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(2)))
+struct LiveLists {
+    static func notes(_ count: Int, in copy: WorkingCopy) async throws -> [String] {
+        var made: [String] = []
+        for index in 0..<count { made.append(try await ItemsOffline.note("n\(index)", in: copy)) }
+        return made
+    }
+
+    static func open(
+        _ copy: WorkingCopy, _ log: ReadLog, filters: ListFilters = ListFilters(), sort: Sort? = nil
+    ) -> LiveList {
+        LiveList(copy, filters: filters, sort: sort, reads: log.reads(of: copy))
+    }
+
+    static func settled(_ list: LiveList, rows: Range<Int> = 0..<0) async throws {
+        try await eventually("the list was read") {
+            !list.isLoading && rows.allSatisfy { list.item(at: $0) != nil }
+        }
+    }
+
+    static func retitle(_ id: String, _ title: String, in copy: WorkingCopy) async throws {
+        let held = try #require(try await copy.items.get(id))
+        _ = try await copy.items.update(id, Edit(properties: ["title": .string(title)], baseVersion: held.version))
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aLongListReadsOnlyTheRowsOfItsWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(300, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+
+        #expect(list.count == 300)
+        #expect(list.completeness == .complete && list.error == nil)
+        #expect(log.fetched.count <= LiveList.firstWindow + LiveList.margin)
+        #expect(list.item(at: 299) == nil)
+        #expect(list.id(at: 299) != nil)
+        let ids = try await copy.items.listIDs().rows
+        #expect((0..<300).allSatisfy { list.id(at: $0) == ids[$0] })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func scrollingReadsTheRowsOfTheNewWindowAndNoMore(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let before = log.fetched.count
+
+        list.prefetch(200..<220)
+        try await Self.settled(list, rows: 200..<220)
+        #expect(log.fetched.count - before <= 20 + 2 * LiveList.margin)
+        #expect(Set(log.fetched).count == log.fetched.count)
+        #expect(list.item(at: 100) == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func anEditToAVisibleRowReadsThatRowAndShowsIt(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await Self.notes(100, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let target = try #require(list.id(at: 3))
+        _ = made
+        let (listsBefore, fetchedBefore) = (log.lists, log.fetched.count)
+
+        try await Self.retitle(target, "changed", in: copy)
+        try await eventually("the row shows the edit") { list.item(at: 3)?.title == "changed" }
+        try await eventually("the read ended") { !list.isLoading }
+
+        #expect(log.lists == listsBefore + 1)
+        let reread = Array(log.fetched[fetchedBefore...])
+        switch kind {
+        case .real: #expect(reread == [target])
+        case .fake: #expect(Set(reread).contains(target))
+        }
+        await copy.close()
+    }
+
+    @Test func anEditToARowOutsideTheWindowReadsNoRow() async throws {
+        let copy = try await CopyKind.real.open()
+        _ = try await Self.notes(300, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let far = try #require(list.id(at: 250))
+        #expect(list.item(at: 250) == nil)
+        let (listsBefore, fetchedBefore) = (log.lists, log.fetched.count)
+
+        try await Self.retitle(far, "changed", in: copy)
+        try await eventually("the ids were read again") { log.lists == listsBefore + 1 && !list.isLoading }
+
+        #expect(log.fetched.count == fetchedBefore)
+        #expect(list.item(at: 250) == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func anAddAndARemovalChangeTheCountAndTheOrder(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await Self.notes(30, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<10)
+        #expect(list.id(at: 0) == made.last)
+
+        let added = try await ItemsOffline.note("added", in: copy)
+        try await eventually("the add is counted") { list.count == 31 }
+        #expect(list.id(at: 0) == added)
+        try await eventually("the new row shows") { list.item(at: 0)?.title == "added" }
+
+        _ = try await copy.items.delete(added)
+        try await eventually("the removal is counted") { list.count == 30 }
+        #expect(list.id(at: 0) == made.last)
+        try await eventually("the row beneath shows") { list.item(at: 0)?.id == made.last }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aMovedItemLandsAtItsNewIndex(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await Self.notes(30, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log, sort: Sort(field: .updatedAt, direction: .ascending))
+        try await Self.settled(list, rows: 0..<10)
+        #expect(list.id(at: 0) == made.first)
+
+        try await Self.retitle(made[0], "moved", in: copy)
+        try await eventually("the item moved to the end") { list.id(at: 29) == made[0] }
+        #expect(list.id(at: 0) == made[1])
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func anItemTheEditTakesOutOfTheFilterLeavesTheList(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let tagged = try await ItemsOffline.note("tagged", in: copy, tags: ["keep"])
+        _ = try await ItemsOffline.note("other", in: copy)
+        let list = Self.open(copy, ReadLog(), filters: ListFilters(tags: ["keep"]))
+        try await Self.settled(list, rows: 0..<1)
+        #expect(list.count == 1 && list.id(at: 0) == tagged)
+
+        _ = try await copy.tags.remove("keep", from: tagged)
+        try await eventually("the item left the list") { list.count == 0 }
+        #expect(list.item(at: 0) == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aFilterThatMatchesNothingIsAnEmptyCompleteList(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await ItemsOffline.note("n", in: copy)
+        let list = Self.open(copy, ReadLog(), filters: ListFilters(tags: ["absent"]))
+        try await Self.settled(list)
+        #expect(list.count == 0 && list.completeness == .complete && list.error == nil)
+        #expect(list.item(at: 0) == nil && list.id(at: 0) == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func anIndexPastTheCountAfterAShrinkAnswersNil(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await Self.notes(5, in: copy)
+        let list = Self.open(copy, ReadLog())
+        try await Self.settled(list, rows: 0..<5)
+        #expect(list.item(at: 4) != nil)
+
+        for id in made.prefix(3) { _ = try await copy.items.delete(id) }
+        try await eventually("the list shrank") { list.count == 2 }
+        #expect(list.item(at: 4) == nil && list.id(at: 4) == nil)
+        #expect(list.item(at: -1) == nil && list.id(at: -1) == nil)
+        list.prefetch(0..<50)
+        try await Self.settled(list, rows: 0..<2)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aRefusedSortIsAnErrorAndNotACrash(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await ItemsOffline.note("n", in: copy)
+        let list = Self.open(copy, ReadLog(), sort: Sort(field: .property(name: "Bad Name"), direction: .ascending))
+        try await eventually("the refusal arrives") { list.error != nil }
+        #expect(list.count == 0 && list.item(at: 0) == nil)
+        #expect(!list.isLoading)
+
+        list.sort = nil
+        try await eventually("the list is read") { list.error == nil && list.count == 1 }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aBurstOfWritesIsReadInFewReadsAndEndsRight(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list)
+
+        _ = try await Self.notes(1_000, in: copy)
+        try await eventually("every item is counted", within: 60) { list.count == 1_000 }
+        try await eventually("the list is idle") { !list.isLoading }
+        #expect(log.lists < 300)
+        try await Self.settled(list, rows: 0..<20)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aRowDeletedWhileItsReadIsInFlightLeavesTheListRight(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await Self.notes(10, in: copy)
+        let log = ReadLog()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(rowReadsUntil: gate)
+        let list = Self.open(copy, log)
+        try await eventually("the row read began") { !log.fetched.isEmpty }
+
+        _ = try await copy.items.delete(made[9])
+        release.yield()
+        try await eventually("the list dropped the item") { list.count == 9 }
+        try await Self.settled(list, rows: 0..<9)
+        #expect(list.error == nil)
+        #expect((0..<9).allSatisfy { list.item(at: $0)?.id != made[9] })
+        await copy.close()
+    }
+
+    @Test func aPartialAnswerIsReportedAndReadAgainWhenTheCopyIsWhole() async throws {
+        let copy = try await CopyKind.real.open()
+        let made = try await Self.notes(3, in: copy)
+        let whole = Mutex(false)
+        let reads = LiveListReads(
+            ids: { filters, sort in
+                let listed = try await copy.items.listIDs(filters, sort: sort)
+                return Rows(listed.rows, completeness: whole.withLock { $0 } ? .complete : .partial)
+            },
+            rows: { ids in try await copy.items.get(ids, includingBin: true) })
+        let list = LiveList(copy, reads: reads)
+        try await Self.settled(list, rows: 0..<3)
+        #expect(list.completeness == .partial)
+
+        whole.withLock { $0 = true }
+        _ = try await ItemsOffline.note("more", in: copy)
+        try await eventually("the list is whole") { list.completeness == .complete && list.count == 4 }
+        _ = made
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func refreshReadsTheIDsAgain(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(3, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<3)
+        let before = log.lists
+
+        await list.refresh()
+        #expect(log.lists > before)
+        #expect(list.count == 3)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func droppingTheListStopsItsWork(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(5, in: copy)
+        let log = ReadLog()
+        weak var released: LiveList?
+        do {
+            let list = Self.open(copy, log)
+            try await Self.settled(list, rows: 0..<5)
+            released = list
+        }
+        try await eventually("the list was released") { released == nil }
+        let (lists, fetched) = (log.lists, log.fetched.count)
+
+        _ = try await ItemsOffline.note("after", in: copy)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(log.lists == lists && log.fetched.count == fetched)
+        await copy.close()
+    }
+}
+#endif
