@@ -86,13 +86,17 @@ public struct OwnerPasskey: Sendable, Hashable, Identifiable {
 }
 
 extension Server {
-    /// Every browser, app and key that can reach Marfa. Needs `sign_ins.manage`.
+    /// Every browser, app and key that can reach Marfa.
+    ///
+    /// Needs `sign_ins.manage`.
     public func signIns(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [SignIn] {
         let data = try await send("GET", "/owner/sign-ins", timeout: timeout)
         return try ownerRead("the sign-ins", data) { try $0.entries("data").map(Server.signIn) }
     }
 
-    /// Renames an app or a key, and answers the sign-in. Needs `sign_ins.manage`.
+    /// Renames an app or a key, and answers the sign-in.
+    ///
+    /// Needs `sign_ins.manage`.
     ///
     /// Throws ``OwnerRefusal/signInNotFound``.
     public func rename(
@@ -136,7 +140,8 @@ extension Server {
         for signIn in try await signIns(timeout: timeout) where signIn.kind == kind && !kept.contains(signIn.id) {
             do throws(MarfaError) {
                 try await end(
-                    signIn: signIn.id, revokingKeys: revokingKeys, data: removal, expecting: instanceID, timeout: timeout)
+                    signIn: signIn.id, revokingKeys: revokingKeys, data: removal, expecting: instanceID,
+                    timeout: timeout)
                 ended.append(signIn.id)
             } catch {
                 failed.append(SignInEndFailure(id: signIn.id, error: error))
@@ -145,7 +150,9 @@ extension Server {
         return SignInsEnded(ended: ended, failed: failed)
     }
 
-    /// Every registered owner passkey, oldest first. Needs the owner's browser session or `sign_ins.manage`.
+    /// Every registered owner passkey, oldest first.
+    ///
+    /// Needs the owner's browser session or `sign_ins.manage`.
     public func ownerPasskeys(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [OwnerPasskey] {
         let data = try await send("GET", "/owner/passkeys", timeout: timeout)
         return try ownerRead("the passkeys", data) { try $0.entries("data").map(Server.passkey) }
@@ -176,7 +183,9 @@ extension Server {
         _ = try await ownerSend("DELETE", path, instanceID: instanceID, timeout: timeout)
     }
 
-    /// The address where the owner signs in and adds a passkey in their browser. It carries no credential.
+    /// The address where the owner signs in and adds a passkey in their browser.
+    ///
+    /// It carries no credential.
     ///
     /// Needs `sign_ins.manage`.
     public func passkeyAddURL(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> URL {

@@ -84,7 +84,9 @@ public struct CreatedAPIKey: Sendable, Hashable, CustomStringConvertible, Custom
     CustomReflectable
 {
     public let key: APIKey
-    /// The plaintext key. The server does not show it again; keep it in the keychain, not in a log.
+    /// The plaintext key.
+    ///
+    /// The server does not show it again; keep it in the keychain, not in a log.
     public let secret: String
 
     public var description: String { "CreatedAPIKey(id: \(key.id))" }
@@ -92,7 +94,9 @@ public struct CreatedAPIKey: Sendable, Hashable, CustomStringConvertible, Custom
     public var customMirror: Mirror { Mirror(self, children: ["id": key.id]) }
 }
 
-/// What a new key holds. A member left `nil` is not sent.
+/// What a new key holds.
+///
+/// A member left `nil` is not sent.
 ///
 /// A key made with none of `permissions`, the four access maps and `sources` gets everything the maker holds; one made
 /// with any of them holds only what they name.
@@ -135,7 +139,9 @@ public struct NewAPIKey: Sendable, Hashable {
     }
 }
 
-/// What to change on a key. A member left `nil` stays as it is; each other member replaces its value.
+/// What to change on a key.
+///
+/// A member left `nil` stays as it is; each other member replaces its value.
 public struct APIKeyChanges: Sendable, Hashable {
     public var label: String?
     public var source: String?
@@ -209,14 +215,18 @@ extension Server {
         }
     }
 
-    /// The keys the credential can see: every key with `keys.manage`, else those within its own reach. Needs
+    /// The keys the credential can see: every key with `keys.manage`, else those within its own reach.
+    ///
+    /// Needs
     /// `keys.mint` or `keys.manage`.
     public func apiKeys(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [APIKey] {
         let data = try await send("GET", "/keys", timeout: timeout)
         return try ownerRead("the keys", data) { try $0.entries("data").map(Server.apiKey) }
     }
 
-    /// The key that signs this client's calls. Any key reads itself, whatever it holds.
+    /// The key that signs this client's calls.
+    ///
+    /// Any key reads itself, whatever it holds.
     public func currentKey(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> APIKey {
         try ownerRead("the current key", try await send("GET", "/keys/current", timeout: timeout), Server.apiKey)
     }

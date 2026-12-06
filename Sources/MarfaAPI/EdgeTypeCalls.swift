@@ -59,7 +59,7 @@ public struct NewEdgeType: Sendable, Hashable {
 /// An edge type as registered, and whether the call made it.
 public struct EdgeTypeRegistration: Sendable, Hashable {
     public let edgeType: EdgeType
-    /// `false` where the server already held the same definition, or the call widened a registered type.
+    /// `false` where the call widened a registered type with ``NewEdgeType/evolveConstraints``.
     public let isNew: Bool
 }
 
@@ -72,7 +72,8 @@ extension Server {
 
     /// Registers an edge type, and answers it as the server stored it.
     ///
-    /// The ID is under the credential's own namespace. An empty ID throws ``MarfaError/invalid(message:)`` and sends
+    /// The ID is under the credential's own namespace, and one already registered is refused with a 409 `conflict`
+    /// unless `evolveConstraints` is set. An empty ID throws ``MarfaError/invalid(message:)`` and sends
     /// nothing.
     public func register(
         edgeType new: NewEdgeType, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout

@@ -137,7 +137,9 @@ public struct AppVendorDataPage: Sendable, Hashable {
 }
 
 extension Server {
-    /// Every active app grant. Needs `grants.manage`.
+    /// Every active app grant.
+    ///
+    /// Needs `grants.manage`.
     public func appGrants(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [AppGrant] {
         let data = try await send("GET", "/grants", timeout: timeout)
         return try ownerRead("the app grants", data) {
@@ -186,14 +188,18 @@ extension Server {
         return try Server.ending(self, data)
     }
 
-    /// Each `app.<vendor>` namespace and who holds it. Needs the owner's browser session or `grants.manage`.
+    /// Each `app.<vendor>` namespace and who holds it.
+    ///
+    /// Needs the owner's browser session or `grants.manage`.
     public func appVendors(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [AppVendor] {
         let data = try await send("GET", "/app-vendors", timeout: timeout)
         return try ownerRead("the app vendors", data) { try $0.entries("data").map(Server.appVendor) }
     }
 
-    /// Gives the namespace `vendor` to the client `clientID`, which then registers types under it and reaches its
-    /// items. Use it when the app that holds it has a new identity.
+    /// Gives the namespace `vendor` to the client `clientID`.
+    ///
+    /// The client then registers types under it and reaches its items. Use it when the app that holds it has a new
+    /// identity.
     ///
     /// Needs the owner's browser session or a `grants.manage` key the owner made.
     public func give(
@@ -228,7 +234,8 @@ extension Server {
                         trashed: try $0.count("trashed"))
                 },
                 items: try page.entries("data").map { item in
-                    guard let web = URL(string: try item.text("web_url")), let app = URL(string: try item.text("app_url"))
+                    guard let web = URL(string: try item.text("web_url")),
+                        let app = URL(string: try item.text("app_url"))
                     else { throw ConnectorReadFault() }
                     return AppVendorDataItem(
                         id: try item.text("id"), type: try item.text("type"), version: try item.count("version"),

@@ -36,10 +36,14 @@ extension Server {
         try connectorParse(call, data, read)
     }
 
-    func ownerPage(after cursor: String?, limit: Int?, maximum: Int, _ what: String) throws(MarfaError) -> [URLQueryItem] {
+    func ownerPage(after cursor: String?, limit: Int?, maximum: Int, _ what: String) throws(MarfaError)
+        -> [URLQueryItem]
+    {
         var query: [URLQueryItem] = []
         if let limit {
-            guard (1...maximum).contains(limit) else { throw .invalid(message: "a page of \(what) holds 1 to \(maximum)") }
+            guard (1...maximum).contains(limit) else {
+                throw .invalid(message: "a page of \(what) holds 1 to \(maximum)")
+            }
             query.append(URLQueryItem(name: "limit", value: String(limit)))
         }
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
@@ -98,7 +102,9 @@ extension JSONValue {
     static func levels(_ levels: [String: AccessLevel]) -> JSONValue {
         .object(
             JSONObject(
-                members: levels.sorted { $0.key < $1.key }.map { JSONMember(key: $0.key, value: .string($0.value.rawValue)) }))
+                members: levels.sorted { $0.key < $1.key }.map {
+                    JSONMember(key: $0.key, value: .string($0.value.rawValue))
+                }))
     }
 }
 
@@ -115,7 +121,9 @@ extension Optional {
 }
 
 extension Replacement {
-    static func member(_ replacement: Replacement<Value>?, _ key: String, _ encode: (Value) -> JSONValue) -> [JSONMember] {
+    static func member(_ replacement: Replacement<Value>?, _ key: String, _ encode: (Value) -> JSONValue)
+        -> [JSONMember]
+    {
         switch replacement {
         case nil: []
         case .clear?: [JSONMember(key: key, value: .null)]
@@ -124,7 +132,7 @@ extension Replacement {
     }
 }
 
-func isoText(_ date: Date) -> String { try! ServerDates().encode(date) }
+func isoText(_ date: Date) -> String { ServerDates.text(date) }
 
 /// An access a key or an app can hold on a kind of thing, as the server names it.
 public enum AccessLevel: Sendable, Hashable, WireName {
@@ -174,7 +182,7 @@ public enum OwnerRefusal: Sendable, Hashable {
     ///
     /// `currentVersion` is the version to read the webhook again at; `nil` where the server named none.
     case webhookVersionConflict(currentVersion: Int?)
-    /// An app's access is not what the call expected, and nothing was narrowed (409 `conflict` with neither `details.source` nor `details.reason`).
+    /// An app's access is not what ``Server/narrow(grant:to:expecting:timeout:)`` expected, and nothing was narrowed (409 `conflict` with neither `details.source` nor `details.reason`).
     case grantChanged
     /// Another live key holds the `source` the new key named as its own (409 `conflict` naming `details.source`).
     case keySourceTaken(source: String?)
@@ -214,7 +222,8 @@ extension MarfaError {
         case .notFound("endpoint_not_found", _, _): .endpointNotFound
         case .notFound("delivery_not_found", _, _): .deliveryNotFound
         case .versionConflict(_, let server):
-            .webhookVersionConflict(currentVersion: server?.details?.object?["version"]?.integer.flatMap { Int(exactly: $0) })
+            .webhookVersionConflict(
+                currentVersion: server?.details?.object?["version"]?.integer.flatMap { Int(exactly: $0) })
         case .server(409, "conflict", _, let details, _):
             if let source = details?.object?["source"] {
                 .keySourceTaken(source: source.string)

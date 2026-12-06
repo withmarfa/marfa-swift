@@ -63,9 +63,12 @@ struct OwnerProfileCallsTests {
         let scripted = ScriptedAuthServer { _ in ok("{\"name\":\"August\",\"email\":null}") }
         try await withServer(scripted) { server in
             let profile = try await server.ownerProfile()
-            #expect(profile.name == "August" && profile.username == nil && profile.email == nil && profile.avatar == nil)
+            #expect(
+                profile.name == "August" && profile.username == nil && profile.email == nil && profile.avatar == nil)
             scripted.answer { _ in
-                ok("{\"name\":\"A\",\"username\":\"a\",\"email\":\"a@x.test\",\"avatar\":\"https://x.test/profile/avatar\"}")
+                ok(
+                    "{\"name\":\"A\",\"username\":\"a\",\"email\":\"a@x.test\",\"avatar\":\"https://x.test/profile/avatar\"}"
+                )
             }
             let full = try await server.ownerProfile()
             #expect(full.email == "a@x.test" && full.avatar == URL(string: "https://x.test/profile/avatar"))
@@ -100,11 +103,14 @@ struct OwnerProfileCallsTests {
             _ = try await server.replaceOwnerAvatar(exact, expecting: instance)
             #expect(scripted.requests.first?.method == "PUT" && scripted.requests.first?.path == "/profile/avatar")
             #expect(scripted.requests.first?.body == exact)
+            #expect(scripted.requests.first?.headers["Content-Type"] == "application/octet-stream")
         }
     }
 
     @Test func anAvatarIsReadWithItsFormatAndAnUnreadableOneIsRefused() async throws {
-        let scripted = ScriptedAuthServer { _ in .raw(200, png, headers: contract.merging(["Content-Type": "image/png"]) { $1 }) }
+        let scripted = ScriptedAuthServer { _ in
+            .raw(200, png, headers: contract.merging(["Content-Type": "image/png"]) { $1 })
+        }
         try await withServer(scripted) { server in
             let avatar = try await server.ownerAvatar()
             #expect(avatar.data == png && avatar.format == .png)
@@ -120,7 +126,10 @@ struct OwnerProfileCallsTests {
         }
         try await withServer(scripted) { server in
             let refusal = await failure { try await server.updateOwnerProfile(name: "x") }
-            guard case .forbidden(_, _, let answer)? = refusal else { Issue.record("not forbidden"); return }
+            guard case .forbidden(_, _, let answer)? = refusal else {
+                Issue.record("not forbidden")
+                return
+            }
             #expect(answer?.details?.object?["required_scope"]?.string == "profile:write")
         }
     }
@@ -162,7 +171,10 @@ struct OwnerSignInCallsTests {
             #expect(scripted.requests[1].query?.contains("revoke_keys=true") == true)
             #expect(scripted.requests[1].query?.contains("remove_data=true") == true)
             #expect(ending.vendorsStillInUse.first?.vendor == "reader")
-            #expect(ending.vendorsStillInUse.first?.users == [.init(clientID: "c2", name: "Other", isSignedIn: true, keys: 2)])
+            #expect(
+                ending.vendorsStillInUse.first?.users == [
+                    .init(clientID: "c2", name: "Other", isSignedIn: true, keys: 2)
+                ])
             _ = try await server.end(signIn: "s1")
             #expect(scripted.requests[2].query == nil)
         }
@@ -187,7 +199,10 @@ struct OwnerSignInCallsTests {
             let result = try await server.endSignIns(ofKind: .app, keeping: ["c"])
             #expect(result.ended == ["a"])
             #expect(result.failed.map(\.id) == ["b"] && result.failed.first?.error.ownerRefusal == .signInNotFound)
-            #expect(scripted.requests.filter { $0.method == "DELETE" }.map(\.path) == ["/owner/sign-ins/a", "/owner/sign-ins/b"])
+            #expect(
+                scripted.requests.filter { $0.method == "DELETE" }.map(\.path) == [
+                    "/owner/sign-ins/a", "/owner/sign-ins/b",
+                ])
         }
     }
 
@@ -199,11 +214,14 @@ struct OwnerSignInCallsTests {
             scripted.answer { _ in
                 .json(
                     401, ["error": ["code": "insufficient_user_authentication", "message": "sign in again"]],
-                    headers: contract.merging(["WWW-Authenticate": #"Bearer error="insufficient_user_authentication", max_age="300""#]) { $1 })
+                    headers: contract.merging([
+                        "WWW-Authenticate": #"Bearer error="insufficient_user_authentication", max_age="300""#
+                    ]) { $1 })
             }
             let refusal = await failure { try await server.deleteOwnerPasskey(id: "p1") }
             guard case .confirmationRequired(let maxAge, _, _)? = refusal else {
-                Issue.record("not a confirmation: \(String(describing: refusal))"); return
+                Issue.record("not a confirmation: \(String(describing: refusal))")
+                return
             }
             #expect(maxAge == 300)
         }
@@ -213,7 +231,10 @@ struct OwnerSignInCallsTests {
         let scripted = ScriptedAuthServer { _ in refused(429, "rate_limited", headers: ["Retry-After": "30"]) }
         try await withServer(scripted) { server in
             let refusal = await failure { try await server.signIns() }
-            guard case .rateLimited(_, _, let seconds, _)? = refusal else { Issue.record("not limited"); return }
+            guard case .rateLimited(_, _, let seconds, _)? = refusal else {
+                Issue.record("not limited")
+                return
+            }
             #expect(seconds == 30)
         }
     }
@@ -294,7 +315,8 @@ struct APIKeyCallsTests {
     }
 
     @Test func aCreatedKeyShowsItsSecretOnceAndNeverWhenPrinted() async throws {
-        let created = keyJSON.replacingOccurrences(of: "{\"id\":\"k1\",", with: "{\"id\":\"k1\",\"key\":\"mk_s3cr3t-value\",")
+        let created = keyJSON.replacingOccurrences(
+            of: "{\"id\":\"k1\",", with: "{\"id\":\"k1\",\"key\":\"mk_s3cr3t-value\",")
         let scripted = ScriptedAuthServer { _ in ok(created, status: 201) }
         try await withServer(scripted) { server in
             let made = try await server.createKey(
@@ -306,7 +328,9 @@ struct APIKeyCallsTests {
             #expect(made.secret == "mk_s3cr3t-value" && made.key.id == "k1")
             let sentBody = try #require(scripted.requests.first).json
             #expect(sentBody["label"] as? String == "Backup" && sentBody["owner_key"] as? Bool == true)
-            #expect(sentBody["permissions"] as? [String] == ["items.purge"] && sentBody["default_tier"] as? String == "feed")
+            #expect(
+                sentBody["permissions"] as? [String] == ["items.purge"] && sentBody["default_tier"] as? String == "feed"
+            )
             #expect(sentBody["type_permissions"] as? [String: String] == ["core.note": "write"])
             #expect(sentBody["expires_at"] as? String == "2026-12-21T10:00:00Z")
             #expect(sentBody["edge_permissions"] == nil && sentBody["enforcement_override"] == nil)
@@ -333,11 +357,13 @@ struct APIKeyCallsTests {
     @Test func aSourceAnotherKeyHoldsIsTypedAndAGrantConflictIsNot() async throws {
         let scripted = ScriptedAuthServer { _ in refused(409, "conflict", details: ["source": "backup"]) }
         try await withServer(scripted) { server in
-            #expect(await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
-                == .keySourceTaken(source: "backup"))
+            #expect(
+                await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
+                    == .keySourceTaken(source: "backup"))
             scripted.answer { _ in refused(409, "conflict") }
-            #expect(await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
-                == .grantChanged)
+            #expect(
+                await failure { try await server.createKey(NewAPIKey(label: "l", source: "backup")) }?.ownerRefusal
+                    == .grantChanged)
         }
     }
 
@@ -526,7 +552,9 @@ struct AppCallsTests {
             """
         let scripted = ScriptedAuthServer { request in
             request.path == "/grants"
-                ? ok("{\"data\":[\(grantJSON),\(grantJSON.replacingOccurrences(of: "\"app\",", with: "\"kiosk\","))],\"next_cursor\":null}")
+                ? ok(
+                    "{\"data\":[\(grantJSON),\(grantJSON.replacingOccurrences(of: "\"app\",", with: "\"kiosk\","))],\"next_cursor\":null}"
+                )
                 : ok(vendors)
         }
         try await withServer(scripted) { server in
@@ -550,7 +578,8 @@ struct AppCallsTests {
                         + "\"claimed_at\":\"2026-11-01T00:00:00Z\"}")
         }
         try await withServer(scripted) { server in
-            let narrowed = try await server.narrow(grant: "grt_1", to: ["content:read"], expecting: ["content:read", "content:write"])
+            let narrowed = try await server.narrow(
+                grant: "grt_1", to: ["content:read"], expecting: ["content:read", "content:write"])
             #expect(narrowed == NarrowedGrant(scopes: ["content:read"], revokedKeys: 2))
             #expect(
                 scripted.requests[0].json as NSDictionary == [
@@ -558,9 +587,13 @@ struct AppCallsTests {
                 ])
             let given = try await server.give(vendor: appVendor, to: "c9", expecting: instance)
             #expect(given.clientID == "c9" && scripted.requests[1].method == "PUT")
-            #expect(scripted.requests[1].path == "/app-vendors/app.acme" && scripted.requests[1].headers["X-Marfa-Instance-Id"] == instance)
+            #expect(
+                scripted.requests[1].path == "/app-vendors/app.acme"
+                    && scripted.requests[1].headers["X-Marfa-Instance-Id"] == instance)
             scripted.answer { _ in refused(409, "conflict") }
-            #expect(await failure { try await server.narrow(grant: "grt_1", to: [], expecting: []) }?.ownerRefusal == .grantChanged)
+            #expect(
+                await failure { try await server.narrow(grant: "grt_1", to: [], expecting: []) }?.ownerRefusal
+                    == .grantChanged)
             scripted.answer { _ in refused(404, "grant_not_found") }
             #expect(await failure { try await server.disconnect(grant: "x") }?.ownerRefusal == .grantNotFound)
             scripted.answer { _ in refused(404, "not_found") }
@@ -591,7 +624,9 @@ struct EdgeTypeCallsTests {
             scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
             #expect(try await server.edgeTypes().isEmpty)
             scripted.answer { _ in
-                ok("{\"data\":[\(edgeTypeJSON.replacingOccurrences(of: "\"to\"", with: "\"sideways\""))],\"next_cursor\":null}")
+                ok(
+                    "{\"data\":[\(edgeTypeJSON.replacingOccurrences(of: "\"to\"", with: "\"sideways\""))],\"next_cursor\":null}"
+                )
             }
             let failed = await failure { try await server.edgeTypes() }
             if case .decoding? = failed {} else { Issue.record("an unknown writtenFrom was read") }
@@ -615,8 +650,12 @@ struct EdgeTypeCallsTests {
                     "cascade_on_delete": "orphan", "written_from": "to", "evolve_constraints": true,
                 ])
             scripted.answer { _ in ok(edgeTypeJSON) }
-            #expect(try await server.register(edgeType: NewEdgeType(id: "app.acme.cites", cardinality: .oneToOne)).isNew == false)
-            let empty = await failure { try await server.register(edgeType: NewEdgeType(id: "", cardinality: .oneToOne)) }
+            #expect(
+                try await server.register(edgeType: NewEdgeType(id: "app.acme.cites", cardinality: .oneToOne)).isNew
+                    == false)
+            let empty = await failure {
+                try await server.register(edgeType: NewEdgeType(id: "", cardinality: .oneToOne))
+            }
             if case .invalid? = empty {} else { Issue.record("an edge type with no ID was sent") }
         }
     }
@@ -689,8 +728,12 @@ struct WebhookCallsTests {
         try await withServer(scripted) { server in
             let url = URL(string: "https://hooks.example/in")!
             let none = await failure { try await server.createWebhook(url: url, events: []) }
-            let short = await failure { try await server.createWebhook(url: url, events: [.itemCreated], secret: "short") }
-            for refusal in [none, short] { if case .invalid? = refusal {} else { Issue.record("sent a webhook the server refuses") } }
+            let short = await failure {
+                try await server.createWebhook(url: url, events: [.itemCreated], secret: "short")
+            }
+            for refusal in [none, short] {
+                if case .invalid? = refusal {} else { Issue.record("sent a webhook the server refuses") }
+            }
             #expect(scripted.requests.isEmpty)
             _ = try await server.createWebhook(url: url, events: [.itemCreated])
             #expect(scripted.requests[0].json["secret"] == nil && scripted.requests[0].json["type_filter"] == nil)
@@ -722,7 +765,10 @@ struct WebhookCallsTests {
         let scripted = ScriptedAuthServer { _ in ok("{\"data\":[\(listed),\(other)],\"next_cursor\":null}") }
         try await withServer(scripted) { server in
             let hooks = try await server.webhooks()
-            #expect(hooks.map(\.maker) == [.init(kind: .key, id: "k1", name: nil), .init(kind: .other("robot"), id: "r1", name: "R")])
+            #expect(
+                hooks.map(\.maker) == [
+                    .init(kind: .key, id: "k1", name: nil), .init(kind: .other("robot"), id: "r1", name: "R"),
+                ])
             scripted.answer { _ in ok(String(listed)) }
             #expect(try await server.webhook(id: "w1").id == "w1" && scripted.requests.last?.path == "/webhooks/w1")
             scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
@@ -734,7 +780,8 @@ struct WebhookCallsTests {
         let scripted = ScriptedAuthServer { _ in ok(webhookJSON) }
         try await withServer(scripted) { server in
             _ = try await server.updateWebhook(
-                id: "w1", version: 3, url: URL(string: "https://hooks.example/new")!, typeFilter: .clear, isActive: false,
+                id: "w1", version: 3, url: URL(string: "https://hooks.example/new")!, typeFilter: .clear,
+                isActive: false,
                 expecting: instance)
             #expect(
                 scripted.requests[0].json as NSDictionary == [
@@ -751,10 +798,12 @@ struct WebhookCallsTests {
 
     @Test func replacingTheSecretAndDeletingAndTheMissingWebhook() async throws {
         let scripted = ScriptedAuthServer { request in
-            request.method == "DELETE" ? ok("{\"ok\":true}") : ok(webhookJSON.replacingOccurrences(of: "REDACTED", with: secretValue))
+            request.method == "DELETE"
+                ? ok("{\"ok\":true}") : ok(webhookJSON.replacingOccurrences(of: "REDACTED", with: secretValue))
         }
         try await withServer(scripted) { server in
-            let replaced = try await server.replaceWebhookSecret(id: "w1", secret: secretValue, version: 3, expecting: instance)
+            let replaced = try await server.replaceWebhookSecret(
+                id: "w1", secret: secretValue, version: 3, expecting: instance)
             #expect(replaced.secret == secretValue && scripted.requests[0].path == "/webhooks/w1/secret")
             #expect(scripted.requests[0].json as NSDictionary == ["secret": secretValue, "version": 3])
             _ = try await server.replaceWebhookSecret(id: "w1")
@@ -770,14 +819,21 @@ struct WebhookCallsTests {
         let scripted = ScriptedAuthServer { request in
             request.method == "POST"
                 ? ok(deliveryJSON.replacingOccurrences(of: "failed", with: "pending"), status: 202)
-                : ok("{\"data\":[\(deliveryJSON),\(deliveryJSON.replacingOccurrences(of: "failed", with: "parked"))],\"next_cursor\":\"n2\"}")
+                : ok(
+                    "{\"data\":[\(deliveryJSON),\(deliveryJSON.replacingOccurrences(of: "failed", with: "parked"))],\"next_cursor\":\"n2\"}"
+                )
         }
         try await withServer(scripted) { server in
             let page = try await server.webhookDeliveries(id: "w1", after: "n1", limit: 5)
             #expect(page.deliveries.map(\.status) == [.failed, .other("parked")] && page.next == "n2")
-            #expect(page.deliveries[0].statusCode == 502 && page.deliveries[0].attempt == 3 && page.deliveries[0].error == "bad gateway")
+            #expect(
+                page.deliveries[0].statusCode == 502 && page.deliveries[0].attempt == 3
+                    && page.deliveries[0].error == "bad gateway")
             #expect(page.deliveries[0].event == .itemCreated)
-            #expect(Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init)) == ["limit=5", "cursor=n1"])
+            #expect(
+                Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init)) == [
+                    "limit=5", "cursor=n1",
+                ])
             let again = try await server.redeliver(delivery: "d1", ofWebhook: "w1", expecting: instance)
             #expect(again.status == .pending && scripted.requests[1].path == "/webhooks/w1/deliveries/d1/redeliver")
             for (reason, expected) in [
@@ -824,7 +880,10 @@ struct InboundWebhookCallsTests {
         let scripted = ScriptedAuthServer { request in
             switch request.method {
             case "POST": ok(endpointJSON, status: 201)
-            case "DELETE": ok(endpointJSON.replacingOccurrences(of: "\"retired_at\":null", with: "\"retired_at\":\"2026-11-22T00:00:00Z\""))
+            case "DELETE":
+                ok(
+                    endpointJSON.replacingOccurrences(
+                        of: "\"retired_at\":null", with: "\"retired_at\":\"2026-11-22T00:00:00Z\""))
             default: ok("{\"data\":[\(endpointJSON)],\"next_cursor\":null}")
             }
         }
@@ -837,12 +896,18 @@ struct InboundWebhookCallsTests {
             let retired = try await server.retire(inboundEndpoint: "e1", ofConnector: "c1", expecting: instance)
             #expect(retired.retiredAt == Date(timeIntervalSince1970: 1_795_305_600))
             #expect(scripted.requests[2].path == "/connectors/c1/endpoints/e1")
-            let bad = await failure { try await server.createInboundEndpoint(connector: "c1", duplicateHeader: "bad header") }
+            let bad = await failure {
+                try await server.createInboundEndpoint(connector: "c1", duplicateHeader: "bad header")
+            }
             if case .invalid? = bad {} else { Issue.record("a header name with a space was sent") }
             scripted.answer { _ in refused(404, "endpoint_not_found") }
-            #expect(await failure { try await server.retire(inboundEndpoint: "x", ofConnector: "c1") }?.ownerRefusal == .endpointNotFound)
+            #expect(
+                await failure { try await server.retire(inboundEndpoint: "x", ofConnector: "c1") }?.ownerRefusal
+                    == .endpointNotFound)
             scripted.answer { _ in refused(404, "connector_not_found") }
-            #expect(await failure { try await server.inboundEndpoints(connector: "x") }?.connectorRefusal == .connectorNotFound)
+            #expect(
+                await failure { try await server.inboundEndpoints(connector: "x") }?.connectorRefusal
+                    == .connectorNotFound)
         }
     }
 
@@ -853,12 +918,17 @@ struct InboundWebhookCallsTests {
         try await withServer(scripted) { server in
             let page = try await server.inboundDeliveries(
                 connector: "c1", state: .any, endpointID: "e1", after: "n1", limit: 10)
-            #expect(Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init))
-                == ["state=any", "endpoint_id=e1", "limit=10", "cursor=n1"])
+            #expect(
+                Set((scripted.requests[0].query ?? "").split(separator: "&").map(String.init))
+                    == ["state=any", "endpoint_id=e1", "limit=10", "cursor=n1"])
             #expect(page.next == nil && page.deliveries.count == 2)
             let first = page.deliveries[0]
-            #expect(first.headers == [.init(name: "content-type", value: "application/json"), .init(name: "x-event-id", value: "7")])
-            #expect(first.duplicateOf == .init(id: "i0", outcome: nil) && first.handledAt == nil && first.outcome == nil)
+            #expect(
+                first.headers == [
+                    .init(name: "content-type", value: "application/json"), .init(name: "x-event-id", value: "7"),
+                ])
+            #expect(
+                first.duplicateOf == .init(id: "i0", outcome: nil) && first.handledAt == nil && first.outcome == nil)
             #expect(first.receivedAt == Date(timeIntervalSince1970: 1_795_255_200.25) && first.size == 12)
             #expect(page.deliveries[1].outcome == .other("shelved") && page.deliveries[1].handledAt != nil)
             scripted.answer { _ in ok("{\"data\":[],\"next_cursor\":null}") }
@@ -877,16 +947,21 @@ struct InboundWebhookCallsTests {
         try await withServer(scripted) { server in
             #expect(try await server.inboundDeliveryBody(connector: "c1", delivery: "i1") == body)
             #expect(scripted.requests[0].path == "/connectors/c1/deliveries/i1/body")
-            let marked = try await server.markInboundDeliveriesHandled(connector: "c1", ids: ["i1"], outcome: .processed, expecting: instance)
+            let marked = try await server.markInboundDeliveriesHandled(
+                connector: "c1", ids: ["i1"], outcome: .processed, expecting: instance)
             #expect(marked.map(\.id) == ["i1"] && scripted.requests[1].path == "/connectors/c1/deliveries/handled")
             #expect(scripted.requests[1].json as NSDictionary == ["ids": ["i1"], "outcome": "processed"])
             for ids in [[], (0..<201).map(String.init)] {
-                let refusal = await failure { try await server.markInboundDeliveriesHandled(connector: "c1", ids: ids, outcome: .rejected) }
+                let refusal = await failure {
+                    try await server.markInboundDeliveriesHandled(connector: "c1", ids: ids, outcome: .rejected)
+                }
                 if case .invalid? = refusal {} else { Issue.record("a batch the server refuses was sent") }
             }
             #expect(scripted.requests.count == 2)
             scripted.answer { _ in refused(404, "delivery_not_found") }
-            #expect(await failure { try await server.inboundDeliveryBody(connector: "c1", delivery: "x") }?.ownerRefusal == .deliveryNotFound)
+            #expect(
+                await failure { try await server.inboundDeliveryBody(connector: "c1", delivery: "x") }?.ownerRefusal
+                    == .deliveryNotFound)
         }
     }
 }

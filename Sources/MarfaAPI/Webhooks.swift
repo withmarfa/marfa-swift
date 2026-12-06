@@ -149,7 +149,9 @@ extension Server {
         return try ownerRead("the webhooks", data) { try $0.entries("data").map(Server.webhook) }
     }
 
-    /// One webhook. Throws ``OwnerRefusal/webhookNotFound``.
+    /// One webhook.
+    ///
+    /// Throws ``OwnerRefusal/webhookNotFound``.
     public func webhook(id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> Webhook {
         let data = try await send("GET", "/webhooks/\(try ownerID(id, "a webhook's ID"))", timeout: timeout)
         return try ownerRead("a webhook", data, Server.webhook)
@@ -177,12 +179,15 @@ extension Server {
         return try Server.created(self, data)
     }
 
-    /// Changes a webhook, and answers it. A member left `nil` keeps its value.
+    /// Changes a webhook, and answers it.
+    ///
+    /// A member left `nil` keeps its value.
     ///
     /// `version` is the one last read. A webhook changed since throws ``OwnerRefusal/webhookVersionConflict(currentVersion:)``
     /// and nothing is written.
     public func updateWebhook(
-        id: String, version: Int, url: URL? = nil, events: [WebhookEvent]? = nil, typeFilter: Replacement<String>? = nil,
+        id: String, version: Int, url: URL? = nil, events: [WebhookEvent]? = nil,
+        typeFilter: Replacement<String>? = nil,
         isActive: Bool? = nil, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> Webhook {
         if let events, events.isEmpty { throw .invalid(message: "a webhook names at least one event") }
@@ -197,7 +202,9 @@ extension Server {
         return try ownerRead("a webhook", data, Server.webhook)
     }
 
-    /// Deletes a webhook and its pending deliveries. Throws ``OwnerRefusal/webhookNotFound``.
+    /// Deletes a webhook and its pending deliveries.
+    ///
+    /// Throws ``OwnerRefusal/webhookNotFound``.
     public func deleteWebhook(
         id: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) {
@@ -279,7 +286,8 @@ extension Server {
         WebhookDelivery(
             id: try object.text("id"), webhookID: try object.text("webhook_id"),
             status: WebhookDeliveryStatus(wire: try object.text("status")),
-            event: WebhookEvent(rawValue: try object.text("event_type")), statusCode: try object.optionalCount("status_code"),
+            event: WebhookEvent(rawValue: try object.text("event_type")),
+            statusCode: try object.optionalCount("status_code"),
             attempt: try object.count("attempt"), succeeded: try object.truth("succeeded"),
             error: try object.optionalText("error"), createdAt: try object.date("created_at"))
     }

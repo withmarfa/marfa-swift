@@ -67,7 +67,9 @@ extension Server {
         return try profile(data)
     }
 
-    /// The owner's avatar image. Needs profile read permission for the avatar.
+    /// The owner's avatar image.
+    ///
+    /// Needs profile read permission for the avatar.
     ///
     /// Throws ``MarfaError/notFound(code:message:server:)`` where the owner has none, and
     /// ``MarfaError/decoding(message:)`` for a body that is not a PNG, JPEG or WebP image.
@@ -92,7 +94,9 @@ extension Server {
         guard image.count <= AvatarFormat.maximumBytes else {
             throw .invalid(message: "an avatar is at most 2 MiB")
         }
-        let headers = try Server.instanceHeaders(instanceID).merging(["Content-Type": "application/octet-stream"]) { $1 }
+        let headers = try Server.instanceHeaders(instanceID).merging(["Content-Type": "application/octet-stream"]) {
+            $1
+        }
         return try profile(
             try await send("PUT", "/profile/avatar", headers: headers, body: image, timeout: timeout))
     }

@@ -8,7 +8,9 @@ public struct InboundEndpoint: Sendable, Hashable, Identifiable {
     public let label: String?
     /// The header, lowercased, whose value identifies a delivery; `nil` where none is set.
     public let duplicateHeader: String?
-    /// A path on the instance. It is whole only in the answer that created the endpoint; later it ends in the last four
+    /// A path on the instance.
+    ///
+    /// It is whole only in the answer that created the endpoint; later it ends in the last four
     /// characters.
     public let path: String
     public let createdAt: Date
@@ -50,7 +52,9 @@ public struct InboundDuplicate: Sendable, Hashable {
     public let outcome: InboundOutcome?
 }
 
-/// A request a sender posted to an inbound endpoint. Its body is read with
+/// A request a sender posted to an inbound endpoint.
+///
+/// Its body is read with
 /// ``Server/inboundDeliveryBody(connector:delivery:timeout:)``.
 public struct InboundDelivery: Sendable, Hashable, Identifiable {
     public let id: String
@@ -124,7 +128,8 @@ extension Server {
     ///
     /// Without `state`, only deliveries not yet handled. `limit` is 1 to 200.
     public func inboundDeliveries(
-        connector id: String, state: InboundDeliveryState? = nil, endpointID: String? = nil, after cursor: String? = nil,
+        connector id: String, state: InboundDeliveryState? = nil, endpointID: String? = nil,
+        after cursor: String? = nil,
         limit: Int? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> InboundDeliveryPage {
         let path = "/connectors/\(try Server.connectorID(id, "a connector's ID"))/deliveries"
@@ -137,7 +142,9 @@ extension Server {
         }
     }
 
-    /// A delivery's body exactly as it arrived. Throws ``OwnerRefusal/deliveryNotFound``.
+    /// A delivery's body exactly as it arrived.
+    ///
+    /// Throws ``OwnerRefusal/deliveryNotFound``.
     public func inboundDeliveryBody(
         connector id: String, delivery: String, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> Data {
@@ -179,7 +186,8 @@ extension Server {
     private static func inbound(_ object: JSONObject) throws -> InboundDelivery {
         guard let pairs = object["headers"]?.array else { throw ConnectorReadFault() }
         let headers = try pairs.map { pair -> InboundHeader in
-            guard let parts = pair.array, parts.count == 2, let name = parts[0].string, let value = parts[1].string else {
+            guard let parts = pair.array, parts.count == 2, let name = parts[0].string, let value = parts[1].string
+            else {
                 throw ConnectorReadFault()
             }
             return InboundHeader(name: name, value: value)
