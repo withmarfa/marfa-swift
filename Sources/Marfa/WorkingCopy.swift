@@ -292,9 +292,10 @@ public final class WorkingCopy: Sendable {
     /// or is ``Reread/everything`` when more than 1,000 items, edges or tables changed. Iterate the sequence once.
     ///
     /// While any sequence is held, a writer with a server follows the server's events, as a held ``changes()`` stream
-    /// makes it, and retries a failed catch-up or an undelivered drain on its own; the app still drains after its own
-    /// writes. The first sequence says `.following` only once the server has answered. Releasing every sequence stops the
-    /// follow and every retry. ``close()`` ends each sequence with an update whose connection is `.closed`.
+    /// makes it, and retries a failed catch-up or an undelivered drain on its own; a ``CopyDriver`` drains after
+    /// the writes made through it, and without one the app drains after its own writes. The first sequence says
+    /// `.following` only once the server has answered. Releasing every sequence stops the follow and every retry.
+    /// ``close()`` ends each sequence with an update whose connection is `.closed`.
     public func updates() -> CopyUpdates {
         lifecycle.updates()
     }

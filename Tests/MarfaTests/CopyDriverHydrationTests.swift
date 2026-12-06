@@ -19,7 +19,10 @@ struct ACopyDriverHydrating {
         let paths: Paths
         let passed = Mutex(0)
 
-        init(core: FakeCore, copyClock: ManualClock, clock: ManualClock, copy: WorkingCopy, driver: CopyDriver, paths: Paths) {
+        init(
+            core: FakeCore, copyClock: ManualClock, clock: ManualClock, copy: WorkingCopy, driver: CopyDriver,
+            paths: Paths
+        ) {
             self.core = core
             self.copyClock = copyClock
             self.clock = clock
@@ -33,7 +36,8 @@ struct ACopyDriverHydrating {
         // The copy's own retry wait ends first and shows the copy needing hydration again; the driver's wait then ends.
         func passCopyWait() async throws {
             try await eventually("the copy waited to retry") {
-                copyClock.waiting > 0 && copyClock.requested.dropFirst(passed.withLock { $0 }).contains { $0 >= .seconds(5) }
+                copyClock.waiting > 0
+                    && copyClock.requested.dropFirst(passed.withLock { $0 }).contains { $0 >= .seconds(5) }
             }
             let wait = try #require(copyClock.requested.dropFirst(passed.withLock { $0 }).first { $0 >= .seconds(5) })
             passed.withLock { $0 = copyClock.requested.count }
@@ -178,7 +182,9 @@ struct ACopyDriverHydrating {
         }
         let rig = Self.rig(core)
         var threw = false
-        do { _ = try await rig.copy.items.get("itm1") } catch let error as Marfa.MarfaError { if case .hydrationIncomplete = error { threw = true } }
+        do { _ = try await rig.copy.items.get("itm1") } catch let error as Marfa.MarfaError {
+            if case .hydrationIncomplete = error { threw = true }
+        }
         #expect(threw, "the item was readable before the driver pinned it")
         _ = try await rig.driver.item("itm1")
         #expect(core.state.withLock { $0.pins.contains("itm1") })

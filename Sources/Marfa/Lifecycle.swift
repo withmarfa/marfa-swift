@@ -7,7 +7,7 @@ public enum CopyConnection: Sendable, Hashable {
     /// The copy has no server to follow: it was opened without one, or it is a reader, which hears the writer's
     /// saves instead.
     case local
-    /// The copy must be hydrated before it can follow, and the app hydrates; the copy tries nothing itself.
+    /// The copy must be hydrated before it can follow. A ``CopyDriver`` hydrates it; without one, the app does.
     ///
     /// The reason is an error with ``MarfaError/isHydrationNeeded``, such as `copyExpired` or `instanceChanged`;
     /// for a copy with no completed hydration, the error the app's last catch-up or hydration failed with; or

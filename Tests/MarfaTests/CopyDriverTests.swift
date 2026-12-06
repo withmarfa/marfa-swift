@@ -145,8 +145,10 @@ struct ACopyDriver {
     @Test func editsToTwoItemsAreTwoWrites() async throws {
         let rig = try await Self.rig()
         let other = try #require(
-            try await rig.driver.write { try await $0.items.create(Draft(type: "core.note", properties: ["title": "Z", "body": "z"])) }
-                .itemId)
+            try await rig.driver.write {
+                try await $0.items.create(Draft(type: "core.note", properties: ["title": "Z", "body": "z"]))
+            }
+            .itemId)
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
         _ = try await rig.driver.update(other, Edit(properties: ["title": "Y"], baseVersion: 0))
         try await rig.driver.flush()
@@ -211,7 +213,10 @@ struct ACopyDriver {
         let rig = try await Self.rig()
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
         try await rig.letTimePass(.milliseconds(600))
-        try await eventually("sent") { rig.driver.counts == SyncCounts.none && rig.fake.writes.contains { $0.itemId == rig.id && $0.verdict == .accepted } }
+        try await eventually("sent") {
+            rig.driver.counts == SyncCounts.none
+                && rig.fake.writes.contains { $0.itemId == rig.id && $0.verdict == .accepted }
+        }
     }
 
     @Test func readingThroughTheDriverSeesWaitingEditsAndReadingTheCopyDoesNot() async throws {
@@ -253,7 +258,9 @@ struct ACopyDriver {
         #expect(rig.fake.writes.filter { $0.kind != .createItem }.isEmpty)
         center.post(name: notification, object: nil)
         if notification == NSApplication.willTerminateNotification {
-            #expect(rig.fake.writes.filter { $0.kind != .createItem }.count == 1, "terminate returned before the edit was queued")
+            #expect(
+                rig.fake.writes.filter { $0.kind != .createItem }.count == 1,
+                "terminate returned before the edit was queued")
         } else {
             try await eventually("the edit was queued") { rig.fake.writes.filter { $0.kind != .createItem }.count == 1 }
         }
@@ -265,7 +272,9 @@ struct ACopyDriver {
     @Test func countsAreUpdatedBeforeAWriteThroughTheDriverReturns() async throws {
         let rig = try await Self.rig()
         #expect(rig.driver.counts == SyncCounts.none)
-        _ = try await rig.driver.write { try await $0.items.create(Draft(type: "core.note", properties: ["title": "N", "body": "n"])) }
+        _ = try await rig.driver.write {
+            try await $0.items.create(Draft(type: "core.note", properties: ["title": "N", "body": "n"]))
+        }
         #expect(rig.driver.counts == SyncCounts(unsent: 1))
     }
 

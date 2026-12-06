@@ -8,7 +8,9 @@ public struct SyncCounts: Sendable, Hashable {
     public var unsent: Int
     /// The writes in `unsent` held behind another write; they go once that one is answered.
     public var waiting: Int
-    /// Writes the server refused or blocked, and dead ones. They are not sent again until the app or the person acts.
+    /// Writes the server refused or blocked, and dead ones.
+    ///
+    /// They are not sent again until the app or the person acts.
     public var stuck: Int
 
     public init(unsent: Int = 0, waiting: Int = 0, stuck: Int = 0) {
@@ -41,8 +43,9 @@ public struct CopyHydration: Sendable, Hashable {
 /// network path becomes satisfied and when the Mac wakes or the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)`` and ``write(affecting:_:)``, and read through ``item(_:)``. Edits to one item made
-/// within a short window are queued as one write that carries every field any of them changed. Edits wait in memory
-/// until the window ends, so reading the item with `copy.items.get` or writing it through `copy` directly does not
+/// within a short window are queued as one write that carries every field any of them changed.
+///
+/// Edits wait in memory until the window ends, so reading the item with `copy.items.get` or writing it through `copy` directly does not
 /// see them; call ``flush()`` first. The driver queues every waiting edit before each drain, when the app resigns
 /// active or enters the background, on terminate, on ``signOut(store:using:removingStore:deciding:)`` and on
 /// ``close()``.
@@ -330,7 +333,8 @@ public final class CopyDriver: Sendable {
             await wrote()
             return EditReceipt(outcome: .resolved(written))
         }
-        let (outcome, published) = state.withLock { state -> (WriteOutcome, (SyncCounts, [AsyncStream<SyncCounts>.Continuation])?) in
+        let (outcome, published) = state.withLock {
+            state -> (WriteOutcome, (SyncCounts, [AsyncStream<SyncCounts>.Continuation])?) in
             if var held = state.buffer[id] {
                 held.add(edit)
                 state.buffer[id] = held
@@ -417,11 +421,13 @@ public final class CopyDriver: Sendable {
 
     // The timer that calls this must not cancel itself: the cancellation would reach the write it is making.
     private func flushLocked(_ id: String, ownTimer: Bool = false) async {
-        guard let taken = state.withLock({ state -> BufferedEdits? in
-            guard let taken = state.buffer.removeValue(forKey: id) else { return nil }
-            if !ownTimer { taken.timer?.cancel() }
-            return taken
-        }) else { return }
+        guard
+            let taken = state.withLock({ state -> BufferedEdits? in
+                guard let taken = state.buffer.removeValue(forKey: id) else { return nil }
+                if !ownTimer { taken.timer?.cancel() }
+                return taken
+            })
+        else { return }
         var written: QueuedWrite?
         var failure: (any Error)?
         var retry: BufferedEdits?
