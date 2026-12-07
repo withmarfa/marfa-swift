@@ -197,6 +197,22 @@ struct ALifecycle {
         await copy.close()
     }
 
+    @Test(arguments: ["instance_changed", "reach_changed", "slice_changed"])
+    func aDrainTheServerEndedTheCopyForNeedsAHydrationAtOnce(reason: String) async throws {
+        let core = FakeCore.writer()
+        let clock = ManualClock()
+        let copy = Self.copy(core, clock)
+        let updates = Updates(copy.updates())
+        try await eventually("following") { updates.connection == .following }
+
+        core.state.withLock { $0.drainFails = .CopyExpired(reason: reason, message: "ended", server: nil) }
+        let refusal = await #expect(throws: Marfa.MarfaError.self) { try await copy.queue.drain() }
+        let ended = try #require(refusal)
+        #expect(ended.isHydrationNeeded)
+        try await eventually("needs a hydration") { updates.connection == .needsHydration(ended) }
+        await copy.close()
+    }
+
     @Test func aRefusedKeyIsNotAskedAgainUntilAKeyChangeWhichCatchesUpAtOnce() async throws {
         let old = FakeCore.writer()
         let new = FakeCore.writer()

@@ -913,6 +913,11 @@ final class Lifecycle: Sendable {
                 cancelDrain(&state)
                 cancelRetry(&state)
                 set(&state, .keyRefused(error))
+            } else if error.isHydrationNeeded {
+                state.mustPull = true
+                cancelDrain(&state)
+                cancelRetry(&state)
+                set(&state, .needsHydration(error))
             } else if error.isTransient || error.isRenewalRefused {
                 scheduleDrain(&state, retryAfter: Self.retryAfter(error))
             }
