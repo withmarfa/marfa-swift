@@ -24,6 +24,21 @@ struct LastActivitySort {
         let edited = [made[1], made[2], made[0]]
         let afterEdit = try await copy.items.list(ListFilters(), sort: ascending)
         #expect(afterEdit.map(\.id) == edited)
+
+        // The real copy has no server, so its drain cannot start and every write stays queued; the fake's server
+        // accepts them. Either way an item keeps the time of its latest write, so the order must not move.
+        switch kind {
+        case .fake:
+            let report = try await copy.queue.drain()
+            #expect(!report.verdicts.isEmpty && report.verdicts.allSatisfy { $0.verdict == .accepted })
+        case .real:
+            await #expect(throws: (any Error).self) { try await copy.queue.drain() }
+            #expect(try await copy.queue.all().count == 4)
+        }
+        #expect(try await copy.items.list(ListFilters(), sort: ascending).map(\.id) == edited)
+        #expect(try await copy.items.list(ListFilters(), sort: descending).map(\.id) == edited.reversed())
+        let kept = try #require(try await copy.items.get(made[0]))
+        #expect(kept.lastActivityAt > kept.createdAt && kept.lastActivityAt >= kept.updatedAt)
         for sort in [descending, ascending] {
             let listed = try await copy.items.list(ListFilters(limit: 2, offset: 1), sort: sort).map(\.id)
             #expect(listed.count == 2)

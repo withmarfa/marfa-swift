@@ -720,8 +720,13 @@ extension InMemoryCore.State {
                 edgeOrder[id] = nil
             }
         }
-        for entry in entries where entry.inQueue && !entry.withdrawn && entry.isWaiting {
-            raiseActivity(for: entry.write)
+        for entry in entries where !entry.withdrawn {
+            let answered: Bool =
+                switch entry.write.verdict {
+                case .accepted?, .merged?: true
+                default: false
+                }
+            if answered || (entry.inQueue && entry.isWaiting) { raiseActivity(for: entry.write) }
         }
         for (id, row) in items where declared[row.type] != nil {
             items[id] = InMemoryCore.derived(row, types: types)

@@ -41,6 +41,18 @@ struct FakeViews {
         return try await copy.items.list(inView: view.id).compactMap(\.title)
     }
 
+    @Test func aChangedViewIsNeverLastActiveBeforeItWasUpdated() async throws {
+        let copy = Self.fake().copy
+        let made = try await copy.createView(ViewSettings(title: "Notes"))
+        try await Task.sleep(for: .milliseconds(20))
+        let before = try #require(try await copy.items.get(made.id))
+        let changed = try await copy.changeView(made.id, ViewSettingsChange(title: "Renamed"), baseVersion: 1)
+        let held = try #require(try await copy.items.get(changed.id))
+        #expect(held.updatedAt > before.updatedAt)
+        #expect(held.lastActivityAt >= held.updatedAt)
+        await copy.close()
+    }
+
     @Test func aViewIsWrittenAtOnceAndReadBack() async throws {
         let fake = Self.fake()
         let copy = fake.copy

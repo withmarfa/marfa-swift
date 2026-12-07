@@ -98,6 +98,7 @@ extension InMemoryCore {
             item.title = Properties.string(item.properties, "title")
             item.version = held.version + 1
             item.updatedAt = Minted.now()
+            item.lastActivityAt = max(item.lastActivityAt, item.updatedAt)
             let row = Self.hold(item, in: &state)
             if let replay { state.viewAnswers[replay] = .row(row) }
             return row
