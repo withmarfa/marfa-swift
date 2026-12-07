@@ -611,7 +611,18 @@ extension InMemoryCore.State {
             environmentalStreak: 0, lastFailure: nil, seq: queueSeq, queuedAt: Minted.now(), answeredAt: nil,
             answeredAfterSeq: nil)
         entries.append(InMemoryCore.Entry(write: write, effect: effect))
+        raiseActivity(for: write)
         return write
+    }
+
+    mutating func raiseActivity(for write: QueuedWrite) {
+        let touching: Set<WriteKind> = [
+            .createItem, .updateItem, .deleteItem, .trashNamedItem, .restoreItem, .transitionItem, .replaceTags,
+            .addTag, .removeTag, .writeRows,
+        ]
+        guard touching.contains(write.kind), let id = write.itemId, var row = items[id] else { return }
+        row.lastActivityAt = max(row.lastActivityAt, write.queuedAt)
+        items[id] = row
     }
 
     mutating func replay() {
@@ -708,6 +719,9 @@ extension InMemoryCore.State {
                 edges[id] = nil
                 edgeOrder[id] = nil
             }
+        }
+        for entry in entries where entry.inQueue && !entry.withdrawn && entry.isWaiting {
+            raiseActivity(for: entry.write)
         }
         for (id, row) in items where declared[row.type] != nil {
             items[id] = InMemoryCore.derived(row, types: types)

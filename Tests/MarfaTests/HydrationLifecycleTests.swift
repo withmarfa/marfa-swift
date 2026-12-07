@@ -366,7 +366,7 @@ private final class HydrationScript: Sendable {
 
         static func page(_ ids: [String], next: String? = nil) -> Self {
             let rows = ids.map { id in
-                #"{"item":{"id":"\#(id)","type":"core.note","properties":{"title":"\#(id)"},"state":"active","tier":"library","version":1,"schema_version":1,"source":"test","occurred_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"metadata":{"tags":[]},"listed":true}"#
+                #"{"item":{"id":"\#(id)","type":"core.note","properties":{"title":"\#(id)"},"state":"active","tier":"library","version":1,"schema_version":1,"source":"test","occurred_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","last_activity_at":"2026-01-01T00:00:00Z"},"metadata":{"tags":[]},"listed":true}"#
             }
             let cursor = next.map { "\"\($0)\"" } ?? "null"
             return .json(#"{"data":[\#(rows.joined(separator: ","))],"next_cursor":\#(cursor)}"#)

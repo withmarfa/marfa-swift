@@ -28,6 +28,15 @@ enum Checks {
         if !problems.isEmpty { throw Refuse.validation("validation_error", problems.joined(separator: "; ")) }
     }
 
+    static func source(_ text: String) throws {
+        let blank = text.split(separator: ",", omittingEmptySubsequences: false)
+            .allSatisfy { $0.unicodeScalars.allSatisfy(\.properties.isWhitespace) }
+        if blank {
+            throw Refuse.validation(
+                "validation_error", "The source filter names no source. Name a source, or leave the filter out.")
+        }
+    }
+
     static func tagCount(before: Int, after: Int) throws {
         if after > tagsPerItem && after > before {
             throw Refuse.validation(

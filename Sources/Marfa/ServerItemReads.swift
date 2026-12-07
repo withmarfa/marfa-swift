@@ -52,10 +52,8 @@ extension Server {
         var query = Self.narrowing(
             types: filters.types, states: filters.states, allStates: filters.allStates, tier: filters.tier,
             tags: filters.tags, occurredAfter: filters.occurredAfter, occurredBefore: filters.occurredBefore,
+            source: filters.source, updatedAfter: filters.updatedAfter, updatedBefore: filters.updatedBefore,
             filter: filters.filter, beneath: filters.beneath)
-        Self.append(&query, "source", filters.source)
-        Self.append(&query, "updated_after", filters.updatedAfter)
-        Self.append(&query, "updated_before", filters.updatedBefore)
         Self.append(&query, "limit", filters.limit.map(String.init))
         Self.append(&query, sort: sort, cursor: cursor)
         // The item beside its tags, which a flat item does not carry.
@@ -83,6 +81,7 @@ extension Server {
         query += Self.narrowing(
             types: filters.types, states: filters.states, allStates: filters.allStates, tier: filters.tier,
             tags: filters.tags, occurredAfter: filters.occurredAfter, occurredBefore: filters.occurredBefore,
+            source: filters.source, updatedAfter: filters.updatedAfter, updatedBefore: filters.updatedBefore,
             filter: filters.filter, beneath: filters.beneath)
         Self.append(&query, "limit", limit.map(String.init))
         Self.append(&query, sort: sort, cursor: cursor)
@@ -95,7 +94,8 @@ extension Server {
 
     private static func narrowing(
         types: Set<String>?, states: Set<ItemState>?, allStates: Bool, tier: Tier?, tags: [String],
-        occurredAfter: String?, occurredBefore: String?, filter: String?, beneath: String?
+        occurredAfter: String?, occurredBefore: String?, source: String?, updatedAfter: String?,
+        updatedBefore: String?, filter: String?, beneath: String?
     ) -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         append(&query, "type", types.map { $0.sorted().joined(separator: ",") })
@@ -106,6 +106,9 @@ extension Server {
         append(&query, "tags", tags.isEmpty ? nil : tags.joined(separator: ","))
         append(&query, "occurred_after", occurredAfter)
         append(&query, "occurred_before", occurredBefore)
+        append(&query, "source", source)
+        append(&query, "updated_after", updatedAfter)
+        append(&query, "updated_before", updatedBefore)
         append(&query, "filter", filter)
         append(&query, "beneath", beneath)
         return query

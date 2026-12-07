@@ -464,6 +464,16 @@ public struct SearchFilters: Sendable, Hashable {
     public var occurredAfter: String?
     /// Exclusive upper bound on the item's own time.
     public var occurredBefore: String?
+    /// Only the items stamped with exactly this source, compared case sensitively.
+    ///
+    /// A blank source is refused `validation_error`.
+    public var source: String?
+    /// Inclusive lower bound on the time the item was last changed; either end alone works.
+    ///
+    /// The hits stay in the order of their rank.
+    public var updatedAfter: String?
+    /// Exclusive upper bound on the time the item was last changed.
+    public var updatedBefore: String?
     /// As in ``ListFilters/filter``.
     public var filter: String?
     /// As in ``ListFilters/beneath``.
@@ -472,7 +482,8 @@ public struct SearchFilters: Sendable, Hashable {
     public init(
         types: Set<String>? = nil, states: Set<ItemState>? = nil, allStates: Bool = false, tier: Tier? = nil,
         tags: [String] = [],
-        occurredAfter: String? = nil, occurredBefore: String? = nil, filter: String? = nil, beneath: String? = nil
+        occurredAfter: String? = nil, occurredBefore: String? = nil, source: String? = nil,
+        updatedAfter: String? = nil, updatedBefore: String? = nil, filter: String? = nil, beneath: String? = nil
     ) {
         self.types = types
         self.states = states
@@ -481,6 +492,9 @@ public struct SearchFilters: Sendable, Hashable {
         self.tags = tags
         self.occurredAfter = occurredAfter
         self.occurredBefore = occurredBefore
+        self.source = source
+        self.updatedAfter = updatedAfter
+        self.updatedBefore = updatedBefore
         self.filter = filter
         self.beneath = beneath
     }
@@ -493,6 +507,9 @@ public struct SearchFilters: Sendable, Hashable {
         tags = core.tags
         occurredAfter = core.occurredAfter
         occurredBefore = core.occurredBefore
+        source = core.source
+        updatedAfter = core.updatedAfter
+        updatedBefore = core.updatedBefore
         filter = core.filter
         beneath = core.beneath
     }
@@ -504,8 +521,11 @@ public struct SearchFilters: Sendable, Hashable {
             allStates: allStates,
             tier: tier.map(\.core),
             tags: tags,
+            source: source,
             occurredAfter: occurredAfter,
             occurredBefore: occurredBefore,
+            updatedAfter: updatedAfter,
+            updatedBefore: updatedBefore,
             filter: filter,
             beneath: beneath
         )

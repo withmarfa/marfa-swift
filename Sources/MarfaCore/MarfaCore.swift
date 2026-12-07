@@ -10249,6 +10249,10 @@ public struct Item: Equatable, Hashable {
     public var occurredAt: String
     public var createdAt: String
     public var updatedAt: String
+    /**
+     * When the item or any of its rows last changed, as the server last told the copy, or later while a write this device queued to it or its rows waits; never before `updated_at`.
+     */
+    public var lastActivityAt: String
     public var tags: [String]
     /**
      * Where the item was captured, in degrees, as sent.
@@ -10285,7 +10289,10 @@ public struct Item: Equatable, Hashable {
         /**
          * The item's properties, in the order the server answers them.
          * Empty where `unreadable_properties` is set.
-         */properties: JsonObject, state: ItemState, tier: Tier?, version: Int64, schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String, updatedAt: String, tags: [String], 
+         */properties: JsonObject, state: ItemState, tier: Tier?, version: Int64, schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String, updatedAt: String, 
+        /**
+         * When the item or any of its rows last changed, as the server last told the copy, or later while a write this device queued to it or its rows waits; never before `updated_at`.
+         */lastActivityAt: String, tags: [String], 
         /**
          * Where the item was captured, in degrees, as sent.
          */captureLatitude: Double? = nil, captureLongitude: Double? = nil, 
@@ -10318,6 +10325,7 @@ public struct Item: Equatable, Hashable {
         self.occurredAt = occurredAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.lastActivityAt = lastActivityAt
         self.tags = tags
         self.captureLatitude = captureLatitude
         self.captureLongitude = captureLongitude
@@ -10357,6 +10365,7 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
                 occurredAt: FfiConverterString.read(from: &buf), 
                 createdAt: FfiConverterString.read(from: &buf), 
                 updatedAt: FfiConverterString.read(from: &buf), 
+                lastActivityAt: FfiConverterString.read(from: &buf), 
                 tags: FfiConverterSequenceString.read(from: &buf), 
                 captureLatitude: FfiConverterOptionDouble.read(from: &buf), 
                 captureLongitude: FfiConverterOptionDouble.read(from: &buf), 
@@ -10382,6 +10391,7 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         FfiConverterString.write(value.occurredAt, into: &buf)
         FfiConverterString.write(value.createdAt, into: &buf)
         FfiConverterString.write(value.updatedAt, into: &buf)
+        FfiConverterString.write(value.lastActivityAt, into: &buf)
         FfiConverterSequenceString.write(value.tags, into: &buf)
         FfiConverterOptionDouble.write(value.captureLatitude, into: &buf)
         FfiConverterOptionDouble.write(value.captureLongitude, into: &buf)
@@ -13353,6 +13363,10 @@ public struct SearchFilters: Equatable, Hashable {
     public var tier: Tier?
     public var tags: [String]
     /**
+     * Only the items stamped with exactly this source; a blank one is refused `validation_error`.
+     */
+    public var source: String?
+    /**
      * Exclusive lower bound on the item's own time. Either end alone works.
      */
     public var occurredAfter: String?
@@ -13360,6 +13374,14 @@ public struct SearchFilters: Equatable, Hashable {
      * Exclusive upper bound on the item's own time.
      */
     public var occurredBefore: String?
+    /**
+     * Inclusive lower bound on the time the item was last changed. Either end alone works, and the hits stay in the order of their rank.
+     */
+    public var updatedAfter: String?
+    /**
+     * Exclusive upper bound on the time the item was last changed.
+     */
+    public var updatedBefore: String?
     /**
      * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
      * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
@@ -13385,11 +13407,20 @@ public struct SearchFilters: Equatable, Hashable {
          * One tier; none answers both.
          */tier: Tier? = nil, tags: [String] = [], 
         /**
+         * Only the items stamped with exactly this source; a blank one is refused `validation_error`.
+         */source: String? = nil, 
+        /**
          * Exclusive lower bound on the item's own time. Either end alone works.
          */occurredAfter: String? = nil, 
         /**
          * Exclusive upper bound on the item's own time.
          */occurredBefore: String? = nil, 
+        /**
+         * Inclusive lower bound on the time the item was last changed. Either end alone works, and the hits stay in the order of their rank.
+         */updatedAfter: String? = nil, 
+        /**
+         * Exclusive upper bound on the time the item was last changed.
+         */updatedBefore: String? = nil, 
         /**
          * An expression in the server's listing grammar, answered as the server answers `filter` and refused `validation_error` where it refuses it.
          * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
@@ -13402,8 +13433,11 @@ public struct SearchFilters: Equatable, Hashable {
         self.allStates = allStates
         self.tier = tier
         self.tags = tags
+        self.source = source
         self.occurredAfter = occurredAfter
         self.occurredBefore = occurredBefore
+        self.updatedAfter = updatedAfter
+        self.updatedBefore = updatedBefore
         self.filter = filter
         self.beneath = beneath
     }
@@ -13429,8 +13463,11 @@ public struct FfiConverterTypeSearchFilters: FfiConverterRustBuffer {
                 allStates: FfiConverterBool.read(from: &buf), 
                 tier: FfiConverterOptionTypeTier.read(from: &buf), 
                 tags: FfiConverterSequenceString.read(from: &buf), 
+                source: FfiConverterOptionString.read(from: &buf), 
                 occurredAfter: FfiConverterOptionString.read(from: &buf), 
                 occurredBefore: FfiConverterOptionString.read(from: &buf), 
+                updatedAfter: FfiConverterOptionString.read(from: &buf), 
+                updatedBefore: FfiConverterOptionString.read(from: &buf), 
                 filter: FfiConverterOptionString.read(from: &buf), 
                 beneath: FfiConverterOptionString.read(from: &buf)
         )
@@ -13442,8 +13479,11 @@ public struct FfiConverterTypeSearchFilters: FfiConverterRustBuffer {
         FfiConverterBool.write(value.allStates, into: &buf)
         FfiConverterOptionTypeTier.write(value.tier, into: &buf)
         FfiConverterSequenceString.write(value.tags, into: &buf)
+        FfiConverterOptionString.write(value.source, into: &buf)
         FfiConverterOptionString.write(value.occurredAfter, into: &buf)
         FfiConverterOptionString.write(value.occurredBefore, into: &buf)
+        FfiConverterOptionString.write(value.updatedAfter, into: &buf)
+        FfiConverterOptionString.write(value.updatedBefore, into: &buf)
         FfiConverterOptionString.write(value.filter, into: &buf)
         FfiConverterOptionString.write(value.beneath, into: &buf)
     }
@@ -20693,6 +20733,10 @@ public enum SortField: Equatable, Hashable {
     case updatedAt
     case occurredAt
     /**
+     * When the item or any of its rows last changed, as the server sorts it.
+     */
+    case lastActivityAt
+    /**
      * An item property, by name: `a` to `z`, `0` to `9` and `_`, else the list is refused `validation_error`.
      * Numbers and booleans (`false` before `true`) order first, then text, and items lacking the property last in either direction; ties go by id, oldest first.
      */
@@ -20725,7 +20769,9 @@ public struct FfiConverterTypeSortField: FfiConverterRustBuffer {
         
         case 3: return .occurredAt
         
-        case 4: return .property(name: try FfiConverterString.read(from: &buf)
+        case 4: return .lastActivityAt
+        
+        case 5: return .property(name: try FfiConverterString.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -20748,8 +20794,12 @@ public struct FfiConverterTypeSortField: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
         
         
-        case let .property(name):
+        case .lastActivityAt:
             writeInt(&buf, Int32(4))
+        
+        
+        case let .property(name):
+            writeInt(&buf, Int32(5))
             FfiConverterString.write(name, into: &buf)
             
         }

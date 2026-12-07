@@ -9,6 +9,9 @@ extension InMemoryCore {
         let named = try Self.states(of: filters.states, allStates: filters.allStates)
         let occurredAfter = try filters.occurredAfter.map(Checks.occurred)
         let occurredBefore = try filters.occurredBefore.map(Checks.occurred)
+        let updatedAfter = try filters.updatedAfter.map(Checks.occurred)
+        let updatedBefore = try filters.updatedBefore.map(Checks.occurred)
+        try filters.source.map(Checks.source)
         return try state.withLock { state in
             let types = state.resolvedItemTypes()
             let roots = try Self.roots(of: filters.types, in: types)
@@ -17,8 +20,11 @@ extension InMemoryCore {
                 if !Self.admits(item.type, roots, in: types) { return false }
                 if let named, !named.contains(item.state) { return false }
                 if let tier = filters.tier, item.tier != tier { return false }
+                if let source = filters.source, !item.source.isBytes(source) { return false }
                 if let occurredAfter, item.occurredAt <= occurredAfter { return false }
                 if let occurredBefore, item.occurredAt >= occurredBefore { return false }
+                if let updatedAfter, item.updatedAt < updatedAfter { return false }
+                if let updatedBefore, item.updatedAt >= updatedBefore { return false }
                 if let beneath, !beneath.contains(item.id) { return false }
                 return filters.tags.allSatisfy(item.tags.contains)
             }

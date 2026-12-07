@@ -11,7 +11,7 @@ private final class CreateAnswer: Sendable {
 }
 
 private func item(_ id: String) -> String {
-    #"{"id":"\#(id)","type":"core.note","properties":{"title":"short"},"tier":"feed","version":1,"schema_version":1,"source":"app","occurred_at":"2026-11-17T12:00:00.000Z","state":"active","created_at":"2026-11-17T12:00:00.000Z","updated_at":"2026-11-17T12:00:00.000Z"}"#
+    #"{"id":"\#(id)","type":"core.note","properties":{"title":"short"},"tier":"feed","version":1,"schema_version":1,"source":"app","occurred_at":"2026-11-17T12:00:00.000Z","state":"active","created_at":"2026-11-17T12:00:00.000Z","updated_at":"2026-11-17T12:00:00.000Z","last_activity_at":"2026-11-17T12:00:00.000Z"}"#
 }
 
 private func serverTaking(_ limit: Int, creating ids: CreateAnswer) async throws -> LocalServer {
