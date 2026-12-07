@@ -8176,10 +8176,6 @@ public struct FolderPass: Equatable, Hashable {
     public var scan: FolderScan
     public var drain: DrainReport
     /**
-     * Edits written from a version the server no longer holds, sent again.
-     */
-    public var rebased: UInt64
-    /**
      * Placements another machine made first, followed instead.
      */
     public var gaveWay: UInt64
@@ -8196,9 +8192,6 @@ public struct FolderPass: Equatable, Hashable {
     // declare one manually.
     public init(settings: SettingsFileOutcome, scan: FolderScan, drain: DrainReport, 
         /**
-         * Edits written from a version the server no longer holds, sent again.
-         */rebased: UInt64, 
-        /**
          * Placements another machine made first, followed instead.
          */gaveWay: UInt64, 
         /**
@@ -8210,7 +8203,6 @@ public struct FolderPass: Equatable, Hashable {
         self.settings = settings
         self.scan = scan
         self.drain = drain
-        self.rebased = rebased
         self.gaveWay = gaveWay
         self.pull = pull
         self.flagged = flagged
@@ -8235,7 +8227,6 @@ public struct FfiConverterTypeFolderPass: FfiConverterRustBuffer {
                 settings: FfiConverterTypeSettingsFileOutcome.read(from: &buf), 
                 scan: FfiConverterTypeFolderScan.read(from: &buf), 
                 drain: FfiConverterTypeDrainReport.read(from: &buf), 
-                rebased: FfiConverterUInt64.read(from: &buf), 
                 gaveWay: FfiConverterUInt64.read(from: &buf), 
                 pull: FfiConverterOptionTypeFolderPull.read(from: &buf), 
                 flagged: FfiConverterSequenceTypeFlaggedFile.read(from: &buf)
@@ -8246,7 +8237,6 @@ public struct FfiConverterTypeFolderPass: FfiConverterRustBuffer {
         FfiConverterTypeSettingsFileOutcome.write(value.settings, into: &buf)
         FfiConverterTypeFolderScan.write(value.scan, into: &buf)
         FfiConverterTypeDrainReport.write(value.drain, into: &buf)
-        FfiConverterUInt64.write(value.rebased, into: &buf)
         FfiConverterUInt64.write(value.gaveWay, into: &buf)
         FfiConverterOptionTypeFolderPull.write(value.pull, into: &buf)
         FfiConverterSequenceTypeFlaggedFile.write(value.flagged, into: &buf)
@@ -9195,6 +9185,10 @@ public struct FolderStatus: Equatable, Hashable {
      * How many directories a watch last found it could not watch, from the folder's last health report.
      */
     public var unwatched: UInt64
+    /**
+     * The server gives no fingerprints, so the folder is not protected against a restore of the server.
+     */
+    public var fingerprintsWithheld: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -9207,13 +9201,17 @@ public struct FolderStatus: Equatable, Hashable {
          */syncPaused: Bool, 
         /**
          * How many directories a watch last found it could not watch, from the folder's last health report.
-         */unwatched: UInt64) {
+         */unwatched: UInt64, 
+        /**
+         * The server gives no fingerprints, so the folder is not protected against a restore of the server.
+         */fingerprintsWithheld: Bool) {
         self.directories = directories
         self.files = files
         self.paused = paused
         self.firstSync = firstSync
         self.syncPaused = syncPaused
         self.unwatched = unwatched
+        self.fingerprintsWithheld = fingerprintsWithheld
     }
 
     
@@ -9237,7 +9235,8 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
                 paused: FfiConverterTypeFolderPaused.read(from: &buf), 
                 firstSync: FfiConverterOptionTypeWaitingFirstSync.read(from: &buf), 
                 syncPaused: FfiConverterBool.read(from: &buf), 
-                unwatched: FfiConverterUInt64.read(from: &buf)
+                unwatched: FfiConverterUInt64.read(from: &buf), 
+                fingerprintsWithheld: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -9248,6 +9247,7 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
         FfiConverterOptionTypeWaitingFirstSync.write(value.firstSync, into: &buf)
         FfiConverterBool.write(value.syncPaused, into: &buf)
         FfiConverterUInt64.write(value.unwatched, into: &buf)
+        FfiConverterBool.write(value.fingerprintsWithheld, into: &buf)
     }
 }
 

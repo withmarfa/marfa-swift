@@ -530,10 +530,13 @@ public struct FolderStatus: Sendable, Hashable {
     public var syncPaused: Bool
     /// The directories a watch last found it could not watch.
     public var unwatched: UInt64
+    /// The server gives no fingerprints, so the folder is not protected against a restore of the server.
+    public var fingerprintsWithheld: Bool
 
     public init(
         files: [FileStatus], directories: [FlaggedFile] = [], paused: FolderPaused = FolderPaused(),
-        firstSync: WaitingFirstSync? = nil, syncPaused: Bool = false, unwatched: UInt64 = 0
+        firstSync: WaitingFirstSync? = nil, syncPaused: Bool = false, unwatched: UInt64 = 0,
+        fingerprintsWithheld: Bool = false
     ) {
         self.directories = directories
         self.files = files
@@ -541,13 +544,14 @@ public struct FolderStatus: Sendable, Hashable {
         self.firstSync = firstSync
         self.syncPaused = syncPaused
         self.unwatched = unwatched
+        self.fingerprintsWithheld = fingerprintsWithheld
     }
 
     init(_ core: MarfaCore.FolderStatus) {
         self.init(
             files: core.files.map(FileStatus.init), directories: core.directories.map(FlaggedFile.init),
             paused: FolderPaused(core.paused), firstSync: core.firstSync.map(WaitingFirstSync.init),
-            syncPaused: core.syncPaused, unwatched: core.unwatched)
+            syncPaused: core.syncPaused, unwatched: core.unwatched, fingerprintsWithheld: core.fingerprintsWithheld)
     }
 }
 
@@ -721,8 +725,6 @@ public struct FolderPass: Sendable, Hashable {
     /// The drain answers every write the folder's store holds, so a verdict can be for an item that isn't a file of this
     /// folder.
     public let drain: DrainReport
-    /// Edits written from a version the server no longer holds, sent again on the version the copy holds.
-    public let rebased: UInt64
     /// Placements another Mac made first, followed instead.
     public let gaveWay: UInt64
     /// `nil` where the copy expired and couldn't be hydrated.
@@ -734,7 +736,6 @@ public struct FolderPass: Sendable, Hashable {
         settings = SettingsFileOutcome(core.settings)
         scan = FolderScan(core.scan)
         drain = DrainReport(core.drain)
-        rebased = core.rebased
         gaveWay = core.gaveWay
         pull = core.pull.map(FolderPull.init)
         flagged = core.flagged.map(FlaggedFile.init)

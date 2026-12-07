@@ -16,7 +16,7 @@ private func corePass(
             skipped: 0, movedAway: 0,
             paused: 0, pausedAdditions: 0, heldOutside: 0, trashed: [], secrets: [], warnings: [], rootGone: nil,
             lookupRefused: nil),
-        drain: drain, rebased: 0, gaveWay: 0,
+        drain: drain, gaveWay: 0,
         pull: MarfaCore.FolderPull(
             written: 0, rewritten: 0, moved: 0, unchanged: 0, skipped: 0, removed: removed, purged: purged, kept: 0,
             unwritten: 0, busy: busy,
@@ -166,7 +166,7 @@ func aFolderStatusSaysWhetherItsSyncIsPausedAndHowManyDirectoriesAreUnwatched(pa
         MarfaCore.FolderStatus(
             directories: [], files: [],
             paused: MarfaCore.FolderPaused(disk: 0, pull: 0, additions: 0, outsideQuery: 0), firstSync: nil,
-            syncPaused: paused, unwatched: unwatched))
+            syncPaused: paused, unwatched: unwatched, fingerprintsWithheld: false))
     #expect(status.syncPaused == paused)
     #expect(status.unwatched == unwatched)
     #expect(!status.paused.isPaused, "a paused sync is not a paused removal")
@@ -180,7 +180,7 @@ func aFolderStatusSaysWhetherItsSyncIsPausedAndHowManyDirectoriesAreUnwatched(pa
                 MarfaCore.FlaggedFile(path: "Notes/big", flag: "unreadable", reason: "cannot be read", item: "item-1"),
             ],
             files: [], paused: MarfaCore.FolderPaused(disk: 0, pull: 0, additions: 0, outsideQuery: 0), firstSync: nil,
-            syncPaused: false, unwatched: 0))
+            syncPaused: false, unwatched: 0, fingerprintsWithheld: false))
     #expect(status.directories.map(\.path) == ["Notes/.ssh", "Notes/big"])
     #expect(status.directories.map(\.flag) == ["outside", "unreadable"])
     #expect(status.directories.map(\.reason) == ["a secret's name", "cannot be read"])
@@ -191,9 +191,19 @@ func aFolderStatusSaysWhetherItsSyncIsPausedAndHowManyDirectoriesAreUnwatched(pa
     let status = Marfa.FolderStatus(
         MarfaCore.FolderStatus(
             directories: [], files: [], paused: MarfaCore.FolderPaused(disk: 0, pull: 0, additions: 0, outsideQuery: 0),
-            firstSync: nil, syncPaused: false, unwatched: 0))
+            firstSync: nil, syncPaused: false, unwatched: 0, fingerprintsWithheld: false))
     #expect(status.directories.isEmpty)
     #expect(Marfa.FolderStatus(files: []).directories.isEmpty)
+}
+
+@Test(arguments: [true, false])
+func aFolderStatusSaysWhetherTheServerWithholdsFingerprints(withheld: Bool) {
+    let status = Marfa.FolderStatus(
+        MarfaCore.FolderStatus(
+            directories: [], files: [], paused: MarfaCore.FolderPaused(disk: 0, pull: 0, additions: 0, outsideQuery: 0),
+            firstSync: nil, syncPaused: false, unwatched: 0, fingerprintsWithheld: withheld))
+    #expect(status.fingerprintsWithheld == withheld)
+    #expect(!Marfa.FolderStatus(files: []).fingerprintsWithheld)
 }
 
 @Test func aWatchTellsWhenTheFolderSyncWasPaused() {

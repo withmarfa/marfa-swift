@@ -104,8 +104,8 @@ jobs:
       && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
       && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
     runs-on: xcode-27
-    # About twice a run that builds the core: 20 minutes of core, 10 of tests, then both sample builds.
-    timeout-minutes: 75
+    # About twice a run that builds the core: 20 minutes of core, 40 of tests, then 20 of both sample builds.
+    timeout-minutes: 150
     # Inside the workspace: actions/cache refuses a path with `..` in it.
     env:
       MARFA_MONOREPO: ${{ github.workspace }}/.build/marfa
