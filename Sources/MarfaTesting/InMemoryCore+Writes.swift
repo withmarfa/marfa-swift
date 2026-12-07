@@ -65,7 +65,8 @@ extension InMemoryCore {
                 id: id, type: draft.type, properties: Properties.served(properties), state: draft.state ?? .active,
                 tier: draft.tier ?? .library, version: 0, schemaVersion: 1, source: draft.source ?? "device",
                 sourceId: nil, occurredAt: at, createdAt: at, updatedAt: at,
-                tags: Self.applying(.replace(draft.tags), to: []), captureLatitude: draft.captureLatitude,
+                lastActivityAt: at, tags: Self.applying(.replace(draft.tags), to: []),
+                captureLatitude: draft.captureLatitude,
                 captureLongitude: draft.captureLongitude, trashedAt: draft.state == .trashed ? Minted.now() : nil,
                 restoredAt: nil, title: nil, body: nil, unreadableProperties: nil)
             state.items[id] = Self.derived(made, types: types)
@@ -578,6 +579,7 @@ extension InMemoryCore {
     static func derived(_ item: Item, types: [String: ItemType]) -> Item {
         let type = types[item.type]
         var item = item
+        item.lastActivityAt = max(item.lastActivityAt, item.updatedAt)
         item.title = Properties.string(item.properties, type?.titleField ?? "title")
         item.body = Properties.string(item.properties, type?.bodyField ?? "body")
         return item

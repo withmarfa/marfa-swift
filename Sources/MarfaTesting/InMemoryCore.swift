@@ -343,6 +343,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
             case .createdAt: (lhs.createdAt, rhs.createdAt)
             case .updatedAt: (lhs.updatedAt, rhs.updatedAt)
             case .occurredAt: (lhs.occurredAt, rhs.occurredAt)
+            case .lastActivityAt: (lhs.lastActivityAt, rhs.lastActivityAt)
             case .property: ("", "")
             }
         let ordered = left == right ? lhs.id < rhs.id : left < right

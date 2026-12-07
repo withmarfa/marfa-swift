@@ -16,6 +16,8 @@ public struct Item: Sendable, Hashable {
     public var occurredAt: String
     public var createdAt: String
     public var updatedAt: String
+    /// The later of the item's last write and the last change to any of its table rows.
+    public var lastActivityAt: String
     public var tags: [String]
     public var captureLatitude: Double?
     public var captureLongitude: Double?
@@ -40,8 +42,9 @@ public struct Item: Sendable, Hashable {
     public init(
         id: String, type: String, properties: JSONObject, state: ItemState, tier: Tier?, version: Int64,
         schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String,
-        updatedAt: String, tags: [String], captureLatitude: Double? = nil, captureLongitude: Double? = nil,
-        trashedAt: String? = nil, restoredAt: String? = nil, readOnly: Bool = false, title: String? = nil,
+        updatedAt: String, lastActivityAt: String? = nil, tags: [String], captureLatitude: Double? = nil,
+        captureLongitude: Double? = nil, trashedAt: String? = nil, restoredAt: String? = nil, readOnly: Bool = false,
+        title: String? = nil,
         body: String? = nil, unreadableProperties: String? = nil
     ) {
         self.id = id
@@ -56,6 +59,7 @@ public struct Item: Sendable, Hashable {
         self.occurredAt = occurredAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.lastActivityAt = lastActivityAt ?? updatedAt
         self.tags = tags
         self.captureLatitude = captureLatitude
         self.captureLongitude = captureLongitude
@@ -80,6 +84,7 @@ public struct Item: Sendable, Hashable {
         occurredAt = core.occurredAt
         createdAt = core.createdAt
         updatedAt = core.updatedAt
+        lastActivityAt = core.lastActivityAt
         tags = core.tags
         captureLatitude = core.captureLatitude
         captureLongitude = core.captureLongitude
@@ -105,6 +110,7 @@ public struct Item: Sendable, Hashable {
             occurredAt: occurredAt,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            lastActivityAt: lastActivityAt,
             tags: tags,
             captureLatitude: captureLatitude,
             captureLongitude: captureLongitude,

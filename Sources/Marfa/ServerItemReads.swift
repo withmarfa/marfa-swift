@@ -120,6 +120,7 @@ extension Server {
         case .createdAt?: append(&query, "sort", "created_at")
         case .updatedAt?: append(&query, "sort", "updated_at")
         case .occurredAt?: append(&query, "sort", "occurred_at")
+        case .lastActivityAt?: append(&query, "sort", "last_activity_at")
         case .property(let name)?: append(&query, "sort", "properties.\(name)")
         case nil: break
         }
@@ -144,7 +145,8 @@ extension Server {
         return Item(
             id: wire.id, type: wire.type, properties: wire.properties, state: state, tier: tier,
             version: wire.version, schemaVersion: wire.schemaVersion, source: wire.source, sourceId: wire.sourceId,
-            occurredAt: wire.occurredAt, createdAt: wire.createdAt, updatedAt: wire.updatedAt, tags: tags,
+            occurredAt: wire.occurredAt, createdAt: wire.createdAt, updatedAt: wire.updatedAt,
+            lastActivityAt: wire.lastActivityAt, tags: tags,
             captureLatitude: wire.captureLatitude, captureLongitude: wire.captureLongitude,
             trashedAt: wire.trashedAt, restoredAt: wire.restoredAt, readOnly: wire.readOnly ?? false)
     }
@@ -199,6 +201,7 @@ private struct ItemWire: Decodable {
     let occurredAt: String
     let createdAt: String
     let updatedAt: String
+    let lastActivityAt: String
     let trashedAt: String?
     let restoredAt: String?
     enum CodingKeys: String, CodingKey {
@@ -211,6 +214,7 @@ private struct ItemWire: Decodable {
         case occurredAt = "occurred_at"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case lastActivityAt = "last_activity_at"
         case trashedAt = "trashed_at"
         case restoredAt = "restored_at"
     }

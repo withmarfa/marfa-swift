@@ -30,7 +30,8 @@ extension InMemoryCore {
             let item = Item(
                 id: ItemID.make(), type: Self.viewType, properties: properties, state: .active, tier: .library,
                 version: 1, schemaVersion: 1, source: "device", sourceId: nil, occurredAt: at, createdAt: at,
-                updatedAt: at, tags: [], restoredAt: nil, title: Properties.string(properties, "title"), body: nil)
+                updatedAt: at, lastActivityAt: at, tags: [], restoredAt: nil,
+                title: Properties.string(properties, "title"), body: nil)
             let row = Self.hold(item, in: &state)
             if let replay { state.viewAnswers[replay] = .row(row) }
             return row
@@ -334,6 +335,7 @@ extension InMemoryCore {
         case "created_at": return text(item.createdAt)
         case "updated_at": return text(item.updatedAt)
         case "occurred_at": return text(item.occurredAt)
+        case "last_activity_at": return text(item.lastActivityAt)
         case "type": return text(item.type)
         case "state": return text(item.state.name)
         case "tier": return item.tier.map { text($0.name) }

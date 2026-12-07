@@ -234,7 +234,8 @@ extension SavedView {
         return MarfaCore.Item(
             id: id, type: InMemoryCore.viewType, properties: properties, state: state.core, tier: .library,
             version: version,
-            schemaVersion: 1, source: "device", sourceId: nil, occurredAt: at, createdAt: at, updatedAt: at, tags: [],
+            schemaVersion: 1, source: "device", sourceId: nil, occurredAt: at, createdAt: at, updatedAt: at,
+            lastActivityAt: at, tags: [],
             restoredAt: nil, title: Properties.string(properties, "title"), body: nil)
     }
 }
