@@ -164,7 +164,8 @@ final class FillingCore: Core, @unchecked Sendable {
     static let item = MarfaCore.Item(
         id: "i", type: "core.task", properties: MarfaCore.JsonObject(members: []), state: .active, tier: .library,
         version: 1, schemaVersion: 1,
-        source: "test", sourceId: nil, occurredAt: "", createdAt: "", updatedAt: "", tags: [], restoredAt: nil)
+        source: "test", sourceId: nil, occurredAt: "", createdAt: "", updatedAt: "", lastActivityAt: "", tags: [],
+        restoredAt: nil)
 
     override func list(filters: MarfaCore.ListFilters, sort: MarfaCore.Sort?) throws -> MarfaCore.Listing {
         Listing(items: [Self.item], completeness: completeness)

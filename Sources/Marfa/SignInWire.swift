@@ -61,13 +61,20 @@ let deviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code"
 // `scheme://host[:port]`, lowercased, with the scheme's default port left out.
 package func origin(of url: URL) -> String? {
     guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-        let host = url.host(percentEncoded: false)?.lowercased(), !host.isEmpty
+        let host = ascii(host: url), !host.isEmpty
     else { return nil }
     let shown = host.contains(":") ? "[\(host)]" : host
     switch (scheme, url.port) {
     case (_, nil), ("http", 80), ("https", 443): return "\(scheme)://\(shown)"
     case (_, let port?): return "\(scheme)://\(shown):\(port)"
     }
+}
+
+// The host as a keychain account writes it, a percent-encoded or Unicode name in its punycode form.
+private func ascii(host url: URL) -> String? {
+    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
+    parts.percentEncodedHost = parts.percentEncodedHost?.lowercased()
+    return parts.url?.host(percentEncoded: false)?.lowercased()
 }
 
 // One keychain item holds all of it, so a reader never sees a token beside another sign-in's client.

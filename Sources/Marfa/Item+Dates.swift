@@ -163,6 +163,17 @@ extension SearchFilters {
         get { occurredBefore.flatMap(ItemDate.utcInstant) }
         set { occurredBefore = newValue.map(ItemDate.instant) }
     }
+
+    /// ``updatedAfter`` as a `Date`.
+    public var updatedAfterDate: Date? {
+        get { updatedAfter.flatMap(ItemDate.utcInstant) }
+        set { updatedAfter = newValue.map(ItemDate.instant) }
+    }
+
+    public var updatedBeforeDate: Date? {
+        get { updatedBefore.flatMap(ItemDate.utcInstant) }
+        set { updatedBefore = newValue.map(ItemDate.instant) }
+    }
 }
 
 extension ItemDate {

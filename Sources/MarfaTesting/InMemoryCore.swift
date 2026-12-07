@@ -148,6 +148,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
         let occurredBefore = try filters.occurredBefore.map(Checks.occurred)
         let updatedAfter = try filters.updatedAfter.map(Checks.occurred)
         let updatedBefore = try filters.updatedBefore.map(Checks.occurred)
+        try filters.source.map(Checks.source)
         let listed: [Item] = try state.withLock { state in
             let types = state.resolvedItemTypes()
             let roots = try Self.roots(of: filters.types, in: types)
@@ -343,6 +344,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
             case .createdAt: (lhs.createdAt, rhs.createdAt)
             case .updatedAt: (lhs.updatedAt, rhs.updatedAt)
             case .occurredAt: (lhs.occurredAt, rhs.occurredAt)
+            case .lastActivityAt: (lhs.lastActivityAt, rhs.lastActivityAt)
             case .property: ("", "")
             }
         let ordered = left == right ? lhs.id < rhs.id : left < right

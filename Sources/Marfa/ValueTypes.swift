@@ -393,6 +393,10 @@ public enum SortField: Sendable, Hashable {
     case createdAt
     case updatedAt
     case occurredAt
+    /// The later of an item's last write and the last change to any of its table rows.
+    ///
+    /// A row change moves it but not ``Item/updatedAt``. Ties go by ID in the sort's direction.
+    case lastActivityAt
     /// An item property, by name: `a` to `z`, `0` to `9` and `_`, else the list is refused `validationError`.
     ///
     /// Ascending puts numbers and booleans (`false` before `true`) first, then text, and descending reverses that.
@@ -404,6 +408,7 @@ public enum SortField: Sendable, Hashable {
         case .createdAt: self = .createdAt
         case .updatedAt: self = .updatedAt
         case .occurredAt: self = .occurredAt
+        case .lastActivityAt: self = .lastActivityAt
         case .property(let name): self = .property(name: name)
         }
     }
@@ -413,6 +418,7 @@ public enum SortField: Sendable, Hashable {
         case .createdAt: .createdAt
         case .updatedAt: .updatedAt
         case .occurredAt: .occurredAt
+        case .lastActivityAt: .lastActivityAt
         case .property(let name): .property(name: name)
         }
     }

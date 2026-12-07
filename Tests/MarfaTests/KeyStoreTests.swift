@@ -65,6 +65,16 @@ struct KeychainKeyStoreBehavior {
         #expect(KeychainKeyStore.account(for: try #require(URL(string: address))) == account)
     }
 
+    @Test(arguments: [
+        "https://xn--bcher-kva.example", "https://b\u{FC}cher.example", "https://B%C3%9CCHER.example",
+        "https://b%C3%BCcher.example:443/", "HTTPS://XN--BCHER-KVA.EXAMPLE", "https://%65xample.com",
+    ])
+    func aHostWrittenAnyWayIsTheSameOriginAndTheSameAccount(address: String) throws {
+        let url = try #require(URL(string: address))
+        let account = KeychainKeyStore.account(for: url)
+        #expect(origin(of: url) == account)
+    }
+
     @Test func aPasswordInTheAddressIsNeverPartOfTheAccount() throws {
         let host = try #require(address.host())
         let account = KeychainKeyStore.account(for: try #require(URL(string: "https://owner:hunter2@\(host)")))

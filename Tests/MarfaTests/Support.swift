@@ -580,12 +580,18 @@ final class FakeCore: Core, @unchecked Sendable {
 
 final class DropProbe: Sendable {
     private let started = Mutex(false)
+    private let onATask = Mutex(false)
     let gate = DispatchSemaphore(value: 0)
 
     var hasStarted: Bool { started.withLock { $0 } }
 
+    // A drop on a thread of the cooperative pool runs inside a task; one on the core queue runs in none.
+    var droppedInsideATask: Bool { onATask.withLock { $0 } }
+
     func begin() {
         started.withLock { $0 = true }
+        let inside = withUnsafeCurrentTask { $0 != nil }
+        onATask.withLock { $0 = inside }
     }
 }
 

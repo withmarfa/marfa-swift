@@ -219,7 +219,7 @@ final class CoreHolder: Sendable {
             }
             if ready { continuation.resume() }
         }
-        _ = state.withLock { $0.core.take() }
+        _ = try? await background { [self] in dropCore() }
         let reopened: Result<any CoreProtocol, any Error>
         do {
             reopened = .success(try await background { try reopen(opening) })
@@ -290,8 +290,12 @@ final class CoreHolder: Sendable {
         _ = try? await background { [self] in releaseNow() }
     }
 
-    private func releaseNow() {
+    private func dropCore() {
         _ = state.withLock { $0.core.take() }
+    }
+
+    private func releaseNow() {
+        dropCore()
         let closers = state.withLock { state in
             state.phase = .released
             return state.closers.drain()

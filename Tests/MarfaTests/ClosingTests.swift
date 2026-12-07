@@ -376,6 +376,26 @@ struct ChangingTheKey {
         await copy.close()
     }
 
+    @Test func theOldCoreIsDroppedOffTheCooperativePoolWhenTheKeyChanges() async throws {
+        let probe = DropProbe()
+        probe.gate.signal()
+        let copy = WorkingCopy(
+            holder: CoreHolder(FakeCore.writer(probe: probe), reopen: { _ in FakeCore.writer() }), hasServer: false)
+        try await bounded("replace") { try await copy.holder.replace(.init(key: "k", renewer: nil)) }
+        #expect(probe.hasStarted)
+        #expect(!probe.droppedInsideATask, "the old core was dropped on the caller's thread")
+        await copy.close()
+    }
+
+    @Test func theCoreIsDroppedOffTheCooperativePoolWhenTheCopyCloses() async throws {
+        let probe = DropProbe()
+        probe.gate.signal()
+        let copy = WorkingCopy(holder: CoreHolder(FakeCore.writer(probe: probe)), hasServer: false)
+        await copy.close()
+        #expect(probe.hasStarted)
+        #expect(!probe.droppedInsideATask, "the core was dropped on the caller's thread")
+    }
+
     @Test func aReaderStreamAddedDuringTheSwapIsToldToReadAgainAndThenEachSave() async throws {
         let old = FakeCore.reader()
         let new = FakeCore.reader()

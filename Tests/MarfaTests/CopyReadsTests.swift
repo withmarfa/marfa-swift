@@ -133,7 +133,7 @@ struct CopyReads {
 @Suite(.timeLimit(.minutes(1)))
 struct PackedListing {
     static let agreed: [UInt8] = {
-        var bytes: [UInt8] = [4, 0, 0, 0, 1, 0, 0, 0]
+        var bytes: [UInt8] = [5, 0, 0, 0, 1, 0, 0, 0]
         bytes += [2, 0, 0, 0] + Array("id".utf8)
         bytes += [9, 0, 0, 0] + Array("core.note".utf8)
         bytes += [1, 0, 0, 0, 1, 0, 0, 0] + Array("k".utf8) + [3, 1, 0, 0, 0, 0, 0, 0, 0]
@@ -142,7 +142,7 @@ struct PackedListing {
         bytes += withUnsafeBytes(of: Int64(2).littleEndian, Array.init)
         bytes += [6, 0, 0, 0] + Array("device".utf8)
         bytes += [0]
-        for at in ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"] {
+        for at in ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z", "2026-01-03T12:00:00Z"] {
             bytes += [20, 0, 0, 0] + Array(at.utf8)
         }
         bytes += [0, 0, 0, 0]
@@ -153,7 +153,8 @@ struct PackedListing {
     static let plain = Item(
         id: "id", type: "core.note", properties: ["k": 1], state: .active, tier: nil, version: .max,
         schemaVersion: 2, source: "device", sourceId: nil, occurredAt: "2026-01-01T00:00:00Z",
-        createdAt: "2026-01-02T00:00:00Z", updatedAt: "2026-01-03T00:00:00Z", tags: [])
+        createdAt: "2026-01-02T00:00:00Z", updatedAt: "2026-01-03T00:00:00Z",
+        lastActivityAt: "2026-01-03T12:00:00Z", tags: [])
 
     static let plainReadOnly: Marfa.Item = {
         var item = plain
@@ -169,7 +170,8 @@ struct PackedListing {
         ],
         state: .revoked, tier: .feed, version: 7, schemaVersion: 2, source: "device", sourceId: "source",
         occurredAt: "2026-01-01T00:00:00Z", createdAt: "2026-01-02T00:00:00Z", updatedAt: "2026-01-03T00:00:00Z",
-        tags: ["x", ""], captureLatitude: 51.5, captureLongitude: -0.12, trashedAt: "2026-01-04T00:00:00Z",
+        lastActivityAt: "2026-01-03T12:00:00Z", tags: ["x", ""], captureLatitude: 51.5, captureLongitude: -0.12,
+        trashedAt: "2026-01-04T00:00:00Z",
         restoredAt: "2026-01-05T00:00:00Z", readOnly: true, title: "Title", body: "", unreadableProperties: "why")
 
     static let fullBytes: [UInt8] = {
@@ -177,7 +179,7 @@ struct PackedListing {
             withUnsafeBytes(of: UInt32(text.utf8.count).littleEndian, Array.init) + Array(text.utf8)
         }
         func bits<T>(_ value: T) -> [UInt8] { withUnsafeBytes(of: value, Array.init) }
-        var bytes: [UInt8] = [4, 0, 0, 0, 1, 0, 0, 0]
+        var bytes: [UInt8] = [5, 0, 0, 0, 1, 0, 0, 0]
         bytes += text("a") + text("core.note")
         bytes += [8, 0, 0, 0]
         bytes += text("null") + [0]
@@ -191,7 +193,9 @@ struct PackedListing {
         bytes += [3, 2]
         bytes += bits(Int64(7).littleEndian) + bits(Int64(2).littleEndian)
         bytes += text("device") + [1] + text("source")
-        for at in ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"] { bytes += text(at) }
+        for at in ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z", "2026-01-03T12:00:00Z"] {
+            bytes += text(at)
+        }
         bytes += [2, 0, 0, 0] + text("x") + text("")
         bytes += [1] + bits((51.5).bitPattern.littleEndian)
         bytes += [1] + bits((-0.12).bitPattern.littleEndian)
@@ -221,13 +225,13 @@ struct PackedListing {
 
     @Test func aListingOfAnotherFormatIsRefusedNamingBoth() {
         var other = Self.agreed
-        other[0] = 5
+        other[0] = 6
         do {
             _ = try PackedRows.items(Data(other))
-            Issue.record("a listing of format 5 was read")
+            Issue.record("a listing of format 6 was read")
         } catch {
             if case .decoding(let message) = error {
-                #expect(message.contains("format 5, where this package reads format 4"), "\(message)")
+                #expect(message.contains("format 6, where this package reads format 5"), "\(message)")
             } else {
                 Issue.record("\(error)")
             }

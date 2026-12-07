@@ -19,9 +19,9 @@ extension MarfaCore.Listing {
 }
 
 enum PackedRows {
-    static let format = 4
+    static let format = 5
 
-    static let smallestItem = 58
+    static let smallestItem = 62
 
     static func items(_ rows: Data) throws(MarfaError) -> [Item] {
         let read: Result<[Item], MarfaError> = rows.withUnsafeBytes { bytes in
@@ -126,6 +126,7 @@ enum PackedRows {
             let occurredAt = try text()
             let createdAt = try text()
             let updatedAt = try text()
+            let lastActivityAt = try text()
             let tagCount = try count()
             var tags: [String] = []
             tags.reserveCapacity(min(tagCount, (bytes.count - offset) / 4))
@@ -146,7 +147,8 @@ enum PackedRows {
             return Item(
                 id: id, type: type, properties: properties, state: state, tier: tier, version: version,
                 schemaVersion: schemaVersion, source: source, sourceId: sourceId, occurredAt: occurredAt,
-                createdAt: createdAt, updatedAt: updatedAt, tags: tags, captureLatitude: latitude,
+                createdAt: createdAt, updatedAt: updatedAt, lastActivityAt: lastActivityAt, tags: tags,
+                captureLatitude: latitude,
                 captureLongitude: longitude, trashedAt: trashedAt, restoredAt: restoredAt, readOnly: readOnly,
                 title: title,
                 body: body, unreadableProperties: unreadable)
@@ -252,6 +254,7 @@ enum PackedRows {
             text(item.occurredAt)
             text(item.createdAt)
             text(item.updatedAt)
+            text(item.lastActivityAt)
             count(item.tags.count)
             for tag in item.tags { text(tag) }
             optional(item.captureLatitude) { $0.double($1) }

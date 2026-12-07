@@ -32,7 +32,7 @@ struct ReadBench {
 
         let everything = try await Self.timed { _ = try await copy.items.list(filters) }
         var lines: [String] = []
-        for field in [Marfa.SortField.createdAt, .updatedAt, .occurredAt] {
+        for field in [Marfa.SortField.createdAt, .updatedAt, .occurredAt, .lastActivityAt] {
             let sort = Marfa.Sort(field: field, direction: .descending)
             let rows = try await Self.timed { _ = try await copy.items.list(filters, sort: sort) }
             let ids = try await Self.timed { _ = try await copy.items.listIDs(filters, sort: sort) }
