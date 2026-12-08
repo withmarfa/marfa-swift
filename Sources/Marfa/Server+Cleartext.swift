@@ -21,7 +21,7 @@ extension Server {
     }
 
     // An IPv4 address is read as the command line's URL parser reads it, so `127.1` is loopback too.
-    private static func isLoopback(_ host: String) -> Bool {
+    static func isLoopback(_ host: String) -> Bool {
         if host == "localhost" { return true }
         var v4 = in_addr()
         if inet_aton(host, &v4) != 0 { return UInt32(bigEndian: v4.s_addr) >> 24 == 127 }

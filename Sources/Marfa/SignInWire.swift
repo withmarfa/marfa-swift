@@ -45,7 +45,7 @@ struct SignInTransport: Sendable {
 }
 
 // A followed redirect would send the sign-in's tokens or code to another address, so the redirect itself is the answer.
-private final class RefusedRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class RefusedRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     static let shared = RefusedRedirects()
 
     func urlSession(

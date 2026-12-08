@@ -36,8 +36,8 @@ final class ScriptedAuthServer: Sendable {
     private let handler: Mutex<@Sendable (Request) -> Reply>
     private let seen = Mutex<[Request]>([])
 
-    init(_ handler: @escaping @Sendable (Request) -> Reply = { _ in .json(404, [:]) }) {
-        let host = "\(UUID().uuidString.lowercased()).example"
+    init(host: String? = nil, _ handler: @escaping @Sendable (Request) -> Reply = { _ in .json(404, [:]) }) {
+        let host = host ?? "\(UUID().uuidString.lowercased()).example"
         origin = "https://\(host)"
         var components = URLComponents()
         components.scheme = "https"
