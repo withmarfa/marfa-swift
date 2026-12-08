@@ -109,7 +109,7 @@ extension Server {
     ///
     /// For an export whose file did not arrive, such as one a ``TransferFailure`` names. The file reaches
     /// `destination` as ``exportItems(_:to:format:options:requestTimeout:onUpdate:)`` says, and a transfer that is
-    /// not a completed export throws ``TransferFailure``.
+    /// not a completed export throws ``TransferFailure``. A canceled task throws `CancellationError`.
     @discardableResult
     public func downloadExport(
         _ id: String, to destination: URL, requestTimeout: Duration = .seconds(30)
@@ -221,16 +221,11 @@ extension Server {
                     timeout: requestTimeout, size: report.sizeBytes.map(Int64.init), intact: { _ in true })
                 return report
             } catch {
-                guard !Task.isCancelled, let wait = patience.wait(after: error) else {
+                if Task.isCancelled { throw CancellationError() }
+                guard let wait = patience.wait(after: error) else {
                     throw TransferFailure(request: error, id: ended.id, transfer: ended)
                 }
-                do {
-                    try await session.clock.sleep(for: wait)
-                } catch {
-                    throw TransferFailure(
-                        request: MarfaError.canceled(message: "the download of the export was canceled"),
-                        id: ended.id, transfer: ended)
-                }
+                try await session.clock.sleep(for: wait)
             }
         }
     }

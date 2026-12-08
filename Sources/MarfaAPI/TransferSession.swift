@@ -163,6 +163,7 @@ struct TransferSession: Sendable {
     func startNew(_ request: Components.Schemas.TransferRequest, _ progress: TransferProgress) async throws -> Transfer
     {
         let key = "marfa-swift-transfer-\(UUID().uuidString.lowercased())"
+        try Task.checkCancellation()
         progress.starting(.init(key: key, body: request))
         let started = try await start(request, key: key)
         progress.saw(started)
@@ -209,6 +210,7 @@ struct TransferSession: Sendable {
     }
 
     func confirmed(_ id: String, _ progress: TransferProgress) async throws -> Transfer {
+        try Task.checkCancellation()
         progress.confirming()
         if case .refused(let cause) = try await confirm(id) {
             let reading: Transfer
@@ -302,7 +304,8 @@ struct TransferSession: Sendable {
 
     // Cancels a transfer that has not ended and returns the reading that shows it ended.
     func cancelAndEnd(_ id: String) async throws -> Transfer {
-        switch await with(onUpdate: nil).windDown(TransferProgress(id: id)) {
+        let quiet = with(onUpdate: nil)
+        switch await Task.detached(operation: { await quiet.windDown(TransferProgress(id: id)) }).value {
         case .ended(let transfer): return transfer
         case .failed(let failure): throw failure
         case .nothing: throw CancellationError()

@@ -1,9 +1,9 @@
 import Foundation
-import MarfaAPI
 import Synchronization
 import Testing
 
 @testable import Marfa
+@testable import MarfaAPI
 
 extension LiveWorkingCopies {
     @Suite(
@@ -147,7 +147,7 @@ extension LiveWorkingCopies {
             let result = await task.result
 
             let present = try await Self.present(server, type: type)
-            #expect(try await server.transfer(prepared.id).phase != .writing)
+            #expect(TransferSession.ended.contains(try await server.transfer(prepared.id).phase))
             switch result {
             case .success(let report):
                 #expect(Int(report.created + report.updated) == present)

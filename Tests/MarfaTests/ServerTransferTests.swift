@@ -514,6 +514,69 @@ struct ServerTransferTests {
         #expect(script.canceled.count == 1 && script.downloads == 0)
     }
 
+    @Test func aCancelWhoseCallerIsCanceledWhileItIsSentStillFinishesAndReturnsTheEndedReading() async throws {
+        let hold = Hold()
+        let script = TransferScript(cancelOverride: { cancels, script in
+            cancels == 1 ? .held(hold, script.reply(phase: "canceled")) : nil
+        })
+        let prepared = try await prepare(script, file: try sheetFile())
+        let task = Task { try await prepared.cancel() }
+        while script.canceled.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+
+        task.cancel()
+        try await Task.sleep(for: .milliseconds(100))
+        hold.release()
+        let reading = try await task.value
+
+        #expect(reading.phase == .canceled)
+        #expect(script.canceled.count == 1)
+    }
+
+    @Test func aConfirmFromATaskThatIsAlreadyCanceledSendsNothingAndThrowsCancellation() async throws {
+        let script = TransferScript()
+        let prepared = try await prepare(script, file: try sheetFile())
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await prepared.confirm()
+        }
+
+        let error = await failure { try await task.value }
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(script.confirms.isEmpty)
+        #expect(script.canceled.count == 1)
+    }
+
+    @Test func aStartFromATaskCanceledBeforeItIsSentIsNeverRecordedNorSent() async throws {
+        let script = TransferScript()
+        let session = TransferSession(try script.server(), timeout: .seconds(5), clock: script.clock)
+        let progress = TransferProgress()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await session.startNew(.case2(.init(export: .init(format: .csv, _type: "note"))), progress)
+        }
+
+        let error = await failure { try await task.value }
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(progress.start == nil && script.starts == 0)
+    }
+
+    @Test func cancellingTheTaskDuringADownloadByIDThrowsCancellation() async throws {
+        let script = TransferScript(
+            kind: "export", report: exportReport(size: 8), fileOverride: { $0 == 1 ? .silence : nil })
+        let destination = try transferFolder().appendingPathComponent("again.csv")
+        let server = try script.server()
+        let task = Task { try await server.downloadExport(transferID, to: destination, requestTimeout: .seconds(5)) }
+        while script.downloads < 1 { try await Task.sleep(for: .milliseconds(10)) }
+
+        task.cancel()
+        let error = await failure { try await task.value }
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
+
     @Test func aPollThatNeverSucceedsIsRetriedWithinTheBudgetOnly() async throws {
         let script = TransferScript(override: { _, _ in transferRefusal(503, "unavailable") })
 
