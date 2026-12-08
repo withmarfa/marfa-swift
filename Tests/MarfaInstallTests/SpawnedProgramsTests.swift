@@ -137,6 +137,17 @@ struct SpawnedProgramsTests {
         #expect(clock.now - started < .seconds(4))
     }
 
+    // Programs that end at once make the exit event race the program becoming waitable.
+    @Test func everyRunOfAProgramThatEndsAtOnceEnds() async throws {
+        let ended = try await withThrowingTaskGroup(of: ProgramResult.End.self) { group in
+            let program = ProgramRun(
+                executable: URL(filePath: "/usr/bin/true"), arguments: [], environment: [:], timeLimit: .seconds(30))
+            for _ in 0..<500 { group.addTask { try await SpawnedPrograms().run(program) { _ in }.end } }
+            return try await group.reduce(into: [ProgramResult.End]()) { $0.append($1) }
+        }
+        #expect(ended.count == 500 && ended.allSatisfy { $0 == .exited(0) })
+    }
+
     @Test func manyRunsAtOnceKeepTheirOwnOutput() async throws {
         let results = try await withThrowingTaskGroup(of: (Int, ProgramResult).self) { group in
             for index in 0..<12 {

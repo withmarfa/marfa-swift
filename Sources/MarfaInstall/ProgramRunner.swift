@@ -138,12 +138,12 @@ private final class Spawned: Sendable {
         }
         pid = child
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: queue)
-        exitSource.setEventHandler { [weak self] in self?.reap() }
+        exitSource.setEventHandler { [weak self] in self?.reap(exited: true) }
         exitSource.activate()
         read(output[0], into: \.output, passing: true)
         read(errors[0], into: \.errors, passing: false)
         // A program that ended before the source was set up raises no event.
-        queue.async { [weak self] in self?.reap() }
+        queue.async { [weak self] in self?.reap(exited: false) }
     }
 
     func result() async -> ProgramResult {
@@ -177,13 +177,16 @@ private final class Spawned: Sendable {
         }
     }
 
-    private func reap() {
-        var info = siginfo_t()
-        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0, info.si_pid == pid else { return }
+    private func reap(exited: Bool) {
+        let (reaped, stopped) = state.withLock { ($0.reaped != nil, $0.stoppedFor != nil) }
+        guard !reaped else { return }
         // A stopped program's children that outlive it, such as one ignoring SIGTERM, end with it.
-        if state.withLock({ $0.stoppedFor != nil }) { kill(-pid, SIGKILL) }
+        if exited, stopped { kill(-pid, SIGKILL) }
         var status: Int32 = 0
-        guard waitpid(pid, &status, WNOHANG) == pid else { return }
+        // The exit event can come before the program can be waited for, so after it the wait blocks, briefly.
+        var waited: pid_t
+        repeat { waited = waitpid(pid, &status, exited ? 0 : WNOHANG) } while waited == -1 && errno == EINTR
+        guard waited == pid else { return }
         exitSource.cancel()
         let now = state.withLock { state -> (CheckedContinuation<ProgramResult, Never>, ProgramResult)? in
             state.reaped = status
