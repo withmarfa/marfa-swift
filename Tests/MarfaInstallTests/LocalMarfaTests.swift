@@ -110,6 +110,17 @@ struct LocalMarfaInstallTests {
         #expect(runner.runs[0].environment["MARFA_VERSION"] == nil)
     }
 
+    @Test func installingTheProgramsAloneLeavesTheServerAlone() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let runner = installing()
+        let progress = Recorded<LocalMarfa.Progress>()
+        try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .installPrograms { progress.add($0) }
+        #expect(runner.runs.map(\.executable.path) == ["/bin/sh"])
+        #expect(progress.all.last == .installing(release: "0.0.137") && !progress.all.contains(.starting))
+    }
+
     @Test func aClaimedInstallReportsNoSetupLink() async throws {
         let claimed =
             installReport

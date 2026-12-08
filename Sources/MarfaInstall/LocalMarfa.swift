@@ -54,9 +54,29 @@ public struct LocalMarfa: Sendable {
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
     /// Running it again on an install keeps its data, secrets, name and port, and gives a new link while it has no
-    /// owner. A `marfa` of another release than the install is refused: ``upgrade()`` moves it.
+    /// owner. Once the programs are of another release than the install, it is refused at
+    /// ``InstallFailure/Stage/starting``: ``upgrade()`` moves the install.
     public func install(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> InstallReport
+    {
+        try await installPrograms(progress: progress)
+        progress(.starting)
+        var arguments = [
+            "server", "install", "--access", "local", "--json", "--yes", "--dir", configuration.serverFolder.plainPath,
+            "--name", configuration.name,
+        ]
+        if let port = configuration.port { arguments += ["--port", String(port)] }
+        if !configuration.autostart { arguments.append("--no-autostart") }
+        let installed = try await marfa(arguments, stage: .starting, timeLimit: limits.serverInstall)
+        return try decode(installed, stage: .starting, what: "marfa server install")
+    }
+
+    /// Installs the programs of the newest release, or ``InstallConfiguration/release``, without touching the server.
+    ///
+    /// A running server keeps running on the programs it started from, but once they are replaced it is not started
+    /// again on them: ``upgrade()`` moves the install to their release first.
+    public func installPrograms(progress: @escaping @Sendable (Progress) -> Void = { _ in })
+        async throws(InstallFailure)
     {
         progress(.downloading(release: nil))
         let script = try await fetchScript(configuration.installScript)
@@ -70,23 +90,13 @@ public struct LocalMarfa: Sendable {
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath],
                 environment: configuration.environment(environment), timeLimit: limits.script),
             stage: .downloading, line: watcher.read)
+        withExtendedLifetime(folder) {}
         if let failure = InstallFailure.of(
             ran, stage: watcher.stage, program: "The install script",
             refusal: { Refusal.plain($0, prefix: "marfa install: ") })
         {
             throw failure
         }
-        withExtendedLifetime(folder) {}
-
-        progress(.starting)
-        var arguments = [
-            "server", "install", "--access", "local", "--json", "--yes", "--dir", configuration.serverFolder.plainPath,
-            "--name", configuration.name,
-        ]
-        if let port = configuration.port { arguments += ["--port", String(port)] }
-        if !configuration.autostart { arguments.append("--no-autostart") }
-        let installed = try await marfa(arguments, stage: .starting, timeLimit: limits.serverInstall)
-        return try decode(installed, stage: .starting, what: "marfa server install")
     }
 
     /// A new one-time link that claims the instance, or `nil` once it has an owner.
@@ -148,8 +158,8 @@ public struct LocalMarfa: Sendable {
         try await lifecycle("restart", stage: .restart)
     }
 
-    /// Moves the install to the release of the programs in ``InstallConfiguration/programs``, after they were
-    /// installed again.
+    /// Moves the install to the release of the programs in ``InstallConfiguration/programs``, after
+    /// ``installPrograms(progress:)`` replaced them.
     ///
     /// The command line first asks the new release whether it opens the install's database, and changes nothing when
     /// it does not. A database it upgrades is first copied beside it as `marfa.db.before-upgrade`.

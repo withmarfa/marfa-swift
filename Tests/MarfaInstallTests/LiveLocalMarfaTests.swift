@@ -69,6 +69,19 @@ struct LiveLocalMarfaTests {
         }
         #expect(started.running && started.answering)
 
+        var pinned = settings
+        pinned.release = report.release
+        let again = Recorded<LocalMarfa.Progress>()
+        try await LocalMarfa(configuration: pinned).installPrograms { again.add($0) }
+        #expect(again.all.last == .installing(release: report.release))
+        let upgraded = try await local.upgrade()
+        #expect(!upgraded.changed && upgraded.release == report.release)
+        guard case .installed(let afterUpgrade) = try await local.status() else {
+            Issue.record("the install is not there")
+            return
+        }
+        #expect(afterUpgrade.running && afterUpgrade.answering)
+
         try await local.remove()
         let programs = try FileManager.default.contentsOfDirectory(atPath: settings.programs.plainPath)
         #expect(programs.contains("marfa"))
