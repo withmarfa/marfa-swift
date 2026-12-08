@@ -19,9 +19,11 @@ public struct PreparedImport: Sendable {
     /// A canceled task cancels the transfer and waits for it to end. The call then throws `CancellationError` if the
     /// confirm was never sent, and ``TransferFailure`` of kind ``TransferFailure/Kind/canceled`` once it may have
     /// been, whose ``TransferFailure/transfer`` holds what was written and the ids that undo it. A transfer that
-    /// completed first returns its report. Throws ``TransferFailure`` when the transfer ends in any phase but
-    /// `completed`; a record the server refused is in the report of a completed one. A confirm that never got an
-    /// answer within two minutes cannot be told from one the server did not receive.
+    /// completed first returns its report.
+    ///
+    /// Throws ``TransferFailure`` when the transfer ends in any phase but `completed`; a record the server refused is
+    /// in the report of a completed one. A confirm that never got an answer within two minutes cannot be told from one
+    /// the server did not receive.
     public func confirm(onUpdate: TransferUpdate? = nil) async throws -> Components.Schemas.TransferReport {
         let session = session.with(onUpdate: onUpdate)
         let progress = TransferProgress(id: id)
@@ -69,8 +71,10 @@ extension Server {
     /// Writes the items `selection` names to `destination` and returns the report.
     ///
     /// The file is written to a temporary folder on the destination's volume and moved over `destination` only once
-    /// it has arrived whole, so a failure leaves `destination` as it was. A canceled task cancels the transfer and
-    /// throws `CancellationError`. An export that completed first throws ``TransferFailure`` with the code
+    /// it has arrived whole, so a failure leaves `destination` as it was.
+    ///
+    /// A canceled task cancels the transfer and throws `CancellationError`. An export that completed first throws
+    /// ``TransferFailure`` with the code
     /// `download_canceled` and its id, which ``downloadExport(_:to:requestTimeout:)`` takes. A start that never got an
     /// answer within two minutes cannot be named or canceled.
     @discardableResult
