@@ -38,6 +38,8 @@ public struct PreparedImport: Sendable {
     ///
     /// Throws ``TransferFailure`` with the code `cancel_failed` when the cancel was refused or got no answer, and
     /// `cancel_unfinished` when the transfer had not ended two minutes after it.
+    ///
+    /// A canceled task does not stop the cancel: the call still waits for the transfer to end and returns its reading.
     @discardableResult
     public func cancel() async throws -> Components.Schemas.Transfer {
         try await session.cancelAndEnd(id)
@@ -131,6 +133,8 @@ extension Server {
     /// The cancel is sent again for up to two minutes while the server is unreachable or busy, and the transfer is
     /// read for up to two minutes more until it ends. Throws ``TransferFailure`` with the code `cancel_failed` when the
     /// cancel was refused or got no answer, and `cancel_unfinished` when the transfer had not ended.
+    ///
+    /// A canceled task does not stop the cancel: the call still waits for the transfer to end and returns its reading.
     @discardableResult
     public func cancelTransfer(_ id: String, requestTimeout: Duration = .seconds(30)) async throws
         -> Components.Schemas.Transfer

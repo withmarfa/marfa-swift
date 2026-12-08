@@ -231,8 +231,8 @@ struct TransferSession: Sendable {
 
     // MARK: Cancellation
 
-    // The one place a canceled task is dealt with. A canceled task fails every request it sends at once, so the cancel
-    // and the wait for the end run in a task of their own.
+    // Deals with a canceled task once its transfer may exist. A canceled task fails every request it sends at once,
+    // so the cancel and the wait for the end run in a task of their own.
     func guarded<T>(
         _ progress: TransferProgress, completed: (Transfer) throws -> T, body: () async throws -> T
     ) async throws -> T {
