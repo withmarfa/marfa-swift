@@ -134,8 +134,10 @@ public struct ExportOptions: Sendable, Hashable {
     }
 }
 
-/// Called with each reading of a transfer, the answer to its start included, so a caller can show its progress and
-/// keep its id.
+/// Called with each reading of a transfer as a call follows it, the answer to its start included, so a caller can
+/// show its progress and keep its id.
+///
+/// The readings after a canceled task cancels the transfer are not passed; the ``TransferFailure`` holds the last.
 public typealias TransferUpdate = @Sendable (Components.Schemas.Transfer) -> Void
 
 /// Why a transfer did not end as `completed`, or why contact with it was lost.
@@ -148,7 +150,7 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
         case failed
         /// A preview nobody confirmed in time ended as `expired`.
         case expired
-        /// The transfer ended as `canceled`, whether by a canceled task or by ``PreparedImport/cancel()``.
+        /// The transfer ended as `canceled`, by a canceled task or by a cancel sent from anywhere.
         ///
         /// ``TransferFailure/transfer`` holds its report, which lists what an import saved before it stopped.
         case canceled
@@ -165,9 +167,9 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
     public let kind: Kind
     /// The server's error code for a `failed` or `expired` transfer, and a code of the package's own otherwise.
     ///
-    /// The package's own are `request_failed`, `cancel_failed` for a cancel that got no answer, `cancel_unfinished`
-    /// for a canceled transfer still open two minutes later, `download_canceled` for a completed export whose task was
-    /// canceled and `report_unreadable`.
+    /// The package's own are `request_failed`, `cancel_failed` for a cancel refused or not answered,
+    /// `cancel_unfinished` for a canceled transfer still open two minutes later, `download_canceled` for a completed
+    /// export whose task was canceled and `report_unreadable`.
     public let code: String
     public let message: String
     /// The error of the request, for ``Kind/request``.
