@@ -68,7 +68,7 @@ public enum ImportTarget: Sendable, Hashable {
 
 /// What the person chose about how an import reads and matches the file.
 ///
-/// Nothing is guessed: a date such as `03/04/2026` is refused until a layout is given.
+/// A record with a date that reads two ways, such as `03/04/2026`, is refused until ``dateFormats`` names its layout.
 public struct ImportOptions: Sendable, Hashable {
     /// The sheet of a workbook that has several.
     public var sheet: String?
@@ -84,7 +84,7 @@ public struct ImportOptions: Sendable, Hashable {
     public var matchID: String?
     /// The kind of each column of a new table, as header and kind.
     ///
-    /// Marfa guesses the kind of a header not named.
+    /// A header not named gets the first kind every one of its values fits, or `string` where none fits.
     public var kinds: [String: String]
     /// Whether a blank cell clears the value it maps to; otherwise it changes nothing.
     public var clearBlanks: Bool
@@ -148,7 +148,7 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
         case failed
         /// A preview nobody confirmed in time ended as `expired`.
         case expired
-        /// Another credential canceled the transfer.
+        /// A cancel this call did not send ended the transfer, such as ``PreparedImport/cancel()``.
         case canceled
         /// A request about the transfer failed and was not retried further, or the task was canceled.
         ///

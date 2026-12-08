@@ -82,7 +82,6 @@ struct TransferRun: Sendable {
 
     // MARK: Following
 
-    // Follows the transfer to its end and returns it only when it ended `completed`.
     func finish(_ id: String) async throws -> Transfer {
         let ended = try await follow(id)
         guard ended.phase == .completed else { throw TransferFailure(ending: ended) }

@@ -29,7 +29,7 @@ public struct PreparedImport: Sendable {
         return report
     }
 
-    /// Cancels the transfer, so the preview is dropped and nothing is saved.
+    /// Cancels the transfer: before ``confirm(onUpdate:)`` nothing is saved, and during it what was written stays.
     public func cancel() async throws {
         _ = try await server.cancelTransfer(id, requestTimeout: requestTimeout)
     }
