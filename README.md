@@ -30,6 +30,12 @@ In Xcode, choose **File** > **Add Package Dependencies**, enter `https://github.
 
 Replace `<latest release>` with the version of the latest release. Each release is built against one Marfa release and carries its core already built, so your app needs no Rust toolchain. Move to a new SDK version, and the server release it pairs with, on purpose. Read the [release notes](https://github.com/withmarfa/marfa-swift/releases) before you update: any release can change a call.
 
+A Mac app that sets up Marfa on its own Mac also adds the `MarfaInstall` product, which runs Marfa's install script and command line. It builds only for macOS, so in a multiplatform target add it with a platform condition:
+
+```swift
+.product(name: "MarfaInstall", package: "marfa-swift", condition: .when(platforms: [.macOS])),
+```
+
 The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it.
 
 The core is built for Apple silicon only. Set **Excluded Architectures** to `x86_64` in your app target, for **Any iOS Simulator SDK** in an iOS target and for every SDK in a Mac or multiplatform target, as the sample app does, or some builds fail to link.
