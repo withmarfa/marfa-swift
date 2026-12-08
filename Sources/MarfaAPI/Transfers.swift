@@ -15,16 +15,13 @@ public struct PreparedImport: Sendable {
 
     /// Writes what the preview showed, waits for the transfer to end and returns its report.
     ///
-    /// A canceled task cancels the transfer and throws `CancellationError`. Throws ``TransferFailure`` when the
-    /// transfer ends in any phase but `completed`; a record the server refused is in the report of a completed one.
+    /// A canceled task cancels the transfer and throws `CancellationError`, or ``TransferFailure`` when the cancel got
+    /// no answer. Throws ``TransferFailure`` when the transfer ends in any phase but `completed`; a record the server
+    /// refused is in the report of a completed one.
     public func confirm(onUpdate: TransferUpdate? = nil) async throws -> Components.Schemas.TransferReport {
         let run = TransferRun(
             client: Client(server, timeout: requestTimeout), sleep: sleep, onUpdate: onUpdate)
-        do {
-            try await run.confirm(id)
-        } catch let error as MarfaError {
-            throw Task.isCancelled ? CancellationError() : TransferFailure(request: error, id: id)
-        }
+        try await run.confirm(id)
         let ended = try await run.finish(id)
         guard let report = ended.report?.value1 else {
             throw TransferFailure(unreadable: ended)
@@ -42,8 +39,9 @@ extension Server {
     /// Uploads `file`, has the server read it and returns the preview of what it would write.
     ///
     /// `format` comes from the file's extension where `nil`. Nothing is saved until
-    /// ``PreparedImport/confirm(onUpdate:)``. A canceled task cancels the transfer and throws `CancellationError`.
-    /// Throws ``TransferFailure`` once the transfer exists, and `requestTimeout` limits each request.
+    /// ``PreparedImport/confirm(onUpdate:)``. Throws ``TransferFailure`` once the transfer exists, and
+    /// `requestTimeout` limits each request. A canceled task cancels the transfer and throws `CancellationError`, or
+    /// ``TransferFailure`` when the cancel got no answer.
     public func prepareImport(
         file: URL, to target: ImportTarget, format: TransferFormat? = nil, options: ImportOptions = .init(),
         requestTimeout: Duration = .seconds(30), onUpdate: TransferUpdate? = nil
@@ -55,8 +53,10 @@ extension Server {
 
     /// Writes the items `selection` names to `destination` and returns the report.
     ///
-    /// The file is written beside `destination` and moved over it only once it has arrived whole, so a failure
-    /// leaves `destination` as it was.
+    /// The file is written to a temporary folder on the destination's volume and moved over `destination` only once
+    /// it has arrived whole, so a failure leaves `destination` as it was. A canceled task cancels the transfer and
+    /// throws `CancellationError` until the export has completed. After that, a failure, cancellation included,
+    /// throws ``TransferFailure`` with the id, which ``downloadExport(_:to:requestTimeout:)`` takes.
     @discardableResult
     public func exportItems(
         _ selection: ItemSelection, to destination: URL, format: TransferFormat? = nil,
@@ -77,6 +77,8 @@ extension Server {
     }
 
     /// Writes the rows of the table `table` of the item `item` to `destination` and returns the report.
+    ///
+    /// The file reaches `destination` as ``exportItems(_:to:format:options:requestTimeout:onUpdate:)`` says.
     @discardableResult
     public func exportRows(
         item: String, table: String, to destination: URL, format: TransferFormat? = nil,
@@ -89,6 +91,19 @@ extension Server {
         return try await export(
             wire, to: destination, requestTimeout: requestTimeout, sleep: { try await Task.sleep(for: $0) },
             onUpdate: onUpdate)
+    }
+
+    /// Writes the file of the completed export `id` to `destination` and returns its report.
+    ///
+    /// For an export whose file did not arrive, such as one a ``TransferFailure`` names. The file reaches
+    /// `destination` as ``exportItems(_:to:format:options:requestTimeout:onUpdate:)`` says, and a transfer that is
+    /// not a completed export throws ``TransferFailure``.
+    @discardableResult
+    public func downloadExport(
+        _ id: String, to destination: URL, requestTimeout: Duration = .seconds(30)
+    ) async throws -> Components.Schemas.TransferExportReport {
+        try await downloadExport(
+            id, to: destination, requestTimeout: requestTimeout, sleep: { try await Task.sleep(for: $0) })
     }
 
     /// Reads a transfer, such as one a failure's ``TransferFailure/id`` names.
@@ -135,15 +150,52 @@ extension Server {
         let run = TransferRun(client: Client(self, timeout: requestTimeout), sleep: sleep, onUpdate: onUpdate)
         let started = try await run.start(.case2(.init(export: request)))
         let ended = try await run.finish(started.id)
-        guard let report = ended.report?.value2 else { throw TransferFailure(unreadable: ended) }
+        return try await save(ended, to: destination, requestTimeout: requestTimeout, sleep: sleep)
+    }
+
+    func downloadExport(
+        _ id: String, to destination: URL, requestTimeout: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void
+    ) async throws -> Components.Schemas.TransferExportReport {
+        _ = try checkedDestination(destination)
+        let reading: Components.Schemas.Transfer
         do {
-            _ = try await download(
-                "/transfers/\(started.id)/file", query: [], accepting: "*/*", to: destination, timeout: requestTimeout,
-                size: report.sizeBytes.map(Int64.init), intact: { _ in true })
+            reading = try await TransferRun(client: Client(self, timeout: requestTimeout), sleep: sleep, onUpdate: nil)
+                .read(id)
         } catch {
-            throw Task.isCancelled ? CancellationError() : TransferFailure(request: error, id: started.id)
+            throw Task.isCancelled ? CancellationError() : TransferFailure(request: error, id: id)
         }
-        return report
+        guard reading.phase == .completed else { throw TransferFailure(ending: reading) }
+        return try await save(reading, to: destination, requestTimeout: requestTimeout, sleep: sleep)
+    }
+
+    // A dropped or cut-short download is fetched again within the budget a poll has, and every failure keeps the id
+    // and the report, since the export itself has completed and its file can still be fetched by id.
+    private func save(
+        _ ended: Components.Schemas.Transfer, to destination: URL, requestTimeout: Duration,
+        sleep: @Sendable (Duration) async throws -> Void
+    ) async throws -> Components.Schemas.TransferExportReport {
+        guard let report = ended.report?.value2 else { throw TransferFailure(unreadable: ended) }
+        var patience = Patience()
+        while true {
+            do throws(MarfaError) {
+                _ = try await download(
+                    "/transfers/\(Self.segment(ended.id))/file", query: [], accepting: "*/*", to: destination,
+                    timeout: requestTimeout, size: report.sizeBytes.map(Int64.init), intact: { _ in true })
+                return report
+            } catch {
+                guard !Task.isCancelled, let wait = patience.wait(after: error) else {
+                    throw TransferFailure(request: error, id: ended.id, transfer: ended)
+                }
+                do {
+                    try await sleep(wait)
+                } catch {
+                    throw TransferFailure(
+                        request: MarfaError.canceled(message: "the download of the export was canceled"),
+                        id: ended.id, transfer: ended)
+                }
+            }
+        }
     }
 
     private func exportRequest(

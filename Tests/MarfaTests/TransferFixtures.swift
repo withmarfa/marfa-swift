@@ -67,6 +67,8 @@ final class TransferScript: Sendable {
         var reads = 0
         var confirmed = false
         var starts = 0
+        var confirms = 0
+        var downloads = 0
     }
 
     let scripted = ScriptedAuthServer()
@@ -79,15 +81,22 @@ final class TransferScript: Sendable {
     private let served: Data
     // Answers the nth read of the transfer instead of the script, when it returns a reply.
     private let override: @Sendable (Int) -> ScriptedAuthServer.Reply?
+    // Answer the nth confirm and the nth download of the file in the same way.
+    private let confirmOverride: @Sendable (Int) -> ScriptedAuthServer.Reply?
+    private let fileOverride: @Sendable (Int) -> ScriptedAuthServer.Reply?
     private let cancelReply: ScriptedAuthServer.Reply?
 
     init(
         kind: String = "import", reading: Int = 0, ending: String = "completed", report: String = emptyReport,
         served: Data = Data("a,b\n1,2\n".utf8),
         cancelReply: ScriptedAuthServer.Reply? = nil,
+        confirmOverride: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil },
+        fileOverride: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil },
         override: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil }
     ) {
         self.cancelReply = cancelReply
+        self.confirmOverride = confirmOverride
+        self.fileOverride = fileOverride
         self.kind = kind
         self.reading = reading
         self.ending = ending
@@ -99,6 +108,7 @@ final class TransferScript: Sendable {
 
     var reads: Int { state.withLock { $0.reads } }
     var starts: Int { state.withLock { $0.starts } }
+    var downloads: Int { state.withLock { $0.downloads } }
     var canceled: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/cancel") }
     var confirms: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/confirm") }
 
@@ -154,6 +164,11 @@ final class TransferScript: Sendable {
             if !confirmed { return answered(200, body(phase: reads <= reading ? "reading" : "previewed")) }
             return answered(200, body(phase: state.withLock { $0.reads } > reading + 1 ? ending : "writing"))
         case ("POST", "\(transfer)/confirm"):
+            let confirms = state.withLock { state -> Int in
+                state.confirms += 1
+                return state.confirms
+            }
+            if let reply = confirmOverride(confirms) { return reply }
             state.withLock {
                 $0.confirmed = true
                 $0.reads = reading
@@ -162,6 +177,11 @@ final class TransferScript: Sendable {
         case ("POST", "\(transfer)/cancel"):
             return cancelReply ?? answered(200, body(phase: "canceled"))
         case ("GET", "\(transfer)/file"):
+            let downloads = state.withLock { state -> Int in
+                state.downloads += 1
+                return state.downloads
+            }
+            if let reply = fileOverride(downloads) { return reply }
             return .raw(200, served, headers: transferContract.merging(["Content-Type": "text/csv"]) { $1 })
         default:
             return transferRefusal(404, "not_found")

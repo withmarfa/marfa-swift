@@ -150,7 +150,10 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
         case expired
         /// Another credential canceled the transfer.
         case canceled
-        /// A request about the transfer failed and was not retried further, so the transfer's end is not known.
+        /// A request about the transfer failed and was not retried further, or the task was canceled.
+        ///
+        /// The transfer's end is known only where ``TransferFailure/transfer`` holds a reading that ended, such as an
+        /// export whose file did not arrive. A cancel that got no answer has the code `cancel_failed`.
         case request
         /// The transfer is in a phase this call did not expect.
         case unexpected

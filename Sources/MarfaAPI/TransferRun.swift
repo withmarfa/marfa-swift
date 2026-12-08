@@ -48,8 +48,20 @@ struct TransferRun: Sendable {
     }
 
     // A confirm whose answer was lost is sent again only while the transfer still reads as previewed, so the write is
-    // never asked for twice.
+    // never asked for twice. A canceled task cancels the transfer, whether the confirm was in flight, waiting to be
+    // sent again or waiting on a reading.
     func confirm(_ id: String) async throws {
+        do {
+            try await confirmOnce(id)
+        } catch {
+            guard Task.isCancelled || error is CancellationError else { throw TransferFailure(request: error, id: id) }
+            _ = try await cancelForCanceledTask(id)
+            return
+        }
+        if Task.isCancelled { _ = try await cancelForCanceledTask(id) }
+    }
+
+    private func confirmOnce(_ id: String) async throws {
         var patience = Patience()
         while true {
             do throws(MarfaError) {
@@ -62,7 +74,9 @@ struct TransferRun: Sendable {
                 if Task.isCancelled { throw CancellationError() }
                 try await waitOut(&patience, after: error)
             }
-            if try await read(id).phase != .previewed { return }
+            let reading = try await read(id)
+            if Task.isCancelled { throw CancellationError() }
+            if reading.phase != .previewed { return }
         }
     }
 
@@ -75,8 +89,8 @@ struct TransferRun: Sendable {
         return ended
     }
 
-    // Reads the transfer until `reached` holds or it ends. A canceled task cancels the transfer once, whether it was
-    // waiting or had a request in flight.
+    // Reads the transfer until `reached` holds or it ends. A canceled task cancels the transfer, whether it was
+    // waiting, had a reading in flight or had just read one that `reached` accepts.
     func follow(
         _ id: String, until reached: @Sendable (Transfer) -> Bool = { _ in false }
     ) async throws -> Transfer {
@@ -84,25 +98,47 @@ struct TransferRun: Sendable {
         while true {
             let transfer: Transfer
             do {
-                if Task.isCancelled { throw CancellationError() }
                 transfer = try await read(id)
-                onUpdate?(transfer)
-                if reached(transfer) || Self.ended.contains(transfer.phase) { return transfer }
-                try await sleep(wait)
-            } catch is CancellationError {
-                await cancelOnce(id)
-                throw CancellationError()
-            } catch let error as MarfaError {
+            } catch {
+                if Task.isCancelled || error is CancellationError { return try await cancelForCanceledTask(id) }
                 throw TransferFailure(request: error, id: id)
+            }
+            onUpdate?(transfer)
+            if Self.ended.contains(transfer.phase) { return transfer }
+            if Task.isCancelled { return try await cancelForCanceledTask(id) }
+            if reached(transfer) { return transfer }
+            do {
+                try await sleep(wait)
+            } catch {
+                if Task.isCancelled || error is CancellationError { return try await cancelForCanceledTask(id) }
+                throw error
             }
             wait = min(wait * 2, Self.longestWait)
         }
     }
 
-    // One try, in a task of its own so the cancellation of the caller does not stop it.
-    func cancelOnce(_ id: String) async {
+    // One try, in a task of its own so the caller's cancellation does not stop it. A transfer that completed before
+    // the cancel reached it is returned, so its report is not lost. Otherwise this throws the caller's cancellation,
+    // or a failure that keeps the id when the cancel got no answer.
+    func cancelForCanceledTask(_ id: String) async throws -> Transfer {
         let run = self
-        await Task.detached { _ = try? await run.client.cancelTransfer(.init(path: .init(id: id))) }.value
+        let answered = await Task.detached { () -> Result<Transfer, MarfaError> in
+            do throws(MarfaError) {
+                return .success(
+                    try await answer("cancelTransfer") {
+                        try await run.client.cancelTransfer(.init(path: .init(id: id))).ok.body.json
+                    })
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        switch answered {
+        case .success(let transfer):
+            onUpdate?(transfer)
+            guard transfer.phase == .completed else { throw CancellationError() }
+            return transfer
+        case .failure(let error): throw TransferFailure(cancelFailed: error, id: id)
+        }
     }
 
     // MARK: Waiting out failures
@@ -119,7 +155,7 @@ struct TransferRun: Sendable {
         }
     }
 
-    private func waitOut(_ patience: inout Patience, after error: MarfaError) async throws {
+    func waitOut(_ patience: inout Patience, after error: MarfaError) async throws {
         guard let wait = patience.wait(after: error) else { throw error }
         try await sleep(wait)
     }
@@ -164,11 +200,6 @@ struct Patience {
 }
 
 extension TransferFailure {
-    init(request cause: MarfaError, id: String) {
-        self.init(
-            id: id, kind: .request, code: "request_failed", message: cause.message, cause: cause, transfer: nil)
-    }
-
     init(ending transfer: Transfer) {
         let phase = transfer.phase
         let kind: Kind =
@@ -191,6 +222,13 @@ extension TransferFailure {
 }
 
 extension TransferFailure {
+    init(cancelFailed cause: MarfaError, id: String) {
+        self.init(
+            id: id, kind: .request, code: "cancel_failed",
+            message: "The task was canceled, but the transfer could not be canceled: \(cause.message)", cause: cause,
+            transfer: nil)
+    }
+
     init(unreadable transfer: Transfer) {
         self.init(
             id: transfer.id, kind: .unexpected, code: "report_unreadable",
@@ -198,13 +236,17 @@ extension TransferFailure {
             cause: nil, transfer: transfer)
     }
 
-    init(request cause: any Error, id: String) {
-        if let cause = cause as? MarfaError {
-            self.init(request: cause, id: id)
+    init(request cause: any Error, id: String, transfer: Transfer? = nil) {
+        if let failure = cause as? TransferFailure {
+            self = failure
+        } else if let cause = cause as? MarfaError {
+            self.init(
+                id: id, kind: .request, code: "request_failed", message: cause.message, cause: cause,
+                transfer: transfer)
         } else {
             self.init(
                 id: id, kind: .request, code: "request_failed", message: String(describing: cause), cause: nil,
-                transfer: nil)
+                transfer: transfer)
         }
     }
 }

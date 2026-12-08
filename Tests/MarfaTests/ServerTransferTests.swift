@@ -24,6 +24,20 @@ private func exporting(
         sleep: { pauses.record($0) }, onUpdate: onUpdate)
 }
 
+// Prepares an import, confirms it in a task and cancels that task once `ready` holds.
+private func cancelConfirm(
+    _ script: TransferScript, sleep: @escaping @Sendable (Duration) async throws -> Void,
+    once ready: @escaping @Sendable () -> Bool
+) async throws -> (any Error)? {
+    let prepared = try await script.server().prepareImport(
+        file: try transferFile("n.csv", "a\n1\n"), to: .items(type: "note", name: "sheet"), format: nil,
+        options: .init(), requestTimeout: .seconds(5), sleep: sleep, onUpdate: nil)
+    let task = Task { try await prepared.confirm() }
+    while !ready() { try await Task.sleep(for: .milliseconds(10)) }
+    task.cancel()
+    return await failure { try await task.value }
+}
+
 private func failure(_ call: () async throws -> some Any) async -> (any Error)? {
     do {
         _ = try await call()
@@ -155,6 +169,17 @@ struct ServerTransferTests {
         #expect(script.pauses.all == [.seconds(3)])
     }
 
+    @Test func anUnavailableAnswerNamingNoContractKeepsItsRetryAfter() async throws {
+        let script = TransferScript(override: {
+            $0 == 1 ? .raw(503, Data("busy".utf8), headers: ["Retry-After": "3"]) : nil
+        })
+
+        _ = try await prepare(script, file: try transferFile("n.csv", "a\n1\n"))
+
+        #expect(script.pauses.all == [.seconds(3)])
+        #expect(script.starts == 1)
+    }
+
     @Test func aTransferThatEndsFailedThrowsItsCodeAndMessage() async throws {
         let script = TransferScript(ending: "failed")
 
@@ -227,7 +252,7 @@ struct ServerTransferTests {
         #expect(script.canceled.count == 1)
     }
 
-    @Test func aCancelThatFailsStillThrowsCancellationAndIsTriedOnce() async throws {
+    @Test func aCancelThatFailsThrowsAFailureWithTheIDAndIsTriedOnce() async throws {
         let script = TransferScript(reading: 1_000_000, cancelReply: transferRefusal(500, "internal"))
         let server = try script.server()
         let file = try transferFile("n.csv", "a\n1\n")
@@ -241,7 +266,76 @@ struct ServerTransferTests {
         task.cancel()
         let error = await failure { try await task.value }
 
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.id == transferID && thrown.kind == .request && thrown.code == "cancel_failed")
+        #expect(script.canceled.count == 1)
+    }
+
+    @Test func aTaskCanceledAsThePreviewArrivesCancelsTheTransfer() async throws {
+        let script = TransferScript()
+        let server = try script.server()
+        let file = try transferFile("n.csv", "a\n1\n")
+
+        let error = await failure {
+            try await server.prepareImport(
+                file: file, to: .items(type: "note", name: "sheet"), format: nil, options: .init(),
+                requestTimeout: .seconds(5), sleep: { _ in },
+                onUpdate: { transfer in
+                    if transfer.phase == .previewed { withUnsafeCurrentTask { $0?.cancel() } }
+                })
+        }
+
         #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(script.canceled.count == 1)
+    }
+
+    @Test func cancellingTheTaskWhileTheConfirmIsInFlightCancelsTheTransfer() async throws {
+        let script = TransferScript(confirmOverride: { _ in .silence })
+
+        let error = try await cancelConfirm(script, sleep: { _ in }, once: { script.confirms.count == 1 })
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(script.canceled.count == 1)
+        #expect(script.confirms.count == 1)
+    }
+
+    @Test func cancellingTheTaskWhileAFailedConfirmWaitsCancelsTheTransfer() async throws {
+        let script = TransferScript(confirmOverride: { _ in .failure(.networkConnectionLost) })
+        let pauses = script.pauses
+
+        // The wait is long, so the cancel lands in it and never in a second confirm.
+        let error = try await cancelConfirm(
+            script,
+            sleep: {
+                pauses.record($0)
+                try await Task.sleep(for: .seconds(60))
+            },
+            once: { pauses.all.count == 1 })
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(script.canceled.count == 1)
+        #expect(script.confirms.count == 1)
+    }
+
+    @Test func cancellingTheTaskWhileAFailedConfirmReadsThePhaseCancelsTheTransfer() async throws {
+        let script = TransferScript(
+            confirmOverride: { $0 == 1 ? .failure(.networkConnectionLost) : nil },
+            override: { $0 == 2 ? .silence : nil })
+
+        let error = try await cancelConfirm(script, sleep: { _ in }, once: { script.reads == 2 })
+
+        #expect(error is CancellationError, "\(String(describing: error))")
+        #expect(script.canceled.count == 1)
+        #expect(script.confirms.count == 1)
+    }
+
+    @Test func aCancelThatFailsDuringTheConfirmThrowsAFailureWithTheID() async throws {
+        let script = TransferScript(cancelReply: transferRefusal(500, "internal"), confirmOverride: { _ in .silence })
+
+        let error = try await cancelConfirm(script, sleep: { _ in }, once: { script.confirms.count == 1 })
+
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.id == transferID && thrown.code == "cancel_failed")
         #expect(script.canceled.count == 1)
     }
 
@@ -271,10 +365,28 @@ struct ServerTransferTests {
         #expect(sent["format"] as? String == "csv" && sent["type"] as? String == "note")
     }
 
+    @Test func aDroppedDownloadIsFetchedAgainAndTheExportIsNotStartedAgain() async throws {
+        let data = Data("a,b\n1,2\n".utf8)
+        let script = TransferScript(
+            kind: "export", report: exportReport(size: data.count), served: data,
+            fileOverride: { $0 == 1 ? .failure(.networkConnectionLost) : nil })
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+
+        let report = try await exporting(script, to: destination)
+
+        #expect(report.records == 2)
+        #expect(try Data(contentsOf: destination) == data)
+        #expect(script.downloads == 2 && script.starts == 1)
+        #expect(script.pauses.all == [.milliseconds(100)])
+    }
+
     @Test func aDownloadCutShortLeavesTheDestinationAsItWasAndKeepsTheID() async throws {
         let full = Data("a,b\n1,2\n3,4\n".utf8)
+        let cut = ScriptedAuthServer.Reply.raw(
+            200, full.prefix(5), headers: transferContract.merging(["Content-Type": "text/csv"]) { $1 })
         let script = TransferScript(
-            kind: "export", report: exportReport(size: full.count), served: full.prefix(5))
+            kind: "export", report: exportReport(size: full.count), served: full,
+            fileOverride: { $0 == 1 ? cut : transferRefusal(404, "not_found") })
         let folder = try transferFolder()
         let destination = folder.appendingPathComponent("out.csv")
         try Data("old".utf8).write(to: destination)
@@ -283,8 +395,52 @@ struct ServerTransferTests {
 
         let thrown = try #require(error as? TransferFailure)
         #expect(thrown.id == transferID && thrown.kind == .request)
+        #expect(thrown.transfer?.report?.value2?.records == 2)
+        #expect(script.downloads == 2)
         #expect(try Data(contentsOf: destination) == Data("old".utf8))
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["out.csv"])
+    }
+
+    @Test func cancellingTheTaskDuringTheDownloadKeepsTheIDAndTheReport() async throws {
+        let script = TransferScript(kind: "export", report: exportReport(size: 8), fileOverride: { _ in .silence })
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+        let task = Task { try await exporting(script, to: destination) }
+        while script.downloads < 1 { try await Task.sleep(for: .milliseconds(10)) }
+
+        task.cancel()
+        let error = await failure { try await task.value }
+
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.id == transferID && thrown.kind == .request)
+        guard case .canceled? = thrown.cause else {
+            Issue.record("expected a canceled request, got \(String(describing: thrown.cause))")
+            return
+        }
+        #expect(thrown.transfer?.report?.value2?.records == 2)
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    @Test func aCompletedExportIsDownloadedByID() async throws {
+        let data = Data("a,b\n1,2\n".utf8)
+        let script = TransferScript(kind: "export", report: exportReport(size: data.count), served: data)
+        let destination = try transferFolder().appendingPathComponent("again.csv")
+
+        let report = try await script.server().downloadExport(transferID, to: destination)
+
+        #expect(report.records == 2)
+        #expect(try Data(contentsOf: destination) == data)
+        #expect(script.scripted.requests(to: "/transfers").isEmpty)
+    }
+
+    @Test func aDownloadByIDOfAnExportStillRunningIsRefusedWithTheID() async throws {
+        let script = TransferScript(kind: "export", reading: 1_000_000)
+        let destination = try transferFolder().appendingPathComponent("again.csv")
+
+        let error = await failure { try await script.server().downloadExport(transferID, to: destination) }
+
+        let thrown = try #require(error as? TransferFailure)
+        #expect(thrown.id == transferID && thrown.kind == .unexpected)
+        #expect(script.downloads == 0)
     }
 
     @Test func anExportThatFailsOnTheServerLeavesNoFile() async throws {
