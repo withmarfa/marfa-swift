@@ -67,8 +67,9 @@ struct LocalMarfaInstallTests {
         #expect(!FileManager.default.fileExists(atPath: script.arguments[0]), "the script's private folder is gone")
         #expect(
             script.environment == [
-                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
-                "MARFA_INSTALL_DIR": root.appending(path: "bin").path, "MARFA_VERSION": "0.0.137",
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
+                "HOME": root.appending(path: "home").path, "MARFA_INSTALL_DIR": root.appending(path: "bin").path,
+                "MARFA_VERSION": "0.0.137",
             ])
         let server = runs[1]
         #expect(server.executable.path == root.appending(path: "bin/marfa").path)
@@ -108,6 +109,42 @@ struct LocalMarfaInstallTests {
         #expect(!arguments.contains("--port") && !arguments.contains("--no-autostart"))
         #expect(arguments.contains("--name") && arguments[arguments.firstIndex(of: "--name")! + 1] == "marfa")
         #expect(runner.runs[0].environment["MARFA_VERSION"] == nil)
+        #expect(runner.runs[0].environment["MARFA_REQUIRE_PROOF"] == nil)
+    }
+
+    @Test func requiringTheReleasesProofAsksTheScriptForIt() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var settings = configuration(root)
+        settings.requireReleaseProof = true
+        let runner = installing()
+        try await LocalMarfa(configuration: settings, runner: runner, fetcher: FakeFetcher()).installPrograms()
+        #expect(runner.runs[0].environment["MARFA_REQUIRE_PROOF"] == "1")
+    }
+
+    @Test func theScriptsWarningsReachTheCaller() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let runner = installing(
+            script: Scripted(
+                lines: [
+                    "Downloading marfa 0.0.137 for darwin arm64...",
+                    "Warning: could not check who made this release, because this machine has neither the GitHub CLI (2.68 or later, signed in) nor a recent cosign.",
+                    "The archive matches the release's checksum file, which shows it is whole but not who made it.",
+                    "Installed marfa 0.0.137 and marfa-server 0.0.137 to /tmp/bin.",
+                ], errors: ["Warning: /tmp/bin is not on your PATH."]))
+        let progress = Recorded<LocalMarfa.Progress>()
+        _ = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).install {
+            progress.add($0)
+        }
+        #expect(
+            progress.all == [
+                .downloading(release: nil), .downloading(release: "0.0.137"), .installing(release: "0.0.137"),
+                .warning(
+                    "could not check who made this release, because this machine has neither the GitHub CLI (2.68 or later, signed in) nor a recent cosign."
+                ),
+                .warning("/tmp/bin is not on your PATH."), .starting,
+            ])
     }
 
     @Test func installingTheProgramsAloneLeavesTheServerAlone() async throws {
@@ -118,7 +155,7 @@ struct LocalMarfaInstallTests {
         try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
             .installPrograms { progress.add($0) }
         #expect(runner.runs.map(\.executable.path) == ["/bin/sh"])
-        #expect(progress.all.last == .installing(release: "0.0.137") && !progress.all.contains(.starting))
+        #expect(progress.all.contains(.installing(release: "0.0.137")) && !progress.all.contains(.starting))
     }
 
     @Test func aClaimedInstallReportsNoSetupLink() async throws {
@@ -386,15 +423,47 @@ struct LocalMarfaCommandTests {
 
     @Test func anInstallWhoseProgramIsGoneCannotBeRead() async throws {
         let root = try temporaryRoot()
-        try FileManager.default.createDirectory(
-            at: root.appending(path: "marfa-server"), withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: root.appending(path: "marfa-server/.env").path, contents: Data())
+        try installSettings(root, name: "marfa-test")
+        let folder = root.appending(path: "marfa-server")
+        try launchAgent(name: "marfa-test", marfa: "/x/marfa", dir: folder.path, in: folder)
         await #expect {
             _ = try await LocalMarfa(configuration: configuration(root), runner: FakeRunner(), fetcher: FakeFetcher())
                 .status()
         } throws: { error in
             (error as? InstallFailure)?.kind == .notStarted
         }
+    }
+
+    @Test func aRemovedInstallWithItsDataKeptSaysSoWithoutRunningAnything() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa"])
+        try installSettings(root, name: "marfa-test")
+        try launchAgent(name: "marfa", marfa: "/x/marfa", dir: "/srv/other", in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(statusReport) }
+        let status = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .status()
+        #expect(status == .removedKeepingData && runner.runs.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func anInstallWithItsLaunchAgentIsRead(atLogin: Bool) async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa"])
+        try installSettings(root, name: "marfa-test")
+        let folder = root.appending(path: "marfa-server")
+        try launchAgent(
+            name: "marfa-test", marfa: root.appending(path: "bin/marfa").path, dir: folder.path,
+            in: atLogin ? launchAgents(root) : folder)
+        let runner = FakeRunner { _ in .json(statusReport) }
+        let status = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .status()
+        guard case .installed = status else {
+            Issue.record("not read as installed: \(status)")
+            return
+        }
+        #expect(runner.runs.count == 1)
     }
 
     @Test func startStopRestartAndUpgradeRunTheirCommands() async throws {
@@ -445,13 +514,53 @@ struct LocalMarfaRemoveTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try programs(root, ["marfa", "marfa-server", "cloudflared", "other"])
         let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
-        try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).remove()
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
         #expect(
             runner.runs.map(\.arguments) == [
                 ["server", "uninstall", "--yes", "--json", "--dir", root.appending(path: "marfa-server").path]
             ])
         #expect(!runner.runs[0].arguments.contains("--delete-data"))
         #expect(try left(root) == ["marfa", "other"])
+        #expect(removed == RemoveReport(deleted: ["marfa-server", "cloudflared"], kept: [], keptFor: []))
+    }
+
+    @Test func removingKeepsTheProgramsAnotherInstallRunsFrom() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        let bin = root.appending(path: "bin").path
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appending(path: "linked").path, withDestinationPath: bin)
+        let agents = launchAgents(root)
+        try launchAgent(
+            name: "marfa", marfa: "\(bin)/marfa", dir: root.appending(path: "marfa-server").path, in: agents)
+        try launchAgent(name: "work", marfa: "\(bin)/marfa", dir: "/srv/work & <play>", in: agents)
+        try launchAgent(
+            name: "linked", marfa: root.appending(path: "linked/marfa").path, dir: "/srv/linked", in: agents)
+        try launchAgent(name: "elsewhere", marfa: "/opt/other/bin/marfa", dir: "/srv/elsewhere", in: agents)
+        try Data("<plist/>".utf8).write(to: agents.appending(path: "so.marfa.connector-host.plist"))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["cloudflared", "marfa", "marfa-server"])
+        #expect(
+            removed
+                == RemoveReport(
+                    deleted: [], kept: ["marfa-server", "cloudflared"],
+                    keptFor: ["so.marfa.server.linked", "so.marfa.server.work"]))
+    }
+
+    @Test func anotherInstallOnOtherProgramsKeepsNothing() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server"])
+        try launchAgent(name: "elsewhere", marfa: "/opt/other/bin/marfa", dir: "/srv/elsewhere", in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["marfa"])
+        #expect(removed == RemoveReport(deleted: ["marfa-server"], kept: [], keptFor: []))
     }
 
     @Test func aRefusedUninstallDeletesNothing() async throws {

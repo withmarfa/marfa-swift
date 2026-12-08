@@ -24,6 +24,11 @@ public struct InstallConfiguration: Sendable, Hashable {
     public var autostart: Bool
     /// A release to install, such as `0.0.137`, as `MARFA_VERSION`, or `nil` for the newest.
     public var release: String?
+    /// Whether `install.sh` refuses a release whose maker it cannot check, as `MARFA_REQUIRE_PROOF`.
+    ///
+    /// The check needs the GitHub CLI, signed in, or `cosign`, from Homebrew or the system. Without this, a Mac with
+    /// neither installs on the checksum alone and ``LocalMarfa/Progress/warning(_:)`` says so.
+    public var requireReleaseProof: Bool
     /// Where `install.sh` is fetched from.
     public var installScript: URL
     /// Where the connector host's `install-host.sh` is fetched from.
@@ -46,6 +51,7 @@ public struct InstallConfiguration: Sendable, Hashable {
         port = nil
         autostart = true
         release = nil
+        requireReleaseProof = false
         installScript = Self.https("raw.githubusercontent.com", "/withmarfa/marfa/main/scripts/install.sh")
         hostInstallScript = Self.https("github.com", "/withmarfa/plugins/releases/latest/download/install-host.sh")
         connectorHostHome = nil
@@ -85,16 +91,20 @@ public struct InstallConfiguration: Sendable, Hashable {
         return FileManager.default.homeDirectoryForCurrentUser
     }
 
-    func environment(_ extra: [String: String] = [:]) -> [String: String] {
-        var environment = [
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home.plainPath,
-        ]
+    static let systemPath = "/usr/bin:/bin:/usr/sbin:/sbin"
+    // `install.sh` checks who made a release with `gh` or `cosign`, which Homebrew puts in these folders.
+    static let scriptPath = systemPath + ":/opt/homebrew/bin:/usr/local/bin"
+
+    func environment(_ extra: [String: String] = [:], path: String = systemPath) -> [String: String] {
+        var environment = ["PATH": path, "HOME": home.plainPath]
         environment.merge(extra) { $1 }
         return environment
     }
 
-    func hostEnvironment() -> [String: String] {
-        environment(connectorHostHome.map { ["MARFA_CONNECTOR_HOST_HOME": $0.plainPath] } ?? [:])
+    func hostEnvironment(path: String = systemPath) -> [String: String] {
+        environment(connectorHostHome.map { ["MARFA_CONNECTOR_HOST_HOME": $0.plainPath] } ?? [:], path: path)
     }
+
+    var launchAgents: URL { home.appending(path: "Library/LaunchAgents", directoryHint: .isDirectory) }
 }
 #endif

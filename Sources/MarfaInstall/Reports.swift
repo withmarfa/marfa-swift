@@ -222,6 +222,16 @@ public struct ConnectorHostUpdate: Sendable, Hashable, Decodable {
     public let available: Bool
 }
 
+/// What ``LocalMarfa/remove()`` did with the programs it may delete, `marfa-server` and `cloudflared`.
+public struct RemoveReport: Sendable, Hashable {
+    /// The programs deleted from ``InstallConfiguration/programs``.
+    public let deleted: [String]
+    /// The programs kept because another install runs from the same folder.
+    public let kept: [String]
+    /// The LaunchAgents of those other installs, such as `so.marfa.server.work`.
+    public let keptFor: [String]
+}
+
 private func instant(_ text: String) -> Date? {
     (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text))
         ?? (try? Date.ISO8601FormatStyle().parse(text))

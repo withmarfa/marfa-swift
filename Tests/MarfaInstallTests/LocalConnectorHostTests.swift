@@ -46,8 +46,27 @@ struct LocalConnectorHostTests {
         #expect(Array(run.arguments.dropFirst()) == [link.absoluteString, "--no-service"])
         #expect(
             run.environment == [
-                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
+                "HOME": root.appending(path: "home").path,
                 "MARFA_CONNECTOR_HOST_HOME": root.appending(path: "host").path,
+            ])
+    }
+
+    @Test func theInstallsWarningsReachTheCaller() async throws {
+        let runner = FakeRunner { _ in
+            Scripted(
+                lines: ["Installed marfa-connector-host 0.0.27.", "Warning: the service could not start yet."],
+                errors: ["Warning: the link expires in a minute."])
+        }
+        let progress = Recorded<LocalConnectorHost.Progress>()
+        try await LocalConnectorHost(
+            configuration: try hostConfiguration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+        )
+        .install(link: URL(string: "https://m.example/l")!) { progress.add($0) }
+        #expect(
+            progress.all == [
+                .downloading, .installing, .warning("the service could not start yet."),
+                .warning("the link expires in a minute."),
             ])
     }
 
@@ -124,6 +143,7 @@ struct LocalConnectorHostTests {
             ])
         #expect(
             runner.runs.allSatisfy { $0.environment["MARFA_CONNECTOR_HOST_HOME"] == root.appending(path: "host").path })
+        #expect(runner.runs.allSatisfy { $0.environment["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin" })
     }
 
     @Test func aFailedCheckSaysWhy() async throws {

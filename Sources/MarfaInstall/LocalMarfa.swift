@@ -19,12 +19,18 @@ public struct LocalMarfa: Sendable {
         case installing(release: String?)
         /// Setting up and starting the server, which can take two minutes and reports nothing until it is done.
         case starting
+        /// A warning the install script gave, without its `Warning: `, such as that it could not check who made the
+        /// release.
+        case warning(String)
     }
 
     /// Whether Marfa is installed in ``InstallConfiguration/serverFolder``.
     public enum Status: Sendable, Hashable {
         case notInstalled
         case installed(ServerStatus)
+        /// Taken off this Mac by ``LocalMarfa/remove()``: the folder keeps the data and settings but the install has no
+        /// LaunchAgent, so it cannot start. ``LocalMarfa/install(progress:)`` brings the same instance back.
+        case removedKeepingData
     }
 
     public let configuration: InstallConfiguration
@@ -84,13 +90,16 @@ public struct LocalMarfa: Sendable {
         let file = try write(script, named: "install.sh", in: folder)
         var environment = ["MARFA_INSTALL_DIR": configuration.programs.plainPath]
         if let release = configuration.release { environment["MARFA_VERSION"] = release }
+        if configuration.requireReleaseProof { environment["MARFA_REQUIRE_PROOF"] = "1" }
         let watcher = ScriptProgress(progress)
         let ran = try await run(
             ProgramRun(
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath],
-                environment: configuration.environment(environment), timeLimit: limits.script),
+                environment: configuration.environment(environment, path: InstallConfiguration.scriptPath),
+                timeLimit: limits.script),
             stage: .downloading, line: watcher.read)
         withExtendedLifetime(folder) {}
+        for warning in warnings(in: ran.errors) { progress(.warning(warning)) }
         if let failure = InstallFailure.of(
             ran, stage: watcher.stage, program: "The install script",
             refusal: { Refusal.plain($0, prefix: "marfa install: ") })
@@ -119,6 +128,7 @@ public struct LocalMarfa: Sendable {
 
     /// How the install is, or ``Status/notInstalled`` when ``InstallConfiguration/serverFolder`` holds none.
     public func status() async throws(InstallFailure) -> Status {
+        if let name = installedName, !hasServerAgent(named: name) { return .removedKeepingData }
         guard FileManager.default.fileExists(atPath: configuration.marfa.plainPath) else {
             if hasInstall {
                 throw InstallFailure(
@@ -174,13 +184,14 @@ public struct LocalMarfa: Sendable {
     }
 
     /// Takes Marfa off this Mac: stops the server, removes its service, and deletes `marfa-server` and `cloudflared`
-    /// from ``InstallConfiguration/programs``.
+    /// from ``InstallConfiguration/programs`` unless another install runs from that folder.
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
-    /// same instance, and ``status()`` still reports it, not running. It keeps the `marfa` command line too, which a
-    /// person or a folder watch may still run. With no install in ``InstallConfiguration/serverFolder``, it deletes only
-    /// the two programs.
-    public func remove() async throws(InstallFailure) {
+    /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
+    /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder; one that does not
+    /// start at login keeps its LaunchAgent in its own folder, so it is not found.
+    @discardableResult
+    public func remove() async throws(InstallFailure) -> RemoveReport {
         if FileManager.default.fileExists(atPath: configuration.marfa.plainPath) {
             let ran = try await runMarfa(
                 ["server", "uninstall", "--yes", "--json", "--dir", configuration.serverFolder.plainPath],
@@ -198,10 +209,19 @@ public struct LocalMarfa: Sendable {
                 stage: .removing, kind: .notStarted,
                 reason: "\(configuration.marfa.plainPath) is missing, so the server's service cannot be removed.")
         }
+        let others = installsSharingPrograms()
+        if !others.isEmpty {
+            let present = ["marfa-server", "cloudflared"].filter {
+                FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
+            }
+            return RemoveReport(deleted: [], kept: present, keptFor: others.map(\.label))
+        }
+        var deleted: [String] = []
         for program in ["marfa-server", "cloudflared"] {
             let file = configuration.programs.appending(path: program, directoryHint: .notDirectory)
             do {
                 try FileManager.default.removeItem(at: file)
+                deleted.append(program)
             } catch CocoaError.fileNoSuchFile {
                 continue
             } catch {
@@ -210,10 +230,43 @@ public struct LocalMarfa: Sendable {
                     reason: "\(file.plainPath) could not be deleted: \(error.localizedDescription)")
             }
         }
+        return RemoveReport(deleted: deleted, kept: [], keptFor: [])
     }
 
     private var hasInstall: Bool {
         FileManager.default.fileExists(atPath: configuration.serverFolder.appending(path: ".env").plainPath)
+    }
+
+    // The name `marfa server install` wrote in `.env`, for a native install; `uninstall` keeps the file.
+    private var installedName: String? {
+        let file = configuration.serverFolder.appending(path: ".env", directoryHint: .notDirectory)
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        var values: [String: String] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            guard let equals = line.firstIndex(of: "=") else { continue }
+            let key = line[..<equals].trimmingCharacters(in: .whitespaces)
+            if values[key] == nil {
+                values[key] = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            }
+        }
+        guard values["MARFA_RUNTIME"] != "docker", let name = values["MARFA_NAME"], !name.isEmpty else { return nil }
+        return name
+    }
+
+    // Where `launchd.rs` writes an install's LaunchAgent: `Library/LaunchAgents` when it starts at login, else its folder.
+    private func hasServerAgent(named name: String) -> Bool {
+        [configuration.launchAgents, configuration.serverFolder].contains {
+            FileManager.default.fileExists(atPath: ServerAgent.file(named: name, in: $0).plainPath)
+        }
+    }
+
+    private func installsSharingPrograms() -> [ServerAgent] {
+        let programs = realPath(configuration.programs.plainPath) ?? configuration.programs.plainPath
+        let ours = realPath(configuration.serverFolder.plainPath) ?? configuration.serverFolder.plainPath
+        return ServerAgent.all(in: configuration.launchAgents).filter {
+            (realPath($0.folder) ?? $0.folder) != ours && $0.programsFolder == programs
+        }
     }
 
     private func lifecycle(_ command: String, stage: InstallFailure.Stage) async throws(InstallFailure) {
@@ -287,6 +340,10 @@ public struct LocalMarfa: Sendable {
     }
 }
 
+func warnings(in lines: [String]) -> [String] {
+    lines.compactMap { $0.hasPrefix("Warning: ") ? String($0.dropFirst("Warning: ".count)) : nil }
+}
+
 func decode<T: Decodable>(_ ran: ProgramResult, stage: InstallFailure.Stage, what: String) throws(InstallFailure) -> T {
     do {
         return try JSONDecoder().decode(T.self, from: Data(ran.outputText.utf8))
@@ -314,6 +371,7 @@ private final class ScriptProgress: Sendable {
 
     var read: @Sendable (String) -> Void {
         { [self] line in
+            defer { if let warning = warnings(in: [line]).first { report(.warning(warning)) } }
             let words = line.split(separator: " ")
             if line.hasPrefix("Downloading marfa "), words.count > 2 {
                 let release = String(words[2])

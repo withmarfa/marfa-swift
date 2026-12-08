@@ -86,6 +86,53 @@ func configuration(_ root: URL) -> InstallConfiguration {
     return configuration
 }
 
+// A LaunchAgent as `launchd.rs`'s `Agent::plist` writes it for a native server.
+func launchAgent(name: String, marfa: String, dir: String, in folder: URL) throws {
+    func xml(_ text: String) -> String {
+        text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
+    }
+    let arguments = [marfa, "server", "run", "--dir", dir].map { "\t\t<string>\(xml($0))</string>\n" }.joined()
+    let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+        \t<key>Label</key>
+        \t<string>so.marfa.server.\(name)</string>
+        \t<key>ProgramArguments</key>
+        \t<array>
+        \(arguments)\t</array>
+        \t<key>EnvironmentVariables</key>
+        \t<dict>
+        \t\t<key>PATH</key>
+        \t\t<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        \t\t<key>MARFA_SERVICE</key>
+        \t\t<string>launchd</string>
+        \t</dict>
+        \t<key>RunAtLoad</key>
+        \t<true/>
+        </dict>
+        </plist>
+
+        """
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(plist.utf8).write(to: folder.appending(path: "so.marfa.server.\(name).plist"))
+}
+
+func launchAgents(_ root: URL) -> URL {
+    root.appending(path: "home/Library/LaunchAgents", directoryHint: .isDirectory)
+}
+
+// The `.env` `marfa server install` writes beside `marfa.env`, which `uninstall` keeps.
+func installSettings(_ root: URL, name: String) throws {
+    let folder = root.appending(path: "marfa-server", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let settings =
+        "MARFA_NAME=\(name)\nMARFA_PORT=8642\nMARFA_ACCESS=local\nMARFA_RUNTIME=native\nMARFA_SERVICE=launchd\n"
+    try Data(settings.utf8).write(to: folder.appending(path: ".env"))
+    try Data().write(to: folder.appending(path: "marfa.env"))
+}
+
 // The report `marfa server install --access local --json --yes` printed for a new install, as `install.rs` writes it.
 let installReport = """
     {

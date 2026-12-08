@@ -73,7 +73,7 @@ struct LiveLocalMarfaTests {
         pinned.release = report.release
         let again = Recorded<LocalMarfa.Progress>()
         try await LocalMarfa(configuration: pinned).installPrograms { again.add($0) }
-        #expect(again.all.last == .installing(release: report.release))
+        #expect(again.all.contains(.installing(release: report.release)))
         let upgraded = try await local.upgrade()
         #expect(!upgraded.changed && upgraded.release == report.release)
         guard case .installed(let afterUpgrade) = try await local.status() else {
@@ -82,14 +82,13 @@ struct LiveLocalMarfaTests {
         }
         #expect(afterUpgrade.running && afterUpgrade.answering)
 
-        try await local.remove()
+        let removed = try await local.remove()
+        #expect(removed.kept.isEmpty && removed.keptFor.isEmpty && removed.deleted.contains("marfa-server"))
         let programs = try FileManager.default.contentsOfDirectory(atPath: settings.programs.plainPath)
         #expect(programs.contains("marfa"))
         #expect(!programs.contains("marfa-server") && !programs.contains("cloudflared"))
         #expect(FileManager.default.fileExists(atPath: settings.serverFolder.appending(path: "marfa.env").plainPath))
-        if case .installed(let removed) = try await local.status() {
-            #expect(!removed.running)
-        }
+        #expect(try await local.status() == .removedKeepingData)
         guard case .unreachable = await (try Server(url: address, key: "")).checkAddress(timeout: .seconds(2)) else {
             Issue.record("the server still answers")
             return
