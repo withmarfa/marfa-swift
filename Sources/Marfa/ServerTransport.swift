@@ -50,7 +50,9 @@ package func refusal(
             status: status,
             message: "\(origin) answered \(status) naming no contract, taken as from something in front of the "
                 + "server" + (text.isEmpty ? "" : ": \(text.prefix(200))"),
-            server: ServerAnswer(status: status, code: nil, details: nil, requestId: requestId))
+            server: ServerAnswer(
+                status: status, code: nil, details: nil, requestId: requestId,
+                retryAfterSeconds: retryAfterSeconds(retryAfter, date: date)))
     default:
         let named = served.map { "contract \($0)" } ?? "no contract"
         let declined = status == 412 && declaredCode == "contract_mismatch"
@@ -66,7 +68,9 @@ package func refusal(
     let code = refused?.code ?? "unknown"
     let message = refused?.message ?? String(text.prefix(200))
     let shown = message.isEmpty ? "\(origin) answered \(status)" : message
-    let answer = ServerAnswer(status: status, code: refused?.code, details: refused?.details, requestId: requestId)
+    let answer = ServerAnswer(
+        status: status, code: refused?.code, details: refused?.details, requestId: requestId,
+        retryAfterSeconds: retryAfterSeconds(retryAfter, date: date))
     switch status {
     case 400 where code == "unknown_type": return .unknownType(message: shown, server: answer)
     case 412 where code == "contract_mismatch":
