@@ -200,6 +200,41 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /items/bulk-actions/jobs/{id}/cancel`.
     /// - Remark: Generated from `#/paths//items/bulk-actions/jobs/{id}/cancel/post(cancelBulkActionJob)`.
     func cancelBulkActionJob(_ input: Operations.CancelBulkActionJob.Input) async throws -> Operations.CancelBulkActionJob.Output
+    /// Create a transfer
+    ///
+    /// Starts an import, which reads a spreadsheet and previews or writes it, or an export, which writes records as a file you read with `GET /transfers/{id}/file`. Returns the transfer while Marfa runs it.
+    ///
+    /// - Remark: HTTP `POST /transfers`.
+    /// - Remark: Generated from `#/paths//transfers/post(createTransfer)`.
+    func createTransfer(_ input: Operations.CreateTransfer.Input) async throws -> Operations.CreateTransfer.Output
+    /// Get a transfer
+    ///
+    /// Returns a transfer's phase, progress, preview and report. Reading a preview keeps it from expiring. For an export, `progress.records` counts the records read so far.
+    ///
+    /// - Remark: HTTP `GET /transfers/{id}`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/get(getTransfer)`.
+    func getTransfer(_ input: Operations.GetTransfer.Input) async throws -> Operations.GetTransfer.Output
+    /// Get an export's file
+    ///
+    /// Returns the file a completed export wrote, as a download, to the key that started it or any token of the app's refresh chain that did, while the transfer is kept and may still read what the file holds. Any other transfer has no file.
+    ///
+    /// - Remark: HTTP `GET /transfers/{id}/file`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/file/get(getTransferFile)`.
+    func getTransferFile(_ input: Operations.GetTransferFile.Input) async throws -> Operations.GetTransferFile.Output
+    /// Confirm a transfer
+    ///
+    /// Writes what a previewed transfer's preview shows. Marfa writes it for the key or the app token that started it, as it stands. When an app confirms with a token that holds less access than the transfer has, the transfer keeps only what both hold.
+    ///
+    /// - Remark: HTTP `POST /transfers/{id}/confirm`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/confirm/post(confirmTransfer)`.
+    func confirmTransfer(_ input: Operations.ConfirmTransfer.Input) async throws -> Operations.ConfirmTransfer.Output
+    /// Cancel a transfer
+    ///
+    /// Stops a transfer from sending anything more. The key or the app token that started it, a token refreshed from that token, or a credential with `instance.maintain` can cancel it.
+    ///
+    /// - Remark: HTTP `POST /transfers/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/cancel/post(cancelTransfer)`.
+    func cancelTransfer(_ input: Operations.CancelTransfer.Input) async throws -> Operations.CancelTransfer.Output
     /// Add tags to an item
     ///
     /// Adds tags to the item and returns its tags. A tag the item already has isn't added twice.
@@ -951,7 +986,7 @@ public protocol APIProtocol: Sendable {
     func releaseConnectorHold(_ input: Operations.ReleaseConnectorHold.Input) async throws -> Operations.ReleaseConnectorHold.Output
     /// Get a connector's own settings
     ///
-    /// Returns each setting of the plugin's connector, every secret's value included except a sign-in's refresh token, which is `null`. Only the key its connector host minted gets an answer, checked as Marfa answers.
+    /// Returns each setting of the plugin's connector, every secret's value included except a sign-in's refresh token and client secret, which are `null`. Only the key its connector host minted gets an answer, checked as Marfa answers.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/settings`.
     /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)`.
@@ -1876,6 +1911,81 @@ extension APIProtocol {
         headers: Operations.CancelBulkActionJob.Input.Headers = .init()
     ) async throws -> Operations.CancelBulkActionJob.Output {
         try await cancelBulkActionJob(Operations.CancelBulkActionJob.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Create a transfer
+    ///
+    /// Starts an import, which reads a spreadsheet and previews or writes it, or an export, which writes records as a file you read with `GET /transfers/{id}/file`. Returns the transfer while Marfa runs it.
+    ///
+    /// - Remark: HTTP `POST /transfers`.
+    /// - Remark: Generated from `#/paths//transfers/post(createTransfer)`.
+    public func createTransfer(
+        headers: Operations.CreateTransfer.Input.Headers = .init(),
+        body: Operations.CreateTransfer.Input.Body
+    ) async throws -> Operations.CreateTransfer.Output {
+        try await createTransfer(Operations.CreateTransfer.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Get a transfer
+    ///
+    /// Returns a transfer's phase, progress, preview and report. Reading a preview keeps it from expiring. For an export, `progress.records` counts the records read so far.
+    ///
+    /// - Remark: HTTP `GET /transfers/{id}`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/get(getTransfer)`.
+    public func getTransfer(
+        path: Operations.GetTransfer.Input.Path,
+        headers: Operations.GetTransfer.Input.Headers = .init()
+    ) async throws -> Operations.GetTransfer.Output {
+        try await getTransfer(Operations.GetTransfer.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Get an export's file
+    ///
+    /// Returns the file a completed export wrote, as a download, to the key that started it or any token of the app's refresh chain that did, while the transfer is kept and may still read what the file holds. Any other transfer has no file.
+    ///
+    /// - Remark: HTTP `GET /transfers/{id}/file`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/file/get(getTransferFile)`.
+    public func getTransferFile(
+        path: Operations.GetTransferFile.Input.Path,
+        headers: Operations.GetTransferFile.Input.Headers = .init()
+    ) async throws -> Operations.GetTransferFile.Output {
+        try await getTransferFile(Operations.GetTransferFile.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Confirm a transfer
+    ///
+    /// Writes what a previewed transfer's preview shows. Marfa writes it for the key or the app token that started it, as it stands. When an app confirms with a token that holds less access than the transfer has, the transfer keeps only what both hold.
+    ///
+    /// - Remark: HTTP `POST /transfers/{id}/confirm`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/confirm/post(confirmTransfer)`.
+    public func confirmTransfer(
+        path: Operations.ConfirmTransfer.Input.Path,
+        headers: Operations.ConfirmTransfer.Input.Headers = .init()
+    ) async throws -> Operations.ConfirmTransfer.Output {
+        try await confirmTransfer(Operations.ConfirmTransfer.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Cancel a transfer
+    ///
+    /// Stops a transfer from sending anything more. The key or the app token that started it, a token refreshed from that token, or a credential with `instance.maintain` can cancel it.
+    ///
+    /// - Remark: HTTP `POST /transfers/{id}/cancel`.
+    /// - Remark: Generated from `#/paths//transfers/{id}/cancel/post(cancelTransfer)`.
+    public func cancelTransfer(
+        path: Operations.CancelTransfer.Input.Path,
+        headers: Operations.CancelTransfer.Input.Headers = .init()
+    ) async throws -> Operations.CancelTransfer.Output {
+        try await cancelTransfer(Operations.CancelTransfer.Input(
             path: path,
             headers: headers
         ))
@@ -3525,7 +3635,7 @@ extension APIProtocol {
     }
     /// Get a connector's own settings
     ///
-    /// Returns each setting of the plugin's connector, every secret's value included except a sign-in's refresh token, which is `null`. Only the key its connector host minted gets an answer, checked as Marfa answers.
+    /// Returns each setting of the plugin's connector, every secret's value included except a sign-in's refresh token and client secret, which are `null`. Only the key its connector host minted gets an answer, checked as Marfa answers.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/settings`.
     /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)`.

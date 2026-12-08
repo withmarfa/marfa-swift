@@ -13041,6 +13041,89 @@ extension Components {
         }
         /// An error response.
         ///
+        /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal`.
+        public struct BlobNotFoundOrTransferNotFoundRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case blobNotFound = "blob_not_found"
+                    case transferNotFound = "transfer_not_found"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/code`.
+                public var code: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/details`.
+                public var details: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error`.
+            public var error: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload
+            /// Creates a new `BlobNotFoundOrTransferNotFoundRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
         /// - Remark: Generated from `#/components/schemas/RangeNotSatisfiableRefusal`.
         public struct RangeNotSatisfiableRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
@@ -19296,7 +19379,7 @@ extension Components {
                 case error
             }
         }
-        /// A webhook sends the events you choose, as you can read them, to a URL.
+        /// A webhook sends the events you choose, as you can read them, to a URL. An app's webhook reads with the scopes of the access token that created or last updated it, never more than the app's grant allows. Each narrower token that token's refresh chain issues narrows it for good, and it goes on sending while the grant stands.
         ///
         /// - Remark: Generated from `#/components/schemas/Webhook`.
         public struct Webhook: Codable, Hashable, Sendable {
@@ -19410,7 +19493,7 @@ extension Components {
                 case nextCursor = "next_cursor"
             }
         }
-        /// A webhook sends the events you choose, as you can read them, to a URL.
+        /// A webhook sends the events you choose, as you can read them, to a URL. An app's webhook reads with the scopes of the access token that created or last updated it, never more than the app's grant allows. Each narrower token that token's refresh chain issues narrows it for good, and it goes on sending while the grant stands.
         ///
         /// - Remark: Generated from `#/components/schemas/WebhookRead`.
         public struct WebhookRead: Codable, Hashable, Sendable {
@@ -30197,7 +30280,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/plugin`.
             public var plugin: Swift.String
-            /// Where the latest sign-in stands: `none` if none was started, `pending` while it waits for the owner's browser, `signed_in` once Marfa stored the refresh token, `failed` once it ended any other way, and `expired` once ten minutes passed.
+            /// Where the latest sign-in stands: `none` if none started or no refresh token can be read, `pending` while it waits for the owner's browser, `signed_in` while that token is readable, `failed` if it ended otherwise, and `expired` after ten minutes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/status`.
             @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -30207,7 +30290,7 @@ extension Components {
                 case failed = "failed"
                 case expired = "expired"
             }
-            /// Where the latest sign-in stands: `none` if none was started, `pending` while it waits for the owner's browser, `signed_in` once Marfa stored the refresh token, `failed` once it ended any other way, and `expired` once ten minutes passed.
+            /// Where the latest sign-in stands: `none` if none started or no refresh token can be read, `pending` while it waits for the owner's browser, `signed_in` while that token is readable, `failed` if it ended otherwise, and `expired` after ten minutes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/status`.
             public var status: Components.Schemas.PluginConnectorSignInStatus.StatusPayload
@@ -30243,7 +30326,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - plugin: The plugin's name.
-            ///   - status: Where the latest sign-in stands: `none` if none was started, `pending` while it waits for the owner's browser, `signed_in` once Marfa stored the refresh token, `failed` once it ended any other way, and `expired` once ten minutes passed.
+            ///   - status: Where the latest sign-in stands: `none` if none started or no refresh token can be read, `pending` while it waits for the owner's browser, `signed_in` while that token is readable, `failed` if it ended otherwise, and `expired` after ten minutes.
             ///   - reason: Why the latest sign-in failed, or `null` unless `status` is `failed`: an RFC 6749 error such as `invalid_client` (a wrong client ID or secret) or `access_denied`, or a word of Marfa's such as `timeout` or `status_503`. Never the provider's text.
             ///   - id: The latest sign-in's ID, as its start returned it, or `null` if none was started.
             ///   - startedAt: When the latest sign-in started, in UTC, or `null` if none was started.
@@ -30424,7 +30507,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/multiline`.
             public var multiline: Swift.Bool
-            /// The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token.
+            /// The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token and client secret.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/value`.
             public var value: OpenAPIRuntime.OpenAPIValueContainer
@@ -30444,7 +30527,7 @@ extension Components {
             ///   - secret: `true` if the setting holds a secret.
             ///   - required: `true` if the connector needs a value to run.
             ///   - multiline: `true` if the value spans several lines.
-            ///   - value: The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token.
+            ///   - value: The value set, a secret's included, or for a setting that isn't secret its default while none is set. `null` while no value is set, for a secret Marfa can't read, and for a sign-in's refresh token and client secret.
             ///   - set: `true` if a value Marfa can read is set.
             ///   - unreadable: `true` if a secret holds a value Marfa can't read. Treat it as unset; the owner sets it again.
             public init(
@@ -30522,7 +30605,7 @@ extension Components {
                 ])
             }
         }
-        /// The settings of a plugin's connector as its own key reads them, with every secret but a sign-in's refresh token.
+        /// The settings of a plugin's connector as its own key reads them, with every secret but a sign-in's refresh token and client secret.
         ///
         /// - Remark: Generated from `#/components/schemas/ConnectorOwnSettings`.
         public struct ConnectorOwnSettings: Codable, Hashable, Sendable {
@@ -32148,6 +32231,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/host_sandbox`.
             public var hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
+            /// Every source any connector on the instance holds, sorted: each installed plugin's connector source, a source its key claims, a registration's source or claimed source, and a source that keeps a state document, an agreement or an inbound endpoint.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/held_sources`.
+            public var heldSources: [Swift.String]
             /// Creates a new `PluginConnectorControl`.
             ///
             /// - Parameters:
@@ -32164,6 +32251,7 @@ extension Components {
             ///   - runEveryMinutesDefault: The interval the installed plugin declares, or 15 where it declares none.
             ///   - runEveryMinutesSet: The interval the owner chose, or `null` where they chose none.
             ///   - hostSandbox: The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
+            ///   - heldSources: Every source any connector on the instance holds, sorted: each installed plugin's connector source, a source its key claims, a registration's source or claimed source, and a source that keeps a state document, an agreement or an inbound endpoint.
             public init(
                 plugin: Swift.String,
                 source: Swift.String,
@@ -32177,7 +32265,8 @@ extension Components {
                 runEveryMinutes: Swift.Int,
                 runEveryMinutesDefault: Swift.Int,
                 runEveryMinutesSet: Swift.Int? = nil,
-                hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox
+                hostSandbox: Components.Schemas.MarfaNullableConnectorHostSandbox,
+                heldSources: [Swift.String]
             ) {
                 self.plugin = plugin
                 self.source = source
@@ -32192,6 +32281,7 @@ extension Components {
                 self.runEveryMinutesDefault = runEveryMinutesDefault
                 self.runEveryMinutesSet = runEveryMinutesSet
                 self.hostSandbox = hostSandbox
+                self.heldSources = heldSources
             }
             public enum CodingKeys: String, CodingKey {
                 case plugin
@@ -32207,6 +32297,7 @@ extension Components {
                 case runEveryMinutesDefault = "run_every_minutes_default"
                 case runEveryMinutesSet = "run_every_minutes_set"
                 case hostSandbox = "host_sandbox"
+                case heldSources = "held_sources"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -32262,6 +32353,10 @@ extension Components {
                     Components.Schemas.MarfaNullableConnectorHostSandbox.self,
                     forKey: .hostSandbox
                 )
+                self.heldSources = try container.decode(
+                    [Swift.String].self,
+                    forKey: .heldSources
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "plugin",
                     "source",
@@ -32275,7 +32370,8 @@ extension Components {
                     "run_every_minutes",
                     "run_every_minutes_default",
                     "run_every_minutes_set",
-                    "host_sandbox"
+                    "host_sandbox",
+                    "held_sources"
                 ])
             }
         }
@@ -34093,6 +34189,3021 @@ extension Components {
                     "label",
                     "source"
                 ])
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal`.
+        public struct TransferNotFoundRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case transferNotFound = "transfer_not_found"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error/code`.
+                public var code: Components.Schemas.TransferNotFoundRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error/details`.
+                public var details: Components.Schemas.TransferNotFoundRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.TransferNotFoundRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.TransferNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferNotFoundRefusal/error`.
+            public var error: Components.Schemas.TransferNotFoundRefusal._ErrorPayload
+            /// Creates a new `TransferNotFoundRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.TransferNotFoundRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal`.
+        public struct TransferLimitReachedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case transferLimitReached = "transfer_limit_reached"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error/code`.
+                public var code: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error/details`.
+                public var details: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferLimitReachedRefusal/error`.
+            public var error: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload
+            /// Creates a new `TransferLimitReachedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.TransferLimitReachedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal`.
+        public struct TransferNotPreviewedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case transferNotPreviewed = "transfer_not_previewed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error/code`.
+                public var code: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error/details`.
+                public var details: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal/error`.
+            public var error: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload
+            /// Creates a new `TransferNotPreviewedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.TransferNotPreviewedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// Where the transfer is: `queued` waits its turn, `reading` reads the file, `previewed` holds a preview for you to confirm, `writing` saves the records, `completed` ended with a report, `failed` ended early with a report, `canceled` was canceled, and `expired` was a preview nobody confirmed.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferPhase`.
+        @frozen public enum TransferPhase: String, Codable, Hashable, Sendable, CaseIterable {
+            case queued = "queued"
+            case reading = "reading"
+            case previewed = "previewed"
+            case writing = "writing"
+            case completed = "completed"
+            case failed = "failed"
+            case canceled = "canceled"
+            case expired = "expired"
+        }
+        /// Where the file's records are written.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferTarget`.
+        public struct TransferTarget: Codable, Hashable, Sendable {
+            /// What the transfer writes: items of one type, the rows of a table, or the rows of a table Marfa makes from the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case items = "items"
+                case rows = "rows"
+                case newTable = "new_table"
+            }
+            /// What the transfer writes: items of one type, the rows of a table, or the rows of a table Marfa makes from the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/kind`.
+            public var kind: Components.Schemas.TransferTarget.KindPayload
+            /// The ID of the type the items have. Present for `items`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/type`.
+            public var _type: Swift.String?
+            /// The import's name, which keeps the items it saved apart from other imports. Present for `items`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/name`.
+            public var name: Swift.String?
+            /// The ID of the item that holds the table. Present for `rows`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/item`.
+            public var item: Swift.String?
+            /// The name of the table. Present for `rows`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/table`.
+            public var table: Swift.String?
+            /// The title of the new table's item. Present for `new_table`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferTarget/title`.
+            public var title: Swift.String?
+            /// Creates a new `TransferTarget`.
+            ///
+            /// - Parameters:
+            ///   - kind: What the transfer writes: items of one type, the rows of a table, or the rows of a table Marfa makes from the file.
+            ///   - _type: The ID of the type the items have. Present for `items`.
+            ///   - name: The import's name, which keeps the items it saved apart from other imports. Present for `items`.
+            ///   - item: The ID of the item that holds the table. Present for `rows`.
+            ///   - table: The name of the table. Present for `rows`.
+            ///   - title: The title of the new table's item. Present for `new_table`.
+            public init(
+                kind: Components.Schemas.TransferTarget.KindPayload,
+                _type: Swift.String? = nil,
+                name: Swift.String? = nil,
+                item: Swift.String? = nil,
+                table: Swift.String? = nil,
+                title: Swift.String? = nil
+            ) {
+                self.kind = kind
+                self._type = _type
+                self.name = name
+                self.item = item
+                self.table = table
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case _type = "type"
+                case name
+                case item
+                case table
+                case title
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.kind = try container.decode(
+                    Components.Schemas.TransferTarget.KindPayload.self,
+                    forKey: .kind
+                )
+                self._type = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: ._type
+                )
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.item = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .item
+                )
+                self.table = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .table
+                )
+                self.title = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .title
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "kind",
+                    "type",
+                    "name",
+                    "item",
+                    "table",
+                    "title"
+                ])
+            }
+        }
+        /// How far the transfer has got.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferProgress`.
+        public struct TransferProgress: Codable, Hashable, Sendable {
+            /// How many records the file holds, or `null` until Marfa has read the file. For an export, how many records Marfa has read so far.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/records`.
+            public var records: Swift.Int?
+            /// How many writes Marfa has sent so far. Always `0` for an export.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/sent`.
+            public var sent: Swift.Int
+            /// How many records have been saved as new so far.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/created`.
+            public var created: Swift.Int
+            /// How many records have changed an existing item or row so far.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/updated`.
+            public var updated: Swift.Int
+            /// How many records already held what the file says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/unchanged`.
+            public var unchanged: Swift.Int
+            /// How many records cannot be written, with the reasons in the preview or the report.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/refused`.
+            public var refused: Swift.Int
+            /// How many records Marfa refused when it sent them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferProgress/failed`.
+            public var failed: Swift.Int
+            /// Creates a new `TransferProgress`.
+            ///
+            /// - Parameters:
+            ///   - records: How many records the file holds, or `null` until Marfa has read the file. For an export, how many records Marfa has read so far.
+            ///   - sent: How many writes Marfa has sent so far. Always `0` for an export.
+            ///   - created: How many records have been saved as new so far.
+            ///   - updated: How many records have changed an existing item or row so far.
+            ///   - unchanged: How many records already held what the file says.
+            ///   - refused: How many records cannot be written, with the reasons in the preview or the report.
+            ///   - failed: How many records Marfa refused when it sent them.
+            public init(
+                records: Swift.Int? = nil,
+                sent: Swift.Int,
+                created: Swift.Int,
+                updated: Swift.Int,
+                unchanged: Swift.Int,
+                refused: Swift.Int,
+                failed: Swift.Int
+            ) {
+                self.records = records
+                self.sent = sent
+                self.created = created
+                self.updated = updated
+                self.unchanged = unchanged
+                self.refused = refused
+                self.failed = failed
+            }
+            public enum CodingKeys: String, CodingKey {
+                case records
+                case sent
+                case created
+                case updated
+                case unchanged
+                case refused
+                case failed
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.records = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .records
+                )
+                self.sent = try container.decode(
+                    Swift.Int.self,
+                    forKey: .sent
+                )
+                self.created = try container.decode(
+                    Swift.Int.self,
+                    forKey: .created
+                )
+                self.updated = try container.decode(
+                    Swift.Int.self,
+                    forKey: .updated
+                )
+                self.unchanged = try container.decode(
+                    Swift.Int.self,
+                    forKey: .unchanged
+                )
+                self.refused = try container.decode(
+                    Swift.Int.self,
+                    forKey: .refused
+                )
+                self.failed = try container.decode(
+                    Swift.Int.self,
+                    forKey: .failed
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "records",
+                    "sent",
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "refused",
+                    "failed"
+                ])
+            }
+        }
+        /// A record the import did not save, or saved only in part.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferMark`.
+        public struct TransferMark: Codable, Hashable, Sendable {
+            /// Where the record is in the file, such as `row 7` or `sheet Deals, row 7`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferMark/position`.
+            public var position: Swift.String
+            /// The record's match key, or `null` when the import has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferMark/key`.
+            public var key: Swift.String?
+            /// Why the record is listed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferMark/note`.
+            public var note: Swift.String
+            /// Creates a new `TransferMark`.
+            ///
+            /// - Parameters:
+            ///   - position: Where the record is in the file, such as `row 7` or `sheet Deals, row 7`.
+            ///   - key: The record's match key, or `null` when the import has none.
+            ///   - note: Why the record is listed.
+            public init(
+                position: Swift.String,
+                key: Swift.String? = nil,
+                note: Swift.String
+            ) {
+                self.position = position
+                self.key = key
+                self.note = note
+            }
+            public enum CodingKeys: String, CodingKey {
+                case position
+                case key
+                case note
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.position = try container.decode(
+                    Swift.String.self,
+                    forKey: .position
+                )
+                self.key = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .key
+                )
+                self.note = try container.decode(
+                    Swift.String.self,
+                    forKey: .note
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "position",
+                    "key",
+                    "note"
+                ])
+            }
+        }
+        /// A record the file holds that cannot be written.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferRefused`.
+        public struct TransferRefused: Codable, Hashable, Sendable {
+            /// Where the record is in the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferRefused/position`.
+            public var position: Swift.String
+            /// Why the record cannot be written.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferRefused/reasons`.
+            public var reasons: [Swift.String]
+            /// Creates a new `TransferRefused`.
+            ///
+            /// - Parameters:
+            ///   - position: Where the record is in the file.
+            ///   - reasons: Why the record cannot be written.
+            public init(
+                position: Swift.String,
+                reasons: [Swift.String]
+            ) {
+                self.position = position
+                self.reasons = reasons
+            }
+            public enum CodingKeys: String, CodingKey {
+                case position
+                case reasons
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.position = try container.decode(
+                    Swift.String.self,
+                    forKey: .position
+                )
+                self.reasons = try container.decode(
+                    [Swift.String].self,
+                    forKey: .reasons
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "position",
+                    "reasons"
+                ])
+            }
+        }
+        /// What the import would write, shown before anything is saved.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferPreview`.
+        public struct TransferPreview: Codable, Hashable, Sendable {
+            /// How many records fall in each outcome. They cover every record in the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/counts`.
+            public struct CountsPayload: Codable, Hashable, Sendable {
+                /// Records that would be saved as new.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/counts/new`.
+                public var new: Swift.Int
+                /// Records that would change an existing item or row.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/counts/changed`.
+                public var changed: Swift.Int
+                /// Records that already hold what the file says.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/counts/unchanged`.
+                public var unchanged: Swift.Int
+                /// Records that cannot be written.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/counts/refused`.
+                public var refused: Swift.Int
+                /// Creates a new `CountsPayload`.
+                ///
+                /// - Parameters:
+                ///   - new: Records that would be saved as new.
+                ///   - changed: Records that would change an existing item or row.
+                ///   - unchanged: Records that already hold what the file says.
+                ///   - refused: Records that cannot be written.
+                public init(
+                    new: Swift.Int,
+                    changed: Swift.Int,
+                    unchanged: Swift.Int,
+                    refused: Swift.Int
+                ) {
+                    self.new = new
+                    self.changed = changed
+                    self.unchanged = unchanged
+                    self.refused = refused
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case new
+                    case changed
+                    case unchanged
+                    case refused
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.new = try container.decode(
+                        Swift.Int.self,
+                        forKey: .new
+                    )
+                    self.changed = try container.decode(
+                        Swift.Int.self,
+                        forKey: .changed
+                    )
+                    self.unchanged = try container.decode(
+                        Swift.Int.self,
+                        forKey: .unchanged
+                    )
+                    self.refused = try container.decode(
+                        Swift.Int.self,
+                        forKey: .refused
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "new",
+                        "changed",
+                        "unchanged",
+                        "refused"
+                    ])
+                }
+            }
+            /// How many records fall in each outcome. They cover every record in the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/counts`.
+            public var counts: Components.Schemas.TransferPreview.CountsPayload
+            /// Where one header of the file goes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnsPayload`.
+            public struct ColumnsPayloadPayload: Codable, Hashable, Sendable {
+                /// A header of the file.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnsPayload/header`.
+                public var header: Swift.String
+                /// The field or column the header goes to, or `null` when it is left out.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnsPayload/to`.
+                public var to: Swift.String?
+                /// Creates a new `ColumnsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - header: A header of the file.
+                ///   - to: The field or column the header goes to, or `null` when it is left out.
+                public init(
+                    header: Swift.String,
+                    to: Swift.String? = nil
+                ) {
+                    self.header = header
+                    self.to = to
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case header
+                    case to
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.header = try container.decode(
+                        Swift.String.self,
+                        forKey: .header
+                    )
+                    self.to = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .to
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "header",
+                        "to"
+                    ])
+                }
+            }
+            /// Where each header of the file goes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/columns`.
+            public typealias ColumnsPayload = [Components.Schemas.TransferPreview.ColumnsPayloadPayload]
+            /// Where each header of the file goes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/columns`.
+            public var columns: Components.Schemas.TransferPreview.ColumnsPayload
+            /// The table Marfa would make, or `null` when the transfer writes into one that exists.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/new_table`.
+            public struct NewTablePayload: Codable, Hashable, Sendable {
+                /// The title of the table Marfa would make.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/new_table/title`.
+                public var title: Swift.String?
+                /// The columns it would have, each with its kind in parentheses.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/new_table/columns`.
+                public var columns: [Swift.String]?
+                /// Creates a new `NewTablePayload`.
+                ///
+                /// - Parameters:
+                ///   - title: The title of the table Marfa would make.
+                ///   - columns: The columns it would have, each with its kind in parentheses.
+                public init(
+                    title: Swift.String? = nil,
+                    columns: [Swift.String]? = nil
+                ) {
+                    self.title = title
+                    self.columns = columns
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case title
+                    case columns
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.title = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .title
+                    )
+                    self.columns = try container.decodeIfPresent(
+                        [Swift.String].self,
+                        forKey: .columns
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "title",
+                        "columns"
+                    ])
+                }
+            }
+            /// The table Marfa would make, or `null` when the transfer writes into one that exists.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/new_table`.
+            public var newTable: Components.Schemas.TransferPreview.NewTablePayload?
+            /// A column whose dates Marfa could read in more than one way.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload`.
+            public struct ColumnHintsPayloadPayload: Codable, Hashable, Sendable {
+                /// A header of the file.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload/header`.
+                public var header: Swift.String
+                /// The column the header goes to.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload/column`.
+                public var column: Swift.String
+                /// The date layouts the values could be read in, when Marfa could not tell them apart.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload/date_layouts`.
+                public var dateLayouts: [Swift.String]
+                /// Creates a new `ColumnHintsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - header: A header of the file.
+                ///   - column: The column the header goes to.
+                ///   - dateLayouts: The date layouts the values could be read in, when Marfa could not tell them apart.
+                public init(
+                    header: Swift.String,
+                    column: Swift.String,
+                    dateLayouts: [Swift.String]
+                ) {
+                    self.header = header
+                    self.column = column
+                    self.dateLayouts = dateLayouts
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case header
+                    case column
+                    case dateLayouts = "date_layouts"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.header = try container.decode(
+                        Swift.String.self,
+                        forKey: .header
+                    )
+                    self.column = try container.decode(
+                        Swift.String.self,
+                        forKey: .column
+                    )
+                    self.dateLayouts = try container.decode(
+                        [Swift.String].self,
+                        forKey: .dateLayouts
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "header",
+                        "column",
+                        "date_layouts"
+                    ])
+                }
+            }
+            /// Columns where the file's dates are ambiguous. Name a layout in `date_formats` to settle each.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/column_hints`.
+            public typealias ColumnHintsPayload = [Components.Schemas.TransferPreview.ColumnHintsPayloadPayload]
+            /// Columns where the file's dates are ambiguous. Name a layout in `date_formats` to settle each.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/column_hints`.
+            public var columnHints: Components.Schemas.TransferPreview.ColumnHintsPayload
+            /// One new record and the values it would hold.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload`.
+            public struct SamplesPayloadPayload: Codable, Hashable, Sendable {
+                /// Where the record is in the file.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/position`.
+                public var position: Swift.String
+                /// The record's match key, or `null`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/key`.
+                public var key: Swift.String?
+                /// The values the new record would hold.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/values`.
+                public struct ValuesPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `ValuesPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// The values the new record would hold.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/values`.
+                public var values: Components.Schemas.TransferPreview.SamplesPayloadPayload.ValuesPayload
+                /// Creates a new `SamplesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - position: Where the record is in the file.
+                ///   - key: The record's match key, or `null`.
+                ///   - values: The values the new record would hold.
+                public init(
+                    position: Swift.String,
+                    key: Swift.String? = nil,
+                    values: Components.Schemas.TransferPreview.SamplesPayloadPayload.ValuesPayload
+                ) {
+                    self.position = position
+                    self.key = key
+                    self.values = values
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case position
+                    case key
+                    case values
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.position = try container.decode(
+                        Swift.String.self,
+                        forKey: .position
+                    )
+                    self.key = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .key
+                    )
+                    self.values = try container.decode(
+                        Components.Schemas.TransferPreview.SamplesPayloadPayload.ValuesPayload.self,
+                        forKey: .values
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "position",
+                        "key",
+                        "values"
+                    ])
+                }
+            }
+            /// The first new records, up to 5, with their values.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/samples`.
+            public typealias SamplesPayload = [Components.Schemas.TransferPreview.SamplesPayloadPayload]
+            /// The first new records, up to 5, with their values.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/samples`.
+            public var samples: Components.Schemas.TransferPreview.SamplesPayload
+            /// What the import would do with one record.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload`.
+            public struct RecordsPayloadPayload: Codable, Hashable, Sendable {
+                /// Where the record is in the file.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/position`.
+                public var position: Swift.String
+                /// The record's match key, or `null`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/key`.
+                public var key: Swift.String?
+                /// What would happen to the record.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/outcome`.
+                @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case new = "new"
+                    case changed = "changed"
+                    case unchanged = "unchanged"
+                    case refused = "refused"
+                }
+                /// What would happen to the record.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/outcome`.
+                public var outcome: Components.Schemas.TransferPreview.RecordsPayloadPayload.OutcomePayload
+                /// One field of a changed record.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload`.
+                public struct ChangesPayloadPayload: Codable, Hashable, Sendable {
+                    /// The field that would change.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/field`.
+                    public var field: Swift.String
+                    /// The value Marfa holds now.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/in_marfa`.
+                    public var inMarfa: OpenAPIRuntime.OpenAPIValueContainer?
+                    /// The value the file gives.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/from_file`.
+                    public var fromFile: OpenAPIRuntime.OpenAPIValueContainer?
+                    /// Creates a new `ChangesPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - field: The field that would change.
+                    ///   - inMarfa: The value Marfa holds now.
+                    ///   - fromFile: The value the file gives.
+                    public init(
+                        field: Swift.String,
+                        inMarfa: OpenAPIRuntime.OpenAPIValueContainer? = nil,
+                        fromFile: OpenAPIRuntime.OpenAPIValueContainer? = nil
+                    ) {
+                        self.field = field
+                        self.inMarfa = inMarfa
+                        self.fromFile = fromFile
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case field
+                        case inMarfa = "in_marfa"
+                        case fromFile = "from_file"
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.field = try container.decode(
+                            Swift.String.self,
+                            forKey: .field
+                        )
+                        self.inMarfa = try container.decodeIfPresent(
+                            OpenAPIRuntime.OpenAPIValueContainer.self,
+                            forKey: .inMarfa
+                        )
+                        self.fromFile = try container.decodeIfPresent(
+                            OpenAPIRuntime.OpenAPIValueContainer.self,
+                            forKey: .fromFile
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "field",
+                            "in_marfa",
+                            "from_file"
+                        ])
+                    }
+                }
+                /// What would change. Present when `outcome` is `changed`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/changes`.
+                public typealias ChangesPayload = [Components.Schemas.TransferPreview.RecordsPayloadPayload.ChangesPayloadPayload]
+                /// What would change. Present when `outcome` is `changed`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/changes`.
+                public var changes: Components.Schemas.TransferPreview.RecordsPayloadPayload.ChangesPayload?
+                /// Why the record cannot be written. Present when `outcome` is `refused`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/reasons`.
+                public var reasons: [Swift.String]?
+                /// One link the record would add, move or remove.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/LinksPayload`.
+                public struct LinksPayloadPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `LinksPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// What would happen to the record's links. Present when the import has links.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/links`.
+                public typealias LinksPayload = [Components.Schemas.TransferPreview.RecordsPayloadPayload.LinksPayloadPayload]
+                /// What would happen to the record's links. Present when the import has links.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/links`.
+                public var links: Components.Schemas.TransferPreview.RecordsPayloadPayload.LinksPayload?
+                /// Creates a new `RecordsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - position: Where the record is in the file.
+                ///   - key: The record's match key, or `null`.
+                ///   - outcome: What would happen to the record.
+                ///   - changes: What would change. Present when `outcome` is `changed`.
+                ///   - reasons: Why the record cannot be written. Present when `outcome` is `refused`.
+                ///   - links: What would happen to the record's links. Present when the import has links.
+                public init(
+                    position: Swift.String,
+                    key: Swift.String? = nil,
+                    outcome: Components.Schemas.TransferPreview.RecordsPayloadPayload.OutcomePayload,
+                    changes: Components.Schemas.TransferPreview.RecordsPayloadPayload.ChangesPayload? = nil,
+                    reasons: [Swift.String]? = nil,
+                    links: Components.Schemas.TransferPreview.RecordsPayloadPayload.LinksPayload? = nil
+                ) {
+                    self.position = position
+                    self.key = key
+                    self.outcome = outcome
+                    self.changes = changes
+                    self.reasons = reasons
+                    self.links = links
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case position
+                    case key
+                    case outcome
+                    case changes
+                    case reasons
+                    case links
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.position = try container.decode(
+                        Swift.String.self,
+                        forKey: .position
+                    )
+                    self.key = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .key
+                    )
+                    self.outcome = try container.decode(
+                        Components.Schemas.TransferPreview.RecordsPayloadPayload.OutcomePayload.self,
+                        forKey: .outcome
+                    )
+                    self.changes = try container.decodeIfPresent(
+                        Components.Schemas.TransferPreview.RecordsPayloadPayload.ChangesPayload.self,
+                        forKey: .changes
+                    )
+                    self.reasons = try container.decodeIfPresent(
+                        [Swift.String].self,
+                        forKey: .reasons
+                    )
+                    self.links = try container.decodeIfPresent(
+                        Components.Schemas.TransferPreview.RecordsPayloadPayload.LinksPayload.self,
+                        forKey: .links
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "position",
+                        "key",
+                        "outcome",
+                        "changes",
+                        "reasons",
+                        "links"
+                    ])
+                }
+            }
+            /// What would happen to each record, in the file's order, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/records`.
+            public typealias RecordsPayload = [Components.Schemas.TransferPreview.RecordsPayloadPayload]
+            /// What would happen to each record, in the file's order, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/records`.
+            public var records: Components.Schemas.TransferPreview.RecordsPayload
+            /// How many records the file holds, which `records` may list only in part.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/records_total`.
+            public var recordsTotal: Swift.Int
+            /// `true` if `records` lists every record, `false` if it stops at 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/records_listed`.
+            public var recordsListed: Swift.Bool
+            /// How many links would change. Present when the import has links.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/link_counts`.
+            public struct LinkCountsPayload: Codable, Hashable, Sendable {
+                /// Links that would be added.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/link_counts/add`.
+                public var add: Swift.Int
+                /// Links that would move to another item.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/link_counts/move`.
+                public var move: Swift.Int
+                /// Links that would be removed.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferPreview/link_counts/remove`.
+                public var remove: Swift.Int
+                /// Creates a new `LinkCountsPayload`.
+                ///
+                /// - Parameters:
+                ///   - add: Links that would be added.
+                ///   - move: Links that would move to another item.
+                ///   - remove: Links that would be removed.
+                public init(
+                    add: Swift.Int,
+                    move: Swift.Int,
+                    remove: Swift.Int
+                ) {
+                    self.add = add
+                    self.move = move
+                    self.remove = remove
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case add
+                    case move
+                    case remove
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.add = try container.decode(
+                        Swift.Int.self,
+                        forKey: .add
+                    )
+                    self.move = try container.decode(
+                        Swift.Int.self,
+                        forKey: .move
+                    )
+                    self.remove = try container.decode(
+                        Swift.Int.self,
+                        forKey: .remove
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "add",
+                        "move",
+                        "remove"
+                    ])
+                }
+            }
+            /// How many links would change. Present when the import has links.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferPreview/link_counts`.
+            public var linkCounts: Components.Schemas.TransferPreview.LinkCountsPayload?
+            /// Creates a new `TransferPreview`.
+            ///
+            /// - Parameters:
+            ///   - counts: How many records fall in each outcome. They cover every record in the file.
+            ///   - columns: Where each header of the file goes.
+            ///   - newTable: The table Marfa would make, or `null` when the transfer writes into one that exists.
+            ///   - columnHints: Columns where the file's dates are ambiguous. Name a layout in `date_formats` to settle each.
+            ///   - samples: The first new records, up to 5, with their values.
+            ///   - records: What would happen to each record, in the file's order, up to the first 1,000.
+            ///   - recordsTotal: How many records the file holds, which `records` may list only in part.
+            ///   - recordsListed: `true` if `records` lists every record, `false` if it stops at 1,000.
+            ///   - linkCounts: How many links would change. Present when the import has links.
+            public init(
+                counts: Components.Schemas.TransferPreview.CountsPayload,
+                columns: Components.Schemas.TransferPreview.ColumnsPayload,
+                newTable: Components.Schemas.TransferPreview.NewTablePayload? = nil,
+                columnHints: Components.Schemas.TransferPreview.ColumnHintsPayload,
+                samples: Components.Schemas.TransferPreview.SamplesPayload,
+                records: Components.Schemas.TransferPreview.RecordsPayload,
+                recordsTotal: Swift.Int,
+                recordsListed: Swift.Bool,
+                linkCounts: Components.Schemas.TransferPreview.LinkCountsPayload? = nil
+            ) {
+                self.counts = counts
+                self.columns = columns
+                self.newTable = newTable
+                self.columnHints = columnHints
+                self.samples = samples
+                self.records = records
+                self.recordsTotal = recordsTotal
+                self.recordsListed = recordsListed
+                self.linkCounts = linkCounts
+            }
+            public enum CodingKeys: String, CodingKey {
+                case counts
+                case columns
+                case newTable = "new_table"
+                case columnHints = "column_hints"
+                case samples
+                case records
+                case recordsTotal = "records_total"
+                case recordsListed = "records_listed"
+                case linkCounts = "link_counts"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.counts = try container.decode(
+                    Components.Schemas.TransferPreview.CountsPayload.self,
+                    forKey: .counts
+                )
+                self.columns = try container.decode(
+                    Components.Schemas.TransferPreview.ColumnsPayload.self,
+                    forKey: .columns
+                )
+                self.newTable = try container.decodeIfPresent(
+                    Components.Schemas.TransferPreview.NewTablePayload.self,
+                    forKey: .newTable
+                )
+                self.columnHints = try container.decode(
+                    Components.Schemas.TransferPreview.ColumnHintsPayload.self,
+                    forKey: .columnHints
+                )
+                self.samples = try container.decode(
+                    Components.Schemas.TransferPreview.SamplesPayload.self,
+                    forKey: .samples
+                )
+                self.records = try container.decode(
+                    Components.Schemas.TransferPreview.RecordsPayload.self,
+                    forKey: .records
+                )
+                self.recordsTotal = try container.decode(
+                    Swift.Int.self,
+                    forKey: .recordsTotal
+                )
+                self.recordsListed = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .recordsListed
+                )
+                self.linkCounts = try container.decodeIfPresent(
+                    Components.Schemas.TransferPreview.LinkCountsPayload.self,
+                    forKey: .linkCounts
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "counts",
+                    "columns",
+                    "new_table",
+                    "column_hints",
+                    "samples",
+                    "records",
+                    "records_total",
+                    "records_listed",
+                    "link_counts"
+                ])
+            }
+        }
+        /// What you need to take back what the import saved. It is always whole, whatever the lists in the report omit.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferUndo`.
+        public struct TransferUndo: Codable, Hashable, Sendable {
+            /// The IDs of the row batches written, which `POST /items/{id}/tables/{name}/batches/{batch_id}/undo` takes back.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/row_batches`.
+            public var rowBatches: [Swift.String]
+            /// The IDs of the items created.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/created_items`.
+            public var createdItems: [Swift.String]
+            /// One item the import changed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/ChangedItemsPayload`.
+            public struct ChangedItemsPayloadPayload: Codable, Hashable, Sendable {
+                /// The ID of the item.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/ChangedItemsPayload/id`.
+                public var id: Swift.String
+                /// The item's version before the import changed it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/ChangedItemsPayload/version_before`.
+                public var versionBefore: Swift.Int
+                /// The item's version after.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/ChangedItemsPayload/version_after`.
+                public var versionAfter: Swift.Int
+                /// Creates a new `ChangedItemsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the item.
+                ///   - versionBefore: The item's version before the import changed it.
+                ///   - versionAfter: The item's version after.
+                public init(
+                    id: Swift.String,
+                    versionBefore: Swift.Int,
+                    versionAfter: Swift.Int
+                ) {
+                    self.id = id
+                    self.versionBefore = versionBefore
+                    self.versionAfter = versionAfter
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case id
+                    case versionBefore = "version_before"
+                    case versionAfter = "version_after"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.id = try container.decode(
+                        Swift.String.self,
+                        forKey: .id
+                    )
+                    self.versionBefore = try container.decode(
+                        Swift.Int.self,
+                        forKey: .versionBefore
+                    )
+                    self.versionAfter = try container.decode(
+                        Swift.Int.self,
+                        forKey: .versionAfter
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "id",
+                        "version_before",
+                        "version_after"
+                    ])
+                }
+            }
+            /// The items changed, with the versions to restore.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/changed_items`.
+            public typealias ChangedItemsPayload = [Components.Schemas.TransferUndo.ChangedItemsPayloadPayload]
+            /// The items changed, with the versions to restore.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/changed_items`.
+            public var changedItems: Components.Schemas.TransferUndo.ChangedItemsPayload
+            /// The IDs of the links added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/added_links`.
+            public var addedLinks: [Swift.String]
+            /// One link the import moved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/MovedLinksPayload`.
+            public struct MovedLinksPayloadPayload: Codable, Hashable, Sendable {
+                /// The ID of the link.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/MovedLinksPayload/edge_id`.
+                public var edgeId: Swift.String
+                /// The ID of the item the link pointed to before.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/MovedLinksPayload/from_to_id`.
+                public var fromToId: Swift.String
+                /// The ID of the item it points to now.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/MovedLinksPayload/to_id`.
+                public var toId: Swift.String
+                /// Creates a new `MovedLinksPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - edgeId: The ID of the link.
+                ///   - fromToId: The ID of the item the link pointed to before.
+                ///   - toId: The ID of the item it points to now.
+                public init(
+                    edgeId: Swift.String,
+                    fromToId: Swift.String,
+                    toId: Swift.String
+                ) {
+                    self.edgeId = edgeId
+                    self.fromToId = fromToId
+                    self.toId = toId
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case edgeId = "edge_id"
+                    case fromToId = "from_to_id"
+                    case toId = "to_id"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.edgeId = try container.decode(
+                        Swift.String.self,
+                        forKey: .edgeId
+                    )
+                    self.fromToId = try container.decode(
+                        Swift.String.self,
+                        forKey: .fromToId
+                    )
+                    self.toId = try container.decode(
+                        Swift.String.self,
+                        forKey: .toId
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "edge_id",
+                        "from_to_id",
+                        "to_id"
+                    ])
+                }
+            }
+            /// The links moved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/moved_links`.
+            public typealias MovedLinksPayload = [Components.Schemas.TransferUndo.MovedLinksPayloadPayload]
+            /// The links moved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/moved_links`.
+            public var movedLinks: Components.Schemas.TransferUndo.MovedLinksPayload
+            /// One link the import removed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/RemovedLinksPayload`.
+            public struct RemovedLinksPayloadPayload: Codable, Hashable, Sendable {
+                /// The edge type of the link.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/RemovedLinksPayload/edge_type`.
+                public var edgeType: Swift.String
+                /// The ID of the item the link came from.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/RemovedLinksPayload/from_id`.
+                public var fromId: Swift.String
+                /// The ID of the item it pointed to.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferUndo/RemovedLinksPayload/to_id`.
+                public var toId: Swift.String
+                /// Creates a new `RemovedLinksPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - edgeType: The edge type of the link.
+                ///   - fromId: The ID of the item the link came from.
+                ///   - toId: The ID of the item it pointed to.
+                public init(
+                    edgeType: Swift.String,
+                    fromId: Swift.String,
+                    toId: Swift.String
+                ) {
+                    self.edgeType = edgeType
+                    self.fromId = fromId
+                    self.toId = toId
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case edgeType = "edge_type"
+                    case fromId = "from_id"
+                    case toId = "to_id"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.edgeType = try container.decode(
+                        Swift.String.self,
+                        forKey: .edgeType
+                    )
+                    self.fromId = try container.decode(
+                        Swift.String.self,
+                        forKey: .fromId
+                    )
+                    self.toId = try container.decode(
+                        Swift.String.self,
+                        forKey: .toId
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "edge_type",
+                        "from_id",
+                        "to_id"
+                    ])
+                }
+            }
+            /// The links removed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/removed_links`.
+            public typealias RemovedLinksPayload = [Components.Schemas.TransferUndo.RemovedLinksPayloadPayload]
+            /// The links removed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferUndo/removed_links`.
+            public var removedLinks: Components.Schemas.TransferUndo.RemovedLinksPayload
+            /// Creates a new `TransferUndo`.
+            ///
+            /// - Parameters:
+            ///   - rowBatches: The IDs of the row batches written, which `POST /items/{id}/tables/{name}/batches/{batch_id}/undo` takes back.
+            ///   - createdItems: The IDs of the items created.
+            ///   - changedItems: The items changed, with the versions to restore.
+            ///   - addedLinks: The IDs of the links added.
+            ///   - movedLinks: The links moved.
+            ///   - removedLinks: The links removed.
+            public init(
+                rowBatches: [Swift.String],
+                createdItems: [Swift.String],
+                changedItems: Components.Schemas.TransferUndo.ChangedItemsPayload,
+                addedLinks: [Swift.String],
+                movedLinks: Components.Schemas.TransferUndo.MovedLinksPayload,
+                removedLinks: Components.Schemas.TransferUndo.RemovedLinksPayload
+            ) {
+                self.rowBatches = rowBatches
+                self.createdItems = createdItems
+                self.changedItems = changedItems
+                self.addedLinks = addedLinks
+                self.movedLinks = movedLinks
+                self.removedLinks = removedLinks
+            }
+            public enum CodingKeys: String, CodingKey {
+                case rowBatches = "row_batches"
+                case createdItems = "created_items"
+                case changedItems = "changed_items"
+                case addedLinks = "added_links"
+                case movedLinks = "moved_links"
+                case removedLinks = "removed_links"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.rowBatches = try container.decode(
+                    [Swift.String].self,
+                    forKey: .rowBatches
+                )
+                self.createdItems = try container.decode(
+                    [Swift.String].self,
+                    forKey: .createdItems
+                )
+                self.changedItems = try container.decode(
+                    Components.Schemas.TransferUndo.ChangedItemsPayload.self,
+                    forKey: .changedItems
+                )
+                self.addedLinks = try container.decode(
+                    [Swift.String].self,
+                    forKey: .addedLinks
+                )
+                self.movedLinks = try container.decode(
+                    Components.Schemas.TransferUndo.MovedLinksPayload.self,
+                    forKey: .movedLinks
+                )
+                self.removedLinks = try container.decode(
+                    Components.Schemas.TransferUndo.RemovedLinksPayload.self,
+                    forKey: .removedLinks
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "row_batches",
+                    "created_items",
+                    "changed_items",
+                    "added_links",
+                    "moved_links",
+                    "removed_links"
+                ])
+            }
+        }
+        /// What the import did, true at any point it ended: every record is in exactly one place.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferReport`.
+        public struct TransferReport: Codable, Hashable, Sendable {
+            /// `true` if the transfer wrote what it was asked to, `false` if it ended before it wrote.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/saved`.
+            public var saved: Swift.Bool
+            /// `true` if every record was written or already held what the file says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/complete`.
+            public var complete: Swift.Bool
+            /// How many records were saved as new.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/created`.
+            public var created: Swift.Int
+            /// How many records changed an existing item or row.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/updated`.
+            public var updated: Swift.Int
+            /// How many records already held what the file says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/unchanged`.
+            public var unchanged: Swift.Int
+            /// Records the file holds that cannot be written, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/refused`.
+            public var refused: [Components.Schemas.TransferRefused]
+            /// Records whose item or row changed after the preview, so Marfa left them as they were, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/changed_since_preview`.
+            public var changedSincePreview: [Components.Schemas.TransferMark]
+            /// Records Marfa refused when it sent them, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/failed`.
+            public var failed: [Components.Schemas.TransferMark]
+            /// Records sent whose outcome is not known, because no answer came and Marfa could not read to find out, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/unsettled`.
+            public var unsettled: [Components.Schemas.TransferMark]
+            /// Links not written, or not known to be, for records counted as saved, up to the first 1,000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/links_not_written`.
+            public var linksNotWritten: [Components.Schemas.TransferMark]
+            /// How many records Marfa never sent, because the transfer stopped.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/not_attempted`.
+            public var notAttempted: Swift.Int
+            /// Why the transfer ended before the end of the file, or `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/stopped`.
+            public var stopped: Swift.String?
+            /// The ID of the table item Marfa made for the file, or `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/table`.
+            public var table: Swift.String?
+            /// The ID of a table item Marfa tried to make, where no answer says whether it exists, or `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/table_maybe`.
+            public var tableMaybe: Swift.String?
+            /// What you need to take back what the import saved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/undo`.
+            public var undo: Components.Schemas.TransferUndo
+            /// How many records each list holds in all, which a list may show only in part.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
+            public struct TotalsPayload: Codable, Hashable, Sendable {
+                /// How many records are in `refused`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferReport/totals/refused`.
+                public var refused: Swift.Int
+                /// How many records are in `changed_since_preview`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferReport/totals/changed_since_preview`.
+                public var changedSincePreview: Swift.Int
+                /// How many records are in `failed`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferReport/totals/failed`.
+                public var failed: Swift.Int
+                /// How many records are in `unsettled`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferReport/totals/unsettled`.
+                public var unsettled: Swift.Int
+                /// How many records are in `links_not_written`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferReport/totals/links_not_written`.
+                public var linksNotWritten: Swift.Int
+                /// Creates a new `TotalsPayload`.
+                ///
+                /// - Parameters:
+                ///   - refused: How many records are in `refused`.
+                ///   - changedSincePreview: How many records are in `changed_since_preview`.
+                ///   - failed: How many records are in `failed`.
+                ///   - unsettled: How many records are in `unsettled`.
+                ///   - linksNotWritten: How many records are in `links_not_written`.
+                public init(
+                    refused: Swift.Int,
+                    changedSincePreview: Swift.Int,
+                    failed: Swift.Int,
+                    unsettled: Swift.Int,
+                    linksNotWritten: Swift.Int
+                ) {
+                    self.refused = refused
+                    self.changedSincePreview = changedSincePreview
+                    self.failed = failed
+                    self.unsettled = unsettled
+                    self.linksNotWritten = linksNotWritten
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case refused
+                    case changedSincePreview = "changed_since_preview"
+                    case failed
+                    case unsettled
+                    case linksNotWritten = "links_not_written"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.refused = try container.decode(
+                        Swift.Int.self,
+                        forKey: .refused
+                    )
+                    self.changedSincePreview = try container.decode(
+                        Swift.Int.self,
+                        forKey: .changedSincePreview
+                    )
+                    self.failed = try container.decode(
+                        Swift.Int.self,
+                        forKey: .failed
+                    )
+                    self.unsettled = try container.decode(
+                        Swift.Int.self,
+                        forKey: .unsettled
+                    )
+                    self.linksNotWritten = try container.decode(
+                        Swift.Int.self,
+                        forKey: .linksNotWritten
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "refused",
+                        "changed_since_preview",
+                        "failed",
+                        "unsettled",
+                        "links_not_written"
+                    ])
+                }
+            }
+            /// How many records each list holds in all, which a list may show only in part.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
+            public var totals: Components.Schemas.TransferReport.TotalsPayload
+            /// Creates a new `TransferReport`.
+            ///
+            /// - Parameters:
+            ///   - saved: `true` if the transfer wrote what it was asked to, `false` if it ended before it wrote.
+            ///   - complete: `true` if every record was written or already held what the file says.
+            ///   - created: How many records were saved as new.
+            ///   - updated: How many records changed an existing item or row.
+            ///   - unchanged: How many records already held what the file says.
+            ///   - refused: Records the file holds that cannot be written, up to the first 1,000.
+            ///   - changedSincePreview: Records whose item or row changed after the preview, so Marfa left them as they were, up to the first 1,000.
+            ///   - failed: Records Marfa refused when it sent them, up to the first 1,000.
+            ///   - unsettled: Records sent whose outcome is not known, because no answer came and Marfa could not read to find out, up to the first 1,000.
+            ///   - linksNotWritten: Links not written, or not known to be, for records counted as saved, up to the first 1,000.
+            ///   - notAttempted: How many records Marfa never sent, because the transfer stopped.
+            ///   - stopped: Why the transfer ended before the end of the file, or `null`.
+            ///   - table: The ID of the table item Marfa made for the file, or `null`.
+            ///   - tableMaybe: The ID of a table item Marfa tried to make, where no answer says whether it exists, or `null`.
+            ///   - undo: What you need to take back what the import saved.
+            ///   - totals: How many records each list holds in all, which a list may show only in part.
+            public init(
+                saved: Swift.Bool,
+                complete: Swift.Bool,
+                created: Swift.Int,
+                updated: Swift.Int,
+                unchanged: Swift.Int,
+                refused: [Components.Schemas.TransferRefused],
+                changedSincePreview: [Components.Schemas.TransferMark],
+                failed: [Components.Schemas.TransferMark],
+                unsettled: [Components.Schemas.TransferMark],
+                linksNotWritten: [Components.Schemas.TransferMark],
+                notAttempted: Swift.Int,
+                stopped: Swift.String? = nil,
+                table: Swift.String? = nil,
+                tableMaybe: Swift.String? = nil,
+                undo: Components.Schemas.TransferUndo,
+                totals: Components.Schemas.TransferReport.TotalsPayload
+            ) {
+                self.saved = saved
+                self.complete = complete
+                self.created = created
+                self.updated = updated
+                self.unchanged = unchanged
+                self.refused = refused
+                self.changedSincePreview = changedSincePreview
+                self.failed = failed
+                self.unsettled = unsettled
+                self.linksNotWritten = linksNotWritten
+                self.notAttempted = notAttempted
+                self.stopped = stopped
+                self.table = table
+                self.tableMaybe = tableMaybe
+                self.undo = undo
+                self.totals = totals
+            }
+            public enum CodingKeys: String, CodingKey {
+                case saved
+                case complete
+                case created
+                case updated
+                case unchanged
+                case refused
+                case changedSincePreview = "changed_since_preview"
+                case failed
+                case unsettled
+                case linksNotWritten = "links_not_written"
+                case notAttempted = "not_attempted"
+                case stopped
+                case table
+                case tableMaybe = "table_maybe"
+                case undo
+                case totals
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.saved = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .saved
+                )
+                self.complete = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .complete
+                )
+                self.created = try container.decode(
+                    Swift.Int.self,
+                    forKey: .created
+                )
+                self.updated = try container.decode(
+                    Swift.Int.self,
+                    forKey: .updated
+                )
+                self.unchanged = try container.decode(
+                    Swift.Int.self,
+                    forKey: .unchanged
+                )
+                self.refused = try container.decode(
+                    [Components.Schemas.TransferRefused].self,
+                    forKey: .refused
+                )
+                self.changedSincePreview = try container.decode(
+                    [Components.Schemas.TransferMark].self,
+                    forKey: .changedSincePreview
+                )
+                self.failed = try container.decode(
+                    [Components.Schemas.TransferMark].self,
+                    forKey: .failed
+                )
+                self.unsettled = try container.decode(
+                    [Components.Schemas.TransferMark].self,
+                    forKey: .unsettled
+                )
+                self.linksNotWritten = try container.decode(
+                    [Components.Schemas.TransferMark].self,
+                    forKey: .linksNotWritten
+                )
+                self.notAttempted = try container.decode(
+                    Swift.Int.self,
+                    forKey: .notAttempted
+                )
+                self.stopped = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .stopped
+                )
+                self.table = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .table
+                )
+                self.tableMaybe = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .tableMaybe
+                )
+                self.undo = try container.decode(
+                    Components.Schemas.TransferUndo.self,
+                    forKey: .undo
+                )
+                self.totals = try container.decode(
+                    Components.Schemas.TransferReport.TotalsPayload.self,
+                    forKey: .totals
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "saved",
+                    "complete",
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "refused",
+                    "changed_since_preview",
+                    "failed",
+                    "unsettled",
+                    "links_not_written",
+                    "not_attempted",
+                    "stopped",
+                    "table",
+                    "table_maybe",
+                    "undo",
+                    "totals"
+                ])
+            }
+        }
+        /// Why a transfer failed. Present only when `phase` is `failed`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferError`.
+        public struct TransferError: Codable, Hashable, Sendable {
+            /// A machine-readable code for why the transfer failed, such as `file_too_large`, `sheet_needed`, `credential_revoked` or `server_stopped`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferError/code`.
+            public var code: Swift.String
+            /// Why the transfer failed, for a person to read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferError/message`.
+            public var message: Swift.String
+            /// Creates a new `TransferError`.
+            ///
+            /// - Parameters:
+            ///   - code: A machine-readable code for why the transfer failed, such as `file_too_large`, `sheet_needed`, `credential_revoked` or `server_stopped`.
+            ///   - message: Why the transfer failed, for a person to read.
+            public init(
+                code: Swift.String,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.code = try container.decode(
+                    Swift.String.self,
+                    forKey: .code
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "code",
+                    "message"
+                ])
+            }
+        }
+        /// A spreadsheet import or export Marfa runs. An import has a preview, progress and a report; an export has progress and a report, and its file is read with `GET /transfers/{id}/file`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Transfer`.
+        public struct Transfer: Codable, Hashable, Sendable {
+            /// Unique identifier for the transfer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/id`.
+            public var id: Swift.String
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case _import = "import"
+                case export = "export"
+            }
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/kind`.
+            public var kind: Components.Schemas.Transfer.KindPayload
+            /// Where the transfer is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/phase`.
+            public var phase: Components.Schemas.TransferPhase
+            /// Where the records are written. Present only for an import.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/target`.
+            public var target: Components.Schemas.TransferTarget?
+            /// `true` if the transfer writes without waiting for a confirm. Present only for an import.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/confirm`.
+            public var confirm: Swift.Bool?
+            /// What the export was asked to write. Present only for an export.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/export`.
+            public var export: Components.Schemas.TransferExport?
+            /// When the transfer was created, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/created_at`.
+            public var createdAt: Swift.String
+            /// When the transfer last changed or was last read while it held a preview, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/updated_at`.
+            public var updatedAt: Swift.String
+            /// When the transfer ended, in UTC. Absent until then.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/finished_at`.
+            public var finishedAt: Swift.String?
+            /// When a preview that is not read or confirmed expires, in UTC. Present only while `phase` is `previewed`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/expires_at`.
+            public var expiresAt: Swift.String?
+            /// How far the transfer has got.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/progress`.
+            public var progress: Components.Schemas.TransferProgress
+            /// What the import would write. Present once Marfa has read the file. An export has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/preview`.
+            public var preview: Components.Schemas.TransferPreview?
+            /// What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/report`.
+            public struct ReportPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Transfer/report/value1`.
+                public var value1: Components.Schemas.TransferReport?
+                /// - Remark: Generated from `#/components/schemas/Transfer/report/value2`.
+                public var value2: Components.Schemas.TransferExportReport?
+                /// Creates a new `ReportPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2:
+                public init(
+                    value1: Components.Schemas.TransferReport? = nil,
+                    value2: Components.Schemas.TransferExportReport? = nil
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    var errors: [any Swift.Error] = []
+                    do {
+                        self.value1 = try .init(from: decoder)
+                    } catch {
+                        errors.append(error)
+                    }
+                    do {
+                        self.value2 = try .init(from: decoder)
+                    } catch {
+                        errors.append(error)
+                    }
+                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                        [
+                            self.value1,
+                            self.value2
+                        ],
+                        type: Self.self,
+                        codingPath: decoder.codingPath,
+                        errors: errors
+                    )
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1?.encode(to: encoder)
+                    try self.value2?.encode(to: encoder)
+                }
+            }
+            /// What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/report`.
+            public var report: Components.Schemas.Transfer.ReportPayload?
+            /// Why the transfer failed. Present only when `phase` is `failed`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/error`.
+            public var error: Components.Schemas.TransferError?
+            /// Creates a new `Transfer`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier for the transfer.
+            ///   - kind: `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///   - phase: Where the transfer is.
+            ///   - target: Where the records are written. Present only for an import.
+            ///   - confirm: `true` if the transfer writes without waiting for a confirm. Present only for an import.
+            ///   - export: What the export was asked to write. Present only for an export.
+            ///   - createdAt: When the transfer was created, in UTC.
+            ///   - updatedAt: When the transfer last changed or was last read while it held a preview, in UTC.
+            ///   - finishedAt: When the transfer ended, in UTC. Absent until then.
+            ///   - expiresAt: When a preview that is not read or confirmed expires, in UTC. Present only while `phase` is `previewed`.
+            ///   - progress: How far the transfer has got.
+            ///   - preview: What the import would write. Present once Marfa has read the file. An export has none.
+            ///   - report: What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            ///   - error: Why the transfer failed. Present only when `phase` is `failed`.
+            public init(
+                id: Swift.String,
+                kind: Components.Schemas.Transfer.KindPayload,
+                phase: Components.Schemas.TransferPhase,
+                target: Components.Schemas.TransferTarget? = nil,
+                confirm: Swift.Bool? = nil,
+                export: Components.Schemas.TransferExport? = nil,
+                createdAt: Swift.String,
+                updatedAt: Swift.String,
+                finishedAt: Swift.String? = nil,
+                expiresAt: Swift.String? = nil,
+                progress: Components.Schemas.TransferProgress,
+                preview: Components.Schemas.TransferPreview? = nil,
+                report: Components.Schemas.Transfer.ReportPayload? = nil,
+                error: Components.Schemas.TransferError? = nil
+            ) {
+                self.id = id
+                self.kind = kind
+                self.phase = phase
+                self.target = target
+                self.confirm = confirm
+                self.export = export
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.finishedAt = finishedAt
+                self.expiresAt = expiresAt
+                self.progress = progress
+                self.preview = preview
+                self.report = report
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case phase
+                case target
+                case confirm
+                case export
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+                case finishedAt = "finished_at"
+                case expiresAt = "expires_at"
+                case progress
+                case preview
+                case report
+                case error
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.kind = try container.decode(
+                    Components.Schemas.Transfer.KindPayload.self,
+                    forKey: .kind
+                )
+                self.phase = try container.decode(
+                    Components.Schemas.TransferPhase.self,
+                    forKey: .phase
+                )
+                self.target = try container.decodeIfPresent(
+                    Components.Schemas.TransferTarget.self,
+                    forKey: .target
+                )
+                self.confirm = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .confirm
+                )
+                self.export = try container.decodeIfPresent(
+                    Components.Schemas.TransferExport.self,
+                    forKey: .export
+                )
+                self.createdAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .createdAt
+                )
+                self.updatedAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .updatedAt
+                )
+                self.finishedAt = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .finishedAt
+                )
+                self.expiresAt = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .expiresAt
+                )
+                self.progress = try container.decode(
+                    Components.Schemas.TransferProgress.self,
+                    forKey: .progress
+                )
+                self.preview = try container.decodeIfPresent(
+                    Components.Schemas.TransferPreview.self,
+                    forKey: .preview
+                )
+                self.report = try container.decodeIfPresent(
+                    Components.Schemas.Transfer.ReportPayload.self,
+                    forKey: .report
+                )
+                self.error = try container.decodeIfPresent(
+                    Components.Schemas.TransferError.self,
+                    forKey: .error
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "kind",
+                    "phase",
+                    "target",
+                    "confirm",
+                    "export",
+                    "created_at",
+                    "updated_at",
+                    "finished_at",
+                    "expires_at",
+                    "progress",
+                    "preview",
+                    "report",
+                    "error"
+                ])
+            }
+        }
+        /// The file to import, where its records go, and how to read them.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferImport`.
+        public struct TransferImport: Codable, Hashable, Sendable {
+            /// The hash of the file, as `POST /blobs` returned it. Send this or `content`, not both.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/blob`.
+            public var blob: Swift.String?
+            /// The file's text, for a file in a text format that fits in the request body. Send this or `blob`, not both.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/content`.
+            public var content: Swift.String?
+            /// The file's format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/format`.
+            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case csv = "csv"
+                case tsv = "tsv"
+                case json = "json"
+                case jsonl = "jsonl"
+                case xlsx = "xlsx"
+            }
+            /// The file's format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/format`.
+            public var format: Components.Schemas.TransferImport.FormatPayload
+            /// The sheet of a workbook to read. A workbook with several sheets needs it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/sheet`.
+            public var sheet: Swift.String?
+            /// The text encoding of a text file, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/encoding`.
+            public var encoding: Swift.String?
+            /// The ID of the type the items have. Name `type` and `name` to import items.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/type`.
+            public var _type: Swift.String?
+            /// The import's name, which keeps the items it saves apart from other imports. Needed with `type`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/name`.
+            public var name: Swift.String?
+            /// The ID of the item that holds the table. Name `item` and `table` to import into a table.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/item`.
+            public var item: Swift.String?
+            /// The name of the table. Needed with `item`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/table`.
+            public var table: Swift.String?
+            /// The title of a new table item Marfa makes from the file. Name it to import into a new table.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/new_table`.
+            public var newTable: Swift.String?
+            /// Where a header of the file goes, as header and field or column name. Defaults to matching a header to the field or column of the same name.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/map`.
+            public struct MapPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `MapPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Where a header of the file goes, as header and field or column name. Defaults to matching a header to the field or column of the same name.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/map`.
+            public var map: Components.Schemas.TransferImport.MapPayload?
+            /// Headers of the file to leave out.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/skip`.
+            public var skip: [Swift.String]?
+            /// The header whose value identifies a record, so that running the import again changes nothing already saved.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/match_key`.
+            public var matchKey: Swift.String?
+            /// The header whose value is the ID of the item or row to write. Names existing items or rows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/match_id`.
+            public var matchId: Swift.String?
+            /// The kind of each column of a new table, as header and kind. Marfa guesses a kind for a header not named. Only `new_table` takes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/kinds`.
+            public struct KindsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `KindsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The kind of each column of a new table, as header and kind. Marfa guesses a kind for a header not named. Only `new_table` takes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/kinds`.
+            public var kinds: Components.Schemas.TransferImport.KindsPayload?
+            /// What a blank cell does: `keep` leaves the value Marfa holds, `clear` removes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/blanks`.
+            @frozen public enum BlanksPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case keep = "keep"
+                case clear = "clear"
+            }
+            /// What a blank cell does: `keep` leaves the value Marfa holds, `clear` removes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/blanks`.
+            public var blanks: Components.Schemas.TransferImport.BlanksPayload?
+            /// The date layout of a header, as header and layout, such as `DD/MM/YYYY`. Settles a header the preview lists in `column_hints`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/date_formats`.
+            public struct DateFormatsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `DateFormatsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The date layout of a header, as header and layout, such as `DD/MM/YYYY`. Settles a header the preview lists in `column_hints`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/date_formats`.
+            public var dateFormats: Components.Schemas.TransferImport.DateFormatsPayload?
+            /// The time zone for dates and times with no zone or offset, as an IANA name. With none named, Marfa refuses a record whose date or time has no zone or offset.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/time_zone`.
+            public var timeZone: Swift.String?
+            /// A link to write from each item, as `HEADER=EDGE_TYPE:TARGET`. Only an import of items takes it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/links`.
+            public var links: [Swift.String]?
+            /// `true` to write as soon as the file is read. Otherwise the transfer stops at `previewed`, saves nothing, and waits for `POST /transfers/{id}/confirm`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferImport/confirm`.
+            public var confirm: Swift.Bool?
+            /// Creates a new `TransferImport`.
+            ///
+            /// - Parameters:
+            ///   - blob: The hash of the file, as `POST /blobs` returned it. Send this or `content`, not both.
+            ///   - content: The file's text, for a file in a text format that fits in the request body. Send this or `blob`, not both.
+            ///   - format: The file's format.
+            ///   - sheet: The sheet of a workbook to read. A workbook with several sheets needs it.
+            ///   - encoding: The text encoding of a text file, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says.
+            ///   - _type: The ID of the type the items have. Name `type` and `name` to import items.
+            ///   - name: The import's name, which keeps the items it saves apart from other imports. Needed with `type`.
+            ///   - item: The ID of the item that holds the table. Name `item` and `table` to import into a table.
+            ///   - table: The name of the table. Needed with `item`.
+            ///   - newTable: The title of a new table item Marfa makes from the file. Name it to import into a new table.
+            ///   - map: Where a header of the file goes, as header and field or column name. Defaults to matching a header to the field or column of the same name.
+            ///   - skip: Headers of the file to leave out.
+            ///   - matchKey: The header whose value identifies a record, so that running the import again changes nothing already saved.
+            ///   - matchId: The header whose value is the ID of the item or row to write. Names existing items or rows.
+            ///   - kinds: The kind of each column of a new table, as header and kind. Marfa guesses a kind for a header not named. Only `new_table` takes it.
+            ///   - blanks: What a blank cell does: `keep` leaves the value Marfa holds, `clear` removes it.
+            ///   - dateFormats: The date layout of a header, as header and layout, such as `DD/MM/YYYY`. Settles a header the preview lists in `column_hints`.
+            ///   - timeZone: The time zone for dates and times with no zone or offset, as an IANA name. With none named, Marfa refuses a record whose date or time has no zone or offset.
+            ///   - links: A link to write from each item, as `HEADER=EDGE_TYPE:TARGET`. Only an import of items takes it.
+            ///   - confirm: `true` to write as soon as the file is read. Otherwise the transfer stops at `previewed`, saves nothing, and waits for `POST /transfers/{id}/confirm`.
+            public init(
+                blob: Swift.String? = nil,
+                content: Swift.String? = nil,
+                format: Components.Schemas.TransferImport.FormatPayload,
+                sheet: Swift.String? = nil,
+                encoding: Swift.String? = nil,
+                _type: Swift.String? = nil,
+                name: Swift.String? = nil,
+                item: Swift.String? = nil,
+                table: Swift.String? = nil,
+                newTable: Swift.String? = nil,
+                map: Components.Schemas.TransferImport.MapPayload? = nil,
+                skip: [Swift.String]? = nil,
+                matchKey: Swift.String? = nil,
+                matchId: Swift.String? = nil,
+                kinds: Components.Schemas.TransferImport.KindsPayload? = nil,
+                blanks: Components.Schemas.TransferImport.BlanksPayload? = nil,
+                dateFormats: Components.Schemas.TransferImport.DateFormatsPayload? = nil,
+                timeZone: Swift.String? = nil,
+                links: [Swift.String]? = nil,
+                confirm: Swift.Bool? = nil
+            ) {
+                self.blob = blob
+                self.content = content
+                self.format = format
+                self.sheet = sheet
+                self.encoding = encoding
+                self._type = _type
+                self.name = name
+                self.item = item
+                self.table = table
+                self.newTable = newTable
+                self.map = map
+                self.skip = skip
+                self.matchKey = matchKey
+                self.matchId = matchId
+                self.kinds = kinds
+                self.blanks = blanks
+                self.dateFormats = dateFormats
+                self.timeZone = timeZone
+                self.links = links
+                self.confirm = confirm
+            }
+            public enum CodingKeys: String, CodingKey {
+                case blob
+                case content
+                case format
+                case sheet
+                case encoding
+                case _type = "type"
+                case name
+                case item
+                case table
+                case newTable = "new_table"
+                case map
+                case skip
+                case matchKey = "match_key"
+                case matchId = "match_id"
+                case kinds
+                case blanks
+                case dateFormats = "date_formats"
+                case timeZone = "time_zone"
+                case links
+                case confirm
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.blob = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .blob
+                )
+                self.content = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .content
+                )
+                self.format = try container.decode(
+                    Components.Schemas.TransferImport.FormatPayload.self,
+                    forKey: .format
+                )
+                self.sheet = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .sheet
+                )
+                self.encoding = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .encoding
+                )
+                self._type = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: ._type
+                )
+                self.name = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.item = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .item
+                )
+                self.table = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .table
+                )
+                self.newTable = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .newTable
+                )
+                self.map = try container.decodeIfPresent(
+                    Components.Schemas.TransferImport.MapPayload.self,
+                    forKey: .map
+                )
+                self.skip = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .skip
+                )
+                self.matchKey = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .matchKey
+                )
+                self.matchId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .matchId
+                )
+                self.kinds = try container.decodeIfPresent(
+                    Components.Schemas.TransferImport.KindsPayload.self,
+                    forKey: .kinds
+                )
+                self.blanks = try container.decodeIfPresent(
+                    Components.Schemas.TransferImport.BlanksPayload.self,
+                    forKey: .blanks
+                )
+                self.dateFormats = try container.decodeIfPresent(
+                    Components.Schemas.TransferImport.DateFormatsPayload.self,
+                    forKey: .dateFormats
+                )
+                self.timeZone = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .timeZone
+                )
+                self.links = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .links
+                )
+                self.confirm = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .confirm
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "blob",
+                    "content",
+                    "format",
+                    "sheet",
+                    "encoding",
+                    "type",
+                    "name",
+                    "item",
+                    "table",
+                    "new_table",
+                    "map",
+                    "skip",
+                    "match_key",
+                    "match_id",
+                    "kinds",
+                    "blanks",
+                    "date_formats",
+                    "time_zone",
+                    "links",
+                    "confirm"
+                ])
+            }
+        }
+        /// What to transfer: an import or an export.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferRequest`.
+        @frozen public enum TransferRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TransferRequest/case1`.
+            public struct Case1Payload: Codable, Hashable, Sendable {
+                /// The file to import and how to read it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferRequest/case1/import`.
+                public var _import: Components.Schemas.TransferImport
+                /// Creates a new `Case1Payload`.
+                ///
+                /// - Parameters:
+                ///   - _import: The file to import and how to read it.
+                public init(_import: Components.Schemas.TransferImport) {
+                    self._import = _import
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case _import = "import"
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self._import = try container.decode(
+                        Components.Schemas.TransferImport.self,
+                        forKey: ._import
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "import"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TransferRequest/case1`.
+            case case1(Components.Schemas.TransferRequest.Case1Payload)
+            /// - Remark: Generated from `#/components/schemas/TransferRequest/case2`.
+            public struct Case2Payload: Codable, Hashable, Sendable {
+                /// The records to write as a file.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferRequest/case2/export`.
+                public var export: Components.Schemas.TransferExport
+                /// Creates a new `Case2Payload`.
+                ///
+                /// - Parameters:
+                ///   - export: The records to write as a file.
+                public init(export: Components.Schemas.TransferExport) {
+                    self.export = export
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case export
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.export = try container.decode(
+                        Components.Schemas.TransferExport.self,
+                        forKey: .export
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "export"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TransferRequest/case2`.
+            case case2(Components.Schemas.TransferRequest.Case2Payload)
+            public init(from decoder: any Swift.Decoder) throws {
+                var errors: [any Swift.Error] = []
+                do {
+                    self = .case1(try .init(from: decoder))
+                    return
+                } catch {
+                    errors.append(error)
+                }
+                do {
+                    self = .case2(try .init(from: decoder))
+                    return
+                } catch {
+                    errors.append(error)
+                }
+                throw Swift.DecodingError.failedToDecodeOneOfSchema(
+                    type: Self.self,
+                    codingPath: decoder.codingPath,
+                    errors: errors
+                )
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                switch self {
+                case let .case1(value):
+                    try value.encode(to: encoder)
+                case let .case2(value):
+                    try value.encode(to: encoder)
+                }
+            }
+        }
+        /// The records to write as a file and the format to write them in. Name one selection: `type` with an optional `filter`, `view` with an optional `type`, or `item` with `table`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferExport`.
+        public struct TransferExport: Codable, Hashable, Sendable {
+            /// The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/format`.
+            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case csv = "csv"
+                case tsv = "tsv"
+                case json = "json"
+                case jsonl = "jsonl"
+            }
+            /// The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/format`.
+            public var format: Components.Schemas.TransferExport.FormatPayload
+            /// The ID of the type whose items to write. Items of its subtypes are left out and counted in the report. Alone or with `filter`, it selects items; with `view`, it names the type of the view's items.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/type`.
+            public var _type: Swift.String?
+            /// A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type`, not with `view`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/filter`.
+            public var filter: Swift.String?
+            /// The ID of a saved view. Its items are written in the view's order, and they must all be of one type unless `type` names it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/view`.
+            public var view: Swift.String?
+            /// The ID of an item that holds a table. Send it with `table`, and with no other selection.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/item`.
+            public var item: Swift.String?
+            /// The name of the table whose rows to write, in the item `item`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/table`.
+            public var table: Swift.String?
+            /// `true` to put an apostrophe before each cell a spreadsheet may run as a formula. For `csv` and `tsv` only. Defaults to `false`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/guard_formulas`.
+            public var guardFormulas: Swift.Bool?
+            /// Creates a new `TransferExport`.
+            ///
+            /// - Parameters:
+            ///   - format: The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
+            ///   - _type: The ID of the type whose items to write. Items of its subtypes are left out and counted in the report. Alone or with `filter`, it selects items; with `view`, it names the type of the view's items.
+            ///   - filter: A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type`, not with `view`.
+            ///   - view: The ID of a saved view. Its items are written in the view's order, and they must all be of one type unless `type` names it.
+            ///   - item: The ID of an item that holds a table. Send it with `table`, and with no other selection.
+            ///   - table: The name of the table whose rows to write, in the item `item`.
+            ///   - guardFormulas: `true` to put an apostrophe before each cell a spreadsheet may run as a formula. For `csv` and `tsv` only. Defaults to `false`.
+            public init(
+                format: Components.Schemas.TransferExport.FormatPayload,
+                _type: Swift.String? = nil,
+                filter: Swift.String? = nil,
+                view: Swift.String? = nil,
+                item: Swift.String? = nil,
+                table: Swift.String? = nil,
+                guardFormulas: Swift.Bool? = nil
+            ) {
+                self.format = format
+                self._type = _type
+                self.filter = filter
+                self.view = view
+                self.item = item
+                self.table = table
+                self.guardFormulas = guardFormulas
+            }
+            public enum CodingKeys: String, CodingKey {
+                case format
+                case _type = "type"
+                case filter
+                case view
+                case item
+                case table
+                case guardFormulas = "guard_formulas"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.format = try container.decode(
+                    Components.Schemas.TransferExport.FormatPayload.self,
+                    forKey: .format
+                )
+                self._type = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: ._type
+                )
+                self.filter = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .filter
+                )
+                self.view = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .view
+                )
+                self.item = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .item
+                )
+                self.table = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .table
+                )
+                self.guardFormulas = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .guardFormulas
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "format",
+                    "type",
+                    "filter",
+                    "view",
+                    "item",
+                    "table",
+                    "guard_formulas"
+                ])
+            }
+        }
+        /// What an export wrote.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferExportReport`.
+        public struct TransferExportReport: Codable, Hashable, Sendable {
+            /// `true` if the export wrote its file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/complete`.
+            public var complete: Swift.Bool
+            /// Why the export ended with no file, or `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/stopped`.
+            public var stopped: Swift.String?
+            /// The format of the file. Absent when the export ended with no file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/format`.
+            public var format: Swift.String?
+            /// How many records the file holds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/records`.
+            public var records: Swift.Int
+            /// The size of the file in bytes, or `null` when the export ended with no file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/size_bytes`.
+            public var sizeBytes: Swift.Int?
+            /// The type of the items the file holds, or `null` for the rows of a table. Absent when the export ended with no file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/type`.
+            public var _type: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
+            /// The name the file is saved under, which `GET /transfers/{id}/file` gives in `Content-Disposition`. Absent when the export ended with no file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/file_name`.
+            public var fileName: Swift.String?
+            /// How many selected items were left out because they are of another type than the file's, by type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/left_out`.
+            public struct LeftOutPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.Int]
+                /// Creates a new `LeftOutPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.Int] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// How many selected items were left out because they are of another type than the file's, by type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/left_out`.
+            public var leftOut: Components.Schemas.TransferExportReport.LeftOutPayload?
+            /// How many items the selection matched that are in the bin, and so are left out.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/in_bin`.
+            public var inBin: Swift.Int?
+            /// How many text cells start with `=`, `+`, `-`, `@`, a tab or a carriage return, which a spreadsheet may run as a formula.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/formula_cells`.
+            public var formulaCells: Swift.Int?
+            /// How many of those cells have an apostrophe before them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/guarded_cells`.
+            public var guardedCells: Swift.Int?
+            /// How many items or rows hold values for fields or columns that the type or table doesn't declare, which are not in the file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/undeclared_records`.
+            public var undeclaredRecords: Swift.Int?
+            /// The names of those fields or columns.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/undeclared_names`.
+            public var undeclaredNames: [Swift.String]?
+            /// How many rows name an item in an item column that the credential can't read, so that cell is empty.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExportReport/withheld_records`.
+            public var withheldRecords: Swift.Int?
+            /// Creates a new `TransferExportReport`.
+            ///
+            /// - Parameters:
+            ///   - complete: `true` if the export wrote its file.
+            ///   - stopped: Why the export ended with no file, or `null`.
+            ///   - format: The format of the file. Absent when the export ended with no file.
+            ///   - records: How many records the file holds.
+            ///   - sizeBytes: The size of the file in bytes, or `null` when the export ended with no file.
+            ///   - _type: The type of the items the file holds, or `null` for the rows of a table. Absent when the export ended with no file.
+            ///   - fileName: The name the file is saved under, which `GET /transfers/{id}/file` gives in `Content-Disposition`. Absent when the export ended with no file.
+            ///   - leftOut: How many selected items were left out because they are of another type than the file's, by type.
+            ///   - inBin: How many items the selection matched that are in the bin, and so are left out.
+            ///   - formulaCells: How many text cells start with `=`, `+`, `-`, `@`, a tab or a carriage return, which a spreadsheet may run as a formula.
+            ///   - guardedCells: How many of those cells have an apostrophe before them.
+            ///   - undeclaredRecords: How many items or rows hold values for fields or columns that the type or table doesn't declare, which are not in the file.
+            ///   - undeclaredNames: The names of those fields or columns.
+            ///   - withheldRecords: How many rows name an item in an item column that the credential can't read, so that cell is empty.
+            public init(
+                complete: Swift.Bool,
+                stopped: Swift.String? = nil,
+                format: Swift.String? = nil,
+                records: Swift.Int,
+                sizeBytes: Swift.Int? = nil,
+                _type: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
+                fileName: Swift.String? = nil,
+                leftOut: Components.Schemas.TransferExportReport.LeftOutPayload? = nil,
+                inBin: Swift.Int? = nil,
+                formulaCells: Swift.Int? = nil,
+                guardedCells: Swift.Int? = nil,
+                undeclaredRecords: Swift.Int? = nil,
+                undeclaredNames: [Swift.String]? = nil,
+                withheldRecords: Swift.Int? = nil
+            ) {
+                self.complete = complete
+                self.stopped = stopped
+                self.format = format
+                self.records = records
+                self.sizeBytes = sizeBytes
+                self._type = _type
+                self.fileName = fileName
+                self.leftOut = leftOut
+                self.inBin = inBin
+                self.formulaCells = formulaCells
+                self.guardedCells = guardedCells
+                self.undeclaredRecords = undeclaredRecords
+                self.undeclaredNames = undeclaredNames
+                self.withheldRecords = withheldRecords
+            }
+            public enum CodingKeys: String, CodingKey {
+                case complete
+                case stopped
+                case format
+                case records
+                case sizeBytes = "size_bytes"
+                case _type = "type"
+                case fileName = "file_name"
+                case leftOut = "left_out"
+                case inBin = "in_bin"
+                case formulaCells = "formula_cells"
+                case guardedCells = "guarded_cells"
+                case undeclaredRecords = "undeclared_records"
+                case undeclaredNames = "undeclared_names"
+                case withheldRecords = "withheld_records"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.complete = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .complete
+                )
+                self.stopped = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .stopped
+                )
+                self.format = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .format
+                )
+                self.records = try container.decode(
+                    Swift.Int.self,
+                    forKey: .records
+                )
+                self.sizeBytes = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .sizeBytes
+                )
+                self._type = try container.decodeIfPresent(
+                    Components.Schemas.MarfaNullableMarfaInline00404e686415370f.self,
+                    forKey: ._type
+                )
+                self.fileName = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .fileName
+                )
+                self.leftOut = try container.decodeIfPresent(
+                    Components.Schemas.TransferExportReport.LeftOutPayload.self,
+                    forKey: .leftOut
+                )
+                self.inBin = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .inBin
+                )
+                self.formulaCells = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .formulaCells
+                )
+                self.guardedCells = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .guardedCells
+                )
+                self.undeclaredRecords = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .undeclaredRecords
+                )
+                self.undeclaredNames = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .undeclaredNames
+                )
+                self.withheldRecords = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .withheldRecords
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "complete",
+                    "stopped",
+                    "format",
+                    "records",
+                    "size_bytes",
+                    "type",
+                    "file_name",
+                    "left_out",
+                    "in_bin",
+                    "formula_cells",
+                    "guarded_cells",
+                    "undeclared_records",
+                    "undeclared_names",
+                    "withheld_records"
+                ])
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal`.
+        public struct TransferFileNotFoundRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case transferFileNotFound = "transfer_file_not_found"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error/code`.
+                public var code: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error/details`.
+                public var details: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferFileNotFoundRefusal/error`.
+            public var error: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload
+            /// Creates a new `TransferFileNotFoundRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
             }
         }
         /// - Remark: Generated from `#/components/schemas/MarfaNull`.
