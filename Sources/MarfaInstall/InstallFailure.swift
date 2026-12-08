@@ -1,0 +1,142 @@
+#if os(macOS)
+import Foundation
+
+/// Why a step of setting up, running or removing Marfa or the connector host did not finish.
+///
+/// A step that stops part-way can leave files behind; running it again is safe and repeats only what is not yet done.
+public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible {
+    /// The step that did not finish.
+    public enum Stage: Sendable, Hashable {
+        /// Fetching an install script, or the script downloading a release.
+        case downloading
+        /// The install script checking the release and putting the programs in place.
+        case installing
+        /// `marfa server install` setting up and starting the server.
+        case starting
+        case setupLink
+        case status
+        case start
+        case stop
+        case restart
+        case upgrade
+        /// `marfa server uninstall`, or deleting the programs after it.
+        case removing
+        case connectorHostUpdate
+        case connectorHostSettings
+    }
+
+    /// How it ended.
+    public enum Kind: Sendable, Hashable {
+        /// The app canceled it.
+        case canceled
+        /// It did not end within its time limit, and was stopped.
+        case timedOut
+        /// The script could not be downloaded.
+        case network
+        /// The program refused, with ``InstallFailure/exitStatus`` and ``InstallFailure/reason``.
+        case refused
+        /// The program was ended by a signal from elsewhere.
+        case killed
+        /// The program finished but printed an answer this package cannot read.
+        case unreadable
+        /// The program is not there, or could not be started.
+        case notStarted
+    }
+
+    public let stage: Stage
+    public let kind: Kind
+    /// The program's exit status, when it ended on its own.
+    public let exitStatus: Int32?
+    /// The program's own reason, such as the install script's last `marfa install:` line or the command line's error
+    /// message, which can run to several lines.
+    public let reason: String
+    /// The command line's error code, such as `usage` or `install`.
+    public let code: String?
+
+    public init(stage: Stage, kind: Kind, exitStatus: Int32? = nil, reason: String, code: String? = nil) {
+        self.stage = stage
+        self.kind = kind
+        self.exitStatus = exitStatus
+        self.reason = reason
+        self.code = code
+    }
+
+    /// The reason's first line, for a short message; ``InstallConfiguration/log`` holds the rest of a server's story.
+    public var summary: String {
+        String(reason.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: true).first ?? "")
+    }
+
+    public var description: String { reason }
+}
+
+// What a command line or script said when it failed.
+struct Refusal: Sendable, Hashable {
+    let reason: String
+    let code: String?
+    let serverCode: String?
+
+    // The command line's `--json` refusal is the last line of standard error, `{"error":{"code","message"},"exit"}`.
+    static func commandLine(_ result: ProgramResult) -> Refusal {
+        if let last = result.errors.last(where: { !$0.isEmpty }),
+            let envelope = try? JSONDecoder().decode(Envelope.self, from: Data(last.utf8))
+        {
+            return Refusal(
+                reason: envelope.error.message, code: envelope.error.code, serverCode: envelope.error.server?.code)
+        }
+        return plain(result, prefix: "marfa: ")
+    }
+
+    // `install.sh` writes each refusal as `marfa install: <reason>`, and `install-host.sh` and the connector host as
+    // `marfa-connector-host: <reason>`.
+    static func plain(_ result: ProgramResult, prefix: String) -> Refusal {
+        let errors = result.errors.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        if let marked = errors.last(where: { $0.hasPrefix(prefix) }) {
+            return Refusal(reason: String(marked.dropFirst(prefix.count)), code: nil, serverCode: nil)
+        }
+        if let last = errors.last ?? result.output.last(where: { !$0.isEmpty }) {
+            return Refusal(reason: last, code: nil, serverCode: nil)
+        }
+        return Refusal(reason: "", code: nil, serverCode: nil)
+    }
+
+    private struct Envelope: Decodable {
+        struct Server: Decodable { let code: String? }
+        struct Body: Decodable {
+            let code: String?
+            let message: String
+            let server: Server?
+        }
+        let error: Body
+    }
+}
+
+extension InstallFailure {
+    // Every end but a clean exit 0, and a launch that failed, become a failure of `stage`.
+    static func of(
+        _ result: ProgramResult, stage: Stage, program: String, refusal: (ProgramResult) -> Refusal
+    ) -> InstallFailure? {
+        switch result.end {
+        case .exited(0): return nil
+        case .exited(let status):
+            let said = refusal(result)
+            return InstallFailure(
+                stage: stage, kind: .refused, exitStatus: status,
+                reason: said.reason.isEmpty
+                    ? "\(program) ended with status \(status) and gave no reason." : said.reason,
+                code: said.code)
+        case .signaled(let signal):
+            return InstallFailure(
+                stage: stage, kind: .killed, reason: "\(program) was ended by signal \(signal) before it finished.")
+        case .timedOut:
+            return InstallFailure(
+                stage: stage, kind: .timedOut, reason: "\(program) did not finish in time, so it was stopped.")
+        case .canceled:
+            return InstallFailure(stage: stage, kind: .canceled, reason: "\(program) was canceled.")
+        }
+    }
+
+    static func notStarted(_ failure: LaunchFailure, stage: Stage) -> InstallFailure {
+        InstallFailure(stage: stage, kind: .notStarted, reason: failure.message)
+    }
+}
+#endif

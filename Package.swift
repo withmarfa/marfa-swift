@@ -11,6 +11,8 @@ let package = Package(
         .library(name: "MarfaTesting", targets: ["MarfaTesting"]),
         .library(name: "MarfaIcons", targets: ["MarfaIcons"]),
         .library(name: "MarfaBrandIcons", targets: ["MarfaBrandIcons"]),
+        // macOS only: its sources build to nothing for iOS.
+        .library(name: "MarfaInstall", targets: ["MarfaInstall"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.11.0"),
@@ -48,6 +50,10 @@ let package = Package(
             name: "MarfaBrandIcons",
             dependencies: ["MarfaIcons"],
             resources: [.process("SimpleIcons.xcassets")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .target(
+            name: "MarfaInstall",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
@@ -90,6 +96,11 @@ let package = Package(
             name: "MarfaImportTests",
             dependencies: ["Marfa"],
             swiftSettings: [.swiftLanguageMode(.v6), .enableUpcomingFeature("MemberImportVisibility")]
+        ),
+        .testTarget(
+            name: "MarfaInstallTests",
+            dependencies: ["Marfa", "MarfaInstall"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "MarfaTypesTests",

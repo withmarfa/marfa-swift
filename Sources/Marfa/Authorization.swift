@@ -5,8 +5,9 @@ import Synchronization
 /// Signs an app in to one Marfa server, with the owner's approval, and keeps the sign-in in the keychain.
 ///
 /// Sign in with a browser through ``signIn(presentingFrom:prefersEphemeralWebBrowserSession:)`` or ``signIn(using:)``,
-/// or without one through ``startDeviceSignIn()``. Then open a copy with ``Server/init(url:credential:)``, which renews
-/// the access token with the kept refresh token whenever the server refuses it.
+/// through a new Marfa's setup link with ``signIn(throughSetupLink:presentingFrom:prefersEphemeralWebBrowserSession:)``,
+/// or without a browser through ``startDeviceSignIn()``. Then open a copy with ``Server/init(url:credential:)``, which
+/// renews the access token with the kept refresh token whenever the server refuses it.
 ///
 /// The first sign-in registers the app as a native client and keeps the registration with the tokens. A later sign-in
 /// to the same server reuses it when it uses the same grant and, for a browser sign-in, the same redirect, which keeps
@@ -126,13 +127,39 @@ public struct Authorization: Sendable {
         }
     }
 
+    /// Signs in through a setup link, so the person claims the Marfa and approves the app in one visit to the browser.
+    ///
+    /// `setupLink` is the one-time link `marfa server install --json` prints as `setup_url`, or that
+    /// `marfa setup open --no-browser --json` prints as `url`. The browser opens it with the app's authorization request
+    /// as its `return_to`, so once the owner is made the server goes straight to the approval, without asking for the
+    /// password again. This needs Marfa 0.0.132 or later; an earlier one leaves the owner on its setup page.
+    ///
+    /// A link works once, for five minutes. A spent or expired one shows the setup code page, and the app learns nothing
+    /// of it until the browser closes.
+    ///
+    /// Throws as ``signIn(presentingFrom:prefersEphemeralWebBrowserSession:)`` does, and ``SignInError/otherServer``
+    /// before any browser opens when the link is not at the server's sign-in address.
+    @MainActor
+    public func signIn(
+        throughSetupLink setupLink: URL, presentingFrom anchor: ASPresentationAnchor,
+        prefersEphemeralWebBrowserSession: Bool = false
+    ) async throws -> Credential {
+        try await signIn(setupLink: setupLink) { url, scheme in
+            try await WebSession.present(
+                url, scheme: scheme, anchor: anchor, ephemeral: prefersEphemeralWebBrowserSession)
+        }
+    }
+
     func signIn(
-        maxAge: UInt64? = nil,
+        maxAge: UInt64? = nil, setupLink: URL? = nil,
         browser: @MainActor @Sendable (_ authorize: URL, _ scheme: String) async throws -> URL
     ) async throws -> Credential {
         guard let redirect = client.redirect, let scheme = redirect.scheme else { throw SignInError.noRedirect }
         let softwareId = try softwareId()
         let discovery = try await Discovery.read(place.account, transport)
+        if let setupLink, origin(of: setupLink) != URL(string: discovery.issuer).flatMap(origin(of:)) {
+            throw SignInError.otherServer
+        }
         let registered = try await registration(
             discovery, for: "authorization_code", softwareId: softwareId, confirming: maxAge != nil)
         let clientId = registered.clientId
@@ -156,7 +183,9 @@ public struct Authorization: Sendable {
         guard let address = authorize.url else {
             throw SignInError.unreadable(message: "\(discovery.authorizationEndpoint) is not an address")
         }
-        let returned = try await browser(address, scheme)
+        var opened = address
+        if let setupLink { opened = try Self.setupAddress(setupLink, returningTo: address) }
+        let returned = try await browser(opened, scheme)
         let answer = URLComponents(url: returned, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { answer.first { $0.name == name }?.value }
         // Read nothing before `state`: an answer to another request may carry a code an attacker holds.
@@ -180,6 +209,23 @@ public struct Authorization: Sendable {
         guard exchanged.status == 200 else { throw exchanged.refusal() }
         return try await keep(TokenAnswer.read(exchanged), registered: registered, discovery: discovery)
     }
+
+    // `return_to` must be a path on the instance, so it is the authorization request without its origin. The fragment
+    // carries the ticket and stays as it is (`instance-claim/handoff-keeps-query`).
+    static func setupAddress(_ link: URL, returningTo authorize: URL) throws(SignInError) -> URL {
+        guard var parts = URLComponents(url: link, resolvingAgainstBaseURL: false),
+            let request = URLComponents(url: authorize, resolvingAgainstBaseURL: false)
+        else { throw .unreadable(message: "\(link.absoluteString) is not a setup link") }
+        let target = request.percentEncodedPath + (request.percentEncodedQuery.map { "?\($0)" } ?? "")
+        let encoded = target.addingPercentEncoding(withAllowedCharacters: unreservedCharacters) ?? target
+        let kept = (parts.percentEncodedQuery ?? "").split(separator: "&").filter { !$0.hasPrefix("return_to=") }
+        parts.percentEncodedQuery = (kept.map(String.init) + ["return_to=\(encoded)"]).joined(separator: "&")
+        guard let address = parts.url else { throw .unreadable(message: "\(link.absoluteString) is not a setup link") }
+        return address
+    }
+
+    private static let unreservedCharacters = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
     /// Starts the device grant (RFC 8628), for an app that cannot show a browser: show the person
     /// ``DeviceSignIn/userCode`` and ``DeviceSignIn/verificationURL``, then wait on ``DeviceSignIn/credential()``.

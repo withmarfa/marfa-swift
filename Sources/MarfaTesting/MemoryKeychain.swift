@@ -65,18 +65,7 @@ public final class MemoryKeychain: Sendable {
         return URLSession(configuration: configuration)
     }()
 
-    private struct Item {
-        var data: Data
-        var label: String?
-    }
-
-    private struct Key: Hashable {
-        let service: String
-        let account: String
-    }
-
     private struct State {
-        var items: [Key: Item] = [:]
         var readFailure: OSStatus?
         var writeFailure: OSStatus?
         var reads = 0
@@ -84,70 +73,52 @@ public final class MemoryKeychain: Sendable {
 
     private final class Items: KeychainBackend {
         let state = Mutex(State())
+        private let kept = KeptInMemory()
 
-        private func read<T>(_ work: (State) -> T) throws -> T {
-            try state.withLock {
+        private func read<T>(_ work: () throws -> T) throws -> T {
+            let failure = state.withLock {
                 $0.reads += 1
-                if let status = $0.readFailure { throw Keychain.Failure(status: status) }
-                return work($0)
+                return $0.readFailure
             }
+            if let failure { throw Keychain.Failure(status: failure) }
+            return try work()
         }
 
-        private func write<T>(_ work: (inout State) -> T) throws -> T {
-            try state.withLock {
-                if let status = $0.writeFailure { throw Keychain.Failure(status: status) }
-                return work(&$0)
-            }
+        private func write<T>(_ work: () throws -> T) throws -> T {
+            if let failure = state.withLock({ $0.writeFailure }) { throw Keychain.Failure(status: failure) }
+            return try work()
         }
 
         func data(service: String, account: String) throws -> Data? {
-            try read { $0.items[Key(service: service, account: account)]?.data }
+            try read { try kept.data(service: service, account: account) }
         }
 
         func put(_ data: Data, service: String, account: String) throws {
-            try write {
-                let key = Key(service: service, account: account)
-                $0.items[key, default: Item(data: data, label: nil)].data = data
-            }
+            try write { try kept.put(data, service: service, account: account) }
         }
 
         func delete(service: String, account: String) throws {
-            try write { _ = $0.items.removeValue(forKey: Key(service: service, account: account)) }
+            try write { try kept.delete(service: service, account: account) }
         }
 
         func holds(service: String, account: String?) throws -> Bool {
-            try read { state in
-                state.items.keys.contains { $0.service == service && (account == nil || $0.account == account) }
-            }
+            try read { try kept.holds(service: service, account: account) }
         }
 
         func add(label: String, service: String, account: String) throws -> Bool {
-            try write {
-                let key = Key(service: service, account: account)
-                guard $0.items[key] == nil else { return false }
-                $0.items[key] = Item(data: Data(), label: label)
-                return true
-            }
+            try write { try kept.add(label: label, service: service, account: account) }
         }
 
         func label(service: String, account: String) throws -> String? {
-            try read { state in state.items[Key(service: service, account: account)].map { $0.label ?? "" } }
+            try read { try kept.label(service: service, account: account) }
         }
 
         func delete(label: String, service: String, account: String) throws {
-            try write {
-                let key = Key(service: service, account: account)
-                if $0.items[key]?.label == label { $0.items.removeValue(forKey: key) }
-            }
+            try write { try kept.delete(label: label, service: service, account: account) }
         }
 
         func relabel(from: String, to: String, service: String, account: String) throws -> Bool {
-            try write {
-                let key = Key(service: service, account: account)
-                guard $0.items[key]?.label == from else { return false }
-                $0.items[key]?.label = to
-                return true
-            }
+            try write { try kept.relabel(from: from, to: to, service: service, account: account) }
         }
     }
 

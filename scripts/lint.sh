@@ -31,5 +31,5 @@ esac
 
 swift format lint --strict --configuration "${configuration}" -r \
   Package.swift Sources/Marfa Sources/MarfaAPI/*.swift Sources/MarfaTesting \
-  Sources/MarfaIcons Sources/MarfaBrandIcons Tests Examples/MarfaSample/Sources \
+  Sources/MarfaIcons Sources/MarfaBrandIcons Sources/MarfaInstall Tests Examples/MarfaSample/Sources \
   generator/MarfaNullValue.swift generator/MarfaNullable.swift
