@@ -74,6 +74,11 @@ public final class FakeCopy: Sendable {
         core.writes.map(Marfa.QueuedWrite.init)
     }
 
+    /// How many times the copy's queue was read whole, as `copy.queue.all()` reads it.
+    public var queueReads: Int {
+        core.state.withLock { $0.queueReads }
+    }
+
     /// Scripts folder writes and reads, leaving unset calls unsupported.
     public var folderSettings: FolderSettingsScript {
         get { core.folderSettings.withLock { $0 } }

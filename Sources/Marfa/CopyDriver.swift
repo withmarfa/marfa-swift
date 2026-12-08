@@ -45,6 +45,10 @@ public struct CopyHydration: Sendable, Hashable {
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
 /// and a driver that is released loses none.
 ///
+/// Each time it reads the queue, it clears the writes the server accepted, merged or conflicted, except those named
+/// through ``writeKeepingAnswer(_:)`` or ``keepAnswers(for:)``. Refused, blocked and dead writes stay. It clears nothing
+/// while signing out.
+///
 /// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, so the copy follows its server.
 public final class CopyDriver: Sendable {
     /// The copy the driver keeps in step.
@@ -89,6 +93,9 @@ public final class CopyDriver: Sendable {
         var closeTask: Task<Void, Never>?
         var signingOut = false
         var savingText = 0
+        var kept: [String: Int] = [:]
+        var keptAnswered: Set<String> = []
+        var naming = 0
         var catchingUp = false
         var following: Task<Void, Never>?
         var watchers: [PlatformWatch] = []
@@ -191,7 +198,88 @@ public final class CopyDriver: Sendable {
             return publish(queued, in: &state)
         }
         announce(published)
+        let clearing = state.withLock { state -> [String] in
+            var clearing: [String] = []
+            for write in writes where Self.isFinished(write) {
+                if state.kept[write.id] != nil {
+                    state.keptAnswered.insert(write.id)
+                } else {
+                    clearing.append(write.id)
+                }
+            }
+            return Self.mayClear(state) ? clearing : []
+        }
+        if !clearing.isEmpty { _ = try? await copy.queue.forgetAnswered(ids: clearing) }
         return writes
+    }
+
+    // MARK: Answers
+
+    /// Runs a write as ``write(_:)`` does, and keeps its answer in the queue until ``stopKeepingAnswers(for:)``.
+    ///
+    /// The write is named before the driver can clear it, however soon a drain answers it.
+    public func writeKeepingAnswer(_ body: @Sendable (WorkingCopy) async throws -> QueuedWrite) async throws
+        -> QueuedWrite
+    {
+        try state.withLock { state in
+            try Self.refusal(of: state)
+            state.naming += 1
+        }
+        let written: QueuedWrite
+        do {
+            written = try await body(copy)
+        } catch {
+            state.withLock { $0.naming -= 1 }
+            throw error
+        }
+        // Named in the same step that ends the pause, so no read between the write and its name can clear it.
+        state.withLock { state in
+            state.naming -= 1
+            state.kept[written.id, default: 0] += 1
+        }
+        await wrote()
+        return written
+    }
+
+    /// Keeps the answers of these writes in the queue until ``stopKeepingAnswers(for:)``.
+    ///
+    /// An answer the driver has already cleared is not brought back, so name a write as it is made with
+    /// ``writeKeepingAnswer(_:)``. Each call is undone by one call to ``stopKeepingAnswers(for:)``.
+    public func keepAnswers(for ids: some Sequence<String>) {
+        state.withLock { state in
+            for id in ids { state.kept[id, default: 0] += 1 }
+        }
+    }
+
+    /// Undoes one ``keepAnswers(for:)`` or ``writeKeepingAnswer(_:)`` for each write, and clears the answered ones no
+    /// call still keeps.
+    public func stopKeepingAnswers(for ids: some Sequence<String>) async {
+        let clearing = state.withLock { state -> [String] in
+            var freed: [String] = []
+            for id in ids {
+                guard let count = state.kept[id] else { continue }
+                if count > 1 {
+                    state.kept[id] = count - 1
+                } else {
+                    state.kept[id] = nil
+                    if state.keptAnswered.remove(id) != nil { freed.append(id) }
+                }
+            }
+            return Self.mayClear(state) ? freed : []
+        }
+        if !clearing.isEmpty { _ = try? await copy.queue.forgetAnswered(ids: clearing) }
+    }
+
+    private static func isFinished(_ write: QueuedWrite) -> Bool {
+        switch write.verdict {
+        case .accepted?, .merged?, .conflicted?: true
+        case nil, .refused?, .blocked?, .dead?: false
+        }
+    }
+
+    // A write being made through `writeKeepingAnswer` has no name yet, and signing out reads which writes were sent.
+    private static func mayClear(_ state: State) -> Bool {
+        state.naming == 0 && !state.signingOut && !state.closing && !state.closed
     }
 
     // MARK: Updates

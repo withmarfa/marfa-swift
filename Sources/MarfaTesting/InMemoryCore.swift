@@ -68,6 +68,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
         var verdict: @Sendable (QueuedWrite) -> Verdict? = { _ in .accepted }
         var landedCreates: Set<String> = []
         var answeredCreatedAt: (@Sendable (QueuedWrite) -> String?)?
+        var queueReads = 0
     }
 
     let state: Mutex<State>

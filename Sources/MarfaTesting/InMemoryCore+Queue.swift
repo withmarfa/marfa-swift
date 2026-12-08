@@ -5,7 +5,10 @@ import MarfaCore
 
 extension InMemoryCore {
     func queue() throws -> [QueuedWrite] {
-        state.withLock { state in state.entries.filter(\.inQueue).map(\.write) }
+        state.withLock { state in
+            state.queueReads += 1
+            return state.entries.filter(\.inQueue).map(\.write)
+        }
     }
 
     func drain(stop: Stop?) throws -> DrainReport {
