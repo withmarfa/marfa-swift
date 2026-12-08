@@ -1,5 +1,6 @@
 import Foundation
 import MarfaAPI
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -69,6 +70,49 @@ extension LiveWorkingCopies {
             #expect(rows.records == 2)
             let text = try String(contentsOf: exported, encoding: .utf8)
             #expect(text.contains("007") && text.contains("042"))
+        }
+
+        @Test func aTaskCanceledAsThePreviewArrivesLeavesTheTransferCanceled() async throws {
+            let server = try #require(Live.server)
+            let file = try Self.write("cellar.csv", "Code\n001\n")
+            let seen = Mutex<String?>(nil)
+
+            // The task is canceled from inside, so it is its own and the reading after it is not canceled too.
+            let task = Task {
+                try await server.prepareImport(
+                    file: file, to: .newTable(title: "Canceled \(UUID().uuidString.prefix(8))"),
+                    onUpdate: { transfer in
+                        seen.withLock { $0 = transfer.id }
+                        if transfer.phase == .previewed { withUnsafeCurrentTask { $0?.cancel() } }
+                    })
+            }
+            var thrown: (any Error)?
+            do { _ = try await task.value } catch { thrown = error }
+
+            #expect(thrown is CancellationError, "\(String(describing: thrown))")
+            let id = try #require(seen.withLock { $0 })
+            #expect(try await server.transfer(id).phase == .canceled)
+        }
+
+        @Test func aCompletedExportIsDownloadedAgainByID() async throws {
+            let server = try #require(Live.server)
+            let title = "Again \(UUID().uuidString.prefix(8))"
+            let prepared = try await server.prepareImport(
+                file: try Self.write("again.csv", "Code\n001\n002\n"), to: .newTable(title: title))
+            let itemID = try #require(try await prepared.confirm().table)
+            let folder = try transferFolder()
+            let seen = Mutex<String?>(nil)
+            let first = try await server.exportRows(
+                item: itemID, table: "table", to: folder.appendingPathComponent("first.csv"),
+                onUpdate: { transfer in seen.withLock { $0 = transfer.id } })
+            let id = try #require(seen.withLock { $0 })
+
+            let again = try await server.downloadExport(id, to: folder.appendingPathComponent("again.csv"))
+
+            #expect(again.records == first.records && again.sizeBytes == first.sizeBytes)
+            #expect(
+                try Data(contentsOf: folder.appendingPathComponent("again.csv"))
+                    == Data(contentsOf: folder.appendingPathComponent("first.csv")))
         }
     }
 }
