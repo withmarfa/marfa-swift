@@ -89,6 +89,39 @@ struct SpawnedProgramsTests {
         #expect(try await task.value.end == .canceled)
     }
 
+    // The grace is longer than the test may wait, so only the program's own end can be what kills the child.
+    @Test(arguments: [ProgramResult.End.canceled, .timedOut])
+    func aChildThatIgnoresTheFirstSignalEndsWhenTheProgramDoes(stoppedFor: ProgramResult.End) async throws {
+        let folder = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = folder.appending(path: "child").path
+        var runner = SpawnedPrograms()
+        runner.grace = .seconds(30)
+        let script = """
+            sh -c 'trap "" TERM; echo $$ > "$0"; while :; do sleep 1; done' '\(child)' &
+            while [ ! -s '\(child)' ]; do sleep 0.05; done
+            echo $$; wait
+            """
+        let started = Recorded<String>()
+        let limit: Duration = stoppedFor == .timedOut ? .seconds(1) : .seconds(30)
+        let task = Task { try await runner.run(shell(script, limit: limit)) { started.add($0) } }
+        while started.all.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        if stoppedFor == .canceled { task.cancel() }
+        let clock = ContinuousClock()
+        let asked = clock.now
+        let result = try await task.value
+        #expect(result.end == stoppedFor)
+        #expect(clock.now - asked < .seconds(10))
+        let leader = try #require(pid_t(started.all[0]))
+        let ignoring = try #require(
+            pid_t(try String(contentsOfFile: child, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        try await Task.sleep(for: .milliseconds(300))
+        let survived = alive(ignoring)
+        if survived { kill(ignoring, SIGKILL) }
+        #expect(!survived, "the child that ignored SIGTERM is gone")
+        #expect(kill(-leader, 0) == -1 && errno == ESRCH, "nothing is left in the run's group")
+    }
+
     @Test func theTimeLimitStopsAProgram() async throws {
         let clock = ContinuousClock()
         let started = clock.now

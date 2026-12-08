@@ -157,23 +157,31 @@ private final class Spawned: Sendable {
         }
     }
 
-    // The group is signalled only while its leader is unreaped, so its number cannot yet belong to anyone else.
+    // The group's number cannot belong to anyone else while its leader is unreaped, so every signal to the group is
+    // sent before the leader is reaped, on `queue`, where the reaping happens.
     func stop(_ reason: ProgramResult.End, grace: Duration) {
-        let signalled = state.withLock { state -> Bool in
-            guard state.reaped == nil, state.stoppedFor == nil else { return false }
-            state.stoppedFor = reason
-            return true
-        }
-        guard signalled else { return }
-        kill(-pid, SIGTERM)
-        kill(-pid, SIGCONT)
-        queue.asyncAfter(deadline: .now() + grace.seconds) { [weak self] in
-            guard let self, state.withLock({ $0.reaped == nil }) else { return }
-            kill(-pid, SIGKILL)
+        queue.async { [weak self] in
+            guard let self else { return }
+            let signalled = state.withLock { state -> Bool in
+                guard state.reaped == nil, state.stoppedFor == nil else { return false }
+                state.stoppedFor = reason
+                return true
+            }
+            guard signalled else { return }
+            kill(-pid, SIGTERM)
+            kill(-pid, SIGCONT)
+            queue.asyncAfter(deadline: .now() + grace.seconds) { [weak self] in
+                guard let self, state.withLock({ $0.reaped == nil }) else { return }
+                kill(-pid, SIGKILL)
+            }
         }
     }
 
     private func reap() {
+        var info = siginfo_t()
+        guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0, info.si_pid == pid else { return }
+        // A stopped program's children that outlive it, such as one ignoring SIGTERM, end with it.
+        if state.withLock({ $0.stoppedFor != nil }) { kill(-pid, SIGKILL) }
         var status: Int32 = 0
         guard waitpid(pid, &status, WNOHANG) == pid else { return }
         exitSource.cancel()
