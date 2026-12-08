@@ -189,6 +189,7 @@ public struct LocalMarfa: Sendable {
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
     /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
+    ///
     /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder, or whose
     /// LaunchAgent there cannot be read; one that does not start at login keeps its LaunchAgent in its own folder, so it
     /// is not found.
