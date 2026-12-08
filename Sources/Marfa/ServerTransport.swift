@@ -66,7 +66,9 @@ package func refusal(
     let code = refused?.code ?? "unknown"
     let message = refused?.message ?? String(text.prefix(200))
     let shown = message.isEmpty ? "\(origin) answered \(status)" : message
-    let answer = ServerAnswer(status: status, code: refused?.code, details: refused?.details, requestId: requestId)
+    let answer = ServerAnswer(
+        status: status, code: refused?.code, details: refused?.details, requestId: requestId,
+        retryAfterSeconds: retryAfterSeconds(retryAfter, date: date))
     switch status {
     case 400 where code == "unknown_type": return .unknownType(message: shown, server: answer)
     case 412 where code == "contract_mismatch":

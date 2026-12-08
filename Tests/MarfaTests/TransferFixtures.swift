@@ -6,17 +6,16 @@ import Synchronization
 @testable import Marfa
 
 let transferContract = ["X-Marfa-Contract": String(marfaContractVersion)]
-
-func jsonReply(_ status: Int = 200, _ text: String) -> ScriptedAuthServer.Reply {
-    .raw(status, Data(text.utf8), headers: transferContract.merging(["Content-Type": "application/json"]) { $1 })
-}
-
-func jsonReply(_ text: String) -> ScriptedAuthServer.Reply { jsonReply(200, text) }
+let transferID = "01900000-0000-7000-8000-0000000000aa"
 
 func answered(_ status: Int, _ text: String, _ headers: [String: String] = [:]) -> ScriptedAuthServer.Reply {
     .raw(
         status, Data(text.utf8),
         headers: transferContract.merging(["Content-Type": "application/json"]) { $1 }.merging(headers) { $1 })
+}
+
+func transferRefusal(_ status: Int, _ code: String, _ headers: [String: String] = [:]) -> ScriptedAuthServer.Reply {
+    answered(status, #"{"error":{"code":"\#(code)","message":"scripted \#(code)"}}"#, headers)
 }
 
 final class Pauses: Sendable {
@@ -26,20 +25,12 @@ final class Pauses: Sendable {
     func record(_ pause: Duration) { held.withLock { $0.append(pause) } }
 }
 
-func transferServer(_ scripted: ScriptedAuthServer, refreshToken: String? = nil) throws -> Server {
+func transferServer(_ scripted: ScriptedAuthServer) throws -> Server {
     let credential = try Credential.keeping(
-        accessToken: "at-1", refreshToken: refreshToken, scopes: ["core.note:read"], server: scripted.url,
+        accessToken: "at-1", refreshToken: nil, scopes: ["core.note:read"], server: scripted.url,
         keychain: MemoryKeychain().keychain, service: "com.withmarfa.marfa-swift.tests",
         session: scripted.transport().session)
     return try Server(url: scripted.url, credential: credential)
-}
-
-func transferFile(_ name: String, _ text: String) throws -> URL {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let url = directory.appendingPathComponent(name)
-    try Data(text.utf8).write(to: url)
-    return url
 }
 
 func transferFolder() throws -> URL {
@@ -48,74 +39,132 @@ func transferFolder() throws -> URL {
     return directory
 }
 
-// The parts of Marfa's API an import to a table calls, over one table of wines. `onWrite` is given the count of writes
-// so far, this one included, and answers in place of the table when it returns a reply.
-final class Cellar: Sendable {
-    static let item = "01900000-0000-7000-8000-00000000c0de"
-    static let rows = "/items/\(item)/tables/wines/rows"
-    static let columns = """
-        {"name":{"type":"string","label":"Name","required":true},"vintage":{"type":"integer","label":"Vintage"},\
-        "note":{"type":"string","label":"Note"}}
-        """
+func transferFile(_ name: String, _ text: String) throws -> URL {
+    let url = try transferFolder().appendingPathComponent(name)
+    try Data(text.utf8).write(to: url)
+    return url
+}
 
-    private struct State {
-        var rows: [(id: String, values: String)]
-        var writes = 0
+let emptyReport = """
+    {"saved":true,"complete":true,"created":2,"updated":0,"unchanged":0,"refused":[],"changed_since_preview":[],\
+    "failed":[],"unsettled":[],"links_not_written":[],"not_attempted":0,"stopped":null,"table":null,"table_maybe":null,\
+    "undo":{"row_batches":[],"created_items":[],"changed_items":[],"added_links":[],"moved_links":[],"removed_links":[]},\
+    "totals":{"refused":0,"changed_since_preview":0,"failed":0,"unsettled":0,"links_not_written":0}}
+    """
+
+func exportReport(size: Int) -> String {
+    """
+    {"complete":true,"stopped":null,"format":"csv","records":2,"size_bytes":\(size),"file_name":"export.csv",\
+    "type":null,"left_out":{},"in_bin":0,"formula_cells":0,"guarded_cells":0,"undeclared_records":0,\
+    "undeclared_names":[],"withheld_records":0}
+    """
+}
+
+// A server that holds one transfer. It answers `reading` while the file is read for the first `reading` polls, and
+// then `previewed`; once confirmed it answers `writing` once and then `ending`.
+final class TransferScript: Sendable {
+    struct State {
+        var reads = 0
+        var confirmed = false
+        var starts = 0
     }
 
     let scripted = ScriptedAuthServer()
-    private let state: Mutex<State>
+    let pauses = Pauses()
+    private let state = Mutex(State())
+    private let kind: String
+    private let reading: Int
+    private let ending: String
+    private let report: String
+    private let served: Data
+    // Answers the nth read of the transfer instead of the script, when it returns a reply.
+    private let override: @Sendable (Int) -> ScriptedAuthServer.Reply?
+    private let cancelReply: ScriptedAuthServer.Reply?
 
     init(
-        rows: [(id: String, values: String)] = [],
-        onWrite: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil }
+        kind: String = "import", reading: Int = 0, ending: String = "completed", report: String = emptyReport,
+        served: Data = Data("a,b\n1,2\n".utf8),
+        cancelReply: ScriptedAuthServer.Reply? = nil,
+        override: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil }
     ) {
-        state = Mutex(State(rows: rows))
-        scripted.answer { [unowned self] request in
-            switch (request.method, request.path) {
-            case ("GET", "/items/\(Self.item)"):
-                return jsonReply(#"{"item":{"id":"\#(Self.item)","type":"user.cellar"}}"#)
-            case ("GET", "/types/user.cellar"):
-                return jsonReply(#"{"id":"user.cellar","tables":{"wines":{"columns":\#(Self.columns)}}}"#)
-            case ("GET", Self.rows):
-                let held = self.state.withLock { $0.rows }
-                let data = held.map { #"{"id":"\#($0.id)","values":\#($0.values)}"# }.joined(separator: ",")
-                return jsonReply(#"{"data":[\#(data)],"next_cursor":null}"#)
-            case ("POST", Self.rows):
-                let count = self.state.withLock { state -> Int in
-                    state.writes += 1
-                    return state.writes
-                }
-                if let reply = onWrite(count) { return reply }
-                return self.state.withLock { state in
-                    let operations = request.json["operations"] as? [[String: Any]] ?? []
-                    var results: [String] = []
-                    for operation in operations {
-                        let id = operation["id"] as? String ?? ""
-                        let values = operation["values"] ?? [:]
-                        let data =
-                            (try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys])) ?? Data()
-                        let text = String(decoding: data, as: UTF8.self)
-                        let at = state.rows.firstIndex { $0.id == id }
-                        if let at { state.rows[at].values = text } else { state.rows.append((id, text)) }
-                        results.append(#"{"id":"\#(id)","outcome":"\#(at == nil ? "created" : "replaced")"}"#)
-                    }
-                    return jsonReply(#"{"batch":"b\#(count)","results":[\#(results.joined(separator: ","))]}"#)
-                }
-            default:
-                return jsonReply(404, #"{"error":{"code":"not_found","message":"no such route"}}"#)
+        self.cancelReply = cancelReply
+        self.kind = kind
+        self.reading = reading
+        self.ending = ending
+        self.report = report
+        self.served = served
+        self.override = override
+        scripted.answer { [unowned self] in self.answer($0) }
+    }
+
+    var reads: Int { state.withLock { $0.reads } }
+    var starts: Int { state.withLock { $0.starts } }
+    var canceled: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/cancel") }
+    var confirms: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/confirm") }
+
+    func server() throws -> Server { try transferServer(scripted) }
+
+    func body(phase: String) -> String {
+        let preview = """
+            {"counts":{"new":2,"changed":0,"unchanged":0,"refused":0},"columns":[{"header":"a","to":"a"}],\
+            "new_table":null,"column_hints":[],"samples":[],"records":[],"records_total":0,"records_listed":true}
+            """
+        var fields = """
+            "id":"\(transferID)","kind":"\(kind)","phase":"\(phase)","created_at":"2026-12-08T10:00:00.000Z",\
+            "updated_at":"2026-12-08T10:00:00.000Z","progress":{"records":2,"sent":0,"created":0,"updated":0,\
+            "unchanged":0,"refused":0,"failed":0}
+            """
+        if kind == "import" {
+            fields += #","confirm":false,"target":{"kind":"items","type":"note","name":"sheet"}"#
+            if phase == "previewed" || phase == "writing" || phase == "completed" {
+                fields += #","preview":\#(preview)"#
             }
+        } else {
+            fields += #","export":{"format":"csv","type":"note"}"#
+        }
+        switch phase {
+        case "completed": fields += #","finished_at":"2026-12-08T10:00:01.000Z","report":\#(report)"#
+        case "failed":
+            fields +=
+                #","finished_at":"2026-12-08T10:00:01.000Z","error":{"code":"transfer_unreadable","message":"The file could not be read."}"#
+        case "expired":
+            fields +=
+                #","finished_at":"2026-12-08T11:00:00.000Z","error":{"code":"transfer_expired","message":"Nobody confirmed the preview."}"#
+        case "canceled": fields += #","finished_at":"2026-12-08T10:00:01.000Z""#
+        default: break
+        }
+        return "{\(fields)}"
+    }
+
+    private func answer(_ request: ScriptedAuthServer.Request) -> ScriptedAuthServer.Reply {
+        let transfer = "/transfers/\(transferID)"
+        switch (request.method, request.path) {
+        case ("POST", "/blobs"):
+            return answered(201, #"{"hash":"sha256-abc","mime_type":"text/csv","size_bytes":\#(request.body.count)}"#)
+        case ("POST", "/transfers"):
+            state.withLock { $0.starts += 1 }
+            return answered(202, body(phase: "queued"))
+        case ("GET", transfer):
+            let (reads, confirmed) = state.withLock { state -> (Int, Bool) in
+                state.reads += 1
+                return (state.reads, state.confirmed)
+            }
+            if let reply = override(reads) { return reply }
+            if kind == "export" { return answered(200, body(phase: reads <= reading ? "reading" : ending)) }
+            if !confirmed { return answered(200, body(phase: reads <= reading ? "reading" : "previewed")) }
+            return answered(200, body(phase: state.withLock { $0.reads } > reading + 1 ? ending : "writing"))
+        case ("POST", "\(transfer)/confirm"):
+            state.withLock {
+                $0.confirmed = true
+                $0.reads = reading
+            }
+            return answered(202, body(phase: "writing"))
+        case ("POST", "\(transfer)/cancel"):
+            return cancelReply ?? answered(200, body(phase: "canceled"))
+        case ("GET", "\(transfer)/file"):
+            return .raw(200, served, headers: transferContract.merging(["Content-Type": "text/csv"]) { $1 })
+        default:
+            return transferRefusal(404, "not_found")
         }
     }
-
-    var stored: [(id: String, values: String)] { state.withLock { $0.rows } }
-    var writes: [ScriptedAuthServer.Request] { scripted.requests.filter { $0.method == "POST" } }
-
-    func server(refreshToken: String? = nil) throws -> Server {
-        try transferServer(scripted, refreshToken: refreshToken)
-    }
-}
-
-func wines(_ count: Int) -> String {
-    "Name,Vintage\n" + (1...count).map { "Wine \($0),\(2000 + $0 % 20)\n" }.joined()
 }

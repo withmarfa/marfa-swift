@@ -1,11 +1,11 @@
 import Foundation
 
 extension Server {
-    // The file is written in a temporary folder and moved to `destination` only once every byte has arrived and
-    // `intact` accepts the last kilobyte, so a cut-off download leaves the destination as it was.
+    // The file is written in a temporary folder and moved to `destination` only once every byte has arrived (`size`,
+    // where given, says how many) and `intact` accepts the last kilobyte, so a cut-off download leaves it as it was.
     package func download(
         _ path: String, query: [URLQueryItem], accepting mediaType: String, to destination: URL, timeout: Duration,
-        intact: @Sendable (_ tail: Data) -> Bool
+        size: Int64? = nil, intact: @Sendable (_ tail: Data) -> Bool
     ) async throws(MarfaError) -> Int64 {
         let partial = try PartialFile.beside(destination)
         do throws(MarfaError) {
@@ -13,6 +13,9 @@ extension Server {
                 try await self.stream(
                     path, query: query, mediaType: mediaType, token: token, timeout: timeout, into: partial,
                     intact: intact)
+            }
+            if let size, size != written {
+                throw MarfaError.network(message: "\(origin) sent \(written) bytes of a file of \(size)")
             }
             try partial.publish()
             return written

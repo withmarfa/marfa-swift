@@ -485,12 +485,17 @@ public struct ServerAnswer: Sendable, Hashable {
     public var details: JSONValue?
     /// The server's `X-Request-ID`, which a report of a problem can quote. `nil` where the server sent none.
     public var requestId: String?
+    /// The seconds the server asked the caller to wait before asking again, from `Retry-After`. `nil` where it sent none.
+    public var retryAfterSeconds: UInt64?
 
-    public init(status: UInt16, code: String?, details: JSONValue?, requestId: String?) {
+    public init(
+        status: UInt16, code: String?, details: JSONValue?, requestId: String?, retryAfterSeconds: UInt64? = nil
+    ) {
         self.status = status
         self.code = code
         self.details = details
         self.requestId = requestId
+        self.retryAfterSeconds = retryAfterSeconds
     }
 
     init(_ core: MarfaCore.ServerAnswer) {
