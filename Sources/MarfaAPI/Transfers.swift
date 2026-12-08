@@ -3,35 +3,44 @@ public import Marfa
 public import MarfaTypes
 
 /// An import the server has read and previewed, and written nothing for.
+///
+/// A preview not confirmed holds one of the server's open transfers, of which it allows four, until it expires after
+/// 30 minutes, so call ``cancel()`` when not confirming.
 public struct PreparedImport: Sendable {
     public let id: String
     public let preview: Components.Schemas.TransferPreview
     /// The reading of the transfer that carried the preview.
     public let transfer: Components.Schemas.Transfer
 
-    let server: Server
-    let requestTimeout: Duration
-    let sleep: @Sendable (Duration) async throws -> Void
+    let session: TransferSession
 
     /// Writes what the preview showed, waits for the transfer to end and returns its report.
     ///
-    /// A canceled task cancels the transfer and throws `CancellationError`, or ``TransferFailure`` when the cancel got
-    /// no answer. Throws ``TransferFailure`` when the transfer ends in any phase but `completed`; a record the server
-    /// refused is in the report of a completed one.
+    /// A canceled task cancels the transfer and waits for it to end. The call then throws `CancellationError` if the
+    /// confirm was never sent, and ``TransferFailure`` of kind ``TransferFailure/Kind/canceled`` once it may have
+    /// been, whose ``TransferFailure/transfer`` holds what was written and the ids that undo it. A transfer that
+    /// completed first returns its report. Throws ``TransferFailure`` when the transfer ends in any phase but
+    /// `completed`; a record the server refused is in the report of a completed one. A confirm that never got an
+    /// answer within two minutes cannot be told from one the server did not receive.
     public func confirm(onUpdate: TransferUpdate? = nil) async throws -> Components.Schemas.TransferReport {
-        let run = TransferRun(
-            client: Client(server, timeout: requestTimeout), sleep: sleep, onUpdate: onUpdate)
-        try await run.confirm(id)
-        let ended = try await run.finish(id)
+        let session = session.with(onUpdate: onUpdate)
+        let progress = TransferProgress(id: id)
+        let ended = try await session.guarded(
+            progress, completed: { $0 }, body: { try await session.confirmed(id, progress) })
         guard let report = ended.report?.value1 else {
             throw TransferFailure(unreadable: ended)
         }
         return report
     }
 
-    /// Cancels the transfer: before ``confirm(onUpdate:)`` nothing is saved, and during it what was written stays.
-    public func cancel() async throws {
-        _ = try await server.cancelTransfer(id, requestTimeout: requestTimeout)
+    /// Cancels the transfer and returns its ended reading: before ``confirm(onUpdate:)`` nothing is saved, and during
+    /// it what was written stays.
+    ///
+    /// Throws ``TransferFailure`` with the code `cancel_failed` when the cancel got no answer, and `cancel_unfinished`
+    /// when the transfer had not ended two minutes after it.
+    @discardableResult
+    public func cancel() async throws -> Components.Schemas.Transfer {
+        try await session.cancelAndEnd(id)
     }
 }
 
@@ -39,24 +48,29 @@ extension Server {
     /// Uploads `file`, has the server read it and returns the preview of what it would write.
     ///
     /// `format` comes from the file's extension where `nil`. Nothing is saved until
-    /// ``PreparedImport/confirm(onUpdate:)``. Throws ``TransferFailure`` once the transfer exists, and
-    /// `requestTimeout` limits each request. A canceled task cancels the transfer and throws `CancellationError`, or
-    /// ``TransferFailure`` when the cancel got no answer.
+    /// ``PreparedImport/confirm(onUpdate:)``, and `requestTimeout` limits each request. Each request is sent again for
+    /// up to two minutes while the server is unreachable or busy, a start under one key. A start that ran out of
+    /// retries throws the `MarfaError` without a transfer id.
+    ///
+    /// A canceled task cancels the transfer and throws `CancellationError`. A start that never got an answer within
+    /// the two minutes cannot be named or canceled, and the server expires its transfer after 30 minutes unconfirmed.
+    /// Throws ``TransferFailure`` once the transfer exists.
     public func prepareImport(
         file: URL, to target: ImportTarget, format: TransferFormat? = nil, options: ImportOptions = .init(),
         requestTimeout: Duration = .seconds(30), onUpdate: TransferUpdate? = nil
     ) async throws -> PreparedImport {
         try await prepareImport(
             file: file, to: target, format: format, options: options, requestTimeout: requestTimeout,
-            sleep: { try await Task.sleep(for: $0) }, onUpdate: onUpdate)
+            clock: .continuous, onUpdate: onUpdate)
     }
 
     /// Writes the items `selection` names to `destination` and returns the report.
     ///
     /// The file is written to a temporary folder on the destination's volume and moved over `destination` only once
     /// it has arrived whole, so a failure leaves `destination` as it was. A canceled task cancels the transfer and
-    /// throws `CancellationError` until the export has completed. After that, a failure, cancellation included,
-    /// throws ``TransferFailure`` with the id, which ``downloadExport(_:to:requestTimeout:)`` takes.
+    /// throws `CancellationError`. An export that completed first throws ``TransferFailure`` with the code
+    /// `download_canceled` and its id, which ``downloadExport(_:to:requestTimeout:)`` takes. A start that never got an
+    /// answer within two minutes cannot be named or canceled.
     @discardableResult
     public func exportItems(
         _ selection: ItemSelection, to destination: URL, format: TransferFormat? = nil,
@@ -72,8 +86,7 @@ extension Server {
             }
         }
         return try await export(
-            wire, to: destination, requestTimeout: requestTimeout, sleep: { try await Task.sleep(for: $0) },
-            onUpdate: onUpdate)
+            wire, to: destination, requestTimeout: requestTimeout, clock: .continuous, onUpdate: onUpdate)
     }
 
     /// Writes the rows of the table `table` of the item `item` to `destination` and returns the report.
@@ -89,8 +102,7 @@ extension Server {
             format: format, destination: destination, options: options
         ) { format in .init(format: format, item: item, table: table) }
         return try await export(
-            wire, to: destination, requestTimeout: requestTimeout, sleep: { try await Task.sleep(for: $0) },
-            onUpdate: onUpdate)
+            wire, to: destination, requestTimeout: requestTimeout, clock: .continuous, onUpdate: onUpdate)
     }
 
     /// Writes the file of the completed export `id` to `destination` and returns its report.
@@ -102,81 +114,106 @@ extension Server {
     public func downloadExport(
         _ id: String, to destination: URL, requestTimeout: Duration = .seconds(30)
     ) async throws -> Components.Schemas.TransferExportReport {
-        try await downloadExport(
-            id, to: destination, requestTimeout: requestTimeout, sleep: { try await Task.sleep(for: $0) })
+        try await downloadExport(id, to: destination, requestTimeout: requestTimeout, clock: .continuous)
     }
 
     /// Reads a transfer, such as one a failure's ``TransferFailure/id`` names.
+    ///
+    /// The read is sent again for up to two minutes while the server is unreachable or busy.
     public func transfer(_ id: String, requestTimeout: Duration = .seconds(30)) async throws
         -> Components.Schemas.Transfer
     {
-        try await TransferRun(client: Client(self, timeout: requestTimeout), sleep: { _ in }, onUpdate: nil)
-            .read(id)
+        try await transfer(id, requestTimeout: requestTimeout, clock: .continuous)
     }
 
-    /// Cancels a transfer that has not ended and returns its reading; one that has ended is returned as it is.
+    /// Cancels a transfer and returns the reading that shows it ended; one that had ended is returned as it is.
+    ///
+    /// The cancel is sent again for up to two minutes while the server is unreachable or busy, and the transfer is
+    /// read for up to two minutes more until it ends. Throws ``TransferFailure`` with the code `cancel_failed` when the
+    /// cancel got no answer, and `cancel_unfinished` when the transfer had not ended.
     @discardableResult
     public func cancelTransfer(_ id: String, requestTimeout: Duration = .seconds(30)) async throws
         -> Components.Schemas.Transfer
     {
-        try await TransferRun(client: Client(self, timeout: requestTimeout), sleep: { _ in }, onUpdate: nil)
-            .cancel(id)
+        try await cancelTransfer(id, requestTimeout: requestTimeout, clock: .continuous)
+    }
+
+    func transfer(_ id: String, requestTimeout: Duration, clock: any TransferClock) async throws
+        -> Components.Schemas.Transfer
+    {
+        try await TransferSession(self, timeout: requestTimeout, clock: clock).read(id)
+    }
+
+    func cancelTransfer(_ id: String, requestTimeout: Duration, clock: any TransferClock) async throws
+        -> Components.Schemas.Transfer
+    {
+        try await TransferSession(self, timeout: requestTimeout, clock: clock).cancelAndEnd(id)
     }
 
     func prepareImport(
         file: URL, to target: ImportTarget, format: TransferFormat?, options: ImportOptions,
-        requestTimeout: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void,
-        onUpdate: TransferUpdate?
+        requestTimeout: Duration, clock: any TransferClock, onUpdate: TransferUpdate?
     ) async throws -> PreparedImport {
         let format = try Self.format(of: file, given: format)
-        let hash = try await uploadForTransfer(file, as: format, timeout: requestTimeout)
-        let run = TransferRun(client: Client(self, timeout: requestTimeout), sleep: sleep, onUpdate: onUpdate)
-        let started = try await run.start(
-            .case1(.init(_import: Self.importRequest(blob: hash, format: format, target: target, options: options))))
-        let previewed = try await run.follow(started.id) { $0.phase == .previewed }
-        guard previewed.phase == .previewed, let preview = previewed.preview else {
-            throw previewed.phase == .previewed
-                ? TransferFailure(unreadable: previewed) : TransferFailure(ending: previewed)
-        }
-        return PreparedImport(
-            id: previewed.id, preview: preview, transfer: previewed, server: self, requestTimeout: requestTimeout,
-            sleep: sleep)
+        let session = TransferSession(self, timeout: requestTimeout, clock: clock, onUpdate: onUpdate)
+        let progress = TransferProgress()
+        return try await session.guarded(
+            progress, completed: { throw TransferFailure(ending: $0) },
+            body: {
+                let hash = try await uploadForTransfer(file, as: format, timeout: requestTimeout)
+                let started = try await session.startNew(
+                    .case1(
+                        .init(_import: Self.importRequest(blob: hash, format: format, target: target, options: options))
+                    ),
+                    progress)
+                let previewed = try await session.follow(started.id, progress) { $0.phase == .previewed }
+                guard previewed.phase == .previewed, let preview = previewed.preview else {
+                    throw previewed.phase == .previewed
+                        ? TransferFailure(unreadable: previewed) : TransferFailure(ending: previewed)
+                }
+                return PreparedImport(
+                    id: previewed.id, preview: preview, transfer: previewed, session: session.with(onUpdate: nil))
+            })
     }
 
     func export(
         _ request: Components.Schemas.TransferExport, to destination: URL, requestTimeout: Duration,
-        sleep: @escaping @Sendable (Duration) async throws -> Void, onUpdate: TransferUpdate?
+        clock: any TransferClock, onUpdate: TransferUpdate?
     ) async throws -> Components.Schemas.TransferExportReport {
-        let run = TransferRun(client: Client(self, timeout: requestTimeout), sleep: sleep, onUpdate: onUpdate)
-        let started = try await run.start(.case2(.init(export: request)))
-        let ended = try await run.finish(started.id)
-        return try await save(ended, to: destination, requestTimeout: requestTimeout, sleep: sleep)
+        let session = TransferSession(self, timeout: requestTimeout, clock: clock, onUpdate: onUpdate)
+        let progress = TransferProgress()
+        return try await session.guarded(
+            progress, completed: { throw TransferFailure(downloadCanceled: $0) },
+            body: {
+                let started = try await session.startNew(.case2(.init(export: request)), progress)
+                let ended = try await session.finish(started.id, progress)
+                return try await save(ended, to: destination, session: session, requestTimeout: requestTimeout)
+            })
     }
 
     func downloadExport(
-        _ id: String, to destination: URL, requestTimeout: Duration,
-        sleep: @escaping @Sendable (Duration) async throws -> Void
+        _ id: String, to destination: URL, requestTimeout: Duration, clock: any TransferClock
     ) async throws -> Components.Schemas.TransferExportReport {
         _ = try checkedDestination(destination)
+        let session = TransferSession(self, timeout: requestTimeout, clock: clock)
         let reading: Components.Schemas.Transfer
         do {
-            reading = try await TransferRun(client: Client(self, timeout: requestTimeout), sleep: sleep, onUpdate: nil)
-                .read(id)
+            reading = try await session.read(id)
         } catch {
             throw Task.isCancelled ? CancellationError() : TransferFailure(request: error, id: id)
         }
         guard reading.phase == .completed else { throw TransferFailure(ending: reading) }
-        return try await save(reading, to: destination, requestTimeout: requestTimeout, sleep: sleep)
+        return try await save(reading, to: destination, session: session, requestTimeout: requestTimeout)
     }
 
     // A dropped or cut-short download is fetched again within the budget a poll has, and every failure keeps the id
     // and the report, since the export itself has completed and its file can still be fetched by id.
     private func save(
-        _ ended: Components.Schemas.Transfer, to destination: URL, requestTimeout: Duration,
-        sleep: @Sendable (Duration) async throws -> Void
+        _ ended: Components.Schemas.Transfer, to destination: URL, session: TransferSession,
+        requestTimeout: Duration
     ) async throws -> Components.Schemas.TransferExportReport {
         guard let report = ended.report?.value2 else { throw TransferFailure(unreadable: ended) }
-        var patience = Patience()
+        var patience = Patience(clock: session.clock)
         while true {
             do throws(MarfaError) {
                 _ = try await download(
@@ -188,7 +225,7 @@ extension Server {
                     throw TransferFailure(request: error, id: ended.id, transfer: ended)
                 }
                 do {
-                    try await sleep(wait)
+                    try await session.clock.sleep(for: wait)
                 } catch {
                     throw TransferFailure(
                         request: MarfaError.canceled(message: "the download of the export was canceled"),
@@ -221,16 +258,11 @@ extension Server {
     }
 
     private func uploadForTransfer(_ file: URL, as format: TransferFormat, timeout: Duration) async throws -> String {
-        do {
-            let data = try await upload("POST", "/blobs", mediaType: format.mediaType, from: file, timeout: timeout)
-            return try JSONDecoder().decode(UploadedBlob.self, from: data).hash
-        } catch let error as MarfaError {
-            throw Task.isCancelled ? CancellationError() : error
-        } catch {
-            throw Task.isCancelled
-                ? CancellationError()
-                : MarfaError.decoding(message: "the server answered the upload without a blob hash")
+        let data = try await upload("POST", "/blobs", mediaType: format.mediaType, from: file, timeout: timeout)
+        guard let blob = try? JSONDecoder().decode(UploadedBlob.self, from: data) else {
+            throw MarfaError.decoding(message: "the server answered the upload without a blob hash")
         }
+        return blob.hash
     }
 
     private static func importRequest(

@@ -94,6 +94,116 @@ extension LiveWorkingCopies {
             #expect(try await server.transfer(id).phase == .canceled)
         }
 
+        private static func entryType(_ server: Server) async throws -> String {
+            let suffix = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+            let type = "app.swift\(suffix).entry"
+            _ = try await Client(server).register(
+                itemType: .init(
+                    fields: .init(additionalProperties: ["title": .init(_type: .string, required: true)]), id: type))
+            return type
+        }
+
+        private static func entries(_ server: Server, type: String, rows: Int) async throws {
+            let text = "Title\n" + (1...rows).map { "Entry \($0)" }.joined(separator: "\n") + "\n"
+            let prepared = try await server.prepareImport(
+                file: try write("many.csv", text), to: .items(type: type, name: "many"),
+                options: ImportOptions(map: ["Title": "title"], matchKey: "Title"))
+            _ = try await prepared.confirm()
+        }
+
+        private static func present(_ server: Server, type: String) async throws -> Int {
+            let file = try transferFolder().appendingPathComponent("present.csv")
+            return Int(try await server.exportItems(.type(type), to: file).records)
+        }
+
+        @Test func aPreviewCanceledByIDThenConfirmedThrowsACanceledFailure() async throws {
+            let server = try #require(Live.server)
+            let prepared = try await server.prepareImport(
+                file: try Self.write("c.csv", "Code\n001\n"),
+                to: .newTable(title: "Canceled \(UUID().uuidString.prefix(8))"))
+
+            let canceled = try await server.cancelTransfer(prepared.id)
+            let error = await Task { try await prepared.confirm() }.result.failure
+
+            #expect(canceled.phase == .canceled)
+            let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+            #expect(thrown.kind == .canceled && thrown.id == prepared.id)
+        }
+
+        @Test func aWritingImportCanceledByTheTaskEndsWithWhatWasSavedInTheReport() async throws {
+            let server = try #require(Live.server)
+            let type = try await Self.entryType(server)
+            let rows = 2000
+            let text = "Title\n" + (1...rows).map { "Row \($0)" }.joined(separator: "\n") + "\n"
+            let prepared = try await server.prepareImport(
+                file: try Self.write("big.csv", text), to: .items(type: type, name: "big"),
+                options: ImportOptions(map: ["Title": "title"], matchKey: "Title"))
+
+            let task = Task {
+                try await prepared.confirm(onUpdate: { transfer in
+                    if transfer.phase == .writing { withUnsafeCurrentTask { $0?.cancel() } }
+                })
+            }
+            let result = await task.result
+
+            let present = try await Self.present(server, type: type)
+            #expect(try await server.transfer(prepared.id).phase != .writing)
+            switch result {
+            case .success(let report):
+                #expect(Int(report.created + report.updated) == present)
+            case .failure(let error):
+                let thrown = try #require(error as? TransferFailure, "\(error)")
+                #expect(thrown.kind == .canceled)
+                let report = try #require(thrown.transfer?.report?.value1)
+                #expect(Int(report.created + report.updated) == present)
+            }
+        }
+
+        @Test func anExportCanceledWhileItReadsEndsAndLeavesNoFile() async throws {
+            let server = try #require(Live.server)
+            let type = try await Self.entryType(server)
+            try await Self.entries(server, type: type, rows: 2000)
+            let destination = try transferFolder().appendingPathComponent("out.csv")
+            let seen = Mutex<String?>(nil)
+
+            let task = Task {
+                try await server.exportItems(
+                    .type(type), to: destination,
+                    onUpdate: { transfer in
+                        seen.withLock { $0 = transfer.id }
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    })
+            }
+            let result = await task.result
+
+            let id = try #require(seen.withLock { $0 })
+            let ended = try await server.transfer(id)
+            #expect([.canceled, .completed].contains(ended.phase))
+            switch result {
+            case .success: Issue.record("an export canceled at its start reported success")
+            case .failure(let error):
+                if let thrown = error as? TransferFailure {
+                    #expect(thrown.code == "download_canceled" && ended.phase == .completed)
+                } else {
+                    #expect(error is CancellationError, "\(error)")
+                    #expect(ended.phase == .canceled)
+                    #expect(!FileManager.default.fileExists(atPath: destination.path))
+                    do {
+                        _ = try await server.download(
+                            "/transfers/\(id)/file", query: [], accepting: "*/*", to: destination,
+                            timeout: .seconds(10), intact: { _ in true })
+                        Issue.record("a canceled export served a file")
+                    } catch {
+                        guard case .notFound(let code, _, _) = error else {
+                            Issue.record("expected not found, got \(error)")
+                            return
+                        }
+                        #expect(code == "transfer_file_not_found")
+                    }
+                }
+            }
+        }
+
         @Test func aCompletedExportIsDownloadedAgainByID() async throws {
             let server = try #require(Live.server)
             let title = "Again \(UUID().uuidString.prefix(8))"

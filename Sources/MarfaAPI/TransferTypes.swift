@@ -148,12 +148,14 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
         case failed
         /// A preview nobody confirmed in time ended as `expired`.
         case expired
-        /// A cancel this call did not send ended the transfer, such as ``PreparedImport/cancel()``.
+        /// The transfer ended as `canceled`, whether by a canceled task or by ``PreparedImport/cancel()``.
+        ///
+        /// ``TransferFailure/transfer`` holds its report, which lists what an import saved before it stopped.
         case canceled
-        /// A request about the transfer failed and was not retried further, or the task was canceled.
+        /// A request about the transfer failed and was not retried further.
         ///
         /// The transfer's end is known only where ``TransferFailure/transfer`` holds a reading that ended, such as an
-        /// export whose file did not arrive. A cancel that got no answer has the code `cancel_failed`.
+        /// export whose file did not arrive.
         case request
         /// The transfer is in a phase this call did not expect.
         case unexpected
@@ -162,6 +164,10 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
     public let id: String
     public let kind: Kind
     /// The server's error code for a `failed` or `expired` transfer, and a code of the package's own otherwise.
+    ///
+    /// The package's own are `request_failed`, `cancel_failed` for a cancel that got no answer, `cancel_unfinished`
+    /// for a canceled transfer still open two minutes later, `download_canceled` for a completed export whose task was
+    /// canceled and `report_unreadable`.
     public let code: String
     public let message: String
     /// The error of the request, for ``Kind/request``.

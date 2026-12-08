@@ -4,6 +4,7 @@ import MarfaTypes
 import Synchronization
 
 @testable import Marfa
+@testable import MarfaAPI
 
 let transferContract = ["X-Marfa-Contract": String(marfaContractVersion)]
 let transferID = "01900000-0000-7000-8000-0000000000aa"
@@ -18,11 +19,25 @@ func transferRefusal(_ status: Int, _ code: String, _ headers: [String: String] 
     answered(status, #"{"error":{"code":"\#(code)","message":"scripted \#(code)"}}"#, headers)
 }
 
-final class Pauses: Sendable {
-    private let held = Mutex<[Duration]>([])
+// Returns from every pause at once, advancing its own time by the pause, so a budget of minutes runs in no time. With
+// `stall`, a pause lasts a minute of real time instead, which only a canceled task cuts short.
+final class StepClock: TransferClock {
+    private let state = Mutex<(now: Duration, pauses: [Duration])>((.zero, []))
+    private let stall: Bool
 
-    var all: [Duration] { held.withLock { $0 } }
-    func record(_ pause: Duration) { held.withLock { $0.append(pause) } }
+    init(stall: Bool = false) { self.stall = stall }
+
+    var now: Duration { state.withLock { $0.now } }
+    var pauses: [Duration] { state.withLock { $0.pauses } }
+
+    func sleep(for pause: Duration) async throws {
+        try Task.checkCancellation()
+        state.withLock {
+            $0.now += pause
+            $0.pauses.append(pause)
+        }
+        if stall { try await Task.sleep(for: .seconds(60)) }
+    }
 }
 
 func transferServer(_ scripted: ScriptedAuthServer) throws -> Server {
@@ -52,6 +67,13 @@ let emptyReport = """
     "totals":{"refused":0,"changed_since_preview":0,"failed":0,"unsettled":0,"links_not_written":0}}
     """
 
+let canceledImportReport =
+    emptyReport
+    .replacingOccurrences(of: #""created":2"#, with: #""created":3"#)
+    .replacingOccurrences(of: #""complete":true"#, with: #""complete":false"#)
+    .replacingOccurrences(of: #""stopped":null"#, with: #""stopped":"Canceled while writing.""#)
+    .replacingOccurrences(of: #""created_items":[]"#, with: #""created_items":["item-1","item-2","item-3"]"#)
+
 func exportReport(size: Int) -> String {
     """
     {"complete":true,"stopped":null,"format":"csv","records":2,"size_bytes":\(size),"file_name":"export.csv",\
@@ -61,7 +83,9 @@ func exportReport(size: Int) -> String {
 }
 
 // A server that holds one transfer. It answers `reading` while the file is read for the first `reading` polls, and
-// then `previewed`; once confirmed it answers `writing` once and then `ending`.
+// then `previewed`; once confirmed it answers `writing` once and then `ending`, or `writing` for as long as
+// `writingForever`. A cancel is answered `canceled`, and reads show it so after `cancelEnds` more reads; until then both
+// show the phase the transfer was in.
 final class TransferScript: Sendable {
     struct State {
         var reads = 0
@@ -69,32 +93,46 @@ final class TransferScript: Sendable {
         var starts = 0
         var confirms = 0
         var downloads = 0
+        var cancels = 0
+        var canceled = false
+        var readsAtCancel = 0
+        var untilCanceled = 0
     }
 
     let scripted = ScriptedAuthServer()
-    let pauses = Pauses()
+    let clock = StepClock()
     private let state = Mutex(State())
     private let kind: String
     private let reading: Int
     private let ending: String
     private let report: String
     private let served: Data
+    private let writingForever: Bool
+    private let cancelEnds: Int
+    private let canceledReport: String
     // Answers the nth read of the transfer instead of the script, when it returns a reply.
-    private let override: @Sendable (Int) -> ScriptedAuthServer.Reply?
-    // Answer the nth confirm and the nth download of the file in the same way.
+    private let override: @Sendable (Int, TransferScript) -> ScriptedAuthServer.Reply?
+    // Answer the nth start, confirm, cancel and download of the file in the same way.
+    private let startOverride: @Sendable (Int) -> ScriptedAuthServer.Reply?
     private let confirmOverride: @Sendable (Int) -> ScriptedAuthServer.Reply?
+    private let cancelOverride: @Sendable (Int, TransferScript) -> ScriptedAuthServer.Reply?
     private let fileOverride: @Sendable (Int) -> ScriptedAuthServer.Reply?
-    private let cancelReply: ScriptedAuthServer.Reply?
 
     init(
         kind: String = "import", reading: Int = 0, ending: String = "completed", report: String = emptyReport,
-        served: Data = Data("a,b\n1,2\n".utf8),
-        cancelReply: ScriptedAuthServer.Reply? = nil,
+        served: Data = Data("a,b\n1,2\n".utf8), writingForever: Bool = false, cancelEnds: Int = 0,
+        canceledReport: String = canceledImportReport,
+        startOverride: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil },
         confirmOverride: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil },
+        cancelOverride: @escaping @Sendable (Int, TransferScript) -> ScriptedAuthServer.Reply? = { _, _ in nil },
         fileOverride: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil },
-        override: @escaping @Sendable (Int) -> ScriptedAuthServer.Reply? = { _ in nil }
+        override: @escaping @Sendable (Int, TransferScript) -> ScriptedAuthServer.Reply? = { _, _ in nil }
     ) {
-        self.cancelReply = cancelReply
+        self.writingForever = writingForever
+        self.cancelEnds = cancelEnds
+        self.canceledReport = canceledReport
+        self.startOverride = startOverride
+        self.cancelOverride = cancelOverride
         self.confirmOverride = confirmOverride
         self.fileOverride = fileOverride
         self.kind = kind
@@ -109,6 +147,10 @@ final class TransferScript: Sendable {
     var reads: Int { state.withLock { $0.reads } }
     var starts: Int { state.withLock { $0.starts } }
     var downloads: Int { state.withLock { $0.downloads } }
+    var readsAfterCancel: Int { state.withLock { $0.reads - $0.readsAtCancel } }
+    var allStarts: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers") }
+
+    func reply(phase: String) -> ScriptedAuthServer.Reply { answered(200, body(phase: phase)) }
     var canceled: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/cancel") }
     var confirms: [ScriptedAuthServer.Request] { scripted.requests(to: "/transfers/\(transferID)/confirm") }
 
@@ -140,7 +182,9 @@ final class TransferScript: Sendable {
         case "expired":
             fields +=
                 #","finished_at":"2026-12-08T11:00:00.000Z","error":{"code":"transfer_expired","message":"Nobody confirmed the preview."}"#
-        case "canceled": fields += #","finished_at":"2026-12-08T10:00:01.000Z""#
+        case "canceled":
+            let shown = kind == "import" ? #","report":\#(canceledReport)"# : ""
+            fields += #","finished_at":"2026-12-08T10:00:01.000Z"\#(shown)"#
         default: break
         }
         return "{\(fields)}"
@@ -152,16 +196,24 @@ final class TransferScript: Sendable {
         case ("POST", "/blobs"):
             return answered(201, #"{"hash":"sha256-abc","mime_type":"text/csv","size_bytes":\#(request.body.count)}"#)
         case ("POST", "/transfers"):
-            state.withLock { $0.starts += 1 }
-            return answered(202, body(phase: "queued"))
-        case ("GET", transfer):
-            let (reads, confirmed) = state.withLock { state -> (Int, Bool) in
-                state.reads += 1
-                return (state.reads, state.confirmed)
+            let starts = state.withLock { state -> Int in
+                state.starts += 1
+                return state.starts
             }
-            if let reply = override(reads) { return reply }
+            return startOverride(starts) ?? answered(202, body(phase: "queued"))
+        case ("GET", transfer):
+            let (reads, confirmed, afterCancel) = state.withLock { state -> (Int, Bool, String?) in
+                state.reads += 1
+                guard state.canceled else { return (state.reads, state.confirmed, nil) }
+                state.untilCanceled -= 1
+                let shown = state.untilCanceled < 0 ? "canceled" : (state.confirmed ? "writing" : "reading")
+                return (state.reads, state.confirmed, shown)
+            }
+            if let reply = override(reads, self) { return reply }
+            if let afterCancel { return answered(200, body(phase: afterCancel)) }
             if kind == "export" { return answered(200, body(phase: reads <= reading ? "reading" : ending)) }
             if !confirmed { return answered(200, body(phase: reads <= reading ? "reading" : "previewed")) }
+            if writingForever { return answered(200, body(phase: "writing")) }
             return answered(200, body(phase: state.withLock { $0.reads } > reading + 1 ? ending : "writing"))
         case ("POST", "\(transfer)/confirm"):
             let confirms = state.withLock { state -> Int in
@@ -175,7 +227,18 @@ final class TransferScript: Sendable {
             }
             return answered(202, body(phase: "writing"))
         case ("POST", "\(transfer)/cancel"):
-            return cancelReply ?? answered(200, body(phase: "canceled"))
+            let cancels = state.withLock { state -> Int in
+                state.cancels += 1
+                return state.cancels
+            }
+            if let reply = cancelOverride(cancels, self) { return reply }
+            let open = state.withLock { state -> String in
+                state.canceled = true
+                state.readsAtCancel = state.reads
+                state.untilCanceled = cancelEnds
+                return state.confirmed ? "writing" : "reading"
+            }
+            return answered(200, body(phase: cancelEnds > 0 ? open : "canceled"))
         case ("GET", "\(transfer)/file"):
             let downloads = state.withLock { state -> Int in
                 state.downloads += 1
@@ -186,5 +249,11 @@ final class TransferScript: Sendable {
         default:
             return transferRefusal(404, "not_found")
         }
+    }
+}
+
+extension Result {
+    var failure: Failure? {
+        if case .failure(let error) = self { error } else { nil }
     }
 }
