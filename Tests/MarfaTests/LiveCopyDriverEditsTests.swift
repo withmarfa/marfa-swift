@@ -27,9 +27,14 @@ extension LiveWorkingCopies {
                 await driver.sendNow()
                 let version = try #require(try await copy.items.get(id)).version
 
-                _ = try await driver.update(id, Edit(properties: ["body": "a"], baseVersion: version))
+                // Kept, so the driver does not clear the answers this test reads.
+                let first = try await driver.writeKeepingAnswer {
+                    try await $0.items.update(id, Edit(properties: ["body": "a"], baseVersion: version))
+                }
                 let sending = Task { await driver.sendNow() }
-                _ = try await driver.updateAsRead(id, Edit(properties: ["body": "ab"], baseVersion: version))
+                let second = try await driver.writeKeepingAnswer {
+                    try await $0.items.updateAsRead(id, Edit(properties: ["body": "ab"], baseVersion: version))
+                }
                 await sending.value
                 await driver.sendNow()
                 await driver.catchUpNow()
@@ -44,7 +49,29 @@ extension LiveWorkingCopies {
                     },
                     "round \(round): a write was conflicted or unanswered: \(updates.map { String(describing: $0.verdict) })"
                 )
+                #expect(Set(updates.map(\.id)) == [first.id, second.id])
+                await driver.stopKeepingAnswers(for: [first.id, second.id])
             }
+            await driver.close()
+        }
+
+        @Test func anAcceptedWriteLeavesTheQueueAndAKeptOneStaysUntilItIsNoLongerKept() async throws {
+            let copy = try await Live.hydrated(Live.store())
+            let driver = Self.driver(over: copy)
+            let created = try await driver.write { try await $0.items.create(Live.note("cleared \(UUID())")) }
+            let id = try #require(created.itemId)
+            await driver.sendNow()
+            let version = try #require(try await copy.items.get(id)).version
+            let kept = try await driver.writeKeepingAnswer {
+                try await $0.items.update(id, Edit(properties: ["body": "kept"], baseVersion: version))
+            }
+            await driver.sendNow()
+            let queue = try await copy.queue.all()
+            #expect(queue.map(\.id) == [kept.id])
+            #expect(queue.first?.verdict == .accepted)
+            #expect(driver.counts == SyncCounts.none)
+            await driver.stopKeepingAnswers(for: [kept.id])
+            #expect(try await copy.queue.all().isEmpty)
             await driver.close()
         }
 
