@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Synchronization
 
 /// Keys and sign-ins kept as generic passwords, under a service and account the app chooses.
 public struct Keychain: Sendable, Hashable {
@@ -35,6 +36,13 @@ public struct Keychain: Sendable, Hashable {
         }
         dataProtection = true
     }
+
+    /// A keychain that keeps what the app puts in it only in this process's memory, for a Debug build or a test that
+    /// signs in without the system keychain.
+    ///
+    /// Every ``Authorization`` and ``KeychainKeyStore`` given it in one run shares what it holds. It is empty when the app
+    /// starts and gone when the app quits, so the app signs in again each run.
+    public static let memory = Keychain(identity: "memory", backend: KeptInMemory())
 
     let identity: String
 
@@ -194,4 +202,65 @@ package protocol KeychainBackend: Sendable {
     func label(service: String, account: String) throws -> String?
     func delete(label: String, service: String, account: String) throws
     func relabel(from: String, to: String, service: String, account: String) throws -> Bool
+}
+
+package final class KeptInMemory: KeychainBackend {
+    private struct Key: Hashable {
+        let service: String
+        let account: String
+    }
+
+    private struct Item {
+        var data: Data
+        var label: String?
+    }
+
+    private let items = Mutex<[Key: Item]>([:])
+
+    package init() {}
+
+    package func data(service: String, account: String) throws -> Data? {
+        items.withLock { $0[Key(service: service, account: account)]?.data }
+    }
+
+    package func put(_ data: Data, service: String, account: String) throws {
+        items.withLock { $0[Key(service: service, account: account), default: Item(data: data)].data = data }
+    }
+
+    package func delete(service: String, account: String) throws {
+        items.withLock { _ = $0.removeValue(forKey: Key(service: service, account: account)) }
+    }
+
+    package func holds(service: String, account: String?) throws -> Bool {
+        items.withLock { $0.keys.contains { $0.service == service && (account == nil || $0.account == account) } }
+    }
+
+    package func add(label: String, service: String, account: String) throws -> Bool {
+        items.withLock {
+            let key = Key(service: service, account: account)
+            guard $0[key] == nil else { return false }
+            $0[key] = Item(data: Data(), label: label)
+            return true
+        }
+    }
+
+    package func label(service: String, account: String) throws -> String? {
+        items.withLock { $0[Key(service: service, account: account)].map { $0.label ?? "" } }
+    }
+
+    package func delete(label: String, service: String, account: String) throws {
+        items.withLock {
+            let key = Key(service: service, account: account)
+            if $0[key]?.label == label { $0.removeValue(forKey: key) }
+        }
+    }
+
+    package func relabel(from: String, to: String, service: String, account: String) throws -> Bool {
+        items.withLock {
+            let key = Key(service: service, account: account)
+            guard $0[key]?.label == from else { return false }
+            $0[key]?.label = to
+            return true
+        }
+    }
 }
