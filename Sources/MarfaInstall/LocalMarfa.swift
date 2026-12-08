@@ -162,7 +162,9 @@ public struct LocalMarfa: Sendable {
     /// ``installPrograms(progress:)`` replaced them.
     ///
     /// The command line first asks the new release whether it opens the install's database, and changes nothing when
-    /// it does not. A database it upgrades is first copied beside it as `marfa.db.before-upgrade`.
+    /// it does not; the replaced programs stay, so the server refuses to start next time until
+    /// ``installPrograms(progress:)`` puts back the install's release. A database it upgrades is first copied beside it
+    /// as `marfa.db.before-upgrade`.
     @discardableResult
     public func upgrade() async throws(InstallFailure) -> UpgradeReport {
         let ran = try await marfa(
@@ -175,8 +177,9 @@ public struct LocalMarfa: Sendable {
     /// from ``InstallConfiguration/programs``.
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
-    /// same instance. It keeps the `marfa` command line too, which a person or a folder watch may still run. With no
-    /// install in ``InstallConfiguration/serverFolder``, it deletes only the two programs.
+    /// same instance, and ``status()`` still reports it, not running. It keeps the `marfa` command line too, which a
+    /// person or a folder watch may still run. With no install in ``InstallConfiguration/serverFolder``, it deletes only
+    /// the two programs.
     public func remove() async throws(InstallFailure) {
         if FileManager.default.fileExists(atPath: configuration.marfa.plainPath) {
             let ran = try await runMarfa(
