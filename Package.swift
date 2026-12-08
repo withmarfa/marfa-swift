@@ -99,7 +99,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MarfaInstallTests",
-            dependencies: ["MarfaInstall"],
+            dependencies: ["Marfa", "MarfaInstall"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
