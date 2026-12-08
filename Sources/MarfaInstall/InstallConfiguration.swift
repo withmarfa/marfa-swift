@@ -101,8 +101,8 @@ public struct InstallConfiguration: Sendable, Hashable {
         return environment
     }
 
-    func hostEnvironment(path: String = systemPath) -> [String: String] {
-        environment(connectorHostHome.map { ["MARFA_CONNECTOR_HOST_HOME": $0.plainPath] } ?? [:], path: path)
+    func hostEnvironment() -> [String: String] {
+        environment(connectorHostHome.map { ["MARFA_CONNECTOR_HOST_HOME": $0.plainPath] } ?? [:])
     }
 
     var launchAgents: URL { home.appending(path: "Library/LaunchAgents", directoryHint: .isDirectory) }

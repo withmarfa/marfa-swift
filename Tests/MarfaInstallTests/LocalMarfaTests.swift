@@ -551,6 +551,54 @@ struct LocalMarfaRemoveTests {
                     keptFor: ["so.marfa.server.linked", "so.marfa.server.work"]))
     }
 
+    @Test func anotherInstallsBinaryLaunchAgentKeepsThePrograms() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        let agents = launchAgents(root)
+        try launchAgent(name: "work", marfa: root.appending(path: "bin/marfa").path, dir: "/srv/work", in: agents)
+        let file = agents.appending(path: "so.marfa.server.work.plist")
+        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil)
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: file)
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["cloudflared", "marfa", "marfa-server"])
+        #expect(removed.keptFor == ["so.marfa.server.work"])
+    }
+
+    @Test func aLaunchAgentThatCannotBeReadKeepsThePrograms() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        let agents = launchAgents(root)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        try Data("not a plist".utf8).write(to: agents.appending(path: "so.marfa.server.broken.plist"))
+        try Data("not a plist".utf8).write(to: agents.appending(path: "so.marfa.server.marfa.plist"))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["cloudflared", "marfa", "marfa-server"])
+        #expect(removed.keptFor == ["so.marfa.server.broken"])
+    }
+
+    @Test func launchAgentsThatCannotBeListedKeepThePrograms() async throws {
+        let root = try temporaryRoot()
+        let agents = launchAgents(root)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: agents.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try programs(root, ["marfa", "marfa-server"])
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: agents.path)
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["marfa", "marfa-server"])
+        #expect(removed.keptFor == [agents.path])
+    }
+
     @Test func anotherInstallOnOtherProgramsKeepsNothing() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

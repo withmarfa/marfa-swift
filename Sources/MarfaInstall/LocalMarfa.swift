@@ -28,8 +28,9 @@ public struct LocalMarfa: Sendable {
     public enum Status: Sendable, Hashable {
         case notInstalled
         case installed(ServerStatus)
-        /// Taken off this Mac by ``LocalMarfa/remove()``: the folder keeps the data and settings but the install has no
-        /// LaunchAgent, so it cannot start. ``LocalMarfa/install(progress:)`` brings the same instance back.
+        /// The folder keeps an install's data and settings, but the install has no LaunchAgent, so it cannot start: it
+        /// was removed with ``LocalMarfa/remove()``, or its install stopped first. ``LocalMarfa/install(progress:)``
+        /// brings it back.
         case removedKeepingData
     }
 
@@ -188,8 +189,9 @@ public struct LocalMarfa: Sendable {
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
     /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
-    /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder; one that does not
-    /// start at login keeps its LaunchAgent in its own folder, so it is not found.
+    /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder, or whose
+    /// LaunchAgent there cannot be read; one that does not start at login keeps its LaunchAgent in its own folder, so it
+    /// is not found.
     @discardableResult
     public func remove() async throws(InstallFailure) -> RemoveReport {
         if FileManager.default.fileExists(atPath: configuration.marfa.plainPath) {
@@ -214,7 +216,7 @@ public struct LocalMarfa: Sendable {
             let present = ["marfa-server", "cloudflared"].filter {
                 FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
             }
-            return RemoveReport(deleted: [], kept: present, keptFor: others.map(\.label))
+            return RemoveReport(deleted: [], kept: present, keptFor: others)
         }
         var deleted: [String] = []
         for program in ["marfa-server", "cloudflared"] {
@@ -261,12 +263,17 @@ public struct LocalMarfa: Sendable {
         }
     }
 
-    private func installsSharingPrograms() -> [ServerAgent] {
+    // An install whose LaunchAgent cannot be read may run from these programs, so it counts as sharing them.
+    private func installsSharingPrograms() -> [String] {
+        let folder = configuration.launchAgents
+        guard let agents = ServerAgent.all(in: folder) else { return [folder.plainPath] }
         let programs = realPath(configuration.programs.plainPath) ?? configuration.programs.plainPath
         let ours = realPath(configuration.serverFolder.plainPath) ?? configuration.serverFolder.plainPath
-        return ServerAgent.all(in: configuration.launchAgents).filter {
+        let ourLabel = ServerAgent.prefix + configuration.name
+        let sharing = agents.read.filter {
             (realPath($0.folder) ?? $0.folder) != ours && $0.programsFolder == programs
-        }
+        }.map(\.label)
+        return (sharing + agents.unreadable.filter { $0 != ourLabel }).sorted()
     }
 
     private func lifecycle(_ command: String, stage: InstallFailure.Stage) async throws(InstallFailure) {

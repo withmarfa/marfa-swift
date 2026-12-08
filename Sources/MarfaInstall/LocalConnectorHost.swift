@@ -14,8 +14,6 @@ public struct LocalConnectorHost: Sendable {
         case downloading
         /// The script downloading, checking and linking the host, then the host starting.
         case installing
-        /// A warning the script or the host gave, without its `Warning: `.
-        case warning(String)
     }
 
     var local: LocalMarfa
@@ -46,14 +44,9 @@ public struct LocalConnectorHost: Sendable {
         let ran = try await local.run(
             ProgramRun(
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath, link.absoluteString] + arguments,
-                environment: configuration.hostEnvironment(path: InstallConfiguration.scriptPath),
-                timeLimit: local.limits.script),
-            stage: .installing,
-            line: { line in
-                if let warning = warnings(in: [line]).first { progress(.warning(warning)) }
-            })
+                environment: configuration.hostEnvironment(), timeLimit: local.limits.script),
+            stage: .installing)
         withExtendedLifetime(folder) {}
-        for warning in warnings(in: ran.errors) { progress(.warning(warning)) }
         if let failure = InstallFailure.of(
             ran, stage: .installing, program: "The connector host's install script", refusal: Self.refusal)
         {

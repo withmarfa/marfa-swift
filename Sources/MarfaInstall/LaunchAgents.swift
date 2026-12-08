@@ -15,27 +15,37 @@ struct ServerAgent: Hashable {
         folder.appending(path: "\(prefix)\(name).plist", directoryHint: .notDirectory)
     }
 
-    static func all(in folder: URL) -> [ServerAgent] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.plainPath)) ?? []
-        return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".plist") }.sorted().compactMap { name in
-            let file = folder.appending(path: name, directoryHint: .notDirectory)
-            guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
-            return read(text, label: String(name.dropLast(".plist".count)))
+    /// The server LaunchAgents in `folder`, and the labels of those that could not be read; `nil` when `folder`
+    /// exists but cannot be listed.
+    static func all(in folder: URL) -> (read: [ServerAgent], unreadable: [String])? {
+        let names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: folder.plainPath)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return ([], [])
+        } catch {
+            return nil
         }
+        var read: [ServerAgent] = []
+        var unreadable: [String] = []
+        for name in names.sorted() where name.hasPrefix(prefix) && name.hasSuffix(".plist") {
+            let label = String(name.dropLast(".plist".count))
+            let file = folder.appending(path: name, directoryHint: .notDirectory)
+            if let data = try? Data(contentsOf: file), let agent = self.read(data, label: label) {
+                read.append(agent)
+            } else {
+                unreadable.append(label)
+            }
+        }
+        return (read, unreadable)
     }
 
-    static func read(_ text: String, label: String) -> ServerAgent? {
-        guard let start = text.range(of: "<key>ProgramArguments</key>"),
-            let end = text.range(of: "</array>", range: start.upperBound..<text.endIndex)
-        else { return nil }
-        var rest = text[start.upperBound..<end.lowerBound]
-        var strings: [String] = []
-        while let open = rest.range(of: "<string>") {
-            guard let close = rest.range(of: "</string>", range: open.upperBound..<rest.endIndex) else { return nil }
-            strings.append(unxml(String(rest[open.upperBound..<close.lowerBound])))
-            rest = rest[close.upperBound...]
-        }
-        guard let marfa = strings.first, strings.contains("server"), let dir = strings.firstIndex(of: "--dir"),
+    // XML or binary: launchd runs either.
+    static func read(_ data: Data, label: String) -> ServerAgent? {
+        guard
+            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+            let strings = plist["ProgramArguments"] as? [String],
+            let marfa = strings.first, strings.contains("server"), let dir = strings.firstIndex(of: "--dir"),
             dir + 1 < strings.count, strings[dir + 1].hasPrefix("/")
         else { return nil }
         return ServerAgent(label: label, marfa: marfa, folder: strings[dir + 1])
@@ -45,10 +55,6 @@ struct ServerAgent: Hashable {
     var programsFolder: String {
         let real = realPath(marfa) ?? marfa
         return realPath((real as NSString).deletingLastPathComponent) ?? (real as NSString).deletingLastPathComponent
-    }
-
-    private static func unxml(_ text: String) -> String {
-        text.replacing("&lt;", with: "<").replacing("&gt;", with: ">").replacing("&amp;", with: "&")
     }
 }
 
