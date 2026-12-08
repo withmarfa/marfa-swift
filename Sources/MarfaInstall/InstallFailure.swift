@@ -121,13 +121,15 @@ extension InstallFailure {
             let said = refusal(result)
             return InstallFailure(
                 stage: stage, kind: .refused, exitStatus: status,
-                reason: said.reason.isEmpty ? "\(program) ended with status \(status) and gave no reason." : said.reason,
+                reason: said.reason.isEmpty
+                    ? "\(program) ended with status \(status) and gave no reason." : said.reason,
                 code: said.code)
         case .signaled(let signal):
             return InstallFailure(
                 stage: stage, kind: .killed, reason: "\(program) was ended by signal \(signal) before it finished.")
         case .timedOut:
-            return InstallFailure(stage: stage, kind: .timedOut, reason: "\(program) did not finish in time, so it was stopped.")
+            return InstallFailure(
+                stage: stage, kind: .timedOut, reason: "\(program) did not finish in time, so it was stopped.")
         case .canceled:
             return InstallFailure(stage: stage, kind: .canceled, reason: "\(program) was canceled.")
         }

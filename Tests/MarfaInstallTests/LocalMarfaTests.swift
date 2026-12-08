@@ -4,7 +4,8 @@ import Testing
 
 @testable import MarfaInstall
 
-private let envelope = #"{"error":{"code":"install","message":"the server did not become healthy in 120 seconds (no answer yet). Its log ends:\nmarfa-server: listening","server":null,"local":null,"retry_after_seconds":null},"exit":3}"#
+private let envelope =
+    #"{"error":{"code":"install","message":"the server did not become healthy in 120 seconds (no answer yet). Its log ends:\nmarfa-server: listening","server":null,"local":null,"retry_after_seconds":null},"exit":3}"#
 
 private func installing(
     script: Scripted = Scripted(lines: [
@@ -50,30 +51,38 @@ struct LocalMarfaInstallTests {
         }
 
         #expect(fetcher.fetched == [settings.installScript])
-        #expect(settings.installScript.absoluteString
-            == "https://raw.githubusercontent.com/withmarfa/marfa/main/scripts/install.sh")
-        #expect(progress.all == [
-            .downloading(release: nil), .downloading(release: "0.0.137"), .installing(release: "0.0.137"), .starting,
-        ])
+        #expect(
+            settings.installScript.absoluteString
+                == "https://raw.githubusercontent.com/withmarfa/marfa/main/scripts/install.sh")
+        #expect(
+            progress.all == [
+                .downloading(release: nil), .downloading(release: "0.0.137"), .installing(release: "0.0.137"),
+                .starting,
+            ])
         let runs = runner.runs
         #expect(runs.count == 2)
         let script = runs[0]
         #expect(script.executable.path == "/bin/sh" && script.arguments.count == 1)
         #expect(scriptSeen.all == ["#!/bin/sh\necho hi\n", "600"])
         #expect(!FileManager.default.fileExists(atPath: script.arguments[0]), "the script's private folder is gone")
-        #expect(script.environment == [
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
-            "MARFA_INSTALL_DIR": root.appending(path: "bin").path, "MARFA_VERSION": "0.0.137",
-        ])
+        #expect(
+            script.environment == [
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
+                "MARFA_INSTALL_DIR": root.appending(path: "bin").path, "MARFA_VERSION": "0.0.137",
+            ])
         let server = runs[1]
         #expect(server.executable.path == root.appending(path: "bin/marfa").path)
-        #expect(server.arguments == [
-            "server", "install", "--access", "local", "--json", "--yes", "--dir", root.appending(path: "marfa-server").path,
-            "--name", "marfa-test", "--port", "8642", "--no-autostart",
-        ])
-        #expect(server.environment == [
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path, "MARFA_NO_KEYCHAIN": "1",
-        ])
+        #expect(
+            server.arguments == [
+                "server", "install", "--access", "local", "--json", "--yes", "--dir",
+                root.appending(path: "marfa-server").path,
+                "--name", "marfa-test", "--port", "8642", "--no-autostart",
+            ])
+        #expect(
+            server.environment == [
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
+                "MARFA_NO_KEYCHAIN": "1",
+            ])
 
         #expect(report.claimed == false && report.release == "0.0.137" && report.name == "marfa-test")
         #expect(report.address == URL(string: "http://localhost:8642") && report.port == 8642)
@@ -81,8 +90,11 @@ struct LocalMarfaInstallTests {
         #expect(report.setupURL?.absoluteString.hasPrefix("http://localhost:8642/setup#handoff=4f1c") == true)
         #expect(abs((report.setupExpiresAt?.timeIntervalSince1970 ?? 0) - 1_796_724_300.123) < 0.001)
         #expect(report.keepSettingsFile && report.changed && !report.autostart && report.autostartError == nil)
-        #expect(report.backups == Backups(status: "off", reason: "no_backup_destination",
-            say: "No backups are kept: this server has nowhere to put them."))
+        #expect(
+            report.backups
+                == Backups(
+                    status: "off", reason: "no_backup_destination",
+                    say: "No backups are kept: this server has nowhere to put them."))
         #expect(report.host == "studio" && report.settings == "managed" && report.signInAddressLeft == nil)
         #expect(report.dir == "/tmp/mi/marfa-server" && report.runtime == "native")
     }
@@ -99,7 +111,8 @@ struct LocalMarfaInstallTests {
     }
 
     @Test func aClaimedInstallReportsNoSetupLink() async throws {
-        let claimed = installReport
+        let claimed =
+            installReport
             .replacingOccurrences(of: #""claimed": false"#, with: #""claimed": true"#)
             .replacing(#/"setup_url": "[^"]*"/#, with: #""setup_url": null"#)
             .replacing(#/"setup_expires_at": "[^"]*"/#, with: #""setup_expires_at": null"#)
@@ -111,7 +124,8 @@ struct LocalMarfaInstallTests {
     }
 
     @Test func aReportWithFieldsAddedLaterStillReads() throws {
-        let later = installReport.replacingOccurrences(of: #""installed": true,"#, with: #""installed": true, "new": [1],"#)
+        let later = installReport.replacingOccurrences(
+            of: #""installed": true,"#, with: #""installed": true, "new": [1],"#)
         let report = try JSONDecoder().decode(InstallReport.self, from: Data(later.utf8))
         #expect(report.port == 8642)
     }
@@ -169,7 +183,9 @@ struct LocalMarfaInstallFailureTests {
             end: .exited(1))
         let progress = Recorded<LocalMarfa.Progress>()
         let failed = try await failure(runner: installing(script: refused), progress: progress)
-        #expect(failed.stage == .installing && failed.summary == "could not write to /tmp/bin. Choose another with MARFA_INSTALL_DIR.")
+        #expect(
+            failed.stage == .installing
+                && failed.summary == "could not write to /tmp/bin. Choose another with MARFA_INSTALL_DIR.")
         #expect(progress.all.last == .installing(release: "0.0.137"))
     }
 
@@ -188,7 +204,8 @@ struct LocalMarfaInstallFailureTests {
         let progress = Recorded<LocalMarfa.Progress>()
         let failed = try await failure(
             runner: installing(server: .refused(envelope, exit: 3)), progress: progress)
-        #expect(failed.stage == .starting && failed.kind == .refused && failed.exitStatus == 3 && failed.code == "install")
+        #expect(
+            failed.stage == .starting && failed.kind == .refused && failed.exitStatus == 3 && failed.code == "install")
         #expect(failed.summary == "the server did not become healthy in 120 seconds (no answer yet). Its log ends:")
         #expect(failed.reason.hasSuffix("marfa-server: listening"))
         #expect(progress.all.last == .starting)
@@ -224,15 +241,18 @@ struct LocalMarfaInstallFailureTests {
 
     @Test func eachRunHasATimeLimit() async throws {
         let runner = installing()
-        _ = try await LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
-            .install()
+        _ = try await LocalMarfa(
+            configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+        )
+        .install()
         #expect(runner.runs.map(\.timeLimit) == [.seconds(900), .seconds(300)])
     }
 
     @Test func aCancelWhileTheServerStartsEndsAsCanceled() async throws {
         let runner = installing(server: Scripted(hangs: true))
         let progress = Recorded<LocalMarfa.Progress>()
-        let local = LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
+        let local = LocalMarfa(
+            configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
         let task = Task { try await local.install { progress.add($0) } }
         while progress.all.last != .starting { try await Task.sleep(for: .milliseconds(5)) }
         task.cancel()
@@ -265,15 +285,20 @@ struct LocalMarfaCommandTests {
     @Test func aSetupLinkComesThroughThePrivateSocket() async throws {
         let root = try temporaryRoot()
         let runner = FakeRunner { _ in
-            .json(#"{"ticket":"abc","url":"http://localhost:8642/setup#handoff=abc","expires_at":"2026-12-08T10:05:00Z"}"#)
+            .json(
+                #"{"ticket":"abc","url":"http://localhost:8642/setup#handoff=abc","expires_at":"2026-12-08T10:05:00Z"}"#
+            )
         }
-        let link = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).setupLink()
+        let link = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .setupLink()
         #expect(link?.url.absoluteString == "http://localhost:8642/setup#handoff=abc")
         #expect(link?.expiresAt == Date(timeIntervalSince1970: 1_796_724_300))
-        #expect(runner.runs.first?.arguments == [
-            "--socket", root.appending(path: "marfa-server/data/control/marfa.sock").path, "setup", "open", "--no-browser",
-            "--json",
-        ])
+        #expect(
+            runner.runs.first?.arguments == [
+                "--socket", root.appending(path: "marfa-server/data/control/marfa.sock").path, "setup", "open",
+                "--no-browser",
+                "--json",
+            ])
     }
 
     @Test(arguments: [
@@ -282,7 +307,10 @@ struct LocalMarfaCommandTests {
     ])
     func aClaimedInstanceHasNoSetupLink(refusal: String) async throws {
         let runner = FakeRunner { _ in .refused(refusal, exit: 1) }
-        #expect(try await LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
+        #expect(
+            try await LocalMarfa(
+                configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+            )
             .setupLink() == nil)
     }
 
@@ -291,8 +319,10 @@ struct LocalMarfaCommandTests {
             .refused(#"{"error":{"code":"io","message":"the socket refused the connection"},"exit":1}"#, exit: 1)
         }
         await #expect {
-            _ = try await LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
-                .setupLink()
+            _ = try await LocalMarfa(
+                configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+            )
+            .setupLink()
         } throws: { error in
             (error as? InstallFailure)?.stage == .setupLink && (error as? InstallFailure)?.code == "io"
         }
@@ -300,8 +330,10 @@ struct LocalMarfaCommandTests {
 
     @Test func noProgramsAndNoInstallIsNotInstalledWithoutRunningAnything() async throws {
         let runner = FakeRunner()
-        let status = try await LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
-            .status()
+        let status = try await LocalMarfa(
+            configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+        )
+        .status()
         #expect(status == .notInstalled && runner.runs.isEmpty)
     }
 
@@ -309,19 +341,28 @@ struct LocalMarfaCommandTests {
         let root = try temporaryRoot()
         try programs(root, ["marfa"])
         let runner = FakeRunner { _ in
-            .refused(#"{"error":{"code":"usage","message":"no install in /tmp/x: `marfa server install` makes one"},"exit":2}"#, exit: 2)
+            .refused(
+                #"{"error":{"code":"usage","message":"no install in /tmp/x: `marfa server install` makes one"},"exit":2}"#,
+                exit: 2)
         }
-        #expect(try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).status() == .notInstalled)
-        #expect(runner.runs.first?.arguments == ["server", "status", "--json", "--dir", root.appending(path: "marfa-server").path])
+        #expect(
+            try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).status()
+                == .notInstalled)
+        #expect(
+            runner.runs.first?.arguments == [
+                "server", "status", "--json", "--dir", root.appending(path: "marfa-server").path,
+            ])
     }
 
     @Test func statusReadsTheReport() async throws {
         let root = try temporaryRoot()
         try programs(root, ["marfa"])
         let runner = FakeRunner { _ in .json(statusReport) }
-        guard case .installed(let status) = try await LocalMarfa(
-            configuration: configuration(root), runner: runner, fetcher: FakeFetcher()
-        ).status() else {
+        guard
+            case .installed(let status) = try await LocalMarfa(
+                configuration: configuration(root), runner: runner, fetcher: FakeFetcher()
+            ).status()
+        else {
             Issue.record("not installed")
             return
         }
@@ -334,10 +375,12 @@ struct LocalMarfaCommandTests {
 
     @Test func anInstallWhoseProgramIsGoneCannotBeRead() async throws {
         let root = try temporaryRoot()
-        try FileManager.default.createDirectory(at: root.appending(path: "marfa-server"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "marfa-server"), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: root.appending(path: "marfa-server/.env").path, contents: Data())
         await #expect {
-            _ = try await LocalMarfa(configuration: configuration(root), runner: FakeRunner(), fetcher: FakeFetcher()).status()
+            _ = try await LocalMarfa(configuration: configuration(root), runner: FakeRunner(), fetcher: FakeFetcher())
+                .status()
         } throws: { error in
             (error as? InstallFailure)?.kind == .notStarted
         }
@@ -347,7 +390,9 @@ struct LocalMarfaCommandTests {
         let root = try temporaryRoot()
         let runner = FakeRunner { run in
             run.arguments[1] == "upgrade"
-                ? .json(#"{"name":"marfa","from":"0.0.136","release":"0.0.137","runtime":"native","changed":true,"database_update":null,"log_read":true}"#)
+                ? .json(
+                    #"{"name":"marfa","from":"0.0.136","release":"0.0.137","runtime":"native","changed":true,"database_update":null,"log_read":true}"#
+                )
                 : .json(#"{"name":"marfa","stopped":true}"#)
         }
         let local = LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
@@ -356,21 +401,28 @@ struct LocalMarfaCommandTests {
         try await local.restart()
         let moved = try await local.upgrade()
         let dir = root.appending(path: "marfa-server").path
-        #expect(runner.runs.map(\.arguments) == ["start", "stop", "restart", "upgrade"].map {
-            ["server", $0, "--json", "--dir", dir]
-        })
+        #expect(
+            runner.runs.map(\.arguments)
+                == ["start", "stop", "restart", "upgrade"].map {
+                    ["server", $0, "--json", "--dir", dir]
+                })
         #expect(moved == UpgradeReport(from: "0.0.136", release: "0.0.137", changed: true))
     }
 
     @Test func aStartThatFailsSaysWhy() async throws {
         let runner = FakeRunner { _ in
-            .refused(#"{"error":{"code":"usage","message":"this install runs 0.0.136 and this marfa is 0.0.137"},"exit":2}"#, exit: 2)
+            .refused(
+                #"{"error":{"code":"usage","message":"this install runs 0.0.136 and this marfa is 0.0.137"},"exit":2}"#,
+                exit: 2)
         }
         await #expect {
-            try await LocalMarfa(configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()).start()
+            try await LocalMarfa(
+                configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+            ).start()
         } throws: { error in
             let failed = error as? InstallFailure
-            return failed?.stage == .start && failed?.exitStatus == 2 && failed?.summary.hasPrefix("this install runs") == true
+            return failed?.stage == .start && failed?.exitStatus == 2
+                && failed?.summary.hasPrefix("this install runs") == true
         }
     }
 }
@@ -383,9 +435,10 @@ struct LocalMarfaRemoveTests {
         try programs(root, ["marfa", "marfa-server", "cloudflared", "other"])
         let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
         try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).remove()
-        #expect(runner.runs.map(\.arguments) == [
-            ["server", "uninstall", "--yes", "--json", "--dir", root.appending(path: "marfa-server").path]
-        ])
+        #expect(
+            runner.runs.map(\.arguments) == [
+                ["server", "uninstall", "--yes", "--json", "--dir", root.appending(path: "marfa-server").path]
+            ])
         #expect(!runner.runs[0].arguments.contains("--delete-data"))
         #expect(try left(root) == ["marfa", "other"])
     }
@@ -395,7 +448,9 @@ struct LocalMarfaRemoveTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try programs(root, ["marfa", "marfa-server", "cloudflared"])
         let runner = FakeRunner { _ in
-            .refused(#"{"error":{"code":"install","message":"launchd still holds so.marfa.server.marfa after it was unloaded"},"exit":3}"#, exit: 3)
+            .refused(
+                #"{"error":{"code":"install","message":"launchd still holds so.marfa.server.marfa after it was unloaded"},"exit":3}"#,
+                exit: 3)
         }
         await #expect {
             try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).remove()
@@ -410,7 +465,9 @@ struct LocalMarfaRemoveTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try programs(root, ["marfa", "marfa-server"])
         let runner = FakeRunner { _ in
-            .refused(#"{"error":{"code":"usage","message":"no install in /x: `marfa server install` makes one"},"exit":2}"#, exit: 2)
+            .refused(
+                #"{"error":{"code":"usage","message":"no install in /x: `marfa server install` makes one"},"exit":2}"#,
+                exit: 2)
         }
         try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).remove()
         #expect(try left(root) == ["marfa"])
@@ -428,7 +485,9 @@ struct LocalMarfaRemoveTests {
 func programs(_ root: URL, _ names: [String]) throws {
     let bin = root.appending(path: "bin", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-    for name in names { FileManager.default.createFile(atPath: bin.appending(path: name).path, contents: Data("x".utf8)) }
+    for name in names {
+        FileManager.default.createFile(atPath: bin.appending(path: name).path, contents: Data("x".utf8))
+    }
 }
 
 private func left(_ root: URL) throws -> [String] {

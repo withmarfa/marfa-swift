@@ -171,7 +171,8 @@ extension Server {
 
     private static func notMarfa(_ origin: String, _ answer: Fetched, at place: String) -> String {
         if (300..<400).contains(answer.status) {
-            return "\(origin) answered \(answer.status) for \(place), sending the request elsewhere, as a Marfa doesn’t."
+            return
+                "\(origin) answered \(answer.status) for \(place), sending the request elsewhere, as a Marfa doesn’t."
         }
         if answer.status != 200, answer.status != 503 {
             return "\(origin) answered \(answer.status) for \(place), as a Marfa doesn’t."

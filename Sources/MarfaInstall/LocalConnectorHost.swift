@@ -47,7 +47,9 @@ public struct LocalConnectorHost: Sendable {
                 environment: configuration.hostEnvironment(), timeLimit: local.limits.script),
             stage: .installing)
         withExtendedLifetime(folder) {}
-        if let failure = InstallFailure.of(ran, stage: .installing, program: "The connector host's install script", refusal: Self.refusal) {
+        if let failure = InstallFailure.of(
+            ran, stage: .installing, program: "The connector host's install script", refusal: Self.refusal)
+        {
             throw failure
         }
     }
@@ -88,7 +90,8 @@ public struct LocalConnectorHost: Sendable {
         FileManager.default.fileExists(atPath: configuration.connectorHost.plainPath)
     }
 
-    private func host(_ arguments: [String], stage: InstallFailure.Stage) async throws(InstallFailure) -> ProgramResult {
+    private func host(_ arguments: [String], stage: InstallFailure.Stage) async throws(InstallFailure) -> ProgramResult
+    {
         let ran = try await local.run(
             ProgramRun(
                 executable: configuration.connectorHost, arguments: arguments,

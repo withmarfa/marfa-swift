@@ -136,7 +136,9 @@ public struct LocalMarfa: Sendable {
         try await lifecycle("start", stage: .start)
     }
 
-    /// Stops the server, keeping its service, data and settings. A server that starts at login starts again then.
+    /// Stops the server, keeping its service, data and settings.
+    ///
+    /// A server that starts at login starts again then.
     public func stop() async throws(InstallFailure) {
         try await lifecycle("stop", stage: .stop)
     }
@@ -172,8 +174,9 @@ public struct LocalMarfa: Sendable {
                 stage: .removing, timeLimit: limits.command)
             let noInstall =
                 ran.end == .exited(2) && Refusal.commandLine(ran).reason.hasPrefix("no install in ")
-            if !noInstall, let failure = InstallFailure.of(
-                ran, stage: .removing, program: "marfa server uninstall", refusal: Refusal.commandLine)
+            if !noInstall,
+                let failure = InstallFailure.of(
+                    ran, stage: .removing, program: "marfa server uninstall", refusal: Refusal.commandLine)
             {
                 throw failure
             }
@@ -240,7 +243,8 @@ public struct LocalMarfa: Sendable {
     func fetchScript(_ address: URL) async throws(InstallFailure) -> Data {
         switch await fetcher.fetch(address, timeLimit: limits.fetch) {
         case .failure(let failure):
-            throw InstallFailure(stage: .downloading, kind: failure.canceled ? .canceled : .network, reason: failure.reason)
+            throw InstallFailure(
+                stage: .downloading, kind: failure.canceled ? .canceled : .network, reason: failure.reason)
         case .success(let script):
             guard script.starts(with: Data("#!".utf8)) else {
                 throw InstallFailure(

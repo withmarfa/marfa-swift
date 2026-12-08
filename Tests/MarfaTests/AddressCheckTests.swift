@@ -202,7 +202,10 @@ struct AddressCheckTests {
     @Test func theOldestReleaseIsTheOneTheCoreRefusesBelow() async throws {
         let local = try await LocalServer.start(contract: marfaContractVersion) { _, path in
             path == "/"
-                ? (200, "application/json", #"{"name":"t","version":"0.0.1","instance_id":"test-instance","contract":\#(marfaContractVersion),"features":[]}"#)
+                ? (
+                    200, "application/json",
+                    #"{"name":"t","version":"0.0.1","instance_id":"test-instance","contract":\#(marfaContractVersion),"features":[]}"#
+                )
                 : (404, "application/json", #"{"error":{"code":"not_found","message":"no"}}"#)
         }
         defer { local.stop() }

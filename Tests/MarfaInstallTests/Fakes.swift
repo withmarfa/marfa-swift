@@ -31,7 +31,8 @@ final class FakeRunner: ProgramRunner {
 
     var runs: [ProgramRun] { seen.withLock { $0 } }
 
-    func run(_ run: ProgramRun, line: @escaping @Sendable (String) -> Void) async throws(LaunchFailure) -> ProgramResult {
+    func run(_ run: ProgramRun, line: @escaping @Sendable (String) -> Void) async throws(LaunchFailure) -> ProgramResult
+    {
         seen.withLock { $0.append(run) }
         let scripted = script.withLock { $0 }(run)
         if let message = scripted.launchFailure { throw LaunchFailure(message: message) }
@@ -49,7 +50,9 @@ final class FakeFetcher: ScriptFetcher {
     private let answer: @Sendable (URL) -> Result<Data, FetchFailure>?
     private let seen = Mutex<[URL]>([])
 
-    init(_ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>? = { _ in .success(Data("#!/bin/sh\n".utf8)) }) {
+    init(
+        _ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>? = { _ in .success(Data("#!/bin/sh\n".utf8)) }
+    ) {
         self.answer = answer
     }
 

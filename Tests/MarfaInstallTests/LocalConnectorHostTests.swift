@@ -37,28 +37,35 @@ struct LocalConnectorHostTests {
             link: link, arguments: ["--no-service"]
         ) { progress.add($0) }
         #expect(fetcher.fetched == [settings.hostInstallScript])
-        #expect(settings.hostInstallScript.absoluteString
-            == "https://github.com/withmarfa/plugins/releases/latest/download/install-host.sh")
+        #expect(
+            settings.hostInstallScript.absoluteString
+                == "https://github.com/withmarfa/plugins/releases/latest/download/install-host.sh")
         #expect(progress.all == [.downloading, .installing])
         let run = try #require(runner.runs.first)
         #expect(run.executable.path == "/bin/sh")
         #expect(Array(run.arguments.dropFirst()) == [link.absoluteString, "--no-service"])
-        #expect(run.environment == [
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
-            "MARFA_CONNECTOR_HOST_HOME": root.appending(path: "host").path,
-        ])
+        #expect(
+            run.environment == [
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": root.appending(path: "home").path,
+                "MARFA_CONNECTOR_HOST_HOME": root.appending(path: "host").path,
+            ])
     }
 
     @Test func aFailedInstallGivesTheHostsReason() async throws {
         let runner = FakeRunner { _ in
-            Scripted(errors: ["marfa-connector-host: The checksum of host-darwin-arm64.tar.gz does not match."], end: .exited(1))
+            Scripted(
+                errors: ["marfa-connector-host: The checksum of host-darwin-arm64.tar.gz does not match."],
+                end: .exited(1))
         }
         await #expect {
-            try await LocalConnectorHost(configuration: try hostConfiguration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher())
-                .install(link: URL(string: "https://m.example/l")!)
+            try await LocalConnectorHost(
+                configuration: try hostConfiguration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
+            )
+            .install(link: URL(string: "https://m.example/l")!)
         } throws: { error in
             let failed = error as? InstallFailure
-            return failed?.stage == .installing && failed?.reason == "The checksum of host-darwin-arm64.tar.gz does not match."
+            return failed?.stage == .installing
+                && failed?.reason == "The checksum of host-darwin-arm64.tar.gz does not match."
         }
     }
 
@@ -88,7 +95,8 @@ struct LocalConnectorHostTests {
     }
 
     @Test func anUnlinkedHostWithNoServiceReads() throws {
-        let unlinked = #"{"linked": false, "name": null, "id": null, "origin": null, "release": null, "files": "/h", "daily_updates": false, "service": null, "running": false, "pid": null, "polled_at": null, "poll_error": null}"#
+        let unlinked =
+            #"{"linked": false, "name": null, "id": null, "origin": null, "release": null, "files": "/h", "daily_updates": false, "service": null, "running": false, "pid": null, "polled_at": null, "poll_error": null}"#
         let status = try JSONDecoder().decode(ConnectorHostStatus.self, from: Data(unlinked.utf8))
         #expect(!status.linked && status.service == nil && !status.running && status.polledAt == nil)
     }
@@ -109,19 +117,25 @@ struct LocalConnectorHostTests {
         try await host.setDailyUpdates(true)
         try await host.remove()
         #expect(update == ConnectorHostUpdate(release: "0.0.27", newest: "0.0.28", available: true))
-        #expect(runner.runs.map(\.arguments) == [
-            ["update", "--check", "--json"], ["update"], ["updates", "off"], ["updates", "on"], ["uninstall", "--yes"],
-        ])
-        #expect(runner.runs.allSatisfy { $0.environment["MARFA_CONNECTOR_HOST_HOME"] == root.appending(path: "host").path })
+        #expect(
+            runner.runs.map(\.arguments) == [
+                ["update", "--check", "--json"], ["update"], ["updates", "off"], ["updates", "on"],
+                ["uninstall", "--yes"],
+            ])
+        #expect(
+            runner.runs.allSatisfy { $0.environment["MARFA_CONNECTOR_HOST_HOME"] == root.appending(path: "host").path })
     }
 
     @Test func aFailedCheckSaysWhy() async throws {
         let root = try temporaryRoot()
         let settings = try hostConfiguration(root)
         linkHost(settings)
-        let runner = FakeRunner { _ in Scripted(errors: ["Could not ask GitHub for the newest release."], end: .exited(1)) }
+        let runner = FakeRunner { _ in
+            Scripted(errors: ["Could not ask GitHub for the newest release."], end: .exited(1))
+        }
         await #expect {
-            _ = try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher()).checkForUpdate()
+            _ = try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher())
+                .checkForUpdate()
         } throws: { error in
             (error as? InstallFailure)?.reason == "Could not ask GitHub for the newest release."
                 && (error as? InstallFailure)?.stage == .connectorHostUpdate

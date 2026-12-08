@@ -48,7 +48,8 @@ extension URL {
 struct SpawnedPrograms: ProgramRunner {
     var grace: Duration = .seconds(3)
 
-    func run(_ run: ProgramRun, line: @escaping @Sendable (String) -> Void) async throws(LaunchFailure) -> ProgramResult {
+    func run(_ run: ProgramRun, line: @escaping @Sendable (String) -> Void) async throws(LaunchFailure) -> ProgramResult
+    {
         let process = try Spawned(run, line: line)
         let timer = Task {
             guard (try? await Task.sleep(for: run.timeLimit)) != nil else { return }
@@ -202,7 +203,8 @@ private final class Spawned: Sendable {
             let data = handle.availableData
             guard let self else { return }
             if data.isEmpty { handle.readabilityHandler = nil }
-            let (lines, ready) = state.withLock { state -> ([String], (CheckedContinuation<ProgramResult, Never>, ProgramResult)?) in
+            let (lines, ready) = state.withLock {
+                state -> ([String], (CheckedContinuation<ProgramResult, Never>, ProgramResult)?) in
                 guard !state[keyPath: stream].closed else { return ([], nil) }
                 var lines: [String] = []
                 if data.isEmpty {
@@ -237,9 +239,9 @@ private final class Spawned: Sendable {
         guard !state.delivered, let status = state.reaped, state.output.closed, state.errors.closed else { return nil }
         state.delivered = true
         let end: ProgramResult.End =
-            if let stopped = state.stoppedFor { stopped }
-            else if status & 0x7f == 0 { .exited((status >> 8) & 0xff) }
-            else { .signaled(status & 0x7f) }
+            if let stopped = state.stoppedFor { stopped } else if status & 0x7f == 0 {
+                .exited((status >> 8) & 0xff)
+            } else { .signaled(status & 0x7f) }
         return ProgramResult(end: end, output: state.output.lines, errors: state.errors.lines)
     }
 

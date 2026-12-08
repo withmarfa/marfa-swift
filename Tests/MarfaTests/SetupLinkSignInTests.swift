@@ -90,11 +90,14 @@ struct SetupLinkSignInTests {
         let authorize = try #require(URL(string: "https://m.example/oauth/authorize?state=s"))
         let link = try #require(URL(string: "https://m.example/setup?lang=en&return_to=%2Felsewhere#handoff=t"))
         let opened = try Authorization.setupAddress(link, returningTo: authorize)
-        #expect(opened.absoluteString == "https://m.example/setup?lang=en&return_to=%2Foauth%2Fauthorize%3Fstate%3Ds#handoff=t")
+        #expect(
+            opened.absoluteString
+                == "https://m.example/setup?lang=en&return_to=%2Foauth%2Fauthorize%3Fstate%3Ds#handoff=t")
     }
 
     @Test(arguments: [
-        "https://elsewhere.example/setup#handoff=t", "http://SERVER/setup#handoff=t", "https://SERVER:8443/setup#handoff=t",
+        "https://elsewhere.example/setup#handoff=t", "http://SERVER/setup#handoff=t",
+        "https://SERVER:8443/setup#handoff=t",
     ])
     func aLinkOffTheServersSignInAddressIsRefusedBeforeAnyBrowserOpens(link: String) async throws {
         let server = ScriptedAuthServer()

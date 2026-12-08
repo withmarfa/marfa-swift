@@ -46,9 +46,8 @@ public struct InstallConfiguration: Sendable, Hashable {
         port = nil
         autostart = true
         release = nil
-        installScript = URL(string: "https://raw.githubusercontent.com/withmarfa/marfa/main/scripts/install.sh")!
-        hostInstallScript = URL(
-            string: "https://github.com/withmarfa/plugins/releases/latest/download/install-host.sh")!
+        installScript = Self.https("raw.githubusercontent.com", "/withmarfa/marfa/main/scripts/install.sh")
+        hostInstallScript = Self.https("github.com", "/withmarfa/plugins/releases/latest/download/install-host.sh")
         connectorHostHome = nil
     }
 
@@ -68,6 +67,14 @@ public struct InstallConfiguration: Sendable, Hashable {
     /// The link `install-host.sh` makes to the connector host.
     public var connectorHost: URL {
         home.appending(path: ".local/bin/marfa-connector-host", directoryHint: .notDirectory)
+    }
+
+    private static func https(_ host: String, _ path: String) -> URL {
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = host
+        parts.path = path
+        return parts.url ?? URL(filePath: path)
     }
 
     // `FileManager`'s home is the container in a sandboxed app, and `HOME` is whatever launched it.

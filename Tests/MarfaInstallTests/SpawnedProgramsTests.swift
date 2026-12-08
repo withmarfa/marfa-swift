@@ -5,10 +5,13 @@ import Testing
 
 @testable import MarfaInstall
 
-private func shell(_ script: String, environment: [String: String] = ["PATH": "/usr/bin:/bin"], limit: Duration = .seconds(30))
+private func shell(
+    _ script: String, environment: [String: String] = ["PATH": "/usr/bin:/bin"], limit: Duration = .seconds(30)
+)
     -> ProgramRun
 {
-    ProgramRun(executable: URL(filePath: "/bin/sh"), arguments: ["-c", script], environment: environment, timeLimit: limit)
+    ProgramRun(
+        executable: URL(filePath: "/bin/sh"), arguments: ["-c", script], environment: environment, timeLimit: limit)
 }
 
 private func alive(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
@@ -26,7 +29,9 @@ struct SpawnedProgramsTests {
     }
 
     @Test func theEnvironmentIsOnlyWhatTheRunGives() async throws {
-        let result = try await SpawnedPrograms().run(shell("/usr/bin/env", environment: ["PATH": "/usr/bin:/bin", "HOME": "/tmp/h"])) { _ in }
+        let result = try await SpawnedPrograms().run(
+            shell("/usr/bin/env", environment: ["PATH": "/usr/bin:/bin", "HOME": "/tmp/h"])
+        ) { _ in }
         let names = Set(result.output.compactMap { $0.split(separator: "=").first.map(String.init) })
         #expect(names.isSubset(of: ["PATH", "HOME", "PWD", "SHLVL", "_", "OLDPWD"]))
         #expect(result.output.contains("HOME=/tmp/h"))
@@ -76,7 +81,9 @@ struct SpawnedProgramsTests {
         var runner = SpawnedPrograms()
         runner.grace = .milliseconds(300)
         let started = Recorded<String>()
-        let task = Task { try await runner.run(shell("trap '' TERM; echo ready; while :; do sleep 1; done")) { started.add($0) } }
+        let task = Task {
+            try await runner.run(shell("trap '' TERM; echo ready; while :; do sleep 1; done")) { started.add($0) }
+        }
         while started.all.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         task.cancel()
         #expect(try await task.value.end == .canceled)
@@ -100,7 +107,9 @@ struct SpawnedProgramsTests {
     @Test func manyRunsAtOnceKeepTheirOwnOutput() async throws {
         let results = try await withThrowingTaskGroup(of: (Int, ProgramResult).self) { group in
             for index in 0..<12 {
-                group.addTask { (index, try await SpawnedPrograms().run(shell("echo \(index); exit \(index)")) { _ in }) }
+                group.addTask {
+                    (index, try await SpawnedPrograms().run(shell("echo \(index); exit \(index)")) { _ in })
+                }
             }
             return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }

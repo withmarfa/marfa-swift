@@ -57,7 +57,9 @@ final class PrivateFolder: Sendable {
 
     func write(_ data: Data, named name: String) throws -> URL {
         let file = url.appending(path: name, directoryHint: .notDirectory)
-        guard FileManager.default.createFile(atPath: file.plainPath, contents: data, attributes: [.posixPermissions: 0o600])
+        guard
+            FileManager.default.createFile(
+                atPath: file.plainPath, contents: data, attributes: [.posixPermissions: 0o600])
         else { throw CocoaError(.fileWriteUnknown) }
         return file
     }
