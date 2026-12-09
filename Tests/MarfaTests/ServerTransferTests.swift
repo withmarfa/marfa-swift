@@ -413,8 +413,67 @@ struct ServerTransferTests {
         let canceled = try await script.server().cancelTransfer(
             transferID, requestTimeout: .seconds(5), clock: script.clock)
 
-        #expect(canceled.phase == .canceled)
+        #expect(canceled.transfer?.phase == .canceled)
         #expect(script.canceled.count == 3)
+    }
+
+    @Test func aCancelOfATransferThisCredentialStartedIsReadUntilItEndsAndReturnsTheTransfer() async throws {
+        let script = TransferScript(writingForever: true, cancelEnds: 2)
+
+        let canceled = try await script.server().cancelTransfer(
+            transferID, requestTimeout: .seconds(5), clock: script.clock)
+
+        #expect(canceled.status == nil)
+        #expect(canceled.transfer?.phase == .canceled)
+        #expect(script.canceled.count == 1 && script.readsAfterCancel >= 3)
+    }
+
+    @Test(arguments: ["reading", "writing", "canceled"])
+    func aCancelAnsweredWithAStatusReturnsItWithoutReadingTheTransferAgain(phase: String) async throws {
+        let script = TransferScript(cancelOverride: { _, script in script.statusReply(phase: phase) })
+
+        let canceled = try await script.server().cancelTransfer(
+            transferID, requestTimeout: .seconds(5), clock: script.clock)
+
+        #expect(canceled.transfer == nil)
+        let status = try #require(canceled.status)
+        #expect(status.id == transferID && status.phase.rawValue == phase && !status.yours && status.holder == .key)
+        #expect(script.canceled.count == 1 && script.reads == 0 && script.clock.pauses.isEmpty)
+    }
+
+    @Test func aCancelAnsweredWithAStatusIsNotMistakenForARefusalAndIsNotSentAgain() async throws {
+        let script = TransferScript(cancelOverride: { cancels, script in
+            cancels == 1 ? script.statusReply(phase: "writing") : transferRefusal(503, "unavailable")
+        })
+
+        let canceled = try await script.server().cancelTransfer(
+            transferID, requestTimeout: .seconds(5), clock: script.clock)
+
+        #expect(canceled.status?.phase == .writing)
+        #expect(script.canceled.count == 1)
+    }
+
+    @Test func aPreviewCanceledByItsSessionThatTheServerAnswersWithAStatusFailsWithCancelFailedAndTheID() async throws {
+        let script = TransferScript(cancelOverride: { _, script in script.statusReply(phase: "previewed") })
+        let prepared = try await prepare(script, file: try sheetFile())
+        let before = script.reads
+
+        let error = await failure { try await prepared.cancel() }
+
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.id == transferID && thrown.kind == .request && thrown.code == "cancel_failed")
+        #expect(script.canceled.count == 1 && script.reads == before)
+    }
+
+    @Test func aTaskCanceledWhoseCancelTheServerAnswersWithAStatusFailsWithCancelFailedAndTheID() async throws {
+        let script = TransferScript(
+            writingForever: true, cancelOverride: { _, script in script.statusReply(phase: "writing") })
+
+        let result = try await cancelConfirm(script, once: { script.reads >= 3 })
+
+        let thrown = try #require(result.failure as? TransferFailure, "\(result)")
+        #expect(thrown.id == transferID && thrown.kind == .request && thrown.code == "cancel_failed")
+        #expect(script.canceled.count == 1)
     }
 
     @Test func aCancelThatIsNeverAnsweredThrowsCancelFailedWithTheIDWithinTheBudget() async throws {
@@ -831,7 +890,7 @@ struct ServerTransferTests {
         let canceled = try await server.cancelTransfer(transferID)
 
         #expect(read.id == transferID)
-        #expect(canceled.phase == .canceled)
+        #expect(canceled.transfer?.phase == .canceled)
     }
 
     @Test(arguments: [

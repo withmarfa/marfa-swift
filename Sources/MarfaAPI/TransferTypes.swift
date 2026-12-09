@@ -145,6 +145,17 @@ public struct ExportOptions: Sendable, Hashable {
 /// The readings after a canceled task cancels the transfer are not passed; the ``TransferFailure`` holds the last.
 public typealias TransferUpdate = @Sendable (Components.Schemas.Transfer) -> Void
 
+/// What ``Server/cancelTransfer(_:requestTimeout:)`` found when it canceled a transfer.
+public enum TransferCancellation: Sendable, Hashable {
+    /// The transfer this credential started, read until it ended.
+    case transfer(Components.Schemas.Transfer)
+    /// The status of a transfer another credential started, which the server answers to a credential with
+    /// `instance.maintain`.
+    ///
+    /// Its phase may still be `reading` or `writing`, and the call does not wait for it to end.
+    case status(Components.Schemas.TransferStatus)
+}
+
 /// Why a transfer did not end as `completed`, or why contact with it was lost.
 ///
 /// Every failure after the start carries the transfer's ``id``, which ``Server/transfer(_:requestTimeout:)`` reads and
@@ -173,9 +184,9 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
     /// The server's error code for a `failed` transfer, and a code of the package's own otherwise.
     ///
     /// The package's own are `expired` for a preview nobody confirmed, `canceled` for a transfer that ended canceled,
-    /// `request_failed`, `cancel_failed` for a cancel refused or not answered, `cancel_unfinished` for a canceled
-    /// transfer still open two minutes later, `download_canceled` for a completed export whose task was canceled and
-    /// `report_unreadable`.
+    /// `request_failed`, `cancel_failed` for a cancel refused, not answered or answered with the status of another
+    /// credential's transfer, `cancel_unfinished` for a canceled transfer still open two minutes later,
+    /// `download_canceled` for a completed export whose task was canceled and `report_unreadable`.
     public let code: String
     public let message: String
     /// The error of the request, for ``Kind/request``.

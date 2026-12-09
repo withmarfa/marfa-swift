@@ -111,10 +111,14 @@ struct TransferSession: Sendable {
         }
     }
 
-    func cancel(_ id: String) async throws -> Transfer {
-        try await patiently { () async throws(MarfaError) -> Transfer in
+    func cancel(_ id: String) async throws -> TransferCancellation {
+        try await patiently { () async throws(MarfaError) -> TransferCancellation in
             try await answer("cancelTransfer") {
-                try await cancelClient.cancelTransfer(.init(path: .init(id: id))).ok.body.json
+                let answer = try await cancelClient.cancelTransfer(.init(path: .init(id: id))).ok.body.json
+                if let transfer = answer.value1 { return .transfer(transfer) }
+                if let status = answer.value2 { return .status(status) }
+                throw MarfaError.decoding(
+                    message: "the server answered cancelTransfer with neither a transfer nor a status")
             }
         }
     }
@@ -254,6 +258,7 @@ struct TransferSession: Sendable {
         switch wound {
         case .nothing: throw CancellationError()
         case .failed(let failure): throw failure
+        case .elsewhere(let status): throw TransferFailure(startedElsewhere: status)
         case .ended(let transfer):
             switch transfer.phase {
             case .completed: return try completed(transfer)
@@ -266,6 +271,7 @@ struct TransferSession: Sendable {
     enum Wound: Sendable {
         case nothing
         case ended(Transfer)
+        case elsewhere(Components.Schemas.TransferStatus)
         case failed(TransferFailure)
     }
 
@@ -280,7 +286,10 @@ struct TransferSession: Sendable {
         if let last = progress.last, Self.ended.contains(last.phase) { return .ended(last) }
         let answered: Transfer
         do {
-            answered = try await cancel(id)
+            switch try await cancel(id) {
+            case .transfer(let transfer): answered = transfer
+            case .status(let status): return .elsewhere(status)
+            }
         } catch let cause as MarfaError {
             if Patience.refuses(cause), let reading = try? await read(id), Self.ended.contains(reading.phase) {
                 progress.saw(reading)
@@ -302,13 +311,23 @@ struct TransferSession: Sendable {
         }
     }
 
-    // Cancels a transfer that has not ended and returns the reading that shows it ended.
-    func cancelAndEnd(_ id: String) async throws -> Transfer {
+    // Cancels a transfer that has not ended and returns the reading that shows it ended, or the status of one another
+    // credential started.
+    func cancelAnyTransfer(_ id: String) async throws -> TransferCancellation {
         let quiet = with(onUpdate: nil)
         switch await Task.detached(operation: { await quiet.windDown(TransferProgress(id: id)) }).value {
-        case .ended(let transfer): return transfer
+        case .ended(let transfer): return .transfer(transfer)
+        case .elsewhere(let status): return .status(status)
         case .failed(let failure): throw failure
         case .nothing: throw CancellationError()
+        }
+    }
+
+    // Cancels a transfer this session started and returns the reading that shows it ended.
+    func cancelAndEnd(_ id: String) async throws -> Transfer {
+        switch try await cancelAnyTransfer(id) {
+        case .transfer(let transfer): return transfer
+        case .status(let status): throw TransferFailure(startedElsewhere: status)
         }
     }
 }
@@ -387,6 +406,13 @@ extension TransferFailure {
         self.init(
             id: id, kind: .request, code: "cancel_failed",
             message: "The transfer could not be canceled: \(cause.message)", cause: cause, transfer: transfer)
+    }
+
+    init(startedElsewhere status: Components.Schemas.TransferStatus) {
+        self.init(
+            id: status.id, kind: .request, code: "cancel_failed",
+            message: "The transfer was started by another credential, so this call cannot follow it to its end.",
+            cause: nil, transfer: nil)
     }
 
     init(unfinished transfer: Transfer, cause: MarfaError?) {

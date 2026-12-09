@@ -135,16 +135,20 @@ extension Server {
         try await transfer(id, requestTimeout: requestTimeout, clock: .continuous)
     }
 
-    /// Cancels a transfer and returns the reading that shows it ended; one that had ended is returned as it is.
+    /// Cancels a transfer and returns its ended reading, or the status of another credential's transfer.
     ///
-    /// The cancel is sent again for up to two minutes while the server is unreachable or busy, and the transfer is
-    /// read for up to two minutes more until it ends. Throws ``TransferFailure`` with the code `cancel_failed` when the
-    /// cancel was refused or got no answer, and `cancel_unfinished` when the transfer had not ended.
+    /// A transfer this credential started is read for up to two minutes until it ends, and one that had ended is
+    /// returned as it is. Only a credential with `instance.maintain` may cancel another credential's transfer, and
+    /// the call returns the status the server answered with and does not follow it further.
     ///
-    /// A canceled task does not stop the cancel: the call still waits for the transfer to end and returns its reading.
+    /// The cancel is sent again for up to two minutes while the server is unreachable or busy. Throws
+    /// ``TransferFailure`` with the code `cancel_failed` when the cancel was refused or got no answer, and
+    /// `cancel_unfinished` when a transfer this credential started had not ended.
+    ///
+    /// A canceled task does not stop the cancel: the call still returns what it would have.
     @discardableResult
     public func cancelTransfer(_ id: String, requestTimeout: Duration = .seconds(30)) async throws
-        -> Components.Schemas.Transfer
+        -> TransferCancellation
     {
         try await cancelTransfer(id, requestTimeout: requestTimeout, clock: .continuous)
     }
@@ -156,9 +160,9 @@ extension Server {
     }
 
     func cancelTransfer(_ id: String, requestTimeout: Duration, clock: any TransferClock) async throws
-        -> Components.Schemas.Transfer
+        -> TransferCancellation
     {
-        try await TransferSession(self, timeout: requestTimeout, clock: clock).cancelAndEnd(id)
+        try await TransferSession(self, timeout: requestTimeout, clock: clock).cancelAnyTransfer(id)
     }
 
     func prepareImport(

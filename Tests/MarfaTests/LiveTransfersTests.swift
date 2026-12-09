@@ -157,9 +157,28 @@ extension LiveWorkingCopies {
             let canceled = try await server.cancelTransfer(prepared.id)
             let error = await Task { try await prepared.confirm() }.result.failure
 
-            #expect(canceled.phase == .canceled)
+            #expect(canceled.transfer?.phase == .canceled)
             let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
             #expect(thrown.kind == .canceled && thrown.id == prepared.id)
+        }
+
+        @Test func aCancelOfAnotherKeysTransferAnswersItsStatusAndCancelsIt() async throws {
+            let server = try #require(Live.server)
+            let made = try await server.createKey(
+                NewAPIKey(label: "transfer cancel live", source: "live-\(UUID().uuidString.prefix(8).lowercased())"))
+            let other = try Server(url: server.url, key: made.secret)
+            let prepared = try await other.prepareImport(
+                file: try Self.write("other.csv", "Code\n001\n"),
+                to: .newTable(title: "Other \(UUID().uuidString.prefix(8))"))
+
+            let canceled = try await server.cancelTransfer(prepared.id)
+            let own = try await other.transfer(prepared.id)
+            try await server.revoke(key: made.key.id)
+
+            #expect(canceled.transfer == nil)
+            let status = try #require(canceled.status, "\(canceled)")
+            #expect(status.id == prepared.id && !status.yours)
+            #expect(own.id == prepared.id && own.phase == .canceled, "\(status.phase) then \(own.phase)")
         }
 
         @Test func aWritingImportCanceledByTheTaskEndsWithWhatWasSavedInTheReport() async throws {

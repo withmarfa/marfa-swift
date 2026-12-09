@@ -156,6 +156,17 @@ final class TransferScript: Sendable {
 
     func server() throws -> Server { try transferServer(scripted) }
 
+    // What a credential with `instance.maintain` that did not start the transfer is answered.
+    func statusReply(phase: String, yours: Bool = false) -> ScriptedAuthServer.Reply {
+        answered(
+            200,
+            """
+            {"id":"\(transferID)","kind":"\(kind)","phase":"\(phase)","holder":"key","yours":\(yours),\
+            "created_at":"2026-12-08T10:00:00.000Z","updated_at":"2026-12-08T10:00:00.000Z","progress":{"records":2,\
+            "sent":0,"created":0,"updated":0,"unchanged":0,"refused":0,"failed":0}}
+            """)
+    }
+
     func body(phase: String) -> String {
         let preview = """
             {"counts":{"new":2,"changed":0,"unchanged":0,"refused":0},"columns":[{"header":"a","to":"a"}],\
@@ -249,6 +260,16 @@ final class TransferScript: Sendable {
         default:
             return transferRefusal(404, "not_found")
         }
+    }
+}
+
+extension TransferCancellation {
+    var transfer: Components.Schemas.Transfer? {
+        if case .transfer(let transfer) = self { transfer } else { nil }
+    }
+
+    var status: Components.Schemas.TransferStatus? {
+        if case .status(let status) = self { status } else { nil }
     }
 }
 
