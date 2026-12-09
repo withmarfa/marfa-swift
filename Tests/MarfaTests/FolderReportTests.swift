@@ -149,7 +149,8 @@ func aHeldFileKeepsItsFlagAndReason(flag: String, expected: Marfa.FileStatus.Hol
                 ended: 2))
     let records = MarfaCore.KeptWriters.allCases.enumerated().map { index, writer in
         MarfaCore.KeptFile(
-            path: "aside-\(index)", from: "old", writers: writer, until: index == 1 ? "2026-12-01" : nil, reason: "busy"
+            path: "aside-\(index)", from: "old", writers: writer, until: index == 1 ? "2026-12-01" : nil,
+            reason: "busy", stoppedDiscard: false
         )
     }
     let discard = Marfa.KeptDiscarded(.init(discarded: ["gone"], putBack: ["edited"], kept: records))
