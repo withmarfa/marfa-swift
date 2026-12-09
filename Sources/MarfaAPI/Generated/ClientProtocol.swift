@@ -54,6 +54,13 @@ public protocol ClientProtocol: Sendable {
     /// - Remark: HTTP `POST /items/bulk-actions/jobs/{id}/cancel`.
     /// - Remark: Generated from `#/paths//items/bulk-actions/jobs/{id}/cancel/post(cancelBulkActionJob)`.
     func cancelBulkActionJob(_ input: Operations.CancelBulkActionJob.Input) async throws -> Operations.CancelBulkActionJob.Output
+    /// List open transfers
+    ///
+    /// Returns the transfers you started that have not ended, each as a summary without its preview, report or file.
+    ///
+    /// - Remark: HTTP `GET /transfers`.
+    /// - Remark: Generated from `#/paths//transfers/get(listTransfers)`.
+    func listTransfers(_ input: Operations.ListTransfers.Input) async throws -> Operations.ListTransfers.Output
     /// Create a transfer
     ///
     /// Starts an import, which reads a spreadsheet and previews or writes it, or an export, which writes records as a file you read with `GET /transfers/{id}/file`. Returns the transfer while Marfa runs it.
@@ -1043,6 +1050,15 @@ extension ClientProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// List open transfers
+    ///
+    /// Returns the transfers you started that have not ended, each as a summary without its preview, report or file.
+    ///
+    /// - Remark: HTTP `GET /transfers`.
+    /// - Remark: Generated from `#/paths//transfers/get(listTransfers)`.
+    public func listTransfers(headers: Operations.ListTransfers.Input.Headers = .init()) async throws -> Operations.ListTransfers.Output {
+        try await listTransfers(Operations.ListTransfers.Input(headers: headers))
     }
     /// Create a transfer
     ///

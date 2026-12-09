@@ -3506,6 +3506,12 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     func discardKept(dir: String) throws  -> KeptDiscarded
     
     /**
+     * Clears the records of stopped discards at the named paths that `kept` lists, as `folders kept --forget` does once the person agrees.
+     * A path keeps its record, with why, unless it names such a record and nothing is at it now. Deletes no file. Needs no server.
+     */
+    func forgetKept(dir: String, paths: [String]) throws  -> KeptForgotten
+    
+    /**
      * Forgets the directory in each folder `remembered` names, once the person confirms it is gone for good, and takes it off each held file shown: one that waits on nothing else is decided again at its folder's next sync, and one that waits on other directories stays held on those.
      * Trashes and keeps nothing itself, and changes nothing while the registry lists `dir`. A folder another process does not let go, whose store is not the one shown or has moved, or that is no longer at its listed path, is left as it was and named in `not_changed`, as is each folder while anything but an empty directory stands at `dir`. Throws `invalid` for that only when `remembered` named no folder, read or not.
      */
@@ -3725,6 +3731,20 @@ open func discardKept(dir: String)throws  -> KeptDiscarded  {
     uniffi_marfa_core_ffi_fn_method_folders_discard_kept(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(dir),$0
+    )
+})
+}
+    
+    /**
+     * Clears the records of stopped discards at the named paths that `kept` lists, as `folders kept --forget` does once the person agrees.
+     * A path keeps its record, with why, unless it names such a record and nothing is at it now. Deletes no file. Needs no server.
+     */
+open func forgetKept(dir: String, paths: [String])throws  -> KeptForgotten  {
+    return try  FfiConverterTypeKeptForgotten_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_folders_forget_kept(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(dir),
+        FfiConverterSequenceString.lower(paths),$0
     )
 })
 }
@@ -3988,269 +4008,6 @@ public func FfiConverterTypeFolders_lower(_ value: Folders) -> UInt64 {
 
 
 /**
- * One import as steps: `start` gives the first request, each answer gives the next, and the last step is the report. Calls go one at a time. After a `Fault`, treat any write already sent as unknown and check Marfa before importing again.
- */
-public protocol ImportMachineProtocol: AnyObject, Sendable {
-    
-    /**
-     * For a new table, each column proposed as text whose every value reads as a date, with the layouts that fit. To make one a date column, set its kind to `date` in `ImportOptions.kinds` and give the layout in `date_format` or `column_date_formats`.
-     */
-    func columnHints()  -> [DateColumnHint]
-    
-    /**
-     * After a preview step ended in `Done`, saves what the preview showed, on the state it read: a record that changed since is left as it is and reported. Does nothing where the machine already saves or the preview stopped.
-     */
-    func confirm() throws  -> TransferStep
-    
-    func feed(answer: TransferAnswer) throws  -> TransferStep
-    
-    /**
-     * Ends the import when the app will send nothing more and the request of the last step may have been sent: the person cancels while it is waiting for its answer, or the app gives up on it. What was answered stands. A write or a table made in that request stays unsettled, and the table is reported in `table_maybe`, because Marfa may have saved it. Any other record never sent is `not_attempted`. It needs no `feed(Lost)` first.
-     */
-    func interrupt(message: String) throws  -> TransferReport
-    
-    /**
-     * Ends the import when the app holds the request of the last step unsent: the person cancels between two requests, or the app failed before the request left (no network, a connection that could not open, a missing credential). What was answered stands, and the records of that request are `not_attempted`. Only a write whose earlier send may still be saved stays unsettled. Never call it for a request that may have left.
-     */
-    func interruptUnsent(message: String) throws  -> TransferReport
-    
-    /**
-     * For a new table, the columns the import proposes: names fitted to the grammar and the kind every value fits. Change a kind with `ImportOptions.kinds`.
-     */
-    func newColumns()  -> JsonObject?
-    
-    /**
-     * What the import would do, once the first read has finished: `nil` before then.
-     */
-    func preview() throws  -> TransferPreview?
-    
-    /**
-     * What has happened so far.
-     */
-    func report() throws  -> TransferReport
-    
-    func routing()  -> [ColumnRoute]
-    
-    /**
-     * The first step. Called again, it gives the step already handed out and sends nothing new, so a repeat call cannot send a write twice.
-     */
-    func start() throws  -> TransferStep
-    
-}
-/**
- * One import as steps: `start` gives the first request, each answer gives the next, and the last step is the report. Calls go one at a time. After a `Fault`, treat any write already sent as unknown and check Marfa before importing again.
- */
-open class ImportMachine: ImportMachineProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_marfa_core_ffi_fn_clone_importmachine(self.handle, $0) }
-    }
-    // No primary constructor declared for this class.
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_marfa_core_ffi_fn_free_importmachine(handle, $0) }
-    }
-
-    
-
-    
-    /**
-     * For a new table, each column proposed as text whose every value reads as a date, with the layouts that fit. To make one a date column, set its kind to `date` in `ImportOptions.kinds` and give the layout in `date_format` or `column_date_formats`.
-     */
-open func columnHints() -> [DateColumnHint]  {
-    return try!  FfiConverterSequenceTypeDateColumnHint.lift(try! rustCall() {
-    uniffi_marfa_core_ffi_fn_method_importmachine_column_hints(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * After a preview step ended in `Done`, saves what the preview showed, on the state it read: a record that changed since is left as it is and reported. Does nothing where the machine already saves or the preview stopped.
-     */
-open func confirm()throws  -> TransferStep  {
-    return try  FfiConverterTypeTransferStep_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_confirm(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-open func feed(answer: TransferAnswer)throws  -> TransferStep  {
-    return try  FfiConverterTypeTransferStep_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_feed(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeTransferAnswer_lower(answer),$0
-    )
-})
-}
-    
-    /**
-     * Ends the import when the app will send nothing more and the request of the last step may have been sent: the person cancels while it is waiting for its answer, or the app gives up on it. What was answered stands. A write or a table made in that request stays unsettled, and the table is reported in `table_maybe`, because Marfa may have saved it. Any other record never sent is `not_attempted`. It needs no `feed(Lost)` first.
-     */
-open func interrupt(message: String)throws  -> TransferReport  {
-    return try  FfiConverterTypeTransferReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_interrupt(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(message),$0
-    )
-})
-}
-    
-    /**
-     * Ends the import when the app holds the request of the last step unsent: the person cancels between two requests, or the app failed before the request left (no network, a connection that could not open, a missing credential). What was answered stands, and the records of that request are `not_attempted`. Only a write whose earlier send may still be saved stays unsettled. Never call it for a request that may have left.
-     */
-open func interruptUnsent(message: String)throws  -> TransferReport  {
-    return try  FfiConverterTypeTransferReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_interrupt_unsent(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(message),$0
-    )
-})
-}
-    
-    /**
-     * For a new table, the columns the import proposes: names fitted to the grammar and the kind every value fits. Change a kind with `ImportOptions.kinds`.
-     */
-open func newColumns() -> JsonObject?  {
-    return try!  FfiConverterOptionTypeJsonObject.lift(try! rustCall() {
-    uniffi_marfa_core_ffi_fn_method_importmachine_new_columns(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * What the import would do, once the first read has finished: `nil` before then.
-     */
-open func preview()throws  -> TransferPreview?  {
-    return try  FfiConverterOptionTypeTransferPreview.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_preview(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * What has happened so far.
-     */
-open func report()throws  -> TransferReport  {
-    return try  FfiConverterTypeTransferReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_report(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-open func routing() -> [ColumnRoute]  {
-    return try!  FfiConverterSequenceTypeColumnRoute.lift(try! rustCall() {
-    uniffi_marfa_core_ffi_fn_method_importmachine_routing(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * The first step. Called again, it gives the step already handed out and sends nothing new, so a repeat call cannot send a write twice.
-     */
-open func start()throws  -> TransferStep  {
-    return try  FfiConverterTypeTransferStep_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_importmachine_start(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeImportMachine: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = ImportMachine
-
-    public static func lift(_ handle: UInt64) throws -> ImportMachine {
-        return ImportMachine(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: ImportMachine) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportMachine {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: ImportMachine, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportMachine_lift(_ handle: UInt64) throws -> ImportMachine {
-    return try FfiConverterTypeImportMachine.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportMachine_lower(_ value: ImportMachine) -> UInt64 {
-    return FfiConverterTypeImportMachine.lower(value)
-}
-
-
-
-
-
-
-/**
  * Raised to end a `hydrate`, `catchUp` or `drain` it was given to, soon after, with `MarfaError.Canceled`.
  * What the call had taken is consistent: an unfinished hydration answers lists and searches marked partial, a catch-up keeps the cursor it reached, and a drain leaves what it had not sent queued. A raised `Stop` stays raised, so a call given one afterwards ends at once.
  */
@@ -4496,372 +4253,6 @@ public func FfiConverterTypeSubscription_lift(_ handle: UInt64) throws -> Subscr
 #endif
 public func FfiConverterTypeSubscription_lower(_ value: Subscription) -> UInt64 {
     return FfiConverterTypeSubscription.lower(value)
-}
-
-
-
-
-
-
-/**
- * A file written a record at a time, so a large export is never held whole. Call `start` once, then one record call for each row or item, then `finish`, and join the bytes each returns.
- */
-public protocol TransferExporterProtocol: AnyObject, Sendable {
-    
-    func counts() throws  -> ExportCounts
-    
-    /**
-     * What ends the file.
-     */
-    func finish() throws  -> Data
-    
-    /**
-     * An item as Marfa answers it: `occurred_at` is its own time, an RFC 3339 instant in UTC.
-     */
-    func item(id: String, properties: JsonObject, tags: [String], occurredAt: String) throws  -> Data
-    
-    func row(id: String, values: JsonObject) throws  -> Data
-    
-    /**
-     * The header row of a delimited file, or the opening of a JSON list.
-     */
-    func start() throws  -> Data
-    
-}
-/**
- * A file written a record at a time, so a large export is never held whole. Call `start` once, then one record call for each row or item, then `finish`, and join the bytes each returns.
- */
-open class TransferExporter: TransferExporterProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_marfa_core_ffi_fn_clone_transferexporter(self.handle, $0) }
-    }
-    // No primary constructor declared for this class.
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_marfa_core_ffi_fn_free_transferexporter(handle, $0) }
-    }
-
-    
-    /**
-     * For items of one type with these `fields`, each written with its id first, then its tags and its own time, `occurred_at`, last.
-     */
-public static func forItems(format: TransferFormat, fields: JsonObject, options: ExportOptions? = nil)throws  -> TransferExporter  {
-    return try  FfiConverterTypeTransferExporter_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_constructor_transferexporter_for_items(
-        FfiConverterTypeTransferFormat_lower(format),
-        FfiConverterTypeJsonObject_lower(fields),
-        FfiConverterOptionTypeExportOptions.lower(options),$0
-    )
-})
-}
-    
-    /**
-     * For the rows of a table with these `columns`, each written with its id first.
-     */
-public static func forRows(format: TransferFormat, columns: JsonObject, options: ExportOptions? = nil)throws  -> TransferExporter  {
-    return try  FfiConverterTypeTransferExporter_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_constructor_transferexporter_for_rows(
-        FfiConverterTypeTransferFormat_lower(format),
-        FfiConverterTypeJsonObject_lower(columns),
-        FfiConverterOptionTypeExportOptions.lower(options),$0
-    )
-})
-}
-    
-
-    
-open func counts()throws  -> ExportCounts  {
-    return try  FfiConverterTypeExportCounts_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferexporter_counts(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * What ends the file.
-     */
-open func finish()throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferexporter_finish(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-    /**
-     * An item as Marfa answers it: `occurred_at` is its own time, an RFC 3339 instant in UTC.
-     */
-open func item(id: String, properties: JsonObject, tags: [String], occurredAt: String)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferexporter_item(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(id),
-        FfiConverterTypeJsonObject_lower(properties),
-        FfiConverterSequenceString.lower(tags),
-        FfiConverterString.lower(occurredAt),$0
-    )
-})
-}
-    
-open func row(id: String, values: JsonObject)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferexporter_row(
-            self.uniffiCloneHandle(),
-        FfiConverterString.lower(id),
-        FfiConverterTypeJsonObject_lower(values),$0
-    )
-})
-}
-    
-    /**
-     * The header row of a delimited file, or the opening of a JSON list.
-     */
-open func start()throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferexporter_start(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferExporter: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = TransferExporter
-
-    public static func lift(_ handle: UInt64) throws -> TransferExporter {
-        return TransferExporter(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: TransferExporter) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferExporter {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: TransferExporter, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferExporter_lift(_ handle: UInt64) throws -> TransferExporter {
-    return try FfiConverterTypeTransferExporter.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferExporter_lower(_ value: TransferExporter) -> UInt64 {
-    return FfiConverterTypeTransferExporter.lower(value)
-}
-
-
-
-
-
-
-/**
- * A file read once, to be planned as an import more than once as the person changes the matches.
- */
-public protocol TransferFileProtocol: AnyObject, Sendable {
-    
-    /**
-     * Reads every record against the target and the person's choices. A choice that cannot work, or a header no field matches, is refused whole; a record that cannot be written is refused alone and shows in the preview. With `apply` false the machine only previews.
-     */
-    func beginImport(target: ImportTarget, options: ImportOptions, apply: Bool) throws  -> ImportMachine
-    
-    func summary()  -> SheetSummary
-    
-}
-/**
- * A file read once, to be planned as an import more than once as the person changes the matches.
- */
-open class TransferFile: TransferFileProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_marfa_core_ffi_fn_clone_transferfile(self.handle, $0) }
-    }
-    // No primary constructor declared for this class.
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_marfa_core_ffi_fn_free_transferfile(handle, $0) }
-    }
-
-    
-    /**
-     * Refuses a file past the size limits, with no header row, with an empty or repeated header, or not valid in its encoding. A workbook with several sheets needs `options.sheet`.
-     */
-public static func read(bytes: Data, format: TransferFormat, options: FileReadOptions? = nil)throws  -> TransferFile  {
-    return try  FfiConverterTypeTransferFile_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_constructor_transferfile_read(
-        FfiConverterData.lower(bytes),
-        FfiConverterTypeTransferFormat_lower(format),
-        FfiConverterOptionTypeFileReadOptions.lower(options),$0
-    )
-})
-}
-    
-
-    
-    /**
-     * Reads every record against the target and the person's choices. A choice that cannot work, or a header no field matches, is refused whole; a record that cannot be written is refused alone and shows in the preview. With `apply` false the machine only previews.
-     */
-open func beginImport(target: ImportTarget, options: ImportOptions, apply: Bool)throws  -> ImportMachine  {
-    return try  FfiConverterTypeImportMachine_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_method_transferfile_begin_import(
-            self.uniffiCloneHandle(),
-        FfiConverterTypeImportTarget_lower(target),
-        FfiConverterTypeImportOptions_lower(options),
-        FfiConverterBool.lower(apply),$0
-    )
-})
-}
-    
-open func summary() -> SheetSummary  {
-    return try!  FfiConverterTypeSheetSummary_lift(try! rustCall() {
-    uniffi_marfa_core_ffi_fn_method_transferfile_summary(
-            self.uniffiCloneHandle(),$0
-    )
-})
-}
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferFile: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = TransferFile
-
-    public static func lift(_ handle: UInt64) throws -> TransferFile {
-        return TransferFile(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: TransferFile) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferFile {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: TransferFile, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferFile_lift(_ handle: UInt64) throws -> TransferFile {
-    return try FfiConverterTypeTransferFile.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferFile_lower(_ value: TransferFile) -> UInt64 {
-    return FfiConverterTypeTransferFile.lower(value)
 }
 
 
@@ -5618,79 +5009,6 @@ public func FfiConverterTypeCatchUpReport_lower(_ value: CatchUpReport) -> RustB
 
 
 /**
- * An item the import changed, with its versions before and after.
- */
-public struct ChangedItem: Equatable, Hashable {
-    public var id: String
-    /**
-     * The version the import read and wrote over.
-     */
-    public var before: UInt64?
-    /**
-     * The version Marfa held when the import last read it, which can include a later edit by someone else.
-     */
-    public var after: UInt64?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(id: String, 
-        /**
-         * The version the import read and wrote over.
-         */before: UInt64?, 
-        /**
-         * The version Marfa held when the import last read it, which can include a later edit by someone else.
-         */after: UInt64?) {
-        self.id = id
-        self.before = before
-        self.after = after
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ChangedItem: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeChangedItem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChangedItem {
-        return
-            try ChangedItem(
-                id: FfiConverterString.read(from: &buf), 
-                before: FfiConverterOptionUInt64.read(from: &buf), 
-                after: FfiConverterOptionUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ChangedItem, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterOptionUInt64.write(value.before, into: &buf)
-        FfiConverterOptionUInt64.write(value.after, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeChangedItem_lift(_ buf: RustBuffer) throws -> ChangedItem {
-    return try FfiConverterTypeChangedItem.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeChangedItem_lower(_ value: ChangedItem) -> RustBuffer {
-    return FfiConverterTypeChangedItem.lower(value)
-}
-
-
-/**
  * A table the copy holds, or held, whose state or rows changed.
  */
 public struct ChangedTable: Equatable, Hashable {
@@ -5744,234 +5062,6 @@ public func FfiConverterTypeChangedTable_lift(_ buf: RustBuffer) throws -> Chang
 #endif
 public func FfiConverterTypeChangedTable_lower(_ value: ChangedTable) -> RustBuffer {
     return FfiConverterTypeChangedTable.lower(value)
-}
-
-
-/**
- * The layout of one header's dates, such as `DD/MM/YYYY`.
- */
-public struct ColumnDateFormat: Equatable, Hashable {
-    public var header: String
-    public var format: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(header: String, format: String) {
-        self.header = header
-        self.format = format
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ColumnDateFormat: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeColumnDateFormat: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ColumnDateFormat {
-        return
-            try ColumnDateFormat(
-                header: FfiConverterString.read(from: &buf), 
-                format: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ColumnDateFormat, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.header, into: &buf)
-        FfiConverterString.write(value.format, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnDateFormat_lift(_ buf: RustBuffer) throws -> ColumnDateFormat {
-    return try FfiConverterTypeColumnDateFormat.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnDateFormat_lower(_ value: ColumnDateFormat) -> RustBuffer {
-    return FfiConverterTypeColumnDateFormat.lower(value)
-}
-
-
-/**
- * The kind a new table's column has, over the kind its values fit.
- */
-public struct ColumnKind: Equatable, Hashable {
-    public var column: String
-    public var kind: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(column: String, kind: String) {
-        self.column = column
-        self.kind = kind
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ColumnKind: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeColumnKind: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ColumnKind {
-        return
-            try ColumnKind(
-                column: FfiConverterString.read(from: &buf), 
-                kind: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ColumnKind, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.column, into: &buf)
-        FfiConverterString.write(value.kind, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnKind_lift(_ buf: RustBuffer) throws -> ColumnKind {
-    return try FfiConverterTypeColumnKind.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnKind_lower(_ value: ColumnKind) -> RustBuffer {
-    return FfiConverterTypeColumnKind.lower(value)
-}
-
-
-/**
- * Sends a header of the file to a column or field.
- */
-public struct ColumnMapping: Equatable, Hashable {
-    public var header: String
-    public var to: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(header: String, to: String) {
-        self.header = header
-        self.to = to
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ColumnMapping: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeColumnMapping: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ColumnMapping {
-        return
-            try ColumnMapping(
-                header: FfiConverterString.read(from: &buf), 
-                to: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ColumnMapping, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.header, into: &buf)
-        FfiConverterString.write(value.to, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnMapping_lift(_ buf: RustBuffer) throws -> ColumnMapping {
-    return try FfiConverterTypeColumnMapping.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnMapping_lower(_ value: ColumnMapping) -> RustBuffer {
-    return FfiConverterTypeColumnMapping.lower(value)
-}
-
-
-/**
- * Where a header goes. `to` is `nil` where it is not imported.
- */
-public struct ColumnRoute: Equatable, Hashable {
-    public var header: String
-    public var to: String?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(header: String, to: String?) {
-        self.header = header
-        self.to = to
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ColumnRoute: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeColumnRoute: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ColumnRoute {
-        return
-            try ColumnRoute(
-                header: FfiConverterString.read(from: &buf), 
-                to: FfiConverterOptionString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ColumnRoute, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.header, into: &buf)
-        FfiConverterOptionString.write(value.to, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnRoute_lift(_ buf: RustBuffer) throws -> ColumnRoute {
-    return try FfiConverterTypeColumnRoute.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeColumnRoute_lower(_ value: ColumnRoute) -> RustBuffer {
-    return FfiConverterTypeColumnRoute.lower(value)
 }
 
 
@@ -6200,85 +5290,6 @@ public func FfiConverterTypeCopyChanges_lift(_ buf: RustBuffer) throws -> CopyCh
 #endif
 public func FfiConverterTypeCopyChanges_lower(_ value: CopyChanges) -> RustBuffer {
     return FfiConverterTypeCopyChanges.lower(value)
-}
-
-
-/**
- * A column of a new table proposed as text whose every value reads as a date.
- */
-public struct DateColumnHint: Equatable, Hashable {
-    /**
-     * The column's header in the file.
-     */
-    public var header: String
-    /**
-     * The name the column has in the new table.
-     */
-    public var column: String
-    /**
-     * The layouts every value fits, such as `DD/MM/YYYY`: one where only one fits, several where the file does not say which.
-     */
-    public var layouts: [String]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The column's header in the file.
-         */header: String, 
-        /**
-         * The name the column has in the new table.
-         */column: String, 
-        /**
-         * The layouts every value fits, such as `DD/MM/YYYY`: one where only one fits, several where the file does not say which.
-         */layouts: [String]) {
-        self.header = header
-        self.column = column
-        self.layouts = layouts
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension DateColumnHint: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeDateColumnHint: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DateColumnHint {
-        return
-            try DateColumnHint(
-                header: FfiConverterString.read(from: &buf), 
-                column: FfiConverterString.read(from: &buf), 
-                layouts: FfiConverterSequenceString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: DateColumnHint, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.header, into: &buf)
-        FfiConverterString.write(value.column, into: &buf)
-        FfiConverterSequenceString.write(value.layouts, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeDateColumnHint_lift(_ buf: RustBuffer) throws -> DateColumnHint {
-    return try FfiConverterTypeDateColumnHint.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeDateColumnHint_lower(_ value: DateColumnHint) -> RustBuffer {
-    return FfiConverterTypeDateColumnHint.lower(value)
 }
 
 
@@ -7242,203 +6253,6 @@ public func FfiConverterTypeEdit_lower(_ value: Edit) -> RustBuffer {
 }
 
 
-public struct ExportCounts: Equatable, Hashable {
-    public var records: UInt64
-    /**
-     * Text cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return.
-     */
-    public var formulaCells: UInt64
-    /**
-     * Cells the formula guard changed.
-     */
-    public var guarded: UInt64
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(records: UInt64, 
-        /**
-         * Text cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return.
-         */formulaCells: UInt64, 
-        /**
-         * Cells the formula guard changed.
-         */guarded: UInt64) {
-        self.records = records
-        self.formulaCells = formulaCells
-        self.guarded = guarded
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ExportCounts: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeExportCounts: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportCounts {
-        return
-            try ExportCounts(
-                records: FfiConverterUInt64.read(from: &buf), 
-                formulaCells: FfiConverterUInt64.read(from: &buf), 
-                guarded: FfiConverterUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ExportCounts, into buf: inout [UInt8]) {
-        FfiConverterUInt64.write(value.records, into: &buf)
-        FfiConverterUInt64.write(value.formulaCells, into: &buf)
-        FfiConverterUInt64.write(value.guarded, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportCounts_lift(_ buf: RustBuffer) throws -> ExportCounts {
-    return try FfiConverterTypeExportCounts.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportCounts_lower(_ value: ExportCounts) -> RustBuffer {
-    return FfiConverterTypeExportCounts.lower(value)
-}
-
-
-public struct ExportOptions: Equatable, Hashable {
-    /**
-     * Puts `'` in front of each text cell a spreadsheet may run as a formula, in CSV and TSV only: JSON and JSON Lines refuse it. The cell is changed, and `ExportCounts.guarded` counts them.
-     */
-    public var guardFormulas: Bool
-    /**
-     * Starts a CSV or TSV file with a UTF-8 byte order mark, which Excel needs to read accents. JSON and JSON Lines refuse it.
-     */
-    public var byteOrderMark: Bool
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * Puts `'` in front of each text cell a spreadsheet may run as a formula, in CSV and TSV only: JSON and JSON Lines refuse it. The cell is changed, and `ExportCounts.guarded` counts them.
-         */guardFormulas: Bool = false, 
-        /**
-         * Starts a CSV or TSV file with a UTF-8 byte order mark, which Excel needs to read accents. JSON and JSON Lines refuse it.
-         */byteOrderMark: Bool = false) {
-        self.guardFormulas = guardFormulas
-        self.byteOrderMark = byteOrderMark
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ExportOptions: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeExportOptions: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportOptions {
-        return
-            try ExportOptions(
-                guardFormulas: FfiConverterBool.read(from: &buf), 
-                byteOrderMark: FfiConverterBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ExportOptions, into buf: inout [UInt8]) {
-        FfiConverterBool.write(value.guardFormulas, into: &buf)
-        FfiConverterBool.write(value.byteOrderMark, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportOptions_lift(_ buf: RustBuffer) throws -> ExportOptions {
-    return try FfiConverterTypeExportOptions.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeExportOptions_lower(_ value: ExportOptions) -> RustBuffer {
-    return FfiConverterTypeExportOptions.lower(value)
-}
-
-
-/**
- * A value an import would change: what Marfa holds and what the file says.
- */
-public struct FieldChange: Equatable, Hashable {
-    public var field: String
-    public var current: JsonValue
-    public var file: JsonValue
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(field: String, current: JsonValue, file: JsonValue) {
-        self.field = field
-        self.current = current
-        self.file = file
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension FieldChange: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeFieldChange: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FieldChange {
-        return
-            try FieldChange(
-                field: FfiConverterString.read(from: &buf), 
-                current: FfiConverterTypeJsonValue.read(from: &buf), 
-                file: FfiConverterTypeJsonValue.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: FieldChange, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.field, into: &buf)
-        FfiConverterTypeJsonValue.write(value.current, into: &buf)
-        FfiConverterTypeJsonValue.write(value.file, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeFieldChange_lift(_ buf: RustBuffer) throws -> FieldChange {
-    return try FfiConverterTypeFieldChange.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeFieldChange_lower(_ value: FieldChange) -> RustBuffer {
-    return FfiConverterTypeFieldChange.lower(value)
-}
-
-
 public struct FieldRefusal: Equatable, Hashable {
     public var field: String
     public var message: String
@@ -7609,72 +6423,6 @@ public func FfiConverterTypeFileCache_lift(_ buf: RustBuffer) throws -> FileCach
 #endif
 public func FfiConverterTypeFileCache_lower(_ value: FileCache) -> RustBuffer {
     return FfiConverterTypeFileCache.lower(value)
-}
-
-
-public struct FileReadOptions: Equatable, Hashable {
-    /**
-     * The text encoding of a delimited or JSON file, such as `windows-1252`. UTF-8 where `nil`; a byte order mark is read past.
-     */
-    public var encoding: String?
-    /**
-     * The sheet of a workbook that has several.
-     */
-    public var sheet: String?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The text encoding of a delimited or JSON file, such as `windows-1252`. UTF-8 where `nil`; a byte order mark is read past.
-         */encoding: String? = nil, 
-        /**
-         * The sheet of a workbook that has several.
-         */sheet: String? = nil) {
-        self.encoding = encoding
-        self.sheet = sheet
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension FileReadOptions: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeFileReadOptions: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FileReadOptions {
-        return
-            try FileReadOptions(
-                encoding: FfiConverterOptionString.read(from: &buf), 
-                sheet: FfiConverterOptionString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: FileReadOptions, into buf: inout [UInt8]) {
-        FfiConverterOptionString.write(value.encoding, into: &buf)
-        FfiConverterOptionString.write(value.sheet, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeFileReadOptions_lift(_ buf: RustBuffer) throws -> FileReadOptions {
-    return try FfiConverterTypeFileReadOptions.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeFileReadOptions_lower(_ value: FileReadOptions) -> RustBuffer {
-    return FfiConverterTypeFileReadOptions.lower(value)
 }
 
 
@@ -10032,137 +8780,6 @@ public func FfiConverterTypeIdListing_lower(_ value: IdListing) -> RustBuffer {
 }
 
 
-/**
- * What the person chose beyond the file and the target. Nothing is guessed: a date such as 03/04/2026 is refused until a layout is given.
- */
-public struct ImportOptions: Equatable, Hashable {
-    /**
-     * Names the import. Required for items, which are written under the source `import:<type>/<name>`.
-     */
-    public var name: String
-    public var mapping: [ColumnMapping]
-    /**
-     * Headers left out.
-     */
-    public var skip: [String]
-    /**
-     * The header whose values find the row or item a record is for.
-     */
-    public var matchKey: String?
-    /**
-     * The header of Marfa row or item ids, to match on instead of a key.
-     */
-    public var matchId: String?
-    public var kinds: [ColumnKind]
-    /**
-     * A blank cell clears the value it maps to. Otherwise it changes nothing.
-     */
-    public var clearBlanks: Bool
-    /**
-     * The layout of dates in text, for every column without its own.
-     */
-    public var dateFormat: String?
-    public var columnDateFormats: [ColumnDateFormat]
-    /**
-     * The IANA zone of times written without an offset, such as `Europe/London`.
-     */
-    public var timeZone: String?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * Names the import. Required for items, which are written under the source `import:<type>/<name>`.
-         */name: String = "", mapping: [ColumnMapping] = [], 
-        /**
-         * Headers left out.
-         */skip: [String] = [], 
-        /**
-         * The header whose values find the row or item a record is for.
-         */matchKey: String? = nil, 
-        /**
-         * The header of Marfa row or item ids, to match on instead of a key.
-         */matchId: String? = nil, kinds: [ColumnKind] = [], 
-        /**
-         * A blank cell clears the value it maps to. Otherwise it changes nothing.
-         */clearBlanks: Bool = false, 
-        /**
-         * The layout of dates in text, for every column without its own.
-         */dateFormat: String? = nil, columnDateFormats: [ColumnDateFormat] = [], 
-        /**
-         * The IANA zone of times written without an offset, such as `Europe/London`.
-         */timeZone: String? = nil) {
-        self.name = name
-        self.mapping = mapping
-        self.skip = skip
-        self.matchKey = matchKey
-        self.matchId = matchId
-        self.kinds = kinds
-        self.clearBlanks = clearBlanks
-        self.dateFormat = dateFormat
-        self.columnDateFormats = columnDateFormats
-        self.timeZone = timeZone
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension ImportOptions: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeImportOptions: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportOptions {
-        return
-            try ImportOptions(
-                name: FfiConverterString.read(from: &buf), 
-                mapping: FfiConverterSequenceTypeColumnMapping.read(from: &buf), 
-                skip: FfiConverterSequenceString.read(from: &buf), 
-                matchKey: FfiConverterOptionString.read(from: &buf), 
-                matchId: FfiConverterOptionString.read(from: &buf), 
-                kinds: FfiConverterSequenceTypeColumnKind.read(from: &buf), 
-                clearBlanks: FfiConverterBool.read(from: &buf), 
-                dateFormat: FfiConverterOptionString.read(from: &buf), 
-                columnDateFormats: FfiConverterSequenceTypeColumnDateFormat.read(from: &buf), 
-                timeZone: FfiConverterOptionString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: ImportOptions, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterSequenceTypeColumnMapping.write(value.mapping, into: &buf)
-        FfiConverterSequenceString.write(value.skip, into: &buf)
-        FfiConverterOptionString.write(value.matchKey, into: &buf)
-        FfiConverterOptionString.write(value.matchId, into: &buf)
-        FfiConverterSequenceTypeColumnKind.write(value.kinds, into: &buf)
-        FfiConverterBool.write(value.clearBlanks, into: &buf)
-        FfiConverterOptionString.write(value.dateFormat, into: &buf)
-        FfiConverterSequenceTypeColumnDateFormat.write(value.columnDateFormats, into: &buf)
-        FfiConverterOptionString.write(value.timeZone, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportOptions_lift(_ buf: RustBuffer) throws -> ImportOptions {
-    return try FfiConverterTypeImportOptions.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportOptions_lower(_ value: ImportOptions) -> RustBuffer {
-    return FfiConverterTypeImportOptions.lower(value)
-}
-
-
 public struct InstanceDescription: Equatable, Hashable {
     public var name: String
     public var version: String
@@ -11083,6 +9700,10 @@ public struct KeptFile: Equatable, Hashable {
      */
     public var until: String?
     public var reason: String
+    /**
+     * A file a stopped discard left, which `discard_kept` does not delete: listed until Marfa proves it gone or `forget_kept` clears its record.
+     */
+    public var stoppedDiscard: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -11095,12 +9716,16 @@ public struct KeptFile: Equatable, Hashable {
          */from: String, writers: KeptWriters, 
         /**
          * The UTC discard date for an unchanged file, when set, as `YYYY-MM-DD`.
-         */until: String?, reason: String) {
+         */until: String?, reason: String, 
+        /**
+         * A file a stopped discard left, which `discard_kept` does not delete: listed until Marfa proves it gone or `forget_kept` clears its record.
+         */stoppedDiscard: Bool) {
         self.path = path
         self.from = from
         self.writers = writers
         self.until = until
         self.reason = reason
+        self.stoppedDiscard = stoppedDiscard
     }
 
     
@@ -11123,7 +9748,8 @@ public struct FfiConverterTypeKeptFile: FfiConverterRustBuffer {
                 from: FfiConverterString.read(from: &buf), 
                 writers: FfiConverterTypeKeptWriters.read(from: &buf), 
                 until: FfiConverterOptionString.read(from: &buf), 
-                reason: FfiConverterString.read(from: &buf)
+                reason: FfiConverterString.read(from: &buf), 
+                stoppedDiscard: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -11133,6 +9759,7 @@ public struct FfiConverterTypeKeptFile: FfiConverterRustBuffer {
         FfiConverterTypeKeptWriters.write(value.writers, into: &buf)
         FfiConverterOptionString.write(value.until, into: &buf)
         FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterBool.write(value.stoppedDiscard, into: &buf)
     }
 }
 
@@ -11149,6 +9776,75 @@ public func FfiConverterTypeKeptFile_lift(_ buf: RustBuffer) throws -> KeptFile 
 #endif
 public func FfiConverterTypeKeptFile_lower(_ value: KeptFile) -> RustBuffer {
     return FfiConverterTypeKeptFile.lower(value)
+}
+
+
+/**
+ * What `forget_kept` did. No file is deleted.
+ */
+public struct KeptForgotten: Equatable, Hashable {
+    /**
+     * The paths whose record is cleared.
+     */
+    public var forgotten: [String]
+    /**
+     * The paths whose record stays, each with why.
+     */
+    public var notForgotten: [NotForgotten]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The paths whose record is cleared.
+         */forgotten: [String], 
+        /**
+         * The paths whose record stays, each with why.
+         */notForgotten: [NotForgotten]) {
+        self.forgotten = forgotten
+        self.notForgotten = notForgotten
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension KeptForgotten: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKeptForgotten: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KeptForgotten {
+        return
+            try KeptForgotten(
+                forgotten: FfiConverterSequenceString.read(from: &buf), 
+                notForgotten: FfiConverterSequenceTypeNotForgotten.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: KeptForgotten, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.forgotten, into: &buf)
+        FfiConverterSequenceTypeNotForgotten.write(value.notForgotten, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeptForgotten_lift(_ buf: RustBuffer) throws -> KeptForgotten {
+    return try FfiConverterTypeKeptForgotten.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKeptForgotten_lower(_ value: KeptForgotten) -> RustBuffer {
+    return FfiConverterTypeKeptForgotten.lower(value)
 }
 
 
@@ -11891,6 +10587,63 @@ public func FfiConverterTypeMissingGrant_lower(_ value: MissingGrant) -> RustBuf
 
 
 /**
+ * A path `forget_kept` left as it was.
+ */
+public struct NotForgotten: Equatable, Hashable {
+    public var path: String
+    public var reason: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String, reason: String) {
+        self.path = path
+        self.reason = reason
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension NotForgotten: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNotForgotten: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NotForgotten {
+        return
+            try NotForgotten(
+                path: FfiConverterString.read(from: &buf), 
+                reason: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: NotForgotten, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterString.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotForgotten_lift(_ buf: RustBuffer) throws -> NotForgotten {
+    return try FfiConverterTypeNotForgotten.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotForgotten_lower(_ value: NotForgotten) -> RustBuffer {
+    return FfiConverterTypeNotForgotten.lower(value)
+}
+
+
+/**
  * The attachments not held for one reason.
  */
 public struct NotHeld: Equatable, Hashable {
@@ -12033,250 +10786,6 @@ public func FfiConverterTypePinReport_lift(_ buf: RustBuffer) throws -> PinRepor
 #endif
 public func FfiConverterTypePinReport_lower(_ value: PinReport) -> RustBuffer {
     return FfiConverterTypePinReport.lower(value)
-}
-
-
-public struct PreviewCounts: Equatable, Hashable {
-    public var new: UInt64
-    public var changed: UInt64
-    public var unchanged: UInt64
-    public var refused: UInt64
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(new: UInt64, changed: UInt64, unchanged: UInt64, refused: UInt64) {
-        self.new = new
-        self.changed = changed
-        self.unchanged = unchanged
-        self.refused = refused
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PreviewCounts: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePreviewCounts: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreviewCounts {
-        return
-            try PreviewCounts(
-                new: FfiConverterUInt64.read(from: &buf), 
-                changed: FfiConverterUInt64.read(from: &buf), 
-                unchanged: FfiConverterUInt64.read(from: &buf), 
-                refused: FfiConverterUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PreviewCounts, into buf: inout [UInt8]) {
-        FfiConverterUInt64.write(value.new, into: &buf)
-        FfiConverterUInt64.write(value.changed, into: &buf)
-        FfiConverterUInt64.write(value.unchanged, into: &buf)
-        FfiConverterUInt64.write(value.refused, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewCounts_lift(_ buf: RustBuffer) throws -> PreviewCounts {
-    return try FfiConverterTypePreviewCounts.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewCounts_lower(_ value: PreviewCounts) -> RustBuffer {
-    return FfiConverterTypePreviewCounts.lower(value)
-}
-
-
-public struct PreviewSample: Equatable, Hashable {
-    public var place: RecordPlace
-    public var key: String?
-    /**
-     * By column or field.
-     */
-    public var values: JsonObject
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(place: RecordPlace, key: String?, 
-        /**
-         * By column or field.
-         */values: JsonObject) {
-        self.place = place
-        self.key = key
-        self.values = values
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PreviewSample: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePreviewSample: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreviewSample {
-        return
-            try PreviewSample(
-                place: FfiConverterTypeRecordPlace.read(from: &buf), 
-                key: FfiConverterOptionString.read(from: &buf), 
-                values: FfiConverterTypeJsonObject.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PreviewSample, into buf: inout [UInt8]) {
-        FfiConverterTypeRecordPlace.write(value.place, into: &buf)
-        FfiConverterOptionString.write(value.key, into: &buf)
-        FfiConverterTypeJsonObject.write(value.values, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewSample_lift(_ buf: RustBuffer) throws -> PreviewSample {
-    return try FfiConverterTypePreviewSample.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewSample_lower(_ value: PreviewSample) -> RustBuffer {
-    return FfiConverterTypePreviewSample.lower(value)
-}
-
-
-public struct PreviewedRecord: Equatable, Hashable {
-    public var place: RecordPlace
-    /**
-     * The value that found the record, where there is a key.
-     */
-    public var key: String?
-    public var outcome: PreviewOutcome
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(place: RecordPlace, 
-        /**
-         * The value that found the record, where there is a key.
-         */key: String?, outcome: PreviewOutcome) {
-        self.place = place
-        self.key = key
-        self.outcome = outcome
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PreviewedRecord: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePreviewedRecord: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreviewedRecord {
-        return
-            try PreviewedRecord(
-                place: FfiConverterTypeRecordPlace.read(from: &buf), 
-                key: FfiConverterOptionString.read(from: &buf), 
-                outcome: FfiConverterTypePreviewOutcome.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PreviewedRecord, into buf: inout [UInt8]) {
-        FfiConverterTypeRecordPlace.write(value.place, into: &buf)
-        FfiConverterOptionString.write(value.key, into: &buf)
-        FfiConverterTypePreviewOutcome.write(value.outcome, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewedRecord_lift(_ buf: RustBuffer) throws -> PreviewedRecord {
-    return try FfiConverterTypePreviewedRecord.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewedRecord_lower(_ value: PreviewedRecord) -> RustBuffer {
-    return FfiConverterTypePreviewedRecord.lower(value)
-}
-
-
-public struct QueryParameter: Equatable, Hashable {
-    public var name: String
-    public var value: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(name: String, value: String) {
-        self.name = name
-        self.value = value
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension QueryParameter: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeQueryParameter: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QueryParameter {
-        return
-            try QueryParameter(
-                name: FfiConverterString.read(from: &buf), 
-                value: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: QueryParameter, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.value, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeQueryParameter_lift(_ buf: RustBuffer) throws -> QueryParameter {
-    return try FfiConverterTypeQueryParameter.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeQueryParameter_lower(_ value: QueryParameter) -> RustBuffer {
-    return FfiConverterTypeQueryParameter.lower(value)
 }
 
 
@@ -12601,133 +11110,6 @@ public func FfiConverterTypeRefusal_lift(_ buf: RustBuffer) throws -> Refusal {
 #endif
 public func FfiConverterTypeRefusal_lower(_ value: Refusal) -> RustBuffer {
     return FfiConverterTypeRefusal.lower(value)
-}
-
-
-/**
- * Why a cell or a record is refused, in a sentence that says what to do.
- */
-public struct RefusalReason: Equatable, Hashable {
-    /**
-     * The file's header of the cell, where a cell is at fault.
-     */
-    public var header: String?
-    /**
-     * The column or field the cell goes to.
-     */
-    public var column: String?
-    public var message: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The file's header of the cell, where a cell is at fault.
-         */header: String?, 
-        /**
-         * The column or field the cell goes to.
-         */column: String?, message: String) {
-        self.header = header
-        self.column = column
-        self.message = message
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RefusalReason: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRefusalReason: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RefusalReason {
-        return
-            try RefusalReason(
-                header: FfiConverterOptionString.read(from: &buf), 
-                column: FfiConverterOptionString.read(from: &buf), 
-                message: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RefusalReason, into buf: inout [UInt8]) {
-        FfiConverterOptionString.write(value.header, into: &buf)
-        FfiConverterOptionString.write(value.column, into: &buf)
-        FfiConverterString.write(value.message, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRefusalReason_lift(_ buf: RustBuffer) throws -> RefusalReason {
-    return try FfiConverterTypeRefusalReason.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRefusalReason_lower(_ value: RefusalReason) -> RustBuffer {
-    return FfiConverterTypeRefusalReason.lower(value)
-}
-
-
-public struct RefusedRecord: Equatable, Hashable {
-    public var place: RecordPlace
-    public var reasons: [RefusalReason]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(place: RecordPlace, reasons: [RefusalReason]) {
-        self.place = place
-        self.reasons = reasons
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RefusedRecord: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRefusedRecord: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RefusedRecord {
-        return
-            try RefusedRecord(
-                place: FfiConverterTypeRecordPlace.read(from: &buf), 
-                reasons: FfiConverterSequenceTypeRefusalReason.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RefusedRecord, into buf: inout [UInt8]) {
-        FfiConverterTypeRecordPlace.write(value.place, into: &buf)
-        FfiConverterSequenceTypeRefusalReason.write(value.reasons, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRefusedRecord_lift(_ buf: RustBuffer) throws -> RefusedRecord {
-    return try FfiConverterTypeRefusedRecord.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRefusedRecord_lower(_ value: RefusedRecord) -> RustBuffer {
-    return FfiConverterTypeRefusedRecord.lower(value)
 }
 
 
@@ -14038,73 +12420,6 @@ public func FfiConverterTypeSettledHeld_lower(_ value: SettledHeld) -> RustBuffe
 
 
 /**
- * What a file holds, for the app to show before it asks what to do with it.
- */
-public struct SheetSummary: Equatable, Hashable {
-    /**
-     * The sheet's name, for a workbook.
-     */
-    public var sheet: String?
-    public var headers: [String]
-    public var records: UInt64
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The sheet's name, for a workbook.
-         */sheet: String?, headers: [String], records: UInt64) {
-        self.sheet = sheet
-        self.headers = headers
-        self.records = records
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension SheetSummary: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeSheetSummary: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SheetSummary {
-        return
-            try SheetSummary(
-                sheet: FfiConverterOptionString.read(from: &buf), 
-                headers: FfiConverterSequenceString.read(from: &buf), 
-                records: FfiConverterUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: SheetSummary, into buf: inout [UInt8]) {
-        FfiConverterOptionString.write(value.sheet, into: &buf)
-        FfiConverterSequenceString.write(value.headers, into: &buf)
-        FfiConverterUInt64.write(value.records, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeSheetSummary_lift(_ buf: RustBuffer) throws -> SheetSummary {
-    return try FfiConverterTypeSheetSummary.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeSheetSummary_lower(_ value: SheetSummary) -> RustBuffer {
-    return FfiConverterTypeSheetSummary.lower(value)
-}
-
-
-/**
  * Either half left out is the list's own: `created_at` descending, or `updated_at` ascending beside `updated_after`, which refuses another.
  */
 public struct Sort: Equatable, Hashable {
@@ -14816,401 +13131,6 @@ public func FfiConverterTypeThumbnail_lift(_ buf: RustBuffer) throws -> Thumbnai
 #endif
 public func FfiConverterTypeThumbnail_lower(_ value: Thumbnail) -> RustBuffer {
     return FfiConverterTypeThumbnail.lower(value)
-}
-
-
-public struct TransferPreview: Equatable, Hashable {
-    public var counts: PreviewCounts
-    public var records: [PreviewedRecord]
-    /**
-     * The first new records, up to five, with the values the file gives them.
-     */
-    public var samples: [PreviewSample]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(counts: PreviewCounts, records: [PreviewedRecord], 
-        /**
-         * The first new records, up to five, with the values the file gives them.
-         */samples: [PreviewSample]) {
-        self.counts = counts
-        self.records = records
-        self.samples = samples
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension TransferPreview: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferPreview: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferPreview {
-        return
-            try TransferPreview(
-                counts: FfiConverterTypePreviewCounts.read(from: &buf), 
-                records: FfiConverterSequenceTypePreviewedRecord.read(from: &buf), 
-                samples: FfiConverterSequenceTypePreviewSample.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TransferPreview, into buf: inout [UInt8]) {
-        FfiConverterTypePreviewCounts.write(value.counts, into: &buf)
-        FfiConverterSequenceTypePreviewedRecord.write(value.records, into: &buf)
-        FfiConverterSequenceTypePreviewSample.write(value.samples, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferPreview_lift(_ buf: RustBuffer) throws -> TransferPreview {
-    return try FfiConverterTypeTransferPreview.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferPreview_lower(_ value: TransferPreview) -> RustBuffer {
-    return FfiConverterTypeTransferPreview.lower(value)
-}
-
-
-/**
- * What an import did, true at any point it stopped: every record is in exactly one place.
- */
-public struct TransferReport: Equatable, Hashable {
-    public var created: UInt64
-    public var updated: UInt64
-    /**
-     * Records that already held what the file says.
-     */
-    public var unchanged: UInt64
-    public var refused: [RefusedRecord]
-    /**
-     * Records whose row or item changed after the preview, left as they are.
-     */
-    public var changedSincePreview: [UnwrittenRecord]
-    /**
-     * Records Marfa refused when they were sent.
-     */
-    public var failed: [UnwrittenRecord]
-    /**
-     * Records sent whose outcome is not known and could not be read.
-     */
-    public var unsettled: [UnwrittenRecord]
-    /**
-     * Records never sent.
-     */
-    public var notAttempted: UInt64
-    /**
-     * Why the import stopped before the end.
-     */
-    public var stopped: String?
-    /**
-     * The id of the table made for the file.
-     */
-    public var table: String?
-    /**
-     * The id of a table the import tried to make where no answer says whether it was made. It may exist, and nothing is known to be saved in it. Never set with `table`.
-     */
-    public var tableMaybe: String?
-    /**
-     * Every record written or already held, and nothing refused, failed or left.
-     */
-    public var complete: Bool
-    public var undo: TransferUndo
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(created: UInt64, updated: UInt64, 
-        /**
-         * Records that already held what the file says.
-         */unchanged: UInt64, refused: [RefusedRecord], 
-        /**
-         * Records whose row or item changed after the preview, left as they are.
-         */changedSincePreview: [UnwrittenRecord], 
-        /**
-         * Records Marfa refused when they were sent.
-         */failed: [UnwrittenRecord], 
-        /**
-         * Records sent whose outcome is not known and could not be read.
-         */unsettled: [UnwrittenRecord], 
-        /**
-         * Records never sent.
-         */notAttempted: UInt64, 
-        /**
-         * Why the import stopped before the end.
-         */stopped: String?, 
-        /**
-         * The id of the table made for the file.
-         */table: String?, 
-        /**
-         * The id of a table the import tried to make where no answer says whether it was made. It may exist, and nothing is known to be saved in it. Never set with `table`.
-         */tableMaybe: String?, 
-        /**
-         * Every record written or already held, and nothing refused, failed or left.
-         */complete: Bool, undo: TransferUndo) {
-        self.created = created
-        self.updated = updated
-        self.unchanged = unchanged
-        self.refused = refused
-        self.changedSincePreview = changedSincePreview
-        self.failed = failed
-        self.unsettled = unsettled
-        self.notAttempted = notAttempted
-        self.stopped = stopped
-        self.table = table
-        self.tableMaybe = tableMaybe
-        self.complete = complete
-        self.undo = undo
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension TransferReport: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferReport: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferReport {
-        return
-            try TransferReport(
-                created: FfiConverterUInt64.read(from: &buf), 
-                updated: FfiConverterUInt64.read(from: &buf), 
-                unchanged: FfiConverterUInt64.read(from: &buf), 
-                refused: FfiConverterSequenceTypeRefusedRecord.read(from: &buf), 
-                changedSincePreview: FfiConverterSequenceTypeUnwrittenRecord.read(from: &buf), 
-                failed: FfiConverterSequenceTypeUnwrittenRecord.read(from: &buf), 
-                unsettled: FfiConverterSequenceTypeUnwrittenRecord.read(from: &buf), 
-                notAttempted: FfiConverterUInt64.read(from: &buf), 
-                stopped: FfiConverterOptionString.read(from: &buf), 
-                table: FfiConverterOptionString.read(from: &buf), 
-                tableMaybe: FfiConverterOptionString.read(from: &buf), 
-                complete: FfiConverterBool.read(from: &buf), 
-                undo: FfiConverterTypeTransferUndo.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TransferReport, into buf: inout [UInt8]) {
-        FfiConverterUInt64.write(value.created, into: &buf)
-        FfiConverterUInt64.write(value.updated, into: &buf)
-        FfiConverterUInt64.write(value.unchanged, into: &buf)
-        FfiConverterSequenceTypeRefusedRecord.write(value.refused, into: &buf)
-        FfiConverterSequenceTypeUnwrittenRecord.write(value.changedSincePreview, into: &buf)
-        FfiConverterSequenceTypeUnwrittenRecord.write(value.failed, into: &buf)
-        FfiConverterSequenceTypeUnwrittenRecord.write(value.unsettled, into: &buf)
-        FfiConverterUInt64.write(value.notAttempted, into: &buf)
-        FfiConverterOptionString.write(value.stopped, into: &buf)
-        FfiConverterOptionString.write(value.table, into: &buf)
-        FfiConverterOptionString.write(value.tableMaybe, into: &buf)
-        FfiConverterBool.write(value.complete, into: &buf)
-        FfiConverterTypeTransferUndo.write(value.undo, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferReport_lift(_ buf: RustBuffer) throws -> TransferReport {
-    return try FfiConverterTypeTransferReport.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferReport_lower(_ value: TransferReport) -> RustBuffer {
-    return FfiConverterTypeTransferReport.lower(value)
-}
-
-
-/**
- * A request for the app to send to the instance's API, with its own credential.
- */
-public struct TransferRequest: Equatable, Hashable {
-    public var method: TransferMethod
-    /**
-     * From the API root, such as `/items/bulk`.
-     */
-    public var path: String
-    public var query: [QueryParameter]
-    /**
-     * JSON text, sent as it stands.
-     */
-    public var body: String?
-    /**
-     * Sent as the `Idempotency-Key` header.
-     */
-    public var idempotencyKey: String?
-    /**
-     * Wait this long before sending, after Marfa asked for time.
-     */
-    public var delaySeconds: UInt64
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(method: TransferMethod, 
-        /**
-         * From the API root, such as `/items/bulk`.
-         */path: String, query: [QueryParameter], 
-        /**
-         * JSON text, sent as it stands.
-         */body: String?, 
-        /**
-         * Sent as the `Idempotency-Key` header.
-         */idempotencyKey: String?, 
-        /**
-         * Wait this long before sending, after Marfa asked for time.
-         */delaySeconds: UInt64) {
-        self.method = method
-        self.path = path
-        self.query = query
-        self.body = body
-        self.idempotencyKey = idempotencyKey
-        self.delaySeconds = delaySeconds
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension TransferRequest: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferRequest: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferRequest {
-        return
-            try TransferRequest(
-                method: FfiConverterTypeTransferMethod.read(from: &buf), 
-                path: FfiConverterString.read(from: &buf), 
-                query: FfiConverterSequenceTypeQueryParameter.read(from: &buf), 
-                body: FfiConverterOptionString.read(from: &buf), 
-                idempotencyKey: FfiConverterOptionString.read(from: &buf), 
-                delaySeconds: FfiConverterUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TransferRequest, into buf: inout [UInt8]) {
-        FfiConverterTypeTransferMethod.write(value.method, into: &buf)
-        FfiConverterString.write(value.path, into: &buf)
-        FfiConverterSequenceTypeQueryParameter.write(value.query, into: &buf)
-        FfiConverterOptionString.write(value.body, into: &buf)
-        FfiConverterOptionString.write(value.idempotencyKey, into: &buf)
-        FfiConverterUInt64.write(value.delaySeconds, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferRequest_lift(_ buf: RustBuffer) throws -> TransferRequest {
-    return try FfiConverterTypeTransferRequest.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferRequest_lower(_ value: TransferRequest) -> RustBuffer {
-    return FfiConverterTypeTransferRequest.lower(value)
-}
-
-
-/**
- * What undoing an import needs.
- */
-public struct TransferUndo: Equatable, Hashable {
-    /**
-     * The row batches that were written, in order sent. Each is undone as one.
-     */
-    public var rowBatches: [String]
-    /**
-     * The new items, which can go to the bin.
-     */
-    public var createdItems: [String]
-    /**
-     * The items that changed, whose earlier versions Marfa keeps.
-     */
-    public var changedItems: [ChangedItem]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The row batches that were written, in order sent. Each is undone as one.
-         */rowBatches: [String], 
-        /**
-         * The new items, which can go to the bin.
-         */createdItems: [String], 
-        /**
-         * The items that changed, whose earlier versions Marfa keeps.
-         */changedItems: [ChangedItem]) {
-        self.rowBatches = rowBatches
-        self.createdItems = createdItems
-        self.changedItems = changedItems
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension TransferUndo: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferUndo: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferUndo {
-        return
-            try TransferUndo(
-                rowBatches: FfiConverterSequenceString.read(from: &buf), 
-                createdItems: FfiConverterSequenceString.read(from: &buf), 
-                changedItems: FfiConverterSequenceTypeChangedItem.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: TransferUndo, into buf: inout [UInt8]) {
-        FfiConverterSequenceString.write(value.rowBatches, into: &buf)
-        FfiConverterSequenceString.write(value.createdItems, into: &buf)
-        FfiConverterSequenceTypeChangedItem.write(value.changedItems, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferUndo_lift(_ buf: RustBuffer) throws -> TransferUndo {
-    return try FfiConverterTypeTransferUndo.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferUndo_lower(_ value: TransferUndo) -> RustBuffer {
-    return FfiConverterTypeTransferUndo.lower(value)
 }
 
 
@@ -16143,67 +14063,6 @@ public func FfiConverterTypeUnsureFile_lift(_ buf: RustBuffer) throws -> UnsureF
 #endif
 public func FfiConverterTypeUnsureFile_lower(_ value: UnsureFile) -> RustBuffer {
     return FfiConverterTypeUnsureFile.lower(value)
-}
-
-
-/**
- * A record the import did not write, and why.
- */
-public struct UnwrittenRecord: Equatable, Hashable {
-    public var place: RecordPlace
-    public var key: String?
-    public var note: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(place: RecordPlace, key: String?, note: String) {
-        self.place = place
-        self.key = key
-        self.note = note
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension UnwrittenRecord: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeUnwrittenRecord: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UnwrittenRecord {
-        return
-            try UnwrittenRecord(
-                place: FfiConverterTypeRecordPlace.read(from: &buf), 
-                key: FfiConverterOptionString.read(from: &buf), 
-                note: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: UnwrittenRecord, into buf: inout [UInt8]) {
-        FfiConverterTypeRecordPlace.write(value.place, into: &buf)
-        FfiConverterOptionString.write(value.key, into: &buf)
-        FfiConverterString.write(value.note, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUnwrittenRecord_lift(_ buf: RustBuffer) throws -> UnwrittenRecord {
-    return try FfiConverterTypeUnwrittenRecord.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUnwrittenRecord_lower(_ value: UnwrittenRecord) -> RustBuffer {
-    return FfiConverterTypeUnwrittenRecord.lower(value)
 }
 
 
@@ -18844,104 +16703,6 @@ public func FfiConverterTypeHydration_lower(_ value: Hydration) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Where an import writes. Each definition is the object the server serves: a table's `columns`, or a type's `fields`.
- */
-
-public enum ImportTarget: Equatable, Hashable {
-    
-    /**
-     * The rows of a table that an item holds.
-     */
-    case rows(itemId: String, table: String, columns: JsonObject
-    )
-    /**
-     * Items of an existing type. An import never makes a type.
-     */
-    case items(typeId: String, fields: JsonObject
-    )
-    /**
-     * A `core.table` made for the file. `ImportMachine::new_columns` proposes its columns.
-     */
-    case newTable(title: String
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ImportTarget: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeImportTarget: FfiConverterRustBuffer {
-    typealias SwiftType = ImportTarget
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportTarget {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .rows(itemId: try FfiConverterString.read(from: &buf), table: try FfiConverterString.read(from: &buf), columns: try FfiConverterTypeJsonObject.read(from: &buf)
-        )
-        
-        case 2: return .items(typeId: try FfiConverterString.read(from: &buf), fields: try FfiConverterTypeJsonObject.read(from: &buf)
-        )
-        
-        case 3: return .newTable(title: try FfiConverterString.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ImportTarget, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .rows(itemId,table,columns):
-            writeInt(&buf, Int32(1))
-            FfiConverterString.write(itemId, into: &buf)
-            FfiConverterString.write(table, into: &buf)
-            FfiConverterTypeJsonObject.write(columns, into: &buf)
-            
-        
-        case let .items(typeId,fields):
-            writeInt(&buf, Int32(2))
-            FfiConverterString.write(typeId, into: &buf)
-            FfiConverterTypeJsonObject.write(fields, into: &buf)
-            
-        
-        case let .newTable(title):
-            writeInt(&buf, Int32(3))
-            FfiConverterString.write(title, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportTarget_lift(_ buf: RustBuffer) throws -> ImportTarget {
-    return try FfiConverterTypeImportTarget.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeImportTarget_lower(_ value: ImportTarget) -> RustBuffer {
-    return FfiConverterTypeImportTarget.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
  * Where an item is in its life.
  */
 
@@ -20190,185 +17951,6 @@ public func FfiConverterTypeOutsideQuery_lower(_ value: OutsideQuery) -> RustBuf
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum PreviewOutcome: Equatable, Hashable {
-    
-    case new
-    case changed(changes: [FieldChange]
-    )
-    case unchanged
-    case refused(reasons: [RefusalReason]
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension PreviewOutcome: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePreviewOutcome: FfiConverterRustBuffer {
-    typealias SwiftType = PreviewOutcome
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PreviewOutcome {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .new
-        
-        case 2: return .changed(changes: try FfiConverterSequenceTypeFieldChange.read(from: &buf)
-        )
-        
-        case 3: return .unchanged
-        
-        case 4: return .refused(reasons: try FfiConverterSequenceTypeRefusalReason.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: PreviewOutcome, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .new:
-            writeInt(&buf, Int32(1))
-        
-        
-        case let .changed(changes):
-            writeInt(&buf, Int32(2))
-            FfiConverterSequenceTypeFieldChange.write(changes, into: &buf)
-            
-        
-        case .unchanged:
-            writeInt(&buf, Int32(3))
-        
-        
-        case let .refused(reasons):
-            writeInt(&buf, Int32(4))
-            FfiConverterSequenceTypeRefusalReason.write(reasons, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewOutcome_lift(_ buf: RustBuffer) throws -> PreviewOutcome {
-    return try FfiConverterTypePreviewOutcome.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePreviewOutcome_lower(_ value: PreviewOutcome) -> RustBuffer {
-    return FfiConverterTypePreviewOutcome.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum RecordPlace: Equatable, Hashable {
-    
-    /**
-     * A line of a delimited or JSON Lines file, from 1.
-     */
-    case line(number: UInt64
-    )
-    /**
-     * A row of a sheet, as the sheet numbers it.
-     */
-    case row(number: UInt64
-    )
-    /**
-     * The place of an object in a JSON list, from 1.
-     */
-    case record(number: UInt64
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension RecordPlace: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRecordPlace: FfiConverterRustBuffer {
-    typealias SwiftType = RecordPlace
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecordPlace {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .line(number: try FfiConverterUInt64.read(from: &buf)
-        )
-        
-        case 2: return .row(number: try FfiConverterUInt64.read(from: &buf)
-        )
-        
-        case 3: return .record(number: try FfiConverterUInt64.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: RecordPlace, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .line(number):
-            writeInt(&buf, Int32(1))
-            FfiConverterUInt64.write(number, into: &buf)
-            
-        
-        case let .row(number):
-            writeInt(&buf, Int32(2))
-            FfiConverterUInt64.write(number, into: &buf)
-            
-        
-        case let .record(number):
-            writeInt(&buf, Int32(3))
-            FfiConverterUInt64.write(number, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRecordPlace_lift(_ buf: RustBuffer) throws -> RecordPlace {
-    return try FfiConverterTypeRecordPlace.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRecordPlace_lower(_ value: RecordPlace) -> RustBuffer {
-    return FfiConverterTypeRecordPlace.lower(value)
-}
-
-
 
 /**
  * Why an app's `CredentialRenewer` could not renew, so the core can tell a sign-in that ended from one the network interrupted.
@@ -21207,338 +18789,6 @@ public func FfiConverterTypeTier_lower(_ value: Tier) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What came of a request.
- */
-
-public enum TransferAnswer: Equatable, Hashable {
-    
-    /**
-     * Any answer, a refusal included. A body that is not JSON, such as a gateway's page, is given as its text.
-     */
-    case reply(status: UInt16, body: String, 
-        /**
-         * The seconds of the `Retry-After` header.
-         */retryAfterSeconds: UInt64?
-    )
-    /**
-     * No answer came once the request may have left: a dropped connection, a timeout or a cancel while it was in flight. The write may or may not have happened, and the machine reads Marfa to find out. A failure before the request left is not this: stop the import with `interrupt_unsent`.
-     */
-    case lost
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension TransferAnswer: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferAnswer: FfiConverterRustBuffer {
-    typealias SwiftType = TransferAnswer
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferAnswer {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .reply(status: try FfiConverterUInt16.read(from: &buf), body: try FfiConverterString.read(from: &buf), retryAfterSeconds: try FfiConverterOptionUInt64.read(from: &buf)
-        )
-        
-        case 2: return .lost
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: TransferAnswer, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .reply(status,body,retryAfterSeconds):
-            writeInt(&buf, Int32(1))
-            FfiConverterUInt16.write(status, into: &buf)
-            FfiConverterString.write(body, into: &buf)
-            FfiConverterOptionUInt64.write(retryAfterSeconds, into: &buf)
-            
-        
-        case .lost:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferAnswer_lift(_ buf: RustBuffer) throws -> TransferAnswer {
-    return try FfiConverterTypeTransferAnswer.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferAnswer_lower(_ value: TransferAnswer) -> RustBuffer {
-    return FfiConverterTypeTransferAnswer.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The formats an import reads. An export writes every one but `Xlsx`.
- */
-
-public enum TransferFormat: Equatable, Hashable, CaseIterable {
-    
-    case csv
-    case tsv
-    case json
-    case jsonLines
-    case xlsx
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension TransferFormat: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferFormat: FfiConverterRustBuffer {
-    typealias SwiftType = TransferFormat
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferFormat {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .csv
-        
-        case 2: return .tsv
-        
-        case 3: return .json
-        
-        case 4: return .jsonLines
-        
-        case 5: return .xlsx
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: TransferFormat, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .csv:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .tsv:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .json:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .jsonLines:
-            writeInt(&buf, Int32(4))
-        
-        
-        case .xlsx:
-            writeInt(&buf, Int32(5))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferFormat_lift(_ buf: RustBuffer) throws -> TransferFormat {
-    return try FfiConverterTypeTransferFormat.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferFormat_lower(_ value: TransferFormat) -> RustBuffer {
-    return FfiConverterTypeTransferFormat.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum TransferMethod: Equatable, Hashable, CaseIterable {
-    
-    case get
-    case post
-    case patch
-    case delete
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension TransferMethod: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferMethod: FfiConverterRustBuffer {
-    typealias SwiftType = TransferMethod
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferMethod {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .get
-        
-        case 2: return .post
-        
-        case 3: return .patch
-        
-        case 4: return .delete
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: TransferMethod, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .get:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .post:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .patch:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .delete:
-            writeInt(&buf, Int32(4))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferMethod_lift(_ buf: RustBuffer) throws -> TransferMethod {
-    return try FfiConverterTypeTransferMethod.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferMethod_lower(_ value: TransferMethod) -> RustBuffer {
-    return FfiConverterTypeTransferMethod.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum TransferStep: Equatable, Hashable {
-    
-    /**
-     * Send it, and give the machine its answer.
-     */
-    case send(request: TransferRequest
-    )
-    case done(report: TransferReport
-    )
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension TransferStep: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeTransferStep: FfiConverterRustBuffer {
-    typealias SwiftType = TransferStep
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TransferStep {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .send(request: try FfiConverterTypeTransferRequest.read(from: &buf)
-        )
-        
-        case 2: return .done(report: try FfiConverterTypeTransferReport.read(from: &buf)
-        )
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: TransferStep, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case let .send(request):
-            writeInt(&buf, Int32(1))
-            FfiConverterTypeTransferRequest.write(request, into: &buf)
-            
-        
-        case let .done(report):
-            writeInt(&buf, Int32(2))
-            FfiConverterTypeTransferReport.write(report, into: &buf)
-            
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferStep_lift(_ buf: RustBuffer) throws -> TransferStep {
-    return try FfiConverterTypeTransferStep.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeTransferStep_lower(_ value: TransferStep) -> RustBuffer {
-    return FfiConverterTypeTransferStep.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
  * Where a type came from: `Unknown` where the copy cannot tell.
  */
 
@@ -22312,54 +19562,6 @@ fileprivate struct FfiConverterOptionTypeEdgeMove: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeExportOptions: FfiConverterRustBuffer {
-    typealias SwiftType = ExportOptions?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeExportOptions.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeExportOptions.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeFileReadOptions: FfiConverterRustBuffer {
-    typealias SwiftType = FileReadOptions?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeFileReadOptions.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeFileReadOptions.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeFirstSyncPlan: FfiConverterRustBuffer {
     typealias SwiftType = FirstSyncPlan?
 
@@ -22520,30 +19722,6 @@ fileprivate struct FfiConverterOptionTypeItem: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeItem.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeJsonObject: FfiConverterRustBuffer {
-    typealias SwiftType = JsonObject?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeJsonObject.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeJsonObject.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -22856,30 +20034,6 @@ fileprivate struct FfiConverterOptionTypeThumbnail: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeThumbnail.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeTransferPreview: FfiConverterRustBuffer {
-    typealias SwiftType = TransferPreview?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeTransferPreview.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeTransferPreview.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -23224,30 +20378,6 @@ fileprivate struct FfiConverterOptionTypeTier: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeTransferFormat: FfiConverterRustBuffer {
-    typealias SwiftType = TransferFormat?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeTransferFormat.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeTransferFormat.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeVerdict: FfiConverterRustBuffer {
     typealias SwiftType = Verdict?
 
@@ -23394,31 +20524,6 @@ fileprivate struct FfiConverterSequenceTypeBodyName: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeChangedItem: FfiConverterRustBuffer {
-    typealias SwiftType = [ChangedItem]
-
-    public static func write(_ value: [ChangedItem], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeChangedItem.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ChangedItem] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ChangedItem]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeChangedItem.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeChangedTable: FfiConverterRustBuffer {
     typealias SwiftType = [ChangedTable]
 
@@ -23436,131 +20541,6 @@ fileprivate struct FfiConverterSequenceTypeChangedTable: FfiConverterRustBuffer 
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeChangedTable.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeColumnDateFormat: FfiConverterRustBuffer {
-    typealias SwiftType = [ColumnDateFormat]
-
-    public static func write(_ value: [ColumnDateFormat], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeColumnDateFormat.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ColumnDateFormat] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ColumnDateFormat]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeColumnDateFormat.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeColumnKind: FfiConverterRustBuffer {
-    typealias SwiftType = [ColumnKind]
-
-    public static func write(_ value: [ColumnKind], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeColumnKind.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ColumnKind] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ColumnKind]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeColumnKind.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeColumnMapping: FfiConverterRustBuffer {
-    typealias SwiftType = [ColumnMapping]
-
-    public static func write(_ value: [ColumnMapping], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeColumnMapping.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ColumnMapping] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ColumnMapping]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeColumnMapping.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeColumnRoute: FfiConverterRustBuffer {
-    typealias SwiftType = [ColumnRoute]
-
-    public static func write(_ value: [ColumnRoute], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeColumnRoute.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ColumnRoute] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [ColumnRoute]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeColumnRoute.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeDateColumnHint: FfiConverterRustBuffer {
-    typealias SwiftType = [DateColumnHint]
-
-    public static func write(_ value: [DateColumnHint], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeDateColumnHint.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DateColumnHint] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [DateColumnHint]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeDateColumnHint.read(from: &buf))
         }
         return seq
     }
@@ -23636,31 +20616,6 @@ fileprivate struct FfiConverterSequenceTypeEdgeType: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeEdgeType.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeFieldChange: FfiConverterRustBuffer {
-    typealias SwiftType = [FieldChange]
-
-    public static func write(_ value: [FieldChange], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeFieldChange.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FieldChange] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [FieldChange]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeFieldChange.read(from: &buf))
         }
         return seq
     }
@@ -24144,6 +21099,31 @@ fileprivate struct FfiConverterSequenceTypeListedFolder: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeNotForgotten: FfiConverterRustBuffer {
+    typealias SwiftType = [NotForgotten]
+
+    public static func write(_ value: [NotForgotten], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeNotForgotten.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [NotForgotten] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [NotForgotten]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeNotForgotten.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeNotHeld: FfiConverterRustBuffer {
     typealias SwiftType = [NotHeld]
 
@@ -24169,81 +21149,6 @@ fileprivate struct FfiConverterSequenceTypeNotHeld: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypePreviewSample: FfiConverterRustBuffer {
-    typealias SwiftType = [PreviewSample]
-
-    public static func write(_ value: [PreviewSample], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypePreviewSample.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PreviewSample] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [PreviewSample]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypePreviewSample.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypePreviewedRecord: FfiConverterRustBuffer {
-    typealias SwiftType = [PreviewedRecord]
-
-    public static func write(_ value: [PreviewedRecord], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypePreviewedRecord.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PreviewedRecord] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [PreviewedRecord]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypePreviewedRecord.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeQueryParameter: FfiConverterRustBuffer {
-    typealias SwiftType = [QueryParameter]
-
-    public static func write(_ value: [QueryParameter], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeQueryParameter.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [QueryParameter] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [QueryParameter]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeQueryParameter.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeQueuedWrite: FfiConverterRustBuffer {
     typealias SwiftType = [QueuedWrite]
 
@@ -24261,56 +21166,6 @@ fileprivate struct FfiConverterSequenceTypeQueuedWrite: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeQueuedWrite.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeRefusalReason: FfiConverterRustBuffer {
-    typealias SwiftType = [RefusalReason]
-
-    public static func write(_ value: [RefusalReason], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeRefusalReason.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RefusalReason] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [RefusalReason]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeRefusalReason.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeRefusedRecord: FfiConverterRustBuffer {
-    typealias SwiftType = [RefusedRecord]
-
-    public static func write(_ value: [RefusedRecord], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeRefusedRecord.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RefusedRecord] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [RefusedRecord]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeRefusedRecord.read(from: &buf))
         }
         return seq
     }
@@ -24686,31 +21541,6 @@ fileprivate struct FfiConverterSequenceTypeUnsureFile: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeUnsureFile.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterSequenceTypeUnwrittenRecord: FfiConverterRustBuffer {
-    typealias SwiftType = [UnwrittenRecord]
-
-    public static func write(_ value: [UnwrittenRecord], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeUnwrittenRecord.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UnwrittenRecord] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [UnwrittenRecord]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeUnwrittenRecord.read(from: &buf))
         }
         return seq
     }
@@ -25112,23 +21942,6 @@ public func instanceDescription(url: String)throws  -> InstanceDescription  {
     )
 })
 }
-public func transferFormatForExtension(`extension`: String) -> TransferFormat?  {
-    return try!  FfiConverterOptionTypeTransferFormat.lift(try! rustCall() {
-    uniffi_marfa_core_ffi_fn_func_transfer_format_for_extension(
-        FfiConverterString.lower(`extension`),$0
-    )
-})
-}
-/**
- * The sheets of a workbook, so the app can ask which one to import.
- */
-public func workbookSheetNames(bytes: Data)throws  -> [String]  {
-    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
-    uniffi_marfa_core_ffi_fn_func_workbook_sheet_names(
-        FfiConverterData.lower(bytes),$0
-    )
-})
-}
 
 private enum InitializationResult {
     case ok
@@ -25173,12 +21986,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_instance_description() != 5508) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_func_transfer_format_for_extension() != 26120) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_func_workbook_sheet_names() != 25802) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_blobpath_path() != 32251) {
@@ -25526,6 +22333,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_discard_kept() != 2485) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_marfa_core_ffi_checksum_method_folders_forget_kept() != 63714) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_marfa_core_ffi_checksum_method_folders_forget_remembered() != 40296) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -25574,57 +22384,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_credentialrenewer_renew() != 31547) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_column_hints() != 12665) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_confirm() != 2772) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_feed() != 33916) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_interrupt() != 31123) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_interrupt_unsent() != 59182) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_new_columns() != 1040) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_preview() != 19417) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_report() != 16383) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_routing() != 8729) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_importmachine_start() != 45631) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_counts() != 53133) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_finish() != 43916) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_item() != 41554) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_row() != 10815) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferexporter_start() != 62214) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferfile_begin_import() != 7343) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_method_transferfile_summary() != 24991) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_marfa_core_ffi_checksum_constructor_core_open() != 20570) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -25638,15 +22397,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_constructor_folders_new() != 3700) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_constructor_transferexporter_for_items() != 12480) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_constructor_transferexporter_for_rows() != 27677) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_marfa_core_ffi_checksum_constructor_transferfile_read() != 29890) {
         return InitializationResult.apiChecksumMismatch
     }
 

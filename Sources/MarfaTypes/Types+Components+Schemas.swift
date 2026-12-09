@@ -13041,30 +13041,31 @@ extension Components {
         }
         /// An error response.
         ///
-        /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal`.
-        public struct BlobNotFoundOrTransferNotFoundRefusal: Codable, Hashable, Sendable {
+        /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal`.
+        public struct BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error`.
+            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error`.
             public struct _ErrorPayload: Codable, Hashable, Sendable {
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/code`.
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error/code`.
                 @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case blobNotFound = "blob_not_found"
+                    case itemNotFound = "item_not_found"
                     case transferNotFound = "transfer_not_found"
                 }
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/code`.
-                public var code: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error/code`.
+                public var code: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload
                 /// A description of the error for a person to read. It can change, so don't match on it.
                 ///
-                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/message`.
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error/message`.
                 public var message: Swift.String
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/details`.
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error/details`.
                 public struct DetailsPayload: Codable, Hashable, Sendable {
                     /// A container of undocumented properties.
                     public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
@@ -13084,8 +13085,8 @@ extension Components {
                 }
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error/details`.
-                public var details: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload?
+                /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error/details`.
+                public var details: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload?
                 /// Creates a new `_ErrorPayload`.
                 ///
                 /// - Parameters:
@@ -13093,9 +13094,9 @@ extension Components {
                 ///   - message: A description of the error for a person to read. It can change, so don't match on it.
                 ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
                 public init(
-                    code: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload,
+                    code: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload.CodePayload,
                     message: Swift.String,
-                    details: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
+                    details: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
                 ) {
                     self.code = code
                     self.message = message
@@ -13109,13 +13110,13 @@ extension Components {
             }
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrTransferNotFoundRefusal/error`.
-            public var error: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload
-            /// Creates a new `BlobNotFoundOrTransferNotFoundRefusal`.
+            /// - Remark: Generated from `#/components/schemas/BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal/error`.
+            public var error: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload
+            /// Creates a new `BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal`.
             ///
             /// - Parameters:
             ///   - error: What went wrong.
-            public init(error: Components.Schemas.BlobNotFoundOrTransferNotFoundRefusal._ErrorPayload) {
+            public init(error: Components.Schemas.BlobNotFoundOrItemNotFoundOrTransferNotFoundRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -34357,6 +34358,88 @@ extension Components {
         }
         /// An error response.
         ///
+        /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal`.
+        public struct TransferHolderLimitReachedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case transferHolderLimitReached = "transfer_holder_limit_reached"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error/code`.
+                public var code: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error/details`.
+                public var details: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferHolderLimitReachedRefusal/error`.
+            public var error: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload
+            /// Creates a new `TransferHolderLimitReachedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.TransferHolderLimitReachedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
         /// - Remark: Generated from `#/components/schemas/TransferNotPreviewedRefusal`.
         public struct TransferNotPreviewedRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
@@ -36050,18 +36133,18 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferError/code`.
             public var code: Swift.String
-            /// Why the transfer failed, for a person to read.
+            /// Why the transfer failed, for a person to read. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferError/message`.
-            public var message: Swift.String
+            public var message: Swift.String?
             /// Creates a new `TransferError`.
             ///
             /// - Parameters:
             ///   - code: A machine-readable code for why the transfer failed, such as `file_too_large`, `sheet_needed`, `credential_revoked` or `server_stopped`.
-            ///   - message: Why the transfer failed, for a person to read.
+            ///   - message: Why the transfer failed, for a person to read. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
             public init(
                 code: Swift.String,
-                message: Swift.String
+                message: Swift.String? = nil
             ) {
                 self.code = code
                 self.message = message
@@ -36076,7 +36159,7 @@ extension Components {
                     Swift.String.self,
                     forKey: .code
                 )
-                self.message = try container.decode(
+                self.message = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .message
                 )
@@ -36125,7 +36208,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/created_at`.
             public var createdAt: Swift.String
-            /// When the transfer last changed or was last read while it held a preview, in UTC.
+            /// When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/updated_at`.
             public var updatedAt: Swift.String
@@ -36145,7 +36228,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/preview`.
             public var preview: Components.Schemas.TransferPreview?
-            /// What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            /// What the transfer did. Present once the transfer has ended after it began, unless `withheld` is `true`. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/report`.
             public struct ReportPayload: Codable, Hashable, Sendable {
@@ -36192,10 +36275,14 @@ extension Components {
                     try self.value2?.encode(to: encoder)
                 }
             }
-            /// What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            /// What the transfer did. Present once the transfer has ended after it began, unless `withheld` is `true`. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/report`.
             public var report: Components.Schemas.Transfer.ReportPayload?
+            /// `true` if Marfa leaves out the preview, the report and the error's message because the credential that holds the transfer may not read what they show: the type or item the transfer names, or a type of an item an export read. Absent otherwise.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Transfer/withheld`.
+            public var withheld: Swift.Bool?
             /// Why the transfer failed. Present only when `phase` is `failed`.
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/error`.
@@ -36210,12 +36297,13 @@ extension Components {
             ///   - confirm: `true` if the transfer writes without waiting for a confirm. Present only for an import.
             ///   - export: What the export was asked to write. Present only for an export.
             ///   - createdAt: When the transfer was created, in UTC.
-            ///   - updatedAt: When the transfer last changed or was last read while it held a preview, in UTC.
+            ///   - updatedAt: When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
             ///   - finishedAt: When the transfer ended, in UTC. Absent until then.
             ///   - expiresAt: When a preview that is not read or confirmed expires, in UTC. Present only while `phase` is `previewed`.
             ///   - progress: How far the transfer has got.
             ///   - preview: What the import would write. Present once Marfa has read the file. An export has none.
-            ///   - report: What the transfer did. Present once the transfer has ended after it began. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            ///   - report: What the transfer did. Present once the transfer has ended after it began, unless `withheld` is `true`. An import's is a `TransferReport` and an export's is a `TransferExportReport`.
+            ///   - withheld: `true` if Marfa leaves out the preview, the report and the error's message because the credential that holds the transfer may not read what they show: the type or item the transfer names, or a type of an item an export read. Absent otherwise.
             ///   - error: Why the transfer failed. Present only when `phase` is `failed`.
             public init(
                 id: Swift.String,
@@ -36231,6 +36319,7 @@ extension Components {
                 progress: Components.Schemas.TransferProgress,
                 preview: Components.Schemas.TransferPreview? = nil,
                 report: Components.Schemas.Transfer.ReportPayload? = nil,
+                withheld: Swift.Bool? = nil,
                 error: Components.Schemas.TransferError? = nil
             ) {
                 self.id = id
@@ -36246,6 +36335,7 @@ extension Components {
                 self.progress = progress
                 self.preview = preview
                 self.report = report
+                self.withheld = withheld
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -36262,6 +36352,7 @@ extension Components {
                 case progress
                 case preview
                 case report
+                case withheld
                 case error
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -36318,6 +36409,10 @@ extension Components {
                     Components.Schemas.Transfer.ReportPayload.self,
                     forKey: .report
                 )
+                self.withheld = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .withheld
+                )
                 self.error = try container.decodeIfPresent(
                     Components.Schemas.TransferError.self,
                     forKey: .error
@@ -36336,8 +36431,329 @@ extension Components {
                     "progress",
                     "preview",
                     "report",
+                    "withheld",
                     "error"
                 ])
+            }
+        }
+        /// A transfer summary names a transfer and where it is, without its preview, report or file.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferSummary`.
+        public struct TransferSummary: Codable, Hashable, Sendable {
+            /// Unique identifier for the transfer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/id`.
+            public var id: Swift.String
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case _import = "import"
+                case export = "export"
+            }
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/kind`.
+            public var kind: Components.Schemas.TransferSummary.KindPayload
+            /// Where the transfer is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/phase`.
+            public var phase: Components.Schemas.TransferPhase
+            /// `key` if an API key started the transfer, `app` if an app's access token did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/holder`.
+            @frozen public enum HolderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case key = "key"
+                case app = "app"
+            }
+            /// `key` if an API key started the transfer, `app` if an app's access token did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/holder`.
+            public var holder: Components.Schemas.TransferSummary.HolderPayload
+            /// `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/yours`.
+            public var yours: Swift.Bool
+            /// When the transfer was created, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/created_at`.
+            public var createdAt: Swift.String
+            /// When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummary/updated_at`.
+            public var updatedAt: Swift.String
+            /// Creates a new `TransferSummary`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier for the transfer.
+            ///   - kind: `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///   - phase: Where the transfer is.
+            ///   - holder: `key` if an API key started the transfer, `app` if an app's access token did.
+            ///   - yours: `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///   - createdAt: When the transfer was created, in UTC.
+            ///   - updatedAt: When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
+            public init(
+                id: Swift.String,
+                kind: Components.Schemas.TransferSummary.KindPayload,
+                phase: Components.Schemas.TransferPhase,
+                holder: Components.Schemas.TransferSummary.HolderPayload,
+                yours: Swift.Bool,
+                createdAt: Swift.String,
+                updatedAt: Swift.String
+            ) {
+                self.id = id
+                self.kind = kind
+                self.phase = phase
+                self.holder = holder
+                self.yours = yours
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case phase
+                case holder
+                case yours
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.kind = try container.decode(
+                    Components.Schemas.TransferSummary.KindPayload.self,
+                    forKey: .kind
+                )
+                self.phase = try container.decode(
+                    Components.Schemas.TransferPhase.self,
+                    forKey: .phase
+                )
+                self.holder = try container.decode(
+                    Components.Schemas.TransferSummary.HolderPayload.self,
+                    forKey: .holder
+                )
+                self.yours = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .yours
+                )
+                self.createdAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .createdAt
+                )
+                self.updatedAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .updatedAt
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "kind",
+                    "phase",
+                    "holder",
+                    "yours",
+                    "created_at",
+                    "updated_at"
+                ])
+            }
+        }
+        /// A transfer status names a transfer, where it is and how far it got, without its target, preview, report, error message or file.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferStatus`.
+        public struct TransferStatus: Codable, Hashable, Sendable {
+            /// Unique identifier for the transfer.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/id`.
+            public var id: Swift.String
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case _import = "import"
+                case export = "export"
+            }
+            /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/kind`.
+            public var kind: Components.Schemas.TransferStatus.KindPayload
+            /// Where the transfer is.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/phase`.
+            public var phase: Components.Schemas.TransferPhase
+            /// `key` if an API key started the transfer, `app` if an app's access token did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/holder`.
+            @frozen public enum HolderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case key = "key"
+                case app = "app"
+            }
+            /// `key` if an API key started the transfer, `app` if an app's access token did.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/holder`.
+            public var holder: Components.Schemas.TransferStatus.HolderPayload
+            /// `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/yours`.
+            public var yours: Swift.Bool
+            /// When the transfer was created, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/created_at`.
+            public var createdAt: Swift.String
+            /// When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/updated_at`.
+            public var updatedAt: Swift.String
+            /// How far the transfer has got.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/progress`.
+            public var progress: Components.Schemas.TransferProgress
+            /// Why the transfer failed, as a code only. Present only when `phase` is `failed`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for why the transfer failed, such as `file_too_large`, `credential_revoked` or `server_stopped`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TransferStatus/error/code`.
+                public var code: Swift.String
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for why the transfer failed, such as `file_too_large`, `credential_revoked` or `server_stopped`.
+                public init(code: Swift.String) {
+                    self.code = code
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.code = try container.decode(
+                        Swift.String.self,
+                        forKey: .code
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "code"
+                    ])
+                }
+            }
+            /// Why the transfer failed, as a code only. Present only when `phase` is `failed`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferStatus/error`.
+            public var error: Components.Schemas.TransferStatus._ErrorPayload?
+            /// Creates a new `TransferStatus`.
+            ///
+            /// - Parameters:
+            ///   - id: Unique identifier for the transfer.
+            ///   - kind: `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
+            ///   - phase: Where the transfer is.
+            ///   - holder: `key` if an API key started the transfer, `app` if an app's access token did.
+            ///   - yours: `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///   - createdAt: When the transfer was created, in UTC.
+            ///   - updatedAt: When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
+            ///   - progress: How far the transfer has got.
+            ///   - error: Why the transfer failed, as a code only. Present only when `phase` is `failed`.
+            public init(
+                id: Swift.String,
+                kind: Components.Schemas.TransferStatus.KindPayload,
+                phase: Components.Schemas.TransferPhase,
+                holder: Components.Schemas.TransferStatus.HolderPayload,
+                yours: Swift.Bool,
+                createdAt: Swift.String,
+                updatedAt: Swift.String,
+                progress: Components.Schemas.TransferProgress,
+                error: Components.Schemas.TransferStatus._ErrorPayload? = nil
+            ) {
+                self.id = id
+                self.kind = kind
+                self.phase = phase
+                self.holder = holder
+                self.yours = yours
+                self.createdAt = createdAt
+                self.updatedAt = updatedAt
+                self.progress = progress
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case phase
+                case holder
+                case yours
+                case createdAt = "created_at"
+                case updatedAt = "updated_at"
+                case progress
+                case error
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.kind = try container.decode(
+                    Components.Schemas.TransferStatus.KindPayload.self,
+                    forKey: .kind
+                )
+                self.phase = try container.decode(
+                    Components.Schemas.TransferPhase.self,
+                    forKey: .phase
+                )
+                self.holder = try container.decode(
+                    Components.Schemas.TransferStatus.HolderPayload.self,
+                    forKey: .holder
+                )
+                self.yours = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .yours
+                )
+                self.createdAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .createdAt
+                )
+                self.updatedAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .updatedAt
+                )
+                self.progress = try container.decode(
+                    Components.Schemas.TransferProgress.self,
+                    forKey: .progress
+                )
+                self.error = try container.decodeIfPresent(
+                    Components.Schemas.TransferStatus._ErrorPayload.self,
+                    forKey: .error
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "kind",
+                    "phase",
+                    "holder",
+                    "yours",
+                    "created_at",
+                    "updated_at",
+                    "progress",
+                    "error"
+                ])
+            }
+        }
+        /// The open transfers you can see. Always one page.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TransferSummaryPage`.
+        public struct TransferSummaryPage: Codable, Hashable, Sendable {
+            /// The open transfers, oldest first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferSummaryPage/data`.
+            public var data: [Components.Schemas.TransferSummary]
+            /// Creates a new `TransferSummaryPage`.
+            ///
+            /// - Parameters:
+            ///   - data: The open transfers, oldest first.
+            public init(data: [Components.Schemas.TransferSummary]) {
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
             }
         }
         /// The file to import, where its records go, and how to read them.
