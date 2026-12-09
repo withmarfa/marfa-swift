@@ -409,7 +409,8 @@ public final class CopyDriver: Sendable {
 
     /// Runs a write on the copy, updates the counts before it returns, and schedules a drain.
     ///
-    /// Throws `closed` once the driver is closing, closed or signing out.
+    /// The driver clears the write once it is accepted, merged or conflicted; to read its answer, make it with
+    /// ``writeKeepingAnswer(_:)``. Throws `closed` once the driver is closing, closed or signing out.
     public func write<T: Sendable>(_ body: @Sendable (WorkingCopy) async throws -> T) async throws -> T {
         try admit()
         let result = try await body(copy)
