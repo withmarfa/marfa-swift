@@ -125,6 +125,31 @@ struct ServerTransferTests {
         #expect(script.scripted.requests(to: "/blobs").count == 1)
     }
 
+    @Test func aLinkIsMeasuredByTheFileItNames() async throws {
+        let folder = try transferFolder()
+        let big = folder.appendingPathComponent("big-target.csv")
+        try sparseFile(big, bytes: 64 * 1024 * 1024 + 1)
+        let edge = folder.appendingPathComponent("edge-target.csv")
+        try sparseFile(edge, bytes: 64 * 1024 * 1024)
+        let overLink = folder.appendingPathComponent("over.csv")
+        try FileManager.default.createSymbolicLink(atPath: overLink.path, withDestinationPath: "big-target.csv")
+        let edgeLink = folder.appendingPathComponent("edge.csv")
+        try FileManager.default.createSymbolicLink(atPath: edgeLink.path, withDestinationPath: "edge-target.csv")
+
+        let refused = TransferScript()
+        let error = await failure { try await prepare(refused, file: overLink) }
+        guard case .invalid? = error as? MarfaError else {
+            Issue.record("expected an invalid refusal, got \(String(describing: error))")
+            return
+        }
+        #expect(refused.scripted.requests.isEmpty)
+
+        // The witness: a link to a file the limit allows is uploaded.
+        let sent = TransferScript()
+        _ = try await prepare(sent, file: edgeLink)
+        #expect(sent.scripted.requests(to: "/blobs").count == 1)
+    }
+
     @Test func rowsAndNewTableTargetsReachTheServer() async throws {
         let rows = TransferScript()
         _ = try await prepare(

@@ -267,7 +267,9 @@ extension Server {
     private static let fileMost: UInt64 = 64 * 1024 * 1024
 
     private static func checkSize(of file: URL) throws(MarfaError) {
-        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64) ?? 0
+        // attributesOfItem describes a link itself, while the upload sends the file it names.
+        let path = file.resolvingSymlinksInPath().path
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? UInt64) ?? 0
         if size > fileMost {
             throw .invalid(
                 message:
