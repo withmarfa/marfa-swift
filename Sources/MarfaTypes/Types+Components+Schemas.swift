@@ -36470,7 +36470,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferSummary/holder`.
             public var holder: Components.Schemas.TransferSummary.HolderPayload
-            /// `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            /// `true` if you started the transfer, or for an app, any access token of your refresh chain did. Only `instance.maintain` lists transfers that are not yours.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferSummary/yours`.
             public var yours: Swift.Bool
@@ -36489,7 +36489,7 @@ extension Components {
             ///   - kind: `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///   - phase: Where the transfer is.
             ///   - holder: `key` if an API key started the transfer, `app` if an app's access token did.
-            ///   - yours: `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///   - yours: `true` if you started the transfer, or for an app, any access token of your refresh chain did. Only `instance.maintain` lists transfers that are not yours.
             ///   - createdAt: When the transfer was created, in UTC.
             ///   - updatedAt: When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
             public init(
@@ -36593,7 +36593,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferStatus/holder`.
             public var holder: Components.Schemas.TransferStatus.HolderPayload
-            /// `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            /// `true` if you started the transfer, or for an app, any access token of your refresh chain did. Only `instance.maintain` lists transfers that are not yours.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferStatus/yours`.
             public var yours: Swift.Bool
@@ -36649,7 +36649,7 @@ extension Components {
             ///   - kind: `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///   - phase: Where the transfer is.
             ///   - holder: `key` if an API key started the transfer, `app` if an app's access token did.
-            ///   - yours: `true` if you started the transfer, or for an app, a token you were refreshed from or refreshed to did. Only `instance.maintain` lists transfers that are not yours.
+            ///   - yours: `true` if you started the transfer, or for an app, any access token of your refresh chain did. Only `instance.maintain` lists transfers that are not yours.
             ///   - createdAt: When the transfer was created, in UTC.
             ///   - updatedAt: When the transfer last changed or a read last kept its preview open, in UTC. A read within a minute of the one before does not move it.
             ///   - progress: How far the transfer has got.
@@ -36764,7 +36764,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/blob`.
             public var blob: Swift.String?
-            /// The file's text, for a file in a text format that fits in the request body. Send this or `blob`, not both.
+            /// The file's text, for a file in a text format that fits in the request body. Marfa reads it as UTF-8. Send this or `blob`, not both.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/content`.
             public var content: Swift.String?
@@ -36786,7 +36786,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/sheet`.
             public var sheet: Swift.String?
-            /// The text encoding of a text file, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says.
+            /// The text encoding of a file sent as a `blob`, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says. Sending it with `content` is refused.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/encoding`.
             public var encoding: Swift.String?
@@ -36921,10 +36921,10 @@ extension Components {
             ///
             /// - Parameters:
             ///   - blob: The hash of the file, as `POST /blobs` returned it. Send this or `content`, not both.
-            ///   - content: The file's text, for a file in a text format that fits in the request body. Send this or `blob`, not both.
+            ///   - content: The file's text, for a file in a text format that fits in the request body. Marfa reads it as UTF-8. Send this or `blob`, not both.
             ///   - format: The file's format.
             ///   - sheet: The sheet of a workbook to read. A workbook with several sheets needs it.
-            ///   - encoding: The text encoding of a text file, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says.
+            ///   - encoding: The text encoding of a file sent as a `blob`, such as `windows-1252`. Defaults to UTF-8, or to what a byte order mark says. Sending it with `content` is refused.
             ///   - _type: The ID of the type the items have. Name `type` and `name` to import items.
             ///   - name: The import's name, which keeps the items it saves apart from other imports. Needed with `type`.
             ///   - item: The ID of the item that holds the table. Name `item` and `table` to import into a table.
@@ -37223,7 +37223,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferExport/type`.
             public var _type: Swift.String?
-            /// A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type`, not with `view`.
+            /// A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type` or alone, when every item it matches is of one type, and not with `view`.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferExport/filter`.
             public var filter: Swift.String?
@@ -37248,7 +37248,7 @@ extension Components {
             /// - Parameters:
             ///   - format: The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
             ///   - _type: The ID of the type whose items to write. Items of its subtypes are left out and counted in the report. Alone or with `filter`, it selects items; with `view`, it names the type of the view's items.
-            ///   - filter: A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type`, not with `view`.
+            ///   - filter: A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type` or alone, when every item it matches is of one type, and not with `view`.
             ///   - view: The ID of a saved view. Its items are written in the view's order, and they must all be of one type unless `type` names it.
             ///   - item: The ID of an item that holds a table. Send it with `table`, and with no other selection.
             ///   - table: The name of the table whose rows to write, in the item `item`.
