@@ -78,7 +78,8 @@ public struct ImportOptions: Sendable, Hashable {
     public var map: [String: String]
     /// Headers left out.
     public var skip: [String]
-    /// The header whose values find the record again, so a second run changes nothing already saved.
+    /// The header whose values find the record again, so a second run updates the records that differ and leaves only
+    /// the records that already match unchanged.
     public var matchKey: String?
     /// The header of Marfa item or row ids, to match on instead of a key.
     public var matchID: String?
@@ -118,6 +119,10 @@ public struct ImportOptions: Sendable, Hashable {
 
 /// Which items an export writes.
 public enum ItemSelection: Sendable, Hashable {
+    /// The items a property filter in the server's filter grammar matches, which must all be of one type.
+    ///
+    /// The export fails with `invalid_export`, naming the types, when they are not.
+    case filter(String)
     /// The items of one type, optionally narrowed by a property filter in the server's filter grammar.
     case type(String, filter: String? = nil)
     /// The items a saved view lists, in its order. They must all be of one type unless `type` names it.
@@ -165,11 +170,12 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
 
     public let id: String
     public let kind: Kind
-    /// The server's error code for a `failed` or `expired` transfer, and a code of the package's own otherwise.
+    /// The server's error code for a `failed` transfer, and a code of the package's own otherwise.
     ///
-    /// The package's own are `request_failed`, `cancel_failed` for a cancel refused or not answered,
-    /// `cancel_unfinished` for a canceled transfer still open two minutes later, `download_canceled` for a completed
-    /// export whose task was canceled and `report_unreadable`.
+    /// The package's own are `expired` for a preview nobody confirmed, `canceled` for a transfer that ended canceled,
+    /// `request_failed`, `cancel_failed` for a cancel refused or not answered, `cancel_unfinished` for a canceled
+    /// transfer still open two minutes later, `download_canceled` for a completed export whose task was canceled and
+    /// `report_unreadable`.
     public let code: String
     public let message: String
     /// The error of the request, for ``Kind/request``.

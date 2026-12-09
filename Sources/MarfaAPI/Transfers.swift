@@ -56,6 +56,8 @@ extension Server {
     /// up to two minutes while the server is unreachable or busy, a start under one key. A start that ran out of
     /// retries throws the `MarfaError` without a transfer id.
     ///
+    /// A file over 64 MiB throws `MarfaError.invalid` before anything is sent.
+    ///
     /// A canceled task cancels the transfer and throws `CancellationError`. A start that never got an answer within
     /// the two minutes cannot be named or canceled, and the server expires its transfer after 30 minutes unconfirmed.
     /// Throws ``TransferFailure`` once the transfer exists.
@@ -87,6 +89,7 @@ extension Server {
             format: format, destination: destination, options: options
         ) { format in
             switch selection {
+            case .filter(let filter): .init(format: format, filter: filter)
             case .type(let type, let filter): .init(format: format, _type: type, filter: filter)
             case .view(let view, let type): .init(format: format, _type: type, view: view)
             }
@@ -163,6 +166,7 @@ extension Server {
         requestTimeout: Duration, clock: any TransferClock, onUpdate: TransferUpdate?
     ) async throws -> PreparedImport {
         let format = try Self.format(of: file, given: format)
+        try Self.checkSize(of: file)
         let session = TransferSession(self, timeout: requestTimeout, clock: clock, onUpdate: onUpdate)
         let progress = TransferProgress()
         return try await session.guarded(
@@ -258,6 +262,18 @@ extension Server {
                     "\(file.lastPathComponent) has \(name), which names no format: use csv, tsv, json, jsonl or xlsx")
         }
         return format
+    }
+
+    private static let fileMost: UInt64 = 64 * 1024 * 1024
+
+    private static func checkSize(of file: URL) throws(MarfaError) {
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64) ?? 0
+        if size > fileMost {
+            throw .invalid(
+                message:
+                    "\(file.lastPathComponent) is \(size) bytes, more than the \(fileMost) bytes (64 MiB) a transfer reads; nothing was sent or saved"
+            )
+        }
     }
 
     private func uploadForTransfer(_ file: URL, as format: TransferFormat, timeout: Duration) async throws -> String {

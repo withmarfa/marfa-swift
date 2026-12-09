@@ -22,6 +22,13 @@ private func exporting(
         clock: clock ?? script.clock, onUpdate: onUpdate)
 }
 
+private func sparseFile(_ url: URL, bytes: UInt64) throws {
+    #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    try handle.truncate(atOffset: bytes)
+}
+
 private func sheetFile() throws -> URL { try transferFile("n.csv", "a\n1\n") }
 
 // Prepares an import, confirms it in a task and cancels that task once `ready` holds.
@@ -90,6 +97,32 @@ struct ServerTransferTests {
         #expect((sent["date_formats"] as? [String: String]) == ["d": "DD/MM/YYYY"])
         #expect((sent["links"] as? [String]) == ["a=refs:note"])
         #expect(script.confirms.isEmpty)
+    }
+
+    @Test func aFileOverSixtyFourMebibytesIsRefusedBeforeAnythingIsSent() async throws {
+        let script = TransferScript()
+        let file = try transferFolder().appendingPathComponent("big.csv")
+        try sparseFile(file, bytes: 64 * 1024 * 1024 + 1)
+
+        let error = await failure { try await prepare(script, file: file) }
+
+        guard case .invalid(let message)? = error as? MarfaError else {
+            Issue.record("expected an invalid refusal, got \(String(describing: error))")
+            return
+        }
+        #expect(message.contains("67108865") && message.contains("67108864") && message.contains("nothing was sent"))
+        #expect(script.scripted.requests.isEmpty)
+    }
+
+    @Test func aFileOfExactlySixtyFourMebibytesIsUploaded() async throws {
+        let script = TransferScript()
+        let file = try transferFolder().appendingPathComponent("edge.csv")
+        try sparseFile(file, bytes: 64 * 1024 * 1024)
+
+        let prepared = try await prepare(script, file: file)
+
+        #expect(prepared.id == transferID)
+        #expect(script.scripted.requests(to: "/blobs").count == 1)
     }
 
     @Test func rowsAndNewTableTargetsReachTheServer() async throws {
@@ -634,6 +667,27 @@ struct ServerTransferTests {
         #expect(try Data(contentsOf: destination) == data)
         let sent = try #require(script.scripted.requests(to: "/transfers").first?.json["export"] as? [String: Any])
         #expect(sent["format"] as? String == "csv" && sent["type"] as? String == "note")
+    }
+
+    @Test func anExportSendsOnlyTheFieldsItsSelectionNames() async throws {
+        let selections: [(ItemSelection, [String: String])] = [
+            (.filter(#"properties.title eq "Same""#), ["filter": #"properties.title eq "Same""#]),
+            (.type("note"), ["type": "note"]),
+            (.type("note", filter: "properties.year gt 1900"), ["type": "note", "filter": "properties.year gt 1900"]),
+            (.view("shelf"), ["view": "shelf"]),
+            (.view("shelf", type: "note"), ["view": "shelf", "type": "note"]),
+        ]
+        for (selection, expected) in selections {
+            let data = Data("a,b\n1,2\n".utf8)
+            let script = TransferScript(kind: "export", report: exportReport(size: data.count), served: data)
+            let destination = try transferFolder().appendingPathComponent("out.csv")
+
+            _ = try await script.server().exportItems(selection, to: destination)
+
+            let sent = try #require(script.scripted.requests(to: "/transfers").first?.json["export"] as? [String: Any])
+            let selecting = sent.filter { ["type", "filter", "view"].contains($0.key) }.mapValues { "\($0)" }
+            #expect(selecting == expected, "\(selection)")
+        }
     }
 
     @Test func aDroppedDownloadIsFetchedAgainAndTheExportIsNotStartedAgain() async throws {
