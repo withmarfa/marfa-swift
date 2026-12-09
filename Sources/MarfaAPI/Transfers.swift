@@ -145,7 +145,7 @@ extension Server {
     /// ``TransferFailure`` with the code `cancel_failed` when the cancel was refused or got no answer, and
     /// `cancel_unfinished` when a transfer this credential started had not ended.
     ///
-    /// A canceled task does not stop the cancel: the call still waits for the transfer to end and returns its reading.
+    /// A canceled task does not stop the cancel: the call still returns what it would have.
     @discardableResult
     public func cancelTransfer(_ id: String, requestTimeout: Duration = .seconds(30)) async throws
         -> TransferCancellation

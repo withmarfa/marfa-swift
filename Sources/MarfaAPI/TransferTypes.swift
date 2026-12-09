@@ -149,7 +149,7 @@ public typealias TransferUpdate = @Sendable (Components.Schemas.Transfer) -> Voi
 public enum TransferCancellation: Sendable, Hashable {
     /// The transfer this credential started, read until it ended.
     case transfer(Components.Schemas.Transfer)
-    /// The status of a transfer another credential started, as the server answered a cancel from a credential with
+    /// The status of a transfer another credential started, which the server answers to a credential with
     /// `instance.maintain`.
     ///
     /// Its phase may still be `reading` or `writing`, and the call does not wait for it to end.
