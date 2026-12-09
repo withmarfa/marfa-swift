@@ -94,9 +94,9 @@ extension LiveWorkingCopies {
             #expect(try await server.transfer(id).phase == .canceled)
         }
 
-        private static func entryType(_ server: Server) async throws -> String {
+        private static func entryType(_ server: Server, owner: String = "app") async throws -> String {
             let suffix = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
-            let type = "app.swift\(suffix).entry"
+            let type = "\(owner).swift\(suffix).entry"
             _ = try await Client(server).register(
                 itemType: .init(
                     fields: .init(additionalProperties: ["title": .init(_type: .string, required: true)]), id: type))
@@ -114,6 +114,38 @@ extension LiveWorkingCopies {
         private static func present(_ server: Server, type: String) async throws -> Int {
             let file = try transferFolder().appendingPathComponent("present.csv")
             return Int(try await server.exportItems(.type(type), to: file).records)
+        }
+
+        private static func entry(_ server: Server, type: String, titles: [String]) async throws {
+            let text = "Title\n" + titles.joined(separator: "\n") + "\n"
+            let prepared = try await server.prepareImport(
+                file: try write("titled.csv", text), to: .items(type: type, name: "titled"),
+                options: ImportOptions(map: ["Title": "title"], matchKey: "Title"))
+            _ = try await prepared.confirm()
+        }
+
+        @Test func anExportByAFilterAloneWritesTheItemsItMatchesAndRefusesSeveralTypes() async throws {
+            let server = try #require(Live.server)
+            // A filter alone matches no `app.` item: the server leaves hidden types out of it.
+            let first = try await Self.entryType(server, owner: "user")
+            let second = try await Self.entryType(server, owner: "user")
+            let word = "Same\(UUID().uuidString.prefix(8))"
+            try await Self.entry(server, type: first, titles: [word, "Other \(word)"])
+            let filter = #"properties.title eq "\#(word)""#
+
+            let narrowed = try transferFolder().appendingPathComponent("narrowed.csv")
+            let summary = try await server.exportItems(.filter(filter), to: narrowed)
+            #expect(summary.records == 1)
+            let text = try String(contentsOf: narrowed, encoding: .utf8)
+            #expect(text.contains(word) && !text.contains("Other"), "\(text)")
+
+            try await Self.entry(server, type: second, titles: [word])
+            let refused = try transferFolder().appendingPathComponent("refused.csv")
+            let error = await Task { try await server.exportItems(.filter(filter), to: refused) }.result.failure
+            let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+            #expect(thrown.kind == .failed && thrown.code == "invalid_export")
+            #expect(thrown.message.contains(first) && thrown.message.contains(second), "\(thrown.message)")
+            #expect(!FileManager.default.fileExists(atPath: refused.path))
         }
 
         @Test func aPreviewCanceledByIDThenConfirmedThrowsACanceledFailure() async throws {
