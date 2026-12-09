@@ -902,7 +902,7 @@ public struct Client: ClientProtocol {
     }
     /// Get an export's file
     ///
-    /// Returns the file a completed export wrote, as a download, to the key that started it or any token of the app's refresh chain that did, while the transfer is kept and may still read what the file holds. Any other transfer has no file.
+    /// Returns the file a completed export wrote, as a download, to the key that started it or any token of the app's refresh chain that did. Marfa keeps the file 7 days after the export ends.
     ///
     /// - Remark: HTTP `GET /transfers/{id}/file`.
     /// - Remark: Generated from `#/paths//transfers/{id}/file/get(getTransferFile)`.
@@ -1097,7 +1097,7 @@ public struct Client: ClientProtocol {
     }
     /// Cancel a transfer
     ///
-    /// Stops a transfer from sending anything more. The key or the app token that started it, a token refreshed from that token, or a credential with `instance.maintain` can cancel it.
+    /// Stops a transfer from sending anything more. The key that started it, any access token of the app's refresh chain that started it, or a credential with `instance.maintain` can cancel it.
     ///
     /// - Remark: HTTP `POST /transfers/{id}/cancel`.
     /// - Remark: Generated from `#/paths//transfers/{id}/cancel/post(cancelTransfer)`.
