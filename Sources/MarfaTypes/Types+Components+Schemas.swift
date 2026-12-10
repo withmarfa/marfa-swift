@@ -14480,7 +14480,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/sha256`.
             public var sha256: Swift.String
-            /// The earliest retained delivery on the same endpoint with the same `duplicate_header` value; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
+            /// The earliest retained delivery on the same endpoint with the same `duplicate_header` value and a `signature` of `null`; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/duplicate_of`.
             public struct DuplicateOfPayload: Codable, Hashable, Sendable {
@@ -14518,7 +14518,7 @@ extension Components {
                     case outcome
                 }
             }
-            /// The earliest retained delivery on the same endpoint with the same `duplicate_header` value; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
+            /// The earliest retained delivery on the same endpoint with the same `duplicate_header` value and a `signature` of `null`; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/duplicate_of`.
             public var duplicateOf: Components.Schemas.InboundDelivery.DuplicateOfPayload?
@@ -14526,7 +14526,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/handled_at`.
             public var handledAt: Swift.String?
-            /// How the connector handled the delivery: `processed`, `duplicate` or `rejected`; `null` while pending.
+            /// How the delivery was handled: `processed`, `duplicate` or `rejected`; `null` while pending or held.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/outcome`.
             @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -14535,10 +14535,22 @@ extension Components {
                 case rejected = "rejected"
                 case _empty_ = ""
             }
-            /// How the connector handled the delivery: `processed`, `duplicate` or `rejected`; `null` while pending.
+            /// How the delivery was handled: `processed`, `duplicate` or `rejected`; `null` while pending or held.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/outcome`.
             public var outcome: Components.Schemas.InboundDelivery.OutcomePayload?
+            /// `held`: the connector's signing secret didn't read when it arrived, so Marfa holds it unchecked and out of the pending list. `failed`: Marfa checked a held delivery, it didn't verify, and Marfa marked it `rejected`. Otherwise `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InboundDelivery/signature`.
+            @frozen public enum SignaturePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case held = "held"
+                case failed = "failed"
+                case _empty_ = ""
+            }
+            /// `held`: the connector's signing secret didn't read when it arrived, so Marfa holds it unchecked and out of the pending list. `failed`: Marfa checked a held delivery, it didn't verify, and Marfa marked it `rejected`. Otherwise `null`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InboundDelivery/signature`.
+            public var signature: Components.Schemas.InboundDelivery.SignaturePayload?
             /// Creates a new `InboundDelivery`.
             ///
             /// - Parameters:
@@ -14550,9 +14562,10 @@ extension Components {
             ///   - headers: `[name, value]` pairs with each name in lower case and the repeats of one name in the order they arrived, without any header whose name begins with `tailscale-`.
             ///   - size: The size of the body in bytes.
             ///   - sha256: The SHA-256 hash of the body, in hex.
-            ///   - duplicateOf: The earliest retained delivery on the same endpoint with the same `duplicate_header` value; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
+            ///   - duplicateOf: The earliest retained delivery on the same endpoint with the same `duplicate_header` value and a `signature` of `null`; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
             ///   - handledAt: When the delivery was marked handled; `null` while pending.
-            ///   - outcome: How the connector handled the delivery: `processed`, `duplicate` or `rejected`; `null` while pending.
+            ///   - outcome: How the delivery was handled: `processed`, `duplicate` or `rejected`; `null` while pending or held.
+            ///   - signature: `held`: the connector's signing secret didn't read when it arrived, so Marfa holds it unchecked and out of the pending list. `failed`: Marfa checked a held delivery, it didn't verify, and Marfa marked it `rejected`. Otherwise `null`.
             public init(
                 id: Swift.String,
                 endpointId: Swift.String,
@@ -14564,7 +14577,8 @@ extension Components {
                 sha256: Swift.String,
                 duplicateOf: Components.Schemas.InboundDelivery.DuplicateOfPayload? = nil,
                 handledAt: Swift.String? = nil,
-                outcome: Components.Schemas.InboundDelivery.OutcomePayload? = nil
+                outcome: Components.Schemas.InboundDelivery.OutcomePayload? = nil,
+                signature: Components.Schemas.InboundDelivery.SignaturePayload? = nil
             ) {
                 self.id = id
                 self.endpointId = endpointId
@@ -14577,6 +14591,7 @@ extension Components {
                 self.duplicateOf = duplicateOf
                 self.handledAt = handledAt
                 self.outcome = outcome
+                self.signature = signature
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -14590,6 +14605,7 @@ extension Components {
                 case duplicateOf = "duplicate_of"
                 case handledAt = "handled_at"
                 case outcome
+                case signature
             }
         }
         /// An error response.
@@ -28528,7 +28544,215 @@ extension Components {
                 ])
             }
         }
-        /// A plugin's connector: the source it writes under, the kinds it brings, the settings it reads, its sign-in, where it runs and where its code is.
+        /// The signature Marfa checks on a delivery's raw body before it stores or declines it.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature`.
+        public struct PluginConnectorInboundSignature: Codable, Hashable, Sendable {
+            /// The header that carries the signature. Marfa compares the name without regard to case.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/header`.
+            public var header: Swift.String
+            /// The HMAC algorithm.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/algorithm`.
+            @frozen public enum AlgorithmPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case sha256 = "sha256"
+                case sha1 = "sha1"
+                case sha512 = "sha512"
+            }
+            /// The HMAC algorithm.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/algorithm`.
+            public var algorithm: Components.Schemas.PluginConnectorInboundSignature.AlgorithmPayload
+            /// How the digest is written.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/encoding`.
+            @frozen public enum EncodingPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case hex = "hex"
+                case base64 = "base64"
+            }
+            /// How the digest is written.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/encoding`.
+            public var encoding: Components.Schemas.PluginConnectorInboundSignature.EncodingPayload
+            /// Text before the digest. It may be empty.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/prefix`.
+            public var prefix: Swift.String
+            /// The name of the connector's secret setting that holds the signing secret.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/secret`.
+            public var secret: Swift.String
+            /// Creates a new `PluginConnectorInboundSignature`.
+            ///
+            /// - Parameters:
+            ///   - header: The header that carries the signature. Marfa compares the name without regard to case.
+            ///   - algorithm: The HMAC algorithm.
+            ///   - encoding: How the digest is written.
+            ///   - prefix: Text before the digest. It may be empty.
+            ///   - secret: The name of the connector's secret setting that holds the signing secret.
+            public init(
+                header: Swift.String,
+                algorithm: Components.Schemas.PluginConnectorInboundSignature.AlgorithmPayload,
+                encoding: Components.Schemas.PluginConnectorInboundSignature.EncodingPayload,
+                prefix: Swift.String,
+                secret: Swift.String
+            ) {
+                self.header = header
+                self.algorithm = algorithm
+                self.encoding = encoding
+                self.prefix = prefix
+                self.secret = secret
+            }
+            public enum CodingKeys: String, CodingKey {
+                case header
+                case algorithm
+                case encoding
+                case prefix
+                case secret
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.header = try container.decode(
+                    Swift.String.self,
+                    forKey: .header
+                )
+                self.algorithm = try container.decode(
+                    Components.Schemas.PluginConnectorInboundSignature.AlgorithmPayload.self,
+                    forKey: .algorithm
+                )
+                self.encoding = try container.decode(
+                    Components.Schemas.PluginConnectorInboundSignature.EncodingPayload.self,
+                    forKey: .encoding
+                )
+                self.prefix = try container.decode(
+                    Swift.String.self,
+                    forKey: .prefix
+                )
+                self.secret = try container.decode(
+                    Swift.String.self,
+                    forKey: .secret
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "header",
+                    "algorithm",
+                    "encoding",
+                    "prefix",
+                    "secret"
+                ])
+            }
+        }
+        /// Which deliveries Marfa keeps for this connector, and the signature it checks before it stores or declines one.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound`.
+        public struct PluginConnectorInbound: Codable, Hashable, Sendable {
+            /// The header whose value names the event. Marfa compares the name without regard to case.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/event_header`.
+            public var eventHeader: Swift.String
+            /// The events each kind reads, by the kind's name. A delivery is stored when a kind that lists its event is on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/events`.
+            public struct EventsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: [Swift.String]]
+                /// Creates a new `EventsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: [Swift.String]] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// The events each kind reads, by the kind's name. A delivery is stored when a kind that lists its event is on.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/events`.
+            public var events: Components.Schemas.PluginConnectorInbound.EventsPayload
+            /// Events stored while at least one kind is on, and declined when every kind is off.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/when_any_kind`.
+            public var whenAnyKind: [Swift.String]
+            /// The check on the raw body. A delivery that does not verify is answered 400 signature_invalid and nothing is stored.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/signature`.
+            public struct SignaturePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/signature/value1`.
+                public var value1: Components.Schemas.PluginConnectorInboundSignature
+                /// Creates a new `SignaturePayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.PluginConnectorInboundSignature) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// The check on the raw body. A delivery that does not verify is answered 400 signature_invalid and nothing is stored.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/signature`.
+            public var signature: Components.Schemas.PluginConnectorInbound.SignaturePayload
+            /// Creates a new `PluginConnectorInbound`.
+            ///
+            /// - Parameters:
+            ///   - eventHeader: The header whose value names the event. Marfa compares the name without regard to case.
+            ///   - events: The events each kind reads, by the kind's name. A delivery is stored when a kind that lists its event is on.
+            ///   - whenAnyKind: Events stored while at least one kind is on, and declined when every kind is off.
+            ///   - signature: The check on the raw body. A delivery that does not verify is answered 400 signature_invalid and nothing is stored.
+            public init(
+                eventHeader: Swift.String,
+                events: Components.Schemas.PluginConnectorInbound.EventsPayload,
+                whenAnyKind: [Swift.String],
+                signature: Components.Schemas.PluginConnectorInbound.SignaturePayload
+            ) {
+                self.eventHeader = eventHeader
+                self.events = events
+                self.whenAnyKind = whenAnyKind
+                self.signature = signature
+            }
+            public enum CodingKeys: String, CodingKey {
+                case eventHeader = "event_header"
+                case events
+                case whenAnyKind = "when_any_kind"
+                case signature
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.eventHeader = try container.decode(
+                    Swift.String.self,
+                    forKey: .eventHeader
+                )
+                self.events = try container.decode(
+                    Components.Schemas.PluginConnectorInbound.EventsPayload.self,
+                    forKey: .events
+                )
+                self.whenAnyKind = try container.decode(
+                    [Swift.String].self,
+                    forKey: .whenAnyKind
+                )
+                self.signature = try container.decode(
+                    Components.Schemas.PluginConnectorInbound.SignaturePayload.self,
+                    forKey: .signature
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "event_header",
+                    "events",
+                    "when_any_kind",
+                    "signature"
+                ])
+            }
+        }
+        /// A plugin's connector: the source it writes under, the kinds it brings, the settings it reads, its sign-in, where it runs, where its code is and how it checks inbound deliveries.
         ///
         /// - Remark: Generated from `#/components/schemas/PluginConnector`.
         public struct PluginConnector: Codable, Hashable, Sendable {
@@ -28628,6 +28852,30 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnector/code`.
             public var code: Components.Schemas.PluginConnector.CodePayload?
+            /// Which deliveries Marfa keeps, and the signature it checks. Absent: Marfa stores every delivery and checks no signature.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnector/inbound`.
+            public struct InboundPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/PluginConnector/inbound/value1`.
+                public var value1: Components.Schemas.PluginConnectorInbound
+                /// Creates a new `InboundPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.PluginConnectorInbound) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Which deliveries Marfa keeps, and the signature it checks. Absent: Marfa stores every delivery and checks no signature.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnector/inbound`.
+            public var inbound: Components.Schemas.PluginConnector.InboundPayload?
             /// Creates a new `PluginConnector`.
             ///
             /// - Parameters:
@@ -28640,6 +28888,7 @@ extension Components {
             ///   - signIn: How the connector signs in to its service. Present only for a connector that signs in.
             ///   - runs: Where the connector runs.
             ///   - code: Where the connector's code is, so a connector host can fetch and check it. A later version of the plugin may change it. Present only when the bundle gives it.
+            ///   - inbound: Which deliveries Marfa keeps, and the signature it checks. Absent: Marfa stores every delivery and checks no signature.
             public init(
                 source: Swift.String,
                 sourceName: Swift.String,
@@ -28649,7 +28898,8 @@ extension Components {
                 settings: [Components.Schemas.PluginConnectorSetting]? = nil,
                 signIn: Components.Schemas.PluginConnector.SignInPayload? = nil,
                 runs: Components.Schemas.PluginConnector.RunsPayload,
-                code: Components.Schemas.PluginConnector.CodePayload? = nil
+                code: Components.Schemas.PluginConnector.CodePayload? = nil,
+                inbound: Components.Schemas.PluginConnector.InboundPayload? = nil
             ) {
                 self.source = source
                 self.sourceName = sourceName
@@ -28660,6 +28910,7 @@ extension Components {
                 self.signIn = signIn
                 self.runs = runs
                 self.code = code
+                self.inbound = inbound
             }
             public enum CodingKeys: String, CodingKey {
                 case source
@@ -28671,6 +28922,7 @@ extension Components {
                 case signIn = "sign_in"
                 case runs
                 case code
+                case inbound
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -28710,6 +28962,10 @@ extension Components {
                     Components.Schemas.PluginConnector.CodePayload.self,
                     forKey: .code
                 )
+                self.inbound = try container.decodeIfPresent(
+                    Components.Schemas.PluginConnector.InboundPayload.self,
+                    forKey: .inbound
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "source",
                     "source_name",
@@ -28719,7 +28975,8 @@ extension Components {
                     "settings",
                     "sign_in",
                     "runs",
-                    "code"
+                    "code",
+                    "inbound"
                 ])
             }
         }
@@ -37616,6 +37873,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.TransferFileNotFoundRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal`.
+        public struct ConflictOrInstanceChangedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case conflict = "conflict"
+                    case instanceChanged = "instance_changed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error/code`.
+                public var code: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error/details`.
+                public var details: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConflictOrInstanceChangedRefusal/error`.
+            public var error: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload
+            /// Creates a new `ConflictOrInstanceChangedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {

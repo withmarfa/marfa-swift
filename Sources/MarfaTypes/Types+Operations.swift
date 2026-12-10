@@ -180066,7 +180066,7 @@ public enum Operations {
     }
     /// List inbound deliveries
     ///
-    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled, unless you set `state`.
+    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled and not held, unless you set `state`.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/deliveries`.
     /// - Remark: Generated from `#/paths//connectors/{id}/deliveries/get(listInboundDeliveries)`.
@@ -180090,7 +180090,7 @@ public enum Operations {
             public var path: Operations.ListInboundDeliveries.Input.Path
             /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// Which deliveries to return: `pending` (not yet handled), `handled` or `any`.
+                /// Which deliveries to return: `pending` (not yet handled and not held), `handled` or `any`, which includes held ones.
                 ///
                 /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/GET/query/state`.
                 @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -180098,7 +180098,7 @@ public enum Operations {
                     case handled = "handled"
                     case any = "any"
                 }
-                /// Which deliveries to return: `pending` (not yet handled), `handled` or `any`.
+                /// Which deliveries to return: `pending` (not yet handled and not held), `handled` or `any`, which includes held ones.
                 ///
                 /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/GET/query/state`.
                 public var state: Operations.ListInboundDeliveries.Input.Query.StatePayload?
@@ -180117,7 +180117,7 @@ public enum Operations {
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - state: Which deliveries to return: `pending` (not yet handled), `handled` or `any`.
+                ///   - state: Which deliveries to return: `pending` (not yet handled and not held), `handled` or `any`, which includes held ones.
                 ///   - endpointId: Only the deliveries this endpoint received.
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
@@ -181574,6 +181574,94 @@ public enum Operations {
                     }
                 }
             }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.GetInboundDeliveryBody.Output.Conflict.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/409/content/application\/json`.
+                    case json(Components.Schemas.ConflictRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ConflictRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetInboundDeliveryBody.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.GetInboundDeliveryBody.Output.Conflict.Headers = .init(),
+                    body: Operations.GetInboundDeliveryBody.Output.Conflict.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `conflict`: the delivery's `signature` is `held`, so its body isn't served until the connector's signing secret reads again and Marfa checks it.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/deliveries/{delivery_id}/body/get(getInboundDeliveryBody)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.GetInboundDeliveryBody.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.GetInboundDeliveryBody.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
             public struct PreconditionFailed: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/{delivery_id}/body/GET/responses/412/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -182759,12 +182847,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/handled/POST/responses/409/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/handled/POST/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedRefusal)
+                    case json(Components.Schemas.ConflictOrInstanceChangedRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedRefusal {
+                    public var json: Components.Schemas.ConflictOrInstanceChangedRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -182788,7 +182876,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
+            /// - `conflict`: a named delivery's `signature` is `held`. Nothing is marked.
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/deliveries/handled/post(markInboundDeliveriesHandled)/responses/409`.
             ///

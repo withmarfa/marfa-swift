@@ -1070,7 +1070,7 @@ public protocol APIProtocol: Sendable {
     func retireInboundEndpoint(_ input: Operations.RetireInboundEndpoint.Input) async throws -> Operations.RetireInboundEndpoint.Output
     /// List inbound deliveries
     ///
-    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled, unless you set `state`.
+    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled and not held, unless you set `state`.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/deliveries`.
     /// - Remark: Generated from `#/paths//connectors/{id}/deliveries/get(listInboundDeliveries)`.
@@ -3826,7 +3826,7 @@ extension APIProtocol {
     }
     /// List inbound deliveries
     ///
-    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled, unless you set `state`.
+    /// Returns the webhook deliveries the connector received, oldest first, without their bodies. Only those not yet handled and not held, unless you set `state`.
     ///
     /// - Remark: HTTP `GET /connectors/{id}/deliveries`.
     /// - Remark: Generated from `#/paths//connectors/{id}/deliveries/get(listInboundDeliveries)`.
