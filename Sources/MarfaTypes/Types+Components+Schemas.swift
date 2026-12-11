@@ -843,10 +843,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/source_id`.
             public var sourceId: Swift.String?
-            /// `true` if every connector with a live write key for the item's type that owns or claims its `source` lists the type in `read_only_types`, so it puts back an edit made in Marfa on its next run. Marfa doesn't refuse the edit.
+            /// `true` if every connector with a live write key for the item's type that owns or claims its `source` lists the type in `read_only_types`, or if the item has a `read_only_reason` and one such connector exists. Marfa doesn't refuse an edit.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/read_only`.
             public var readOnly: Swift.Bool
+            /// Why the item is read only, as set by a key that owns or claims its `source`, to show beside `read_only`. `null` if none is set. It makes `read_only` `true` only while such a connector's key may write the item's type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Item/read_only_reason`.
+            public var readOnlyReason: Swift.String?
             /// The item's page at this instance's sign-in address, then `/i/` and the item's ID. Marfa builds it when it answers the item, so it changes when the sign-in address moves.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/web_url`.
@@ -982,7 +986,8 @@ extension Components {
             ///   - schemaVersion: The `version` the item's type had when the item was created. Marfa never changes it, even when the item moves to another type, and doesn't act on it.
             ///   - source: The source the item was written under: the writer's own, one its key claims, or an import source of the item's type. It never changes.
             ///   - sourceId: The item's identifier at its source. With `source`, it is the item's natural key. Absent if the writer set none.
-            ///   - readOnly: `true` if every connector with a live write key for the item's type that owns or claims its `source` lists the type in `read_only_types`, so it puts back an edit made in Marfa on its next run. Marfa doesn't refuse the edit.
+            ///   - readOnly: `true` if every connector with a live write key for the item's type that owns or claims its `source` lists the type in `read_only_types`, or if the item has a `read_only_reason` and one such connector exists. Marfa doesn't refuse an edit.
+            ///   - readOnlyReason: Why the item is read only, as set by a key that owns or claims its `source`, to show beside `read_only`. `null` if none is set. It makes `read_only` `true` only while such a connector's key may write the item's type.
             ///   - webUrl: The item's page at this instance's sign-in address, then `/i/` and the item's ID. Marfa builds it when it answers the item, so it changes when the sign-in address moves.
             ///   - appUrl: The item's address for apps on one device: `marfa://`, the instance's ID, then the item's ID. It stays the same when the sign-in address moves.
             ///   - captureLatitude: The latitude where the item was captured. Absent if the writer set none.
@@ -1011,6 +1016,7 @@ extension Components {
                 source: Swift.String,
                 sourceId: Swift.String? = nil,
                 readOnly: Swift.Bool,
+                readOnlyReason: Swift.String? = nil,
                 webUrl: Swift.String,
                 appUrl: Swift.String,
                 captureLatitude: Swift.Double? = nil,
@@ -1039,6 +1045,7 @@ extension Components {
                 self.source = source
                 self.sourceId = sourceId
                 self.readOnly = readOnly
+                self.readOnlyReason = readOnlyReason
                 self.webUrl = webUrl
                 self.appUrl = appUrl
                 self.captureLatitude = captureLatitude
@@ -1068,6 +1075,7 @@ extension Components {
                 case source
                 case sourceId = "source_id"
                 case readOnly = "read_only"
+                case readOnlyReason = "read_only_reason"
                 case webUrl = "web_url"
                 case appUrl = "app_url"
                 case captureLatitude = "capture_latitude"
@@ -37964,6 +37972,8 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/MarfaNull`.
         public typealias MarfaNull = MarfaNullValue
+        /// - Remark: Generated from `#/components/schemas/MarfaInline5fddca17fd910d3d`.
+        public typealias MarfaInline5fddca17fd910d3d = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline00404e686415370f`.
         public typealias MarfaInline00404e686415370f = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline4f410cd74c87d8dd`.
@@ -38300,6 +38310,8 @@ extension Components {
                 try encoder.encodeAdditionalProperties(additionalProperties)
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline5fddca17fd910d3d`.
+        public typealias MarfaNullableMarfaInline5fddca17fd910d3d = MarfaNullable<Components.Schemas.MarfaInline5fddca17fd910d3d>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline00404e686415370f`.
         public typealias MarfaNullableMarfaInline00404e686415370f = MarfaNullable<Components.Schemas.MarfaInline00404e686415370f>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableViewGroup`.

@@ -76,7 +76,7 @@ public protocol APIProtocol: Sendable {
     func restoreItem(_ input: Operations.RestoreItem.Input) async throws -> Operations.RestoreItem.Output
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Requires `items.purge` and write on the item's type. Marfa keeps a tombstone of the item's link and natural key, which `POST /items/lookup` reads.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.
@@ -1646,7 +1646,7 @@ extension APIProtocol {
     }
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Requires `items.purge` and write on the item's type. Marfa keeps a tombstone of the item's link and natural key, which `POST /items/lookup` reads.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.

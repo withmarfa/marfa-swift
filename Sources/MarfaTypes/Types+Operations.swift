@@ -1303,6 +1303,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/conflicted_copy_of`.
                     public var conflictedCopyOf: Swift.String?
+                    /// Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/POST/requestBody/json/read_only_reason`.
+                    public var readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -1323,6 +1327,7 @@ public enum Operations {
                     ///   - edges: Edges to create with the item, as edge type to a list of IDs of the items they point to. Each points from the new item. Marfa creates the item and all its edges, or none. When the request lands on an item by its natural key, each type you name replaces that item's edges of the type, and an edge to an ID you still list stays as it is. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
                     ///   - readEdges: For each edge type in `edges`, the outbound edges of that type you read. If the item the natural key resolves holds a different set, nothing is written. Only empty lists create an item. Leave it out to replace the edges as they stand.
                     ///   - conflictedCopyOf: The ID of an item you can read, in the bin or out of it, to keep this content beside as a conflicted copy. Marfa writes the copy under that item's source, tagged `conflicted-copy` beside its tags, with its edges and a `derived-from` edge to it, in one write. You need the right to write `type` under that source. Name an `id` of your own, which a conflicted copy requires: a repeat returns the copy as it stands with `acknowledged: true`, and an `id` that names another item is `id_reused`. Can't be sent with `source`, `source_id`, `version`, `mode`, `state` or `edges`. A link value the original holds is left off the copy.
+                    ///   - readOnlyReason: Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
                     public init(
                         _type: Swift.String,
                         properties: Operations.CreateItem.Input.Body.JsonPayload.PropertiesPayload? = nil,
@@ -1340,7 +1345,8 @@ public enum Operations {
                         tags: [Swift.String]? = nil,
                         edges: Operations.CreateItem.Input.Body.JsonPayload.EdgesPayload? = nil,
                         readEdges: Operations.CreateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil,
-                        conflictedCopyOf: Swift.String? = nil
+                        conflictedCopyOf: Swift.String? = nil,
+                        readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d? = nil
                     ) {
                         self._type = _type
                         self.properties = properties
@@ -1359,6 +1365,7 @@ public enum Operations {
                         self.edges = edges
                         self.readEdges = readEdges
                         self.conflictedCopyOf = conflictedCopyOf
+                        self.readOnlyReason = readOnlyReason
                     }
                     public enum CodingKeys: String, CodingKey {
                         case _type = "type"
@@ -1378,6 +1385,7 @@ public enum Operations {
                         case edges
                         case readEdges = "read_edges"
                         case conflictedCopyOf = "conflicted_copy_of"
+                        case readOnlyReason = "read_only_reason"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1449,6 +1457,10 @@ public enum Operations {
                             Swift.String.self,
                             forKey: .conflictedCopyOf
                         )
+                        self.readOnlyReason = try container.decodeIfPresent(
+                            Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d.self,
+                            forKey: .readOnlyReason
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "type",
                             "properties",
@@ -1466,7 +1478,8 @@ public enum Operations {
                             "tags",
                             "edges",
                             "read_edges",
-                            "conflicted_copy_of"
+                            "conflicted_copy_of",
+                            "read_only_reason"
                         ])
                     }
                 }
@@ -1932,8 +1945,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: `source` is not your credential's own, one of your key's `sources` or an import source no key or connector holds (`details.source` names it), or the source allow-list excludes it.
-            /// - `type_not_permitted`: you don't have write on the item's type, or on the type `source_id` resolves to.
+            /// - `forbidden`: `source` isn't your key's own, one of its `sources` or an import source no key or connector holds, the allow-list excludes it, or you set `read_only_reason` under a source you don't hold. `details.source` names it.
+            /// - `type_not_permitted`: you don't have write on the item's type or the type `source_id` resolves to.
             /// - `edge_type_not_permitted`: you don't have write on an edge's type.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/403`.
@@ -4358,6 +4371,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_edges`.
                     public var readEdges: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload?
+                    /// Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
+                    ///
+                    /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/read_only_reason`.
+                    public var readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -4374,6 +4391,7 @@ public enum Operations {
                     ///   - sourceId: The item's new `source_id`. Marfa moves its natural key under the item's own `source`, which never changes.
                     ///   - edges: Edge types to replace, each mapped to the item IDs it should now point to. An edge to an ID you still list stays as it is, with its properties. An empty list removes every edge of that type. Types you don't name are untouched. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
                     ///   - readEdges: For each edge type in `edges`, the item's outbound edges of that type you read. If they changed since, nothing is written. An empty list means you read none. Leave it out to replace the edges as they stand.
+                    ///   - readOnlyReason: Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
                     public init(
                         properties: Operations.UpdateItem.Input.Body.JsonPayload.PropertiesPayload? = nil,
                         clearProperties: [Swift.String]? = nil,
@@ -4387,7 +4405,8 @@ public enum Operations {
                         occurredAt: Swift.String? = nil,
                         sourceId: Swift.String? = nil,
                         edges: Operations.UpdateItem.Input.Body.JsonPayload.EdgesPayload? = nil,
-                        readEdges: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil
+                        readEdges: Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload? = nil,
+                        readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d? = nil
                     ) {
                         self.properties = properties
                         self.clearProperties = clearProperties
@@ -4402,6 +4421,7 @@ public enum Operations {
                         self.sourceId = sourceId
                         self.edges = edges
                         self.readEdges = readEdges
+                        self.readOnlyReason = readOnlyReason
                     }
                     public enum CodingKeys: String, CodingKey {
                         case properties
@@ -4417,6 +4437,7 @@ public enum Operations {
                         case sourceId = "source_id"
                         case edges
                         case readEdges = "read_edges"
+                        case readOnlyReason = "read_only_reason"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4472,6 +4493,10 @@ public enum Operations {
                             Operations.UpdateItem.Input.Body.JsonPayload.ReadEdgesPayload.self,
                             forKey: .readEdges
                         )
+                        self.readOnlyReason = try container.decodeIfPresent(
+                            Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d.self,
+                            forKey: .readOnlyReason
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "properties",
                             "clear_properties",
@@ -4485,7 +4510,8 @@ public enum Operations {
                             "occurred_at",
                             "source_id",
                             "edges",
-                            "read_edges"
+                            "read_edges",
+                            "read_only_reason"
                         ])
                     }
                 }
@@ -4959,7 +4985,7 @@ public enum Operations {
             }
             /// - `type_not_permitted`: you can read the item's type but don't have write on it (or on the type `retype` enters), or your credential reaches no type.
             /// - `edge_type_not_permitted`: you don't have write on an edge type in `edges`.
-            /// - `forbidden`: you changed `source_id` under a source your key doesn't write under, or the source allow-list excludes the item's source. `details.source` names it.
+            /// - `forbidden`: you changed `source_id` or `read_only_reason` under a source you don't hold, or the source allow-list excludes the item's source. `details.source` names it.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/patch(updateItem)/responses/403`.
             ///
@@ -13468,7 +13494,7 @@ public enum Operations {
     }
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Requires `items.purge` and write on the item's type. Marfa keeps a tombstone of the item's link and natural key, which `POST /items/lookup` reads.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.
@@ -13951,7 +13977,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: you don't have `items.purge`, or the item is in a reserved namespace and is not in the trash.
+            /// - `forbidden`: you don't have `items.purge`, and you aren't a connector's key naming an item only your connector wrote; or the item is in a reserved namespace and is not in the trash.
             /// - `type_not_permitted`: you can read the item's type but don't have write on it, or your credential reaches no type.
             ///
             /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)/responses/403`.
@@ -24121,6 +24147,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/read_edges`.
                         public var readEdges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.ReadEdgesPayload?
+                        /// Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
+                        ///
+                        /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/read_only_reason`.
+                        public var readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d?
                         /// Creates a new `ItemsPayloadPayload`.
                         ///
                         /// - Parameters:
@@ -24139,6 +24169,7 @@ public enum Operations {
                         ///   - readTags: The tags you read on the item. If the item now holds a different set, the entry is refused as `version_conflict` and writes nothing; order and repeats don't count. An entry that matches no item holds no tags, so only an empty list lets it create one. Leave it out to write whatever tags the item holds.
                         ///   - edges: Edge types to set, each mapped to the IDs of the items the item should now point to. An edge to an ID you still list stays as it is, with its properties. Types you don't name are untouched. A new edge made this way carries no properties, so an edge type that requires one refuses the write.
                         ///   - readEdges: For each edge type in `edges`, the outbound edges of that type you read. If the entry would write to an item that holds a different set, the entry is refused as `version_conflict`. Only empty lists create an item. Leave it out to replace the edges as they stand.
+                        ///   - readOnlyReason: Why the item is read only, shown beside `read_only`. Only a key that owns or claims the item's `source` can set it. `null` clears it. Leave it out to keep the item's reason as it is.
                         public init(
                             id: Swift.String? = nil,
                             _type: Swift.String,
@@ -24154,7 +24185,8 @@ public enum Operations {
                             tags: [Swift.String]? = nil,
                             readTags: [Swift.String]? = nil,
                             edges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.EdgesPayload? = nil,
-                            readEdges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.ReadEdgesPayload? = nil
+                            readEdges: Operations.BulkUpsertItems.Input.Body.JsonPayload.ItemsPayloadPayload.ReadEdgesPayload? = nil,
+                            readOnlyReason: Components.Schemas.MarfaNullableMarfaInline5fddca17fd910d3d? = nil
                         ) {
                             self.id = id
                             self._type = _type
@@ -24171,6 +24203,7 @@ public enum Operations {
                             self.readTags = readTags
                             self.edges = edges
                             self.readEdges = readEdges
+                            self.readOnlyReason = readOnlyReason
                         }
                         public enum CodingKeys: String, CodingKey {
                             case id
@@ -24188,6 +24221,7 @@ public enum Operations {
                             case readTags = "read_tags"
                             case edges
                             case readEdges = "read_edges"
+                            case readOnlyReason = "read_only_reason"
                         }
                     }
                     /// The entries to write, at most 5,000. An entry with a key this operation doesn't declare is refused as `validation_error`, and `details.unknown_body_fields` names each key.
@@ -24646,7 +24680,7 @@ public enum Operations {
                 }
             }
             /// - `type_not_permitted`: you don't have write on an entry's type, or on the type its natural key matches, or your credential reaches no type.
-            /// - `forbidden`: an entry names a source your key doesn't claim, writes an item under a source the source allow-list excludes, or moves a natural key under a source your key doesn't write under.
+            /// - `forbidden`: an entry names a source your key doesn't claim, writes under a source the allow-list excludes, or moves a natural key or sets `read_only_reason` under a source your key doesn't hold.
             /// - `bulk_atomic_rollback`: one of these under `atomic`.
             ///
             /// - Remark: Generated from `#/paths//items/bulk/post(bulkUpsertItems)/responses/403`.
