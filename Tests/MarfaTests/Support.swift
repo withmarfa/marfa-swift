@@ -162,6 +162,8 @@ final class FakeCore: Core, @unchecked Sendable {
         var statusGate: DispatchSemaphore?
         var heldStatuses = 0
         var drains = 0
+        var drainRefusedUntilWhole = false
+        var drainsSent = 0
         var itemsExpected: UInt64?
         var itemsListed: UInt64?
         var syncedAt: String?
@@ -522,6 +524,10 @@ final class FakeCore: Core, @unchecked Sendable {
         return try state.withLock { state in
             state.drains += 1
             if let failure = state.drainFails { throw failure }
+            if state.drainRefusedUntilWhole, state.hydration != .complete {
+                throw MarfaCore.MarfaError.HydrationIncomplete(message: "the copy is not whole")
+            }
+            state.drainsSent += 1
             return state.drained
         }
     }

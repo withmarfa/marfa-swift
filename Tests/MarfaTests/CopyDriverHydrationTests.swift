@@ -32,6 +32,15 @@ struct ACopyDriverHydrating {
         }
 
         var hydrations: Int { core.state.withLock { $0.hydrations.count } }
+        var drains: Int { core.state.withLock { $0.drains } }
+        var sent: Int { core.state.withLock { $0.drainsSent } }
+
+        // A write through the driver whose drain is due once the driver's clock is advanced by `drainDelay`.
+        func writeAndAwaitItsDrain() async throws {
+            let waiting = clock.waiting
+            _ = try await driver.write { _ in }
+            try await eventually("the drain was scheduled") { clock.waiting > waiting }
+        }
 
         // The copy's own retry wait ends first and shows the copy needing hydration again; the driver's wait then ends.
         func passCopyWait() async throws {
@@ -214,5 +223,124 @@ struct ACopyDriverHydrating {
         _ = try await rig.driver.item("itm1")
         #expect(core.state.withLock { $0.pins.contains("itm1") })
         await rig.driver.close()
+    }
+
+    // MARK: Draining once the copy is whole
+
+    static func refusingDrainsUntilWhole(_ core: FakeCore) -> FakeCore {
+        core.state.withLock {
+            $0.drainRefusedUntilWhole = true
+            $0.hydrationCompletes = true
+        }
+        return core
+    }
+
+    static func filling() -> (FakeCore, DispatchSemaphore) {
+        let core = refusingDrainsUntilWhole(needing())
+        let gate = DispatchSemaphore(value: 0)
+        core.state.withLock { $0.hydrateGate = gate }
+        return (core, gate)
+    }
+
+    @Test func aWriteQueuedBeforeTheCopyExpiresIsSentOnceTheDriverHasHydratedIt() async throws {
+        let core = Self.refusingDrainsUntilWhole(.writer())
+        let rig = Self.rig(core)
+        try await eventually("following") { core.state.withLock { $0.catchUps } == 1 }
+        try await rig.writeAndAwaitItsDrain()
+        core.state.withLock { $0.hydration = .expired }
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay)
+        try await eventually("the drain was refused") { rig.drains >= 1 }
+        try await eventually("hydrated") { rig.hydrations == 1 }
+        try await eventually("sent with no other write") { rig.sent == 1 }
+        await rig.driver.close()
+    }
+
+    @Test func aWriteMadeWhileTheCopyFillsIsSentOnceTheFillEnds() async throws {
+        let (core, gate) = Self.filling()
+        let rig = Self.rig(core)
+        try await eventually("filling") { core.state.withLock { $0.hydrateGated } }
+        try await rig.writeAndAwaitItsDrain()
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay)
+        try await eventually("the drain was refused") { rig.drains == 1 }
+        #expect(rig.sent == 0)
+        gate.signal()
+        try await eventually("sent with no other write") { rig.sent == 1 }
+        await rig.driver.close()
+    }
+
+    @Test func aWriteOnAWholeCopyIsSentOnceAfterTheDrainDelay() async throws {
+        let core = Self.refusingDrainsUntilWhole(.writer())
+        let rig = Self.rig(core)
+        try await eventually("following") { core.state.withLock { $0.catchUps } == 1 }
+        try await rig.writeAndAwaitItsDrain()
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay - .milliseconds(1))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.drains == 0, "drained before the delay")
+        rig.clock.advance(by: .milliseconds(1))
+        try await eventually("sent") { rig.sent == 1 }
+        // Long enough for a second drain to show, as the one above did within it.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.drains == 1)
+        #expect(rig.hydrations == 0)
+        await rig.driver.close()
+    }
+
+    @Test func aWriteWaitingOnAFailedHydrationIsSentOnlyOnceTheRetrySucceeds() async throws {
+        let core = Self.refusingDrainsUntilWhole(Self.needing())
+        core.state.withLock {
+            $0.hydrateFails = Self.offline
+            $0.hydrateFailsFirst = 1
+        }
+        let rig = Self.rig(core)
+        try await eventually("first try") { rig.hydrations == 1 }
+        try await rig.passCopyWait()
+        let retry = try await rig.nextWait()
+        try await rig.writeAndAwaitItsDrain()
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay)
+        try await eventually("the drain was refused") { rig.drains == 1 }
+        // Long enough for the drain to be tried again, as the refused one was within it.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.sent == 0)
+        #expect(rig.hydrations == 1)
+        rig.clock.advance(by: retry - ACopyDriver.pace.drainDelay)
+        try await eventually("tried again") { rig.hydrations == 2 }
+        try await eventually("sent with no other write") { rig.sent == 1 }
+        await rig.driver.close()
+    }
+
+    @Test func aFillEndingWhileSigningOutDrainsNothingUntilTheSignOutEnds() async throws {
+        let (core, gate) = Self.filling()
+        let rig = Self.rig(core)
+        try await eventually("filling") { core.state.withLock { $0.hydrateGated } }
+        try await rig.writeAndAwaitItsDrain()
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay)
+        try await eventually("the drain was refused") { rig.drains == 1 }
+        try rig.driver.beginSigningOut()
+        gate.signal()
+        try await eventually("whole") { core.state.withLock { $0.hydration == .complete } }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.drains == 1, "drained while signing out")
+        // The witness: the same copy drains once the sign-out ends.
+        rig.driver.endSigningOut()
+        try await eventually("sent") { rig.sent == 1 }
+        await rig.driver.close()
+    }
+
+    @Test func aFillEndingAfterTheDriverClosedDrainsNothing() async throws {
+        let (core, gate) = Self.filling()
+        let rig = Self.rig(core)
+        try await eventually("filling") { core.state.withLock { $0.hydrateGated } }
+        try await rig.writeAndAwaitItsDrain()
+        rig.clock.advance(by: ACopyDriver.pace.drainDelay)
+        try await eventually("the drain was refused") { rig.drains == 1 }
+        // The count stream finishes once the driver is closed, before the copy closes.
+        let counts = rig.driver.countChanges()
+        let ended = Task { for await _ in counts {} }
+        let closing = Task { await rig.driver.close() }
+        try await bounded("the driver closing") { await ended.value }
+        gate.signal()
+        try await bounded("the copy closing") { await closing.value }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.drains == 1, "drained after closing")
     }
 }
