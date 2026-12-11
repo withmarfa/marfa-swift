@@ -1239,7 +1239,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func replaceTags(id: String, tags: [String]) throws  -> QueuedWrite
     
     /**
-     * Takes an item out of the bin and queues the restore: locally where the copy holds it, and by id where it does not, the item arriving once the server answers where the slice takes it.
+     * Takes an item out of the bin and queues the restore: locally where the copy holds it and has not expired, and by id otherwise, the item arriving once the server answers where the slice takes it.
      */
     func restoreItem(id: String) throws  -> QueuedWrite
     
@@ -2272,7 +2272,7 @@ open func replaceTags(id: String, tags: [String])throws  -> QueuedWrite  {
 }
     
     /**
-     * Takes an item out of the bin and queues the restore: locally where the copy holds it, and by id where it does not, the item arriving once the server answers where the slice takes it.
+     * Takes an item out of the bin and queues the restore: locally where the copy holds it and has not expired, and by id otherwise, the item arriving once the server answers where the slice takes it.
      */
 open func restoreItem(id: String)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -22159,7 +22159,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_replace_tags() != 34900) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_restore_item() != 55461) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_restore_item() != 13479) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_search() != 9508) {
