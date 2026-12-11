@@ -409,11 +409,16 @@ extension LiveWorkingCopies {
         @Test func aFolderIsNotRemovedWhileWritesWaitAndIsOnceTheyAreSent() async throws {
             let directory = try await FolderFixture.synced()
             try FolderFixture.note("Waiting", in: directory)
-            await #expect {
-                try await Folders().sync(directory)
-            } throws: { error in
-                if case .noServer = error as? MarfaError { true } else { false }
+            guard case .synced(let offline) = try await Folders().sync(directory) else {
+                Issue.record("The sync waited for a first-sync confirmation.")
+                return
             }
+            let caughtUp = String(describing: offline.catchUpError)
+            if case .noServer = offline.catchUpError {
+            } else {
+                Issue.record("The sync's catch-up ended \(caughtUp), not noServer.")
+            }
+            #expect(offline.pass.drain.answered == 0 && offline.pass.drain.undelivered == 1)
             #expect(try await folders.status(of: directory).files.contains { $0.state == .waiting })
             await #expect {
                 try await folders.remove(directory)
