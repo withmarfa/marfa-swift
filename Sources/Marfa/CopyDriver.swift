@@ -37,9 +37,11 @@ public struct CopyHydration: Sendable, Hashable {
 /// Keeps a ``WorkingCopy`` in step with its server for an app.
 ///
 /// It hydrates when ``CopyConnection/needsHydration(_:)`` shows, waiting longer after each failure and never sooner
-/// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one. It drains the queue
-/// a short while after the last write made through it, releases a write blocked on a spent key once, and catches up at
-/// once when the network path becomes satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
+/// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one.
+///
+/// It drains the queue a short while after the last write made through it and at once when a hydration it runs
+/// succeeds, releases a write blocked on a spent key once, and catches up at once when the network path becomes
+/// satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
@@ -374,6 +376,8 @@ public final class CopyDriver: Sendable {
             }
         }
         hydrateIfNeeded()
+        // The core refuses a drain while the copy is not whole, so writes queued meanwhile wait for this one.
+        if case .success = outcome { scheduleDrain(after: .zero) }
     }
 
     // MARK: Writing
