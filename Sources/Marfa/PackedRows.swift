@@ -19,7 +19,7 @@ extension MarfaCore.Listing {
 }
 
 enum PackedRows {
-    static let format = 5
+    static let format = 6
 
     static let smallestItem = 62
 
@@ -144,14 +144,14 @@ enum PackedRows {
             let title = try optional { reader throws(MarfaError) in try reader.text() }
             let body = try optional { reader throws(MarfaError) in try reader.text() }
             let unreadable = try optional { reader throws(MarfaError) in try reader.text() }
+            let readOnlyReason = try optional { reader throws(MarfaError) in try reader.text() }
             return Item(
                 id: id, type: type, properties: properties, state: state, tier: tier, version: version,
                 schemaVersion: schemaVersion, source: source, sourceId: sourceId, occurredAt: occurredAt,
                 createdAt: createdAt, updatedAt: updatedAt, lastActivityAt: lastActivityAt, tags: tags,
                 captureLatitude: latitude,
                 captureLongitude: longitude, trashedAt: trashedAt, restoredAt: restoredAt, readOnly: readOnly,
-                title: title,
-                body: body, unreadableProperties: unreadable)
+                readOnlyReason: readOnlyReason, title: title, body: body, unreadableProperties: unreadable)
         }
 
         mutating func object() throws(MarfaError) -> JSONObject {
@@ -265,6 +265,7 @@ enum PackedRows {
             optional(item.title) { $0.text($1) }
             optional(item.body) { $0.text($1) }
             optional(item.unreadableProperties) { $0.text($1) }
+            optional(item.readOnlyReason) { $0.text($1) }
         }
 
         mutating func object(_ object: JSONObject) {

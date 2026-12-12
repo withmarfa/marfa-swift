@@ -32,6 +32,8 @@ public struct Item: Sendable, Hashable {
     /// Advice for showing the item as not editable: neither the server nor the copy refuses a write to it. A change to
     /// the connector sends no event, so the value can be older. An item the server has not answered yet holds `false`.
     public var readOnly: Bool
+    /// Why the connector that holds the item marked it read only, as the server last answered it; none if it gave none.
+    public var readOnlyReason: String?
     /// The text under the type's display-hint title property, or `title`; none where that holds no string.
     public var title: String?
     /// The text under the type's display-hint body property, or `body`; none where that holds no string.
@@ -44,7 +46,7 @@ public struct Item: Sendable, Hashable {
         schemaVersion: Int64, source: String, sourceId: String?, occurredAt: String, createdAt: String,
         updatedAt: String, lastActivityAt: String? = nil, tags: [String], captureLatitude: Double? = nil,
         captureLongitude: Double? = nil, trashedAt: String? = nil, restoredAt: String? = nil, readOnly: Bool = false,
-        title: String? = nil,
+        readOnlyReason: String? = nil, title: String? = nil,
         body: String? = nil, unreadableProperties: String? = nil
     ) {
         self.id = id
@@ -66,6 +68,7 @@ public struct Item: Sendable, Hashable {
         self.trashedAt = trashedAt
         self.restoredAt = restoredAt
         self.readOnly = readOnly
+        self.readOnlyReason = readOnlyReason
         self.title = title
         self.body = body
         self.unreadableProperties = unreadableProperties
@@ -91,6 +94,7 @@ public struct Item: Sendable, Hashable {
         trashedAt = core.trashedAt
         restoredAt = core.restoredAt
         readOnly = core.readOnly
+        readOnlyReason = core.readOnlyReason
         title = core.title
         body = core.body
         unreadableProperties = core.unreadableProperties
@@ -119,7 +123,8 @@ public struct Item: Sendable, Hashable {
             readOnly: readOnly,
             title: title,
             body: body,
-            unreadableProperties: unreadableProperties
+            unreadableProperties: unreadableProperties,
+            readOnlyReason: readOnlyReason
         )
     }
 }

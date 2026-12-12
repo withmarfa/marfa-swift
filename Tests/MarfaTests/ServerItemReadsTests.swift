@@ -140,7 +140,10 @@ struct ServerItemReadsTests {
     @Test func aPageAnswersItemsWithTagsAndIgnoresWhatItDoesNotKnow() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let body = page(
-                [row(first, tags: #"["x","y"]"#), row(second, state: "trashed", tier: nil)], next: "next-1")
+                [
+                    row(first, tags: #"["x","y"]"#),
+                    row(second, state: "trashed", tier: nil, extra: #","read_only_reason":"View only""#),
+                ], next: "next-1")
             let scripted = ScriptedAuthServer { _ in answer(200, body) }
             let result = try await signedIn(scripted, keychain).listItems()
             #expect(result.next == "next-1")
@@ -152,6 +155,7 @@ struct ServerItemReadsTests {
             #expect(held.captureLatitude == 1.5 && held.captureLongitude == nil && held.readOnly == false)
             #expect(held.updatedAt == "2026-01-02T00:00:00.000Z" && held.title == nil && held.body == nil)
             #expect(result.items[1].state == .trashed && result.items[1].tier == nil)
+            #expect(held.readOnlyReason == nil && result.items[1].readOnlyReason == "View only")
         }
     }
 
