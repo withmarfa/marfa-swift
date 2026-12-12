@@ -1068,9 +1068,20 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     func edgesFrom(id: String) throws  -> [Edge]
     
+    /**
+     * The edges from an item whose type is one of `types`, oldest created first.
+     * `limit` none answers them all, and `0` answers only `total`. `after` is a `next_cursor` this read gave. An empty `types` or a malformed cursor throws `Invalid`.
+     */
+    func edgesFromOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws  -> EdgePage
+    
     func edgesOfType(edgeType: String) throws  -> [Edge]
     
     func edgesTo(id: String) throws  -> [Edge]
+    
+    /**
+     * The edges to an item whose type is one of `types`, as `edges_from_of_types` answers.
+     */
+    func edgesToOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws  -> EdgePage
     
     /**
      * The text that embeds the file item `file` in the body of `id`, which names that file alone; throws `Invalid` where no embed can.
@@ -1208,6 +1219,11 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * Every queued write and what became of it.
      */
     func queue() throws  -> [QueuedWrite]
+    
+    /**
+     * The queued writes with these IDs, as `queue` shows them, without reading the rest of the queue. An ID that names no write is left out.
+     */
+    func queueNamed(ids: [String]) throws  -> [QueuedWrite]
     
     /**
      * Sends a blocked or dead write again.
@@ -1883,6 +1899,22 @@ open func edgesFrom(id: String)throws  -> [Edge]  {
 })
 }
     
+    /**
+     * The edges from an item whose type is one of `types`, oldest created first.
+     * `limit` none answers them all, and `0` answers only `total`. `after` is a `next_cursor` this read gave. An empty `types` or a malformed cursor throws `Invalid`.
+     */
+open func edgesFromOfTypes(id: String, types: [String], limit: UInt32?, after: String?)throws  -> EdgePage  {
+    return try  FfiConverterTypeEdgePage_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_edges_from_of_types(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),
+        FfiConverterSequenceString.lower(types),
+        FfiConverterOptionUInt32.lower(limit),
+        FfiConverterOptionString.lower(after),$0
+    )
+})
+}
+    
 open func edgesOfType(edgeType: String)throws  -> [Edge]  {
     return try  FfiConverterSequenceTypeEdge.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_edges_of_type(
@@ -1897,6 +1929,21 @@ open func edgesTo(id: String)throws  -> [Edge]  {
     uniffi_marfa_core_ffi_fn_method_core_edges_to(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(id),$0
+    )
+})
+}
+    
+    /**
+     * The edges to an item whose type is one of `types`, as `edges_from_of_types` answers.
+     */
+open func edgesToOfTypes(id: String, types: [String], limit: UInt32?, after: String?)throws  -> EdgePage  {
+    return try  FfiConverterTypeEdgePage_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_edges_to_of_types(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),
+        FfiConverterSequenceString.lower(types),
+        FfiConverterOptionUInt32.lower(limit),
+        FfiConverterOptionString.lower(after),$0
     )
 })
 }
@@ -2194,6 +2241,18 @@ open func queue()throws  -> [QueuedWrite]  {
     return try  FfiConverterSequenceTypeQueuedWrite.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_queue(
             self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The queued writes with these IDs, as `queue` shows them, without reading the rest of the queue. An ID that names no write is left out.
+     */
+open func queueNamed(ids: [String])throws  -> [QueuedWrite]  {
+    return try  FfiConverterSequenceTypeQueuedWrite.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_queue_named(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceString.lower(ids),$0
     )
 })
 }
@@ -5950,6 +6009,79 @@ public func FfiConverterTypeEdgeMove_lift(_ buf: RustBuffer) throws -> EdgeMove 
 #endif
 public func FfiConverterTypeEdgeMove_lower(_ value: EdgeMove) -> RustBuffer {
     return FfiConverterTypeEdgeMove.lower(value)
+}
+
+
+/**
+ * A page of one item's edges of chosen types.
+ */
+public struct EdgePage: Equatable, Hashable {
+    public var edges: [Edge]
+    /**
+     * Every edge of those types the copy holds at that end of the item, whatever the page.
+     */
+    public var total: UInt64
+    /**
+     * Where the next page starts; none on the last.
+     */
+    public var nextCursor: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(edges: [Edge], 
+        /**
+         * Every edge of those types the copy holds at that end of the item, whatever the page.
+         */total: UInt64, 
+        /**
+         * Where the next page starts; none on the last.
+         */nextCursor: String?) {
+        self.edges = edges
+        self.total = total
+        self.nextCursor = nextCursor
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension EdgePage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEdgePage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EdgePage {
+        return
+            try EdgePage(
+                edges: FfiConverterSequenceTypeEdge.read(from: &buf), 
+                total: FfiConverterUInt64.read(from: &buf), 
+                nextCursor: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EdgePage, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeEdge.write(value.edges, into: &buf)
+        FfiConverterUInt64.write(value.total, into: &buf)
+        FfiConverterOptionString.write(value.nextCursor, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEdgePage_lift(_ buf: RustBuffer) throws -> EdgePage {
+    return try FfiConverterTypeEdgePage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEdgePage_lower(_ value: EdgePage) -> RustBuffer {
+    return FfiConverterTypeEdgePage.lower(value)
 }
 
 
@@ -22079,10 +22211,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_edges_from() != 41642) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_marfa_core_ffi_checksum_method_core_edges_from_of_types() != 26892) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_marfa_core_ffi_checksum_method_core_edges_of_type() != 45157) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_edges_to() != 56298) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_edges_to_of_types() != 34338) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_embed_text() != 62413) {
@@ -22149,6 +22287,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_queue() != 63256) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_queue_named() != 64636) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_release() != 22939) {
