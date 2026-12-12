@@ -78,6 +78,10 @@ jobs:
             exit 1
           fi
 
+      # Pull requests build only Debug, and an app compiles this package in Release.
+      - name: Build the package in Release
+        run: swift build -c release --product Marfa
+
       - name: Archive the framework
         id: archive
         run: |
