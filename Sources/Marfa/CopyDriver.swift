@@ -90,6 +90,8 @@ public final class CopyDriver: Sendable {
         var running = false
         var again = false
         var recount = false
+        var rounds = 0
+        var settling: Int?
     }
 
     private struct State {
@@ -125,8 +127,19 @@ public final class CopyDriver: Sendable {
     private let clock: Feed.RefillClock
     private let state: Mutex<State>
 
-    // Set while `afterDrain` runs, so a call from it that would wait for the drain running it does not.
-    @TaskLocal private static var settling: ObjectIdentifier?
+    private struct DrainRound: Sendable {
+        let driver: ObjectIdentifier
+        let round: Int
+    }
+
+    // Names the round whose `afterDrain` a task runs in. A task the hook starts inherits it, so it counts only while
+    // `draining.settling` still names that round: a call from it that would wait for the drain running it does not.
+    @TaskLocal private static var settling: DrainRound?
+
+    private var insideDrain: Bool {
+        guard let mark = Self.settling, mark.driver == ObjectIdentifier(self) else { return false }
+        return state.withLock { $0.draining.settling == mark.round }
+    }
 
     /// Starts keeping `copy` in step, hydrating it as `hydration` says.
     ///
@@ -253,11 +266,14 @@ public final class CopyDriver: Sendable {
             case .refused?, .blocked?, .dead?: queued.stuck += 1
             }
         }
+        let deferred = state.withLock { state -> Bool in
+            guard !duringDrain, state.draining.running else { return false }
+            state.draining.recount = true
+            return true
+        }
+        // The read after the drain publishes and clears together, so no answer leaves before the counts show it.
+        if deferred { return writes }
         let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
-            if !duringDrain, state.draining.running {
-                state.draining.recount = true
-                return nil
-            }
             guard ticket > state.countsShown else { return nil }
             state.countsShown = ticket
             return publish(queued, in: &state)
@@ -613,12 +629,13 @@ public final class CopyDriver: Sendable {
 
     // Runs with `draining.running` claimed, and gives it up in the same step that finds nothing more to do, so a drain
     // asked for meanwhile is never lost and no two drains run at once.
-    private func drainRounds() async {
+    private func drainRounds(signingOut: Bool = false) async {
         while true {
-            await drainOnce(signingOut: false)
+            await drainOnce(signingOut: signingOut)
             let released = await releaseSpentKeys()
             let (again, recount, waiters) = state.withLock { state in
-                let again = (state.draining.again || released) && state.holds == 0 && !state.closed
+                let again =
+                    (state.draining.again || released) && (signingOut || state.holds == 0) && !state.closed
                 state.draining.again = false
                 guard !again else { return (true, false, [CheckedContinuation<Bool, Never>]()) }
                 state.draining.running = false
@@ -643,7 +660,15 @@ public final class CopyDriver: Sendable {
         }
         guard may, let report = try? await copy.queue.drain() else { return }
         guard let afterDrain else { return }
-        await Self.$settling.withValue(ObjectIdentifier(self)) { await afterDrain(report) }
+        let round = state.withLock { state -> Int in
+            state.draining.rounds += 1
+            state.draining.settling = state.draining.rounds
+            return state.draining.rounds
+        }
+        await Self.$settling.withValue(DrainRound(driver: ObjectIdentifier(self), round: round)) {
+            await afterDrain(report)
+        }
+        state.withLock { $0.draining.settling = nil }
     }
 
     // Sign-out drains when the app answers `sendFirst`, whatever else stops the driver draining.
@@ -654,13 +679,7 @@ public final class CopyDriver: Sendable {
             state.draining.again = false
             return true
         }
-        await drainOnce(signingOut: true)
-        let waiters = state.withLock { state in
-            state.draining.running = false
-            defer { state.idleWaiters = [] }
-            return state.idleWaiters
-        }
-        Self.wake(waiters)
+        await drainRounds(signingOut: true)
     }
 
     private func releaseSpentKeys() async -> Bool {
@@ -687,7 +706,7 @@ public final class CopyDriver: Sendable {
     /// driver is held it sends nothing, and from `afterDrain` it only asks for another drain.
     @discardableResult
     public func sendNow() async -> SyncCounts {
-        if Self.settling == ObjectIdentifier(self) {
+        if insideDrain {
             scheduleDrain(after: .zero)
             return counts
         }
@@ -737,7 +756,7 @@ public final class CopyDriver: Sendable {
         retry?.cancel()
         following?.cancel()
         await following?.value
-        let fromDrain = Self.settling == ObjectIdentifier(self)
+        let fromDrain = insideDrain
         await waitUntil { state in (fromDrain || !state.draining.running) && !state.hydrating.running }
     }
 
@@ -800,19 +819,24 @@ public final class CopyDriver: Sendable {
     /// Stops the driver and closes the copy.
     ///
     /// The driver takes no new write from the moment this starts. Every write it took is already in the copy's queue.
-    /// A call made while another is closing waits for it.
+    /// A drain already running ends first, with every drain asked of it. A call made while another is closing waits for
+    /// it, except from `afterDrain`, where neither call waits for the drain running it.
     public func close() async {
-        let closing = state.withLock { state -> Task<Void, Never> in
-            if let closing = state.closeTask { return closing }
+        let fromDrain = insideDrain
+        let (closing, began) = state.withLock { state -> (Task<Void, Never>, Bool) in
+            if let closing = state.closeTask { return (closing, false) }
             state.closing = true
-            let closing = Task { await self.performClose() }
+            let closing = Task { await self.performClose(waitingForDrain: !fromDrain) }
             state.closeTask = closing
-            return closing
+            return (closing, true)
         }
+        // A close begun elsewhere may be waiting for the drain this call runs in.
+        if fromDrain, !began { return }
         await closing.value
     }
 
-    private func performClose() async {
+    private func performClose(waitingForDrain: Bool) async {
+        if waitingForDrain { await waitUntil { !$0.draining.running } }
         let (tasks, watchers, sinks, waiters) = state.withLock { state in
             state.closed = true
             let tasks = [state.following, state.hydrating.retry, state.draining.timer].compactMap { $0 }
