@@ -171,6 +171,33 @@ struct ConnectorSettingsTests {
         }
     }
 
+    // The witness: the multiline text setting shows its value, so the secret's sentinel check would see one.
+    @Test func multilineIsReadAndASecretStillHoldsNoValue() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            ok(
+                """
+                {"plugin":"rss","settings":[
+                  {"name":"key","label":"Key","kind":"text","choices":null,"secret":false,"required":true,
+                   "multiline":true,"default":null,"value":"\(sentinel)-key","set":true,"unreadable":false},
+                  {"name":"note","label":"Note","kind":"text","choices":null,"secret":false,"required":false,
+                   "multiline":false,"default":null,"value":"\(sentinel)-plain","set":true,"unreadable":false},
+                  {"name":"plain","label":"Plain","kind":"text","choices":null,"secret":false,"required":false,
+                   "default":null,"value":null,"set":false,"unreadable":false},
+                  {"name":"pem","label":"PEM","kind":"text","choices":null,"secret":true,"required":true,
+                   "multiline":true,"default":"\(sentinel)-default","value":"\(sentinel)","set":true,
+                   "unreadable":false}
+                ],"missing":[]}
+                """)
+        }
+        try await withServer(scripted) { server in
+            let read = try await server.connectorSettings(ofPlugin: "rss")
+            #expect(read.settings.map(\.isMultiline) == [true, false, false, true])
+            #expect(read.settings[3].state == .secret(.set) && read.settings[3].isSecret)
+            #expect(!shown(read.settings[3]).contains(sentinel), "\(shown(read.settings[3]))")
+            #expect(shown(read.settings[0]).contains("\(sentinel)-key"))
+        }
+    }
+
     @Test func aChangeSendsEachValueAsTypedAndAnswersTheSettingsAfter() async throws {
         let scripted = ScriptedAuthServer { _ in ok(settingsJSON) }
         try await withServer(scripted) { server in

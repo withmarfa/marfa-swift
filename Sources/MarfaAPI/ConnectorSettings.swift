@@ -45,6 +45,8 @@ public struct ConnectorSetting: Sendable, Hashable, Identifiable {
     public let kind: Kind
     public let isRequired: Bool
     public let isSecret: Bool
+    /// Whether the value spans several lines, such as a private key, so an app draws a multi-line field.
+    public let isMultiline: Bool
     public let state: State
 }
 
@@ -173,6 +175,7 @@ extension ConnectorSetting {
         label = try object.text("label")
         isRequired = try object.flag("required")
         isSecret = try object.flag("secret")
+        isMultiline = object["multiline"]?.bool == true
         switch try object.text("kind") {
         case "text": kind = .text
         case "number": kind = .number
