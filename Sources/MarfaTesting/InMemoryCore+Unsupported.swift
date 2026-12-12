@@ -52,7 +52,6 @@ extension InMemoryCore {
     }
 
 
-
     func embedText(id: String, file: String) throws -> String {
         try unsupported("items.embedText")
     }
@@ -114,7 +113,6 @@ extension InMemoryCore {
     func putBlob(path: String, mimeType: String?) throws -> QueuedWrite {
         try unsupported("blobs.put")
     }
-
 
     func thumbnail(id: String) throws -> Thumbnail? {
         try unsupported("items.thumbnail")
