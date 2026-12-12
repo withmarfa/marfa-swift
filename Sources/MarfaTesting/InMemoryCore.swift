@@ -211,6 +211,50 @@ final class InMemoryCore: CoreProtocol, Sendable {
         state.withLock { $0.edgesInOrder.filter { $0.toId == id } }
     }
 
+    func edgesFromOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws -> EdgePage {
+        try edgePage(types: types, limit: limit, after: after) { $0.fromId == id }
+    }
+
+    func edgesToOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws -> EdgePage {
+        try edgePage(types: types, limit: limit, after: after) { $0.toId == id }
+    }
+
+    private func edgePage(
+        types: [String], limit: UInt32?, after: String?, at end: (Edge) -> Bool
+    ) throws -> EdgePage {
+        guard !types.isEmpty else { throw Refuse.invalid("types names no edge type") }
+        let position = try after.map { cursor -> (String, String) in
+            guard let bar = cursor.firstIndex(of: "|") else {
+                throw Refuse.invalid("the cursor is not one this read gave")
+            }
+            return (String(cursor[..<bar]), String(cursor[cursor.index(after: bar)...]))
+        }
+        let matching = state.withLock { state in
+            state.edges.values.filter { end($0) && types.contains($0.edgeType) }
+                .sorted { Self.precedes($0, $1) }
+        }
+        let rest =
+            position.map { position in
+                matching.filter { Self.precedes(position, ($0.createdAt, $0.id)) }
+            } ?? matching
+        guard let limit, rest.count > Int(limit) else {
+            return EdgePage(edges: rest, total: UInt64(matching.count), nextCursor: nil)
+        }
+        let page = Array(rest.prefix(Int(limit)))
+        return EdgePage(
+            edges: page, total: UInt64(matching.count),
+            nextCursor: page.last.map { "\($0.createdAt)|\($0.id)" })
+    }
+
+    private static func precedes(_ lhs: Edge, _ rhs: Edge) -> Bool {
+        precedes((lhs.createdAt, lhs.id), (rhs.createdAt, rhs.id))
+    }
+
+    private static func precedes(_ lhs: (String, String), _ rhs: (String, String)) -> Bool {
+        lhs.0.utf8.elementsEqual(rhs.0.utf8)
+            ? lhs.1.utf8.lexicographicallyPrecedes(rhs.1.utf8) : lhs.0.utf8.lexicographicallyPrecedes(rhs.0.utf8)
+    }
+
     func edgesOfType(edgeType: String) throws -> [Edge] {
         state.withLock { $0.edgesInOrder.filter { $0.edgeType == edgeType } }
     }

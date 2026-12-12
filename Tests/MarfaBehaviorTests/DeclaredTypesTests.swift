@@ -120,7 +120,16 @@ struct DeclaredTypesOffline {
         try await copy.declareTypes([
             ["id": "app.notes.memo", "parent": "core.note", "display_hints": ["title_field": "heading"]],
             ["id": "app.notes.plain", "parent": "app.notes.memo", "fields": ["heading": ["type": "string"]]],
+            ["id": "app.notes.base", "fields": ["zeta": ["type": "string"], "alpha": ["type": "string"]]],
+            [
+                "id": "app.notes.child", "parent": "app.notes.base",
+                "fields": ["beta": ["type": "string"], "zeta": ["type": "string", "label": "Last"]],
+            ],
         ])
+        let child = try await copy.catalog.itemType("app.notes.child")
+        #expect(
+            child.fields.map(\.name) == ["zeta", "alpha", "beta"], "declared order, a redefined field in its place")
+        #expect(child.fields.first?.label == "Last")
         let memo = try await copy.catalog.itemType("app.notes.memo")
         #expect(memo.parent == "core.note")
         #expect(memo.titleField == "heading")

@@ -252,16 +252,21 @@ enum Declaring {
         guard let row = declared[id] else { return given[id] }
         let parent = Properties.string(row, "parent").flatMap { $0 == id ? nil : $0 }
         let inherited = parent.flatMap { resolve($0, declared: declared, given: given, depth: depth + 1) }
-        var fields = Dictionary(uniqueKeysWithValues: (inherited?.fields ?? []).map { (Array($0.name.utf8), $0) })
+        var fields = inherited?.fields ?? []
         for member in Properties.object(row, "fields")?.members ?? [] {
             guard case .object(let definition) = member.value else { continue }
             var required = false
             if case .bool(true)? = Properties.value(definition, "required") { required = true }
             let labeled = Self.labeled(definition, name: member.key)
-            fields[Array(member.key.utf8)] = TypeField(
+            let field = TypeField(
                 name: member.key, fieldType: Properties.string(definition, "type") ?? "", required: required,
                 label: Properties.string(definition, "label") ?? DerivedNames.label(fromName: member.key),
                 description: Properties.string(definition, "description"), declaredBy: id, definition: labeled)
+            if let place = fields.firstIndex(where: { $0.name == member.key }) {
+                fields[place] = field
+            } else {
+                fields.append(field)
+            }
         }
         let hints = Properties.object(row, "display_hints")
         var version: Int64 = 0
@@ -279,7 +284,7 @@ enum Declaring {
                     fromLabel: label.flatMap { $0.isEmpty ? nil : $0 } ?? DerivedNames.label(fromID: id)),
             description: Properties.string(row, "description"),
             parent: parent, version: version, revision: Properties.string(row, "revision"),
-            fields: fields.values.sorted { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) },
+            fields: fields,
             tables: inherited?.tables ?? JsonObject(members: []),
             titleField: hints.flatMap { Properties.string($0, "title_field") } ?? inherited?.titleField,
             bodyField: hints.flatMap { Properties.string($0, "body_field") } ?? inherited?.bodyField,

@@ -184,6 +184,28 @@ public struct Edge: Sendable, Hashable {
     }
 }
 
+/// One page of an item's edges of chosen types, from ``Edges/from(_:types:limit:after:)`` or
+/// ``Edges/to(_:types:limit:after:)``.
+public struct EdgePage: Sendable, Hashable {
+    public var edges: [Edge]
+    /// Every edge of those types the copy holds at that end of the item, whatever the page.
+    public var total: UInt64
+    /// Where the next page starts; none on the last.
+    public var nextCursor: String?
+
+    public init(edges: [Edge], total: UInt64, nextCursor: String?) {
+        self.edges = edges
+        self.total = total
+        self.nextCursor = nextCursor
+    }
+
+    package init(_ core: MarfaCore.EdgePage) {
+        edges = core.edges.map(Edge.init)
+        total = core.total
+        nextCursor = core.nextCursor
+    }
+}
+
 /// A create, before it is queued.
 public struct Draft: Sendable, Hashable {
     public var type: String

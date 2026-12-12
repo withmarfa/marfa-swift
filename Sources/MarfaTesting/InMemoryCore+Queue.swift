@@ -11,6 +11,13 @@ extension InMemoryCore {
         }
     }
 
+    func queueNamed(ids: [String]) throws -> [QueuedWrite] {
+        let named = Set(ids)
+        return state.withLock { state in
+            state.entries.filter { $0.inQueue && named.contains($0.write.id) }.map(\.write)
+        }
+    }
+
     func drain(stop: Stop?) throws -> DrainReport {
         draining.lock()
         defer { draining.unlock() }
