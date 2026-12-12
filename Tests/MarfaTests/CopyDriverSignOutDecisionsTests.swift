@@ -20,20 +20,26 @@ struct ACopyDriverAskingBeforeSigningOut {
     }
 
     // The person answers after the drain delay, so the drain the saved text scheduled comes due while signing out and
-    // sends nothing.
+    // sends nothing. The drain reads the queue even when it sends nothing, which is how the test knows it has run.
     @Test func textSavedDuringASignOutThatIsCanceledIsStillSent() async throws {
         let rig = try await ACopyDriver.rig()
         let result = try await rig.driver.signOut(
             store: Self.store, using: nil,
             savingTextWith: { _ = try await rig.driver.update(rig.id, rig.edit(["title": "typed"])) },
             deciding: { _ in
-                try? await rig.letTimePass(.milliseconds(600))
-                try? await Task.sleep(for: .milliseconds(300))
+                let before = rig.fake.queueReads
+                do {
+                    try await rig.letTimePass(.milliseconds(600))
+                    try await eventually("the drain that came due while signing out ran") {
+                        rig.fake.queueReads > before
+                    }
+                } catch { Issue.record(error) }
+                #expect(ACopyDriver.updates(rig).allSatisfy { $0.verdict == nil }, "a drain sent while signing out")
                 return .cancel
             })
         #expect(result == .canceled)
         #expect(ACopyDriver.updates(rig).count == 1)
-        try await eventually("the text saved during the sign-out was sent", within: 3) {
+        try await eventually("the text saved during the sign-out was sent") {
             ACopyDriver.updates(rig).allSatisfy { $0.verdict == .accepted }
         }
     }
