@@ -663,12 +663,13 @@ public struct Edges: Sendable {
         try await holder.run { core in try core.edgesTo(id: id).map(Edge.init) }
     }
 
-    /// One page of the edges the copy holds from one item whose type is one of `types`, oldest created first.
+    /// One page of the edges the copy holds from one item whose type is one of `types`, unsent ones included, oldest
+    /// created first.
     ///
     /// `limit` and ``EdgePage/total`` span all of `types` together, so a limit for each type is one call for each
     /// type. With no `limit` the page holds every edge, and `0` reads only the total. Pass a page's
     /// ``EdgePage/nextCursor`` as `after` to read the next. Throws `invalid` for no `types`, a negative `limit` or an
-    /// `after` no page gave.
+    /// `after` that is not a cursor.
     public func from(_ id: String, types: [String], limit: Int? = nil, after cursor: String? = nil) async throws
         -> EdgePage
     {
@@ -691,7 +692,7 @@ public struct Edges: Sendable {
 
     private static func pageSize(_ limit: Int?) throws -> UInt32? {
         guard let limit else { return nil }
-        guard limit >= 0 else { throw MarfaError.invalid(message: "a limit is not negative") }
+        guard limit >= 0 else { throw MarfaError.invalid(message: "limit must not be negative") }
         return UInt32(clamping: limit)
     }
 
