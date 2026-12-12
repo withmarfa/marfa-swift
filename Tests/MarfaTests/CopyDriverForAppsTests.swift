@@ -93,28 +93,104 @@ struct ACopyDriverForApps {
     }
 
     @Test func aTaskTheHookStartsSendsAndClosesAsAnyCallerDoesOnceTheHookHasEnded() async throws {
-        for _ in 0..<3 {
-            let target = Mutex<Rig?>(nil)
-            let child = Mutex<Task<QueuedWrite?, Never>?>(nil)
-            let rig = try await ACopyDriver.rig { _ in
-                guard let rig = target.withLock({ $0 }), child.withLock({ $0 }) == nil else { return }
-                let task = Task { () -> QueuedWrite? in
-                    // Starts its work after the hook that made it has returned.
-                    try? await Task.sleep(for: .milliseconds(50))
-                    let write = try? await rig.driver.updateAsRead(rig.id, rig.edit(["body": "b"]))
-                    await rig.driver.sendNow()
-                    await rig.driver.close()
-                    return write
-                }
-                child.withLock { $0 = task }
+        let target = Mutex<Rig?>(nil)
+        let child = Mutex<Task<QueuedWrite?, Never>?>(nil)
+        let (drained, drainedNow) = AsyncStream<Void>.makeStream()
+        let rig = try await ACopyDriver.rig { _ in
+            guard let rig = target.withLock({ $0 }), child.withLock({ $0 }) == nil else { return }
+            let task = Task { () -> QueuedWrite? in
+                // Waits until the drain that ran the hook has ended, so no drain is running to send the write for it.
+                for await _ in drained { break }
+                let write = try? await rig.driver.updateAsRead(rig.id, rig.edit(["body": "b"]))
+                await rig.driver.sendNow()
+                await rig.driver.close()
+                return write
             }
-            target.withLock { $0 = rig }
-            _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
-            await rig.driver.sendNow()
-            let task = try #require(child.withLock { $0 })
-            let write = try #require(await task.value)
-            #expect(rig.fake.writes.first { $0.id == write.id }?.verdict == .accepted, "the task's write was not sent")
+            child.withLock { $0 = task }
         }
+        target.withLock { $0 = rig }
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        await rig.driver.sendNow()
+        drainedNow.yield()
+        let task = try #require(child.withLock { $0 })
+        let write = try #require(await task.value)
+        // The write's own drain waits on the manual clock, so only the task's `sendNow()` can send it.
+        #expect(rig.fake.writes.first { $0.id == write.id }?.verdict == .accepted, "the task's write was not sent")
+    }
+
+    @Test func aCloseFromTheHookReturnsAndClosesOnceTheDrainHasSentWhatTheHookWrote() async throws {
+        let target = Mutex<Rig?>(nil)
+        let made = Mutex<QueuedWrite?>(nil)
+        let closeReturned = Mutex(false)
+        let rig = try await ACopyDriver.rig { _ in
+            guard let rig = target.withLock({ $0 }), made.withLock({ $0 }) == nil else { return }
+            let write = try? await rig.driver.updateAsRead(rig.id, rig.edit(["body": "b"]))
+            made.withLock { $0 = write }
+            await rig.driver.close()
+            closeReturned.withLock { $0 = true }
+        }
+        target.withLock { $0 = rig }
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        await rig.driver.sendNow()
+        #expect(closeReturned.withLock { $0 })
+        await rig.driver.close()
+        let write = try #require(made.withLock { $0 })
+        #expect(rig.fake.writes.first { $0.id == write.id }?.verdict == .accepted, "the close dropped the hook's write")
+        await #expect(throws: MarfaError.self) { try await rig.driver.write { _ in } }
+    }
+
+    static let roundCap = 50
+
+    // Asks for a drain on every round, up to a cap that only ends the test when nothing else ends the drain.
+    static func ask(_ rig: Rig, rounds: borrowing Mutex<Int>) async {
+        let round = rounds.withLock { rounds -> Int in
+            rounds += 1
+            return rounds
+        }
+        guard round < roundCap else { return }
+        await rig.driver.sendNow()
+    }
+
+    @Test func aHookThatAsksForADrainEveryRoundDoesNotKeepACloseWaiting() async throws {
+        let target = Mutex<Rig?>(nil)
+        let rounds = Mutex(0)
+        let entered = Mutex(0)
+        let rig = try await ACopyDriver.rig { _ in
+            guard let rig = target.withLock({ $0 }) else { return }
+            let round = entered.withLock { entered -> Int in
+                entered += 1
+                return entered
+            }
+            if round == 2 {
+                // Holds the second round until the close has begun, which a write through the driver is refused by.
+                while (try? await rig.driver.write { _ in }) != nil {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            await Self.ask(rig, rounds: rounds)
+        }
+        target.withLock { $0 = rig }
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        let sending = Task { await rig.driver.sendNow() }
+        try await eventually("the hook ran a second round") { entered.withLock { $0 } >= 2 }
+        await rig.driver.close()
+        await sending.value
+        #expect(rounds.withLock { $0 } < Self.roundCap, "the close waited for the hook to stop asking")
+    }
+
+    @Test func aHookThatAsksForADrainEveryRoundDoesNotKeepTheSignOutDrainGoing() async throws {
+        let target = Mutex<Rig?>(nil)
+        let rounds = Mutex(0)
+        let rig = try await ACopyDriver.rig { _ in
+            guard let rig = target.withLock({ $0 }) else { return }
+            await Self.ask(rig, rounds: rounds)
+        }
+        target.withLock { $0 = rig }
+        _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        try rig.driver.beginSigningOut()
+        await rig.driver.drainForSignOut()
+        #expect(rounds.withLock { $0 } == 1, "the sign-out drain ran a round for a bare ask")
+        await rig.driver.close()
     }
 
     @Test func aCloseDuringTheHookLetsTheDrainTheHookAskedForRunFirst() async throws {
@@ -142,15 +218,17 @@ struct ACopyDriverForApps {
         #expect(rig.fake.writes.first { $0.id == write.id }?.verdict == .accepted, "the close dropped the drain")
     }
 
-    @Test func theSignOutDrainShowsItsCountsAndRunsTheDrainTheHookAskedFor() async throws {
+    @Test func theSignOutDrainShowsItsCountsAndRunsAnotherRoundForAWriteSavedMeanwhile() async throws {
         let target = Mutex<Rig?>(nil)
         let made = Mutex<QueuedWrite?>(nil)
         let rig = try await ACopyDriver.rig { _ in
             guard let rig = target.withLock({ $0 }), made.withLock({ $0 }) == nil else { return }
-            let write = try? await rig.copy.items.create(
-                Draft(type: "core.note", properties: ["title": "N", "body": "n"]))
+            let write = try? await rig.driver.savingText {
+                try await rig.driver.write {
+                    try await $0.items.create(Draft(type: "core.note", properties: ["title": "N", "body": "n"]))
+                }
+            }
             made.withLock { $0 = write }
-            await rig.driver.sendNow()
         }
         target.withLock { $0 = rig }
         _ = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
@@ -161,7 +239,7 @@ struct ACopyDriverForApps {
         let write = try #require(made.withLock { $0 })
         #expect(
             rig.fake.writes.first { $0.id == write.id }?.verdict == .accepted,
-            "the drain the hook asked for did not run")
+            "the write saved during the drain was not sent")
         #expect(rig.driver.counts == SyncCounts.none, "the counts still showed a write the server took")
         await rig.driver.close()
     }

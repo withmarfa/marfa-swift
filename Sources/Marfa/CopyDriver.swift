@@ -89,6 +89,7 @@ public final class CopyDriver: Sendable {
         var ticket = 0
         var running = false
         var again = false
+        var writes = 0
         var recount = false
         var rounds = 0
         var settling: Int?
@@ -145,7 +146,11 @@ public final class CopyDriver: Sendable {
     ///
     /// `afterDrain` gets the report of every drain the driver runs, before the driver releases writes on a spent key
     /// and reads the counts, so what it changes in the queue shows in the same counts. It may write through the driver,
-    /// which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain.
+    /// which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain, and
+    /// ``close()`` from it returns before the copy is closed.
+    ///
+    /// Once the driver is closing or signing out, only a write made through the driver since the last drain began, or a
+    /// released write on a spent key, runs another drain.
     public convenience init(
         copy: WorkingCopy, hydrating hydration: CopyHydration, answeredWrites: AnsweredWrites = .clearedByDriver,
         afterDrain: (@Sendable (DrainReport) async -> Void)? = nil
@@ -584,6 +589,7 @@ public final class CopyDriver: Sendable {
     }
 
     private func wrote() async {
+        state.withLock { $0.draining.writes += 1 }
         await readCounts()
         scheduleDrain(after: pace.drainDelay)
     }
@@ -628,14 +634,18 @@ public final class CopyDriver: Sendable {
     }
 
     // Runs with `draining.running` claimed, and gives it up in the same step that finds nothing more to do, so a drain
-    // asked for meanwhile is never lost and no two drains run at once.
+    // asked for meanwhile is never lost and no two drains run at once. While closing or signing out, a bare ask is
+    // ignored: writes are refused then, so a hook that asks on every round cannot keep the loop going.
     private func drainRounds(signingOut: Bool = false) async {
         while true {
+            let writesBefore = state.withLock { $0.draining.writes }
             await drainOnce(signingOut: signingOut)
             let released = await releaseSpentKeys()
             let (again, recount, waiters) = state.withLock { state in
-                let again =
-                    (state.draining.again || released) && (signingOut || state.holds == 0) && !state.closed
+                let asked =
+                    state.closing || state.signingOut
+                    ? state.draining.writes != writesBefore : state.draining.again
+                let again = (asked || released) && (signingOut || state.holds == 0) && !state.closed
                 state.draining.again = false
                 guard !again else { return (true, false, [CheckedContinuation<Bool, Never>]()) }
                 state.draining.running = false
@@ -703,11 +713,12 @@ public final class CopyDriver: Sendable {
     /// Sends the queue once and answers the counts.
     ///
     /// A drain already running is not run beside: the call asks it to drain once more and waits for it. While the
-    /// driver is held it sends nothing, and from `afterDrain` it only asks for another drain.
+    /// driver is held it sends nothing, and from `afterDrain` it only asks for another drain, which runs only while the
+    /// driver is not closing or signing out.
     @discardableResult
     public func sendNow() async -> SyncCounts {
         if insideDrain {
-            scheduleDrain(after: .zero)
+            state.withLock { $0.draining.again = true }
             return counts
         }
         var asked = false
@@ -819,24 +830,25 @@ public final class CopyDriver: Sendable {
     /// Stops the driver and closes the copy.
     ///
     /// The driver takes no new write from the moment this starts. Every write it took is already in the copy's queue.
-    /// A drain already running ends first, with every drain asked of it. A call made while another is closing waits for
-    /// it, except from `afterDrain`, where neither call waits for the drain running it.
+    /// A drain already running ends first, running again only for writes made through the driver meanwhile. A call made
+    /// while another is closing waits for it.
+    ///
+    /// Called from `afterDrain`, it starts the close and returns before the copy is closed, since the close waits for
+    /// the drain running the hook.
     public func close() async {
-        let fromDrain = insideDrain
-        let (closing, began) = state.withLock { state -> (Task<Void, Never>, Bool) in
-            if let closing = state.closeTask { return (closing, false) }
+        let closing = state.withLock { state -> Task<Void, Never> in
+            if let closing = state.closeTask { return closing }
             state.closing = true
-            let closing = Task { await self.performClose(waitingForDrain: !fromDrain) }
+            let closing = Task { await self.performClose() }
             state.closeTask = closing
-            return (closing, true)
+            return closing
         }
-        // A close begun elsewhere may be waiting for the drain this call runs in.
-        if fromDrain, !began { return }
+        if insideDrain { return }
         await closing.value
     }
 
-    private func performClose(waitingForDrain: Bool) async {
-        if waitingForDrain { await waitUntil { !$0.draining.running } }
+    private func performClose() async {
+        await waitUntil { !$0.draining.running }
         let (tasks, watchers, sinks, waiters) = state.withLock { state in
             state.closed = true
             let tasks = [state.following, state.hydrating.retry, state.draining.timer].compactMap { $0 }
