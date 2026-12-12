@@ -24,7 +24,7 @@ jobs:
   build:
     name: Build the core
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 90
     outputs:
       version: ${{ steps.version.outputs.version }}
       checksum: ${{ steps.archive.outputs.checksum }}
@@ -77,6 +77,10 @@ jobs:
             echo "::error::The glue, the wire types or the client are not what the pinned commit generates."
             exit 1
           fi
+
+      # Pull requests build only Debug, and an app compiles this package in Release.
+      - name: Build the package in Release
+        run: swift build -c release --product Marfa
 
       - name: Archive the framework
         id: archive
