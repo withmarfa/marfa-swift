@@ -51,13 +51,7 @@ extension InMemoryCore {
         try unsupported("dataVersion")
     }
 
-    func edgesFromOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws -> EdgePage {
-        try unsupported("edgesFromOfTypes")
-    }
 
-    func edgesToOfTypes(id: String, types: [String], limit: UInt32?, after: String?) throws -> EdgePage {
-        try unsupported("edgesToOfTypes")
-    }
 
     func embedText(id: String, file: String) throws -> String {
         try unsupported("items.embedText")
@@ -121,9 +115,6 @@ extension InMemoryCore {
         try unsupported("blobs.put")
     }
 
-    func queueNamed(ids: [String]) throws -> [QueuedWrite] {
-        try unsupported("queueNamed")
-    }
 
     func thumbnail(id: String) throws -> Thumbnail? {
         try unsupported("items.thumbnail")
