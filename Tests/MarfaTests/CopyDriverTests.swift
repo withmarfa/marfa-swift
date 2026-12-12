@@ -45,7 +45,10 @@ struct ACopyDriver {
         }
     }
 
-    static func rig(platform: PlatformSignals = .silent) async throws -> Rig {
+    static func rig(
+        platform: PlatformSignals = .silent, answeredWrites: CopyDriver.AnsweredWrites = .clearedByDriver,
+        afterDrain: (@Sendable (DrainReport) async -> Void)? = nil
+    ) async throws -> Rig {
         let fake = WorkingCopy.fake(itemTypes: [noteType])
         let created = try await fake.copy.items.create(
             Draft(type: "core.note", properties: ["title": "A", "body": "a"]))
@@ -55,8 +58,8 @@ struct ACopyDriver {
         let version = try #require(try await fake.copy.items.get(id)).version
         let clock = ManualClock()
         let driver = CopyDriver(
-            copy: fake.copy, hydrating: CopyHydration(types: ["*"], tier: .all), pace: pace, clock: .init(clock),
-            platform: platform)
+            copy: fake.copy, hydrating: CopyHydration(types: ["*"], tier: .all), answeredWrites: answeredWrites,
+            afterDrain: afterDrain, pace: pace, clock: .init(clock), platform: platform)
         return Rig(fake: fake, clock: clock, driver: driver, id: id, version: version)
     }
 
