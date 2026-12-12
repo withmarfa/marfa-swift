@@ -153,6 +153,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var watchGate: DispatchSemaphore?
         var watchGated = false
         var withdrawable: Set<String> = []
+        var queued: [MarfaCore.QueuedWrite] = []
         var answered: Set<String> = []
         var refused: Set<String> = []
         var catchUpChangesCatalog = false
@@ -504,14 +505,24 @@ final class FakeCore: Core, @unchecked Sendable {
         state.withLock { state in
             let named = state.answered.intersection(ids)
             state.answered.subtract(named)
+            state.queued.removeAll { write in
+                guard ids.contains(write.id) else { return false }
+                switch write.verdict {
+                case .accepted?, .merged?, .conflicted?: return true
+                default: return false
+                }
+            }
             return UInt64(named.count)
         }
     }
 
-    override func queue() throws -> [MarfaCore.QueuedWrite] { [] }
+    override func queue() throws -> [MarfaCore.QueuedWrite] { state.withLock { $0.queued } }
 
     override func discard(id: String) throws -> Bool {
-        state.withLock { $0.refused.remove(id) != nil }
+        state.withLock { state in
+            state.queued.removeAll { $0.id == id }
+            return state.refused.remove(id) != nil
+        }
     }
 
     override func drain(stop: MarfaCore.Stop?) throws -> MarfaCore.DrainReport {
