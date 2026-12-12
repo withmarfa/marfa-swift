@@ -51,7 +51,6 @@ extension InMemoryCore {
         try unsupported("dataVersion")
     }
 
-
     func embedText(id: String, file: String) throws -> String {
         try unsupported("items.embedText")
     }
