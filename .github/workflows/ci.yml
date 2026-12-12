@@ -108,7 +108,7 @@ jobs:
       && (needs.changes.result != 'success' || needs.changes.outputs.validate != 'false')
       && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
     runs-on: xcode-27
-    # About twice a run that builds the core: 20 minutes of core, 40 of tests, then 20 of both sample builds.
+    # About twice a run that builds the core: 20 minutes of core, 20 of the build and tests, then 20 of both sample builds.
     timeout-minutes: 120
     # Inside the workspace: actions/cache refuses a path with `..` in it.
     env:
