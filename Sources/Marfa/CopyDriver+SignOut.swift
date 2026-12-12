@@ -31,6 +31,8 @@ extension CopyDriver {
     /// What the app decides about unsent writes before signing out.
     public enum SignOutDecision: Sendable, Hashable {
         /// Send them now, then ask again about any the server did not take.
+        ///
+        /// The drain runs even while the driver is held, and `afterDrain` gets its report.
         case sendFirst
         /// Take the named writes out of the queue and keep the rest in the store.
         ///
@@ -139,7 +141,7 @@ extension CopyDriver {
                         return .canceled
                     case .sendFirst:
                         agreed = nil
-                        _ = try? await copy.queue.drain()
+                        await drainForSignOut()
                         continue reading
                     case .keepStore, .removeStore:
                         agreed = Agreement(

@@ -48,11 +48,21 @@ public struct CopyHydration: Sendable, Hashable {
 /// and a driver that is released loses none.
 ///
 /// Each time it reads the queue, it clears the writes the server accepted, merged or conflicted, except those named
-/// through ``writeKeepingAnswer(_:)`` or ``keepAnswers(for:)``. Refused, blocked and dead writes stay. It clears nothing
-/// while signing out.
+/// through ``writeKeepingAnswer(_:)`` or ``keepAnswers(for:)``, unless it was made with
+/// ``AnsweredWrites/clearedByApp``. Refused, blocked and dead writes stay. It clears nothing while signing out.
 ///
-/// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, so the copy follows its server.
+/// The driver holds one ``WorkingCopy/updates()`` sequence for as long as it lives, except while ``hold()`` holds it,
+/// so the copy follows its server.
 public final class CopyDriver: Sendable {
+    /// Who clears the writes the server accepted, merged or conflicted from the queue.
+    public enum AnsweredWrites: Sendable, Hashable {
+        /// The driver clears each one whenever it reads the queue, unless the app keeps it by name.
+        case clearedByDriver
+        /// The driver never clears one, so an app that reads answers across launches finds them; the app clears them
+        /// with ``Queue/forgetAnswered(ids:)``.
+        case clearedByApp
+    }
+
     /// The copy the driver keeps in step.
     public let copy: WorkingCopy
 
@@ -79,9 +89,11 @@ public final class CopyDriver: Sendable {
         var ticket = 0
         var running = false
         var again = false
+        var recount = false
     }
 
     private struct State {
+        var hydration: CopyHydration
         var counts = SyncCounts.none
         var countsRead = 0
         var countsShown = 0
@@ -99,28 +111,54 @@ public final class CopyDriver: Sendable {
         var keptAnswered: Set<String> = []
         var naming = 0
         var catchingUp = false
+        var holds = 0
         var following: Task<Void, Never>?
         var watchers: [PlatformWatch] = []
+        // Callers waiting for a drain or a hydration to end; each checks its own condition again when woken.
+        var idleWaiters: [CheckedContinuation<Bool, Never>] = []
     }
 
-    let hydration: CopyHydration
+    /// Who clears answered writes, as the app chose when it made the driver.
+    public let answeredWrites: AnsweredWrites
+    let afterDrain: (@Sendable (DrainReport) async -> Void)?
     let pace: Pace
     private let clock: Feed.RefillClock
-    private let state = Mutex(State())
+    private let state: Mutex<State>
+
+    // Set while `afterDrain` runs, so a call from it that would wait for the drain running it does not.
+    @TaskLocal private static var settling: ObjectIdentifier?
 
     /// Starts keeping `copy` in step, hydrating it as `hydration` says.
-    public convenience init(copy: WorkingCopy, hydrating hydration: CopyHydration) {
-        self.init(copy: copy, hydrating: hydration, pace: .standard, clock: .continuous, platform: .live)
+    ///
+    /// `afterDrain` gets the report of every drain the driver runs, before the driver releases writes on a spent key
+    /// and reads the counts, so what it changes in the queue shows in the same counts. It may write through the driver,
+    /// which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain.
+    public convenience init(
+        copy: WorkingCopy, hydrating hydration: CopyHydration, answeredWrites: AnsweredWrites = .clearedByDriver,
+        afterDrain: (@Sendable (DrainReport) async -> Void)? = nil
+    ) {
+        self.init(
+            copy: copy, hydrating: hydration, answeredWrites: answeredWrites, afterDrain: afterDrain, pace: .standard,
+            clock: .continuous, platform: .live)
     }
 
     init(
-        copy: WorkingCopy, hydrating hydration: CopyHydration, pace: Pace, clock: Feed.RefillClock,
+        copy: WorkingCopy, hydrating hydration: CopyHydration, answeredWrites: AnsweredWrites = .clearedByDriver,
+        afterDrain: (@Sendable (DrainReport) async -> Void)? = nil, pace: Pace, clock: Feed.RefillClock,
         platform: PlatformSignals
     ) {
         self.copy = copy
-        self.hydration = hydration
+        self.answeredWrites = answeredWrites
+        self.afterDrain = afterDrain
         self.pace = pace
         self.clock = clock
+        state = Mutex(State(hydration: hydration))
+        follow()
+        let watchers = platform.start(self)
+        state.withLock { $0.watchers = watchers }
+    }
+
+    private func follow() {
         let updates = copy.updates()
         let following = Task { [weak self] in
             for await update in updates {
@@ -128,11 +166,30 @@ public final class CopyDriver: Sendable {
                 await self.hear(update)
             }
         }
-        let watchers = platform.start(self)
-        state.withLock {
-            $0.following = following
-            $0.watchers = watchers
+        let unwanted = state.withLock { state -> Task<Void, Never>? in
+            guard !state.closed, state.holds == 0 else { return following }
+            state.following = following
+            return nil
         }
+        unwanted?.cancel()
+    }
+
+    private func waitUntil(_ ready: (inout State) -> Bool) async {
+        while true {
+            let done = await withCheckedContinuation { (waiting: CheckedContinuation<Bool, Never>) in
+                let now = state.withLock { state -> Bool in
+                    if ready(&state) { return true }
+                    state.idleWaiters.append(waiting)
+                    return false
+                }
+                if now { waiting.resume(returning: true) }
+            }
+            if done { return }
+        }
+    }
+
+    private static func wake(_ waiters: [CheckedContinuation<Bool, Never>]) {
+        for waiter in waiters { waiter.resume(returning: false) }
     }
 
     deinit {
@@ -177,8 +234,10 @@ public final class CopyDriver: Sendable {
         for sink in sinks { sink.yield(counts) }
     }
 
+    // A read the follow asks for while a drain runs publishes nothing, so `afterDrain` settles before the counts show
+    // the drain's answers.
     @discardableResult
-    private func readCounts() async -> [QueuedWrite]? {
+    private func readCounts(duringDrain: Bool = true) async -> [QueuedWrite]? {
         let ticket = state.withLock { state -> Int in
             state.countsRead += 1
             return state.countsRead
@@ -195,11 +254,16 @@ public final class CopyDriver: Sendable {
             }
         }
         let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
+            if !duringDrain, state.draining.running {
+                state.draining.recount = true
+                return nil
+            }
             guard ticket > state.countsShown else { return nil }
             state.countsShown = ticket
             return publish(queued, in: &state)
         }
         announce(published)
+        guard answeredWrites == .clearedByDriver else { return writes }
         let clearing = state.withLock { state -> [String] in
             var clearing: [String] = []
             for write in writes where Self.isFinished(write) {
@@ -219,7 +283,8 @@ public final class CopyDriver: Sendable {
 
     /// Runs a write as ``write(_:)`` does, and keeps its answer in the queue until ``stopKeepingAnswers(for:)``.
     ///
-    /// The write is named before the driver can clear it, however soon a drain answers it.
+    /// The write is named before the driver can clear it, however soon a drain answers it. With
+    /// ``AnsweredWrites/clearedByApp`` the driver clears no answer, and this runs the write as ``write(_:)`` does.
     public func writeKeepingAnswer(_ body: @Sendable (WorkingCopy) async throws -> QueuedWrite) async throws
         -> QueuedWrite
     {
@@ -246,7 +311,8 @@ public final class CopyDriver: Sendable {
     /// Keeps the answers of these writes in the queue until ``stopKeepingAnswers(for:)``.
     ///
     /// An answer the driver has already cleared is not brought back, so name a write as it is made with
-    /// ``writeKeepingAnswer(_:)``. Each call is undone by one call to ``stopKeepingAnswers(for:)``.
+    /// ``writeKeepingAnswer(_:)``. Each call is undone by one call to ``stopKeepingAnswers(for:)``. Has no effect with
+    /// ``AnsweredWrites/clearedByApp``.
     public func keepAnswers(for ids: some Sequence<String>) {
         state.withLock { state in
             for id in ids { state.kept[id, default: 0] += 1 }
@@ -255,7 +321,10 @@ public final class CopyDriver: Sendable {
 
     /// Undoes one ``keepAnswers(for:)`` or ``writeKeepingAnswer(_:)`` for each write, and clears the answered ones no
     /// call still keeps.
+    ///
+    /// Has no effect with ``AnsweredWrites/clearedByApp``: the app clears answers itself.
     public func stopKeepingAnswers(for ids: some Sequence<String>) async {
+        guard answeredWrites == .clearedByDriver else { return }
         let clearing = state.withLock { state -> [String] in
             var freed: [String] = []
             for id in ids {
@@ -304,19 +373,65 @@ public final class CopyDriver: Sendable {
             case .everything: true
             case .parts(let parts): parts.queue
             }
-        if touchesQueue { await readCounts() }
+        if touchesQueue { await readCounts(duringDrain: false) }
     }
 
     // MARK: Hydrating
 
+    /// What the driver fills the copy with when it needs a hydration.
+    public var hydration: CopyHydration { state.withLock { $0.hydration } }
+
+    /// Fills the copy for `hydration` now, keeping every queued write.
+    ///
+    /// It fills as ``WorkingCopy/hydrate(types:tier:edgeTypes:inPlaceOnly:)`` does, after waiting for a fill the driver
+    /// is running already. Once this one succeeds, the driver fills with `hydration` from then on and drains at once.
+    /// When it fails, the driver keeps its hydration, retries with it as usual if the copy needs a fill, and stops
+    /// filling after a refused key, as for its own fills.
+    ///
+    /// Throws what the fill throws, and `closed` while the driver is held, closing or closed.
+    public func hydrate(_ hydration: CopyHydration) async throws {
+        var refusal: MarfaError?
+        await waitUntil { state in
+            if state.closing || state.closed {
+                refusal = .closed(message: "the driver is closed")
+                return true
+            }
+            if state.holds > 0 {
+                refusal = .closed(message: "the driver is held")
+                return true
+            }
+            guard !state.hydrating.running else { return false }
+            state.hydrating.running = true
+            return true
+        }
+        if let refusal { throw refusal }
+        let retry = state.withLock { state in
+            defer {
+                state.hydrating.retry = nil
+                state.hydrating.retryAt = nil
+            }
+            return state.hydrating.retry
+        }
+        retry?.cancel()
+        do {
+            _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
+        } catch {
+            filled(.failure(error), adopting: hydration)
+            throw error
+        }
+        filled(.success(()), adopting: hydration)
+    }
+
     private func hydrateIfNeeded(retryingNow: Bool = false) {
         enum Next {
             case nothing
-            case run
+            case run(CopyHydration)
             case wait(until: Duration)
         }
         let next = state.withLock { state -> Next in
-            guard !state.closed, !state.hydrating.running, !state.hydrating.held else { return .nothing }
+            guard !state.closed, state.holds == 0, !state.hydrating.running, !state.hydrating.held else {
+                return .nothing
+            }
             if !retryingNow {
                 guard case .needsHydration = state.connection else { return .nothing }
             }
@@ -325,12 +440,12 @@ public final class CopyDriver: Sendable {
                 return .wait(until: notBefore)
             }
             state.hydrating.running = true
-            return .run
+            return .run(state.hydration)
         }
         switch next {
         case .nothing: break
         case .wait(let until): scheduleHydrationRetry(until: until)
-        case .run: Task { await self.hydrate() }
+        case .run(let hydration): Task { await self.fill(hydration) }
         }
     }
 
@@ -346,27 +461,31 @@ public final class CopyDriver: Sendable {
         }
     }
 
-    private func hydrate() async {
-        let outcome: Result<Void, any Error>
+    private func fill(_ hydration: CopyHydration) async {
         do {
             _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
-            outcome = .success(())
+            filled(.success(()), adopting: nil)
         } catch {
-            outcome = .failure(error)
+            filled(.failure(error), adopting: nil)
         }
-        state.withLock { state in
+    }
+
+    private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?) {
+        let waiters = state.withLock { state in
             state.hydrating.running = false
+            defer { state.idleWaiters = [] }
             switch outcome {
             case .success:
+                if let hydration { state.hydration = hydration }
                 state.hydrating.attempts = 0
                 state.hydrating.notBefore = clock.now + pace.firstHydrationWait
             case .failure(let error):
                 let refusal = error as? MarfaError
                 if refusal?.isKeyRefusal == true {
                     state.hydrating.held = true
-                    return
+                    return state.idleWaiters
                 }
-                if case .closed? = refusal { return }
+                if case .closed? = refusal { return state.idleWaiters }
                 state.hydrating.attempts += 1
                 let backoff = min(
                     pace.firstHydrationWait * (1 << min(state.hydrating.attempts - 1, 30)), pace.mostHydrationWait)
@@ -374,7 +493,9 @@ public final class CopyDriver: Sendable {
                 if case .rateLimited(_, _, let seconds?, _)? = refusal { wait = max(wait, .seconds(seconds)) }
                 state.hydrating.notBefore = clock.now + wait
             }
+            return state.idleWaiters
         }
+        Self.wake(waiters)
         hydrateIfNeeded()
         // The core refuses a drain while the copy is not whole, so writes queued meanwhile wait for this one.
         if case .success = outcome { scheduleDrain(after: .zero) }
@@ -413,8 +534,9 @@ public final class CopyDriver: Sendable {
 
     /// Runs a write on the copy, updates the counts before it returns, and schedules a drain.
     ///
-    /// The driver clears the write once it is accepted, merged or conflicted; to read its answer, make it with
-    /// ``writeKeepingAnswer(_:)``. Throws `closed` once the driver is closing, closed or signing out.
+    /// The driver clears the write once it is accepted, merged or conflicted, unless it was made with
+    /// ``AnsweredWrites/clearedByApp``; to read its answer otherwise, make it with ``writeKeepingAnswer(_:)``. While the
+    /// driver is held the write queues and is not sent. Throws `closed` once the driver is closing, closed or signing out.
     public func write<T: Sendable>(_ body: @Sendable (WorkingCopy) async throws -> T) async throws -> T {
         try admit()
         let result = try await body(copy)
@@ -455,7 +577,7 @@ public final class CopyDriver: Sendable {
     // Each call restarts the wait, so a burst of writes leads to one drain after the last of them.
     private func scheduleDrain(after wait: Duration) {
         state.withLock { state in
-            guard !state.closed else { return }
+            guard !state.closed, state.holds == 0 else { return }
             if state.draining.running {
                 state.draining.again = true
                 return
@@ -476,8 +598,9 @@ public final class CopyDriver: Sendable {
         let claimed = state.withLock { state -> Bool in
             guard state.draining.ticket == ticket else { return false }
             state.draining.timer = nil
-            guard !state.closed, !state.draining.running else {
-                state.draining.again = state.draining.again || state.draining.running
+            guard !state.closed, state.holds == 0 else { return false }
+            guard !state.draining.running else {
+                state.draining.again = true
                 return false
             }
             state.draining.running = true
@@ -485,24 +608,59 @@ public final class CopyDriver: Sendable {
             return true
         }
         guard claimed else { return }
+        await drainRounds()
+    }
+
+    // Runs with `draining.running` claimed, and gives it up in the same step that finds nothing more to do, so a drain
+    // asked for meanwhile is never lost and no two drains run at once.
+    private func drainRounds() async {
         while true {
-            if shouldDrain { _ = try? await copy.queue.drain() }
+            await drainOnce(signingOut: false)
             let released = await releaseSpentKeys()
-            let again = state.withLock { state -> Bool in
-                let again = state.draining.again || released
+            let (again, recount, waiters) = state.withLock { state in
+                let again = (state.draining.again || released) && state.holds == 0 && !state.closed
                 state.draining.again = false
-                if !again { state.draining.running = false }
-                return again
+                guard !again else { return (true, false, [CheckedContinuation<Bool, Never>]()) }
+                state.draining.running = false
+                defer {
+                    state.draining.recount = false
+                    state.idleWaiters = []
+                }
+                return (false, state.draining.recount, state.idleWaiters)
             }
+            Self.wake(waiters)
+            if recount { await readCounts() }
             if !again { return }
         }
     }
 
-    private var shouldDrain: Bool {
-        state.withLock { state in
+    private func drainOnce(signingOut: Bool) async {
+        let may = state.withLock { state -> Bool in
+            if state.closed { return false }
+            if signingOut { return true }
             if case .keyRefused = state.connection { return false }
-            return !state.closed && !state.signingOut
+            return !state.signingOut && state.holds == 0
         }
+        guard may, let report = try? await copy.queue.drain() else { return }
+        guard let afterDrain else { return }
+        await Self.$settling.withValue(ObjectIdentifier(self)) { await afterDrain(report) }
+    }
+
+    // Sign-out drains when the app answers `sendFirst`, whatever else stops the driver draining.
+    func drainForSignOut() async {
+        await waitUntil { state in
+            guard !state.draining.running else { return false }
+            state.draining.running = true
+            state.draining.again = false
+            return true
+        }
+        await drainOnce(signingOut: true)
+        let waiters = state.withLock { state in
+            state.draining.running = false
+            defer { state.idleWaiters = [] }
+            return state.idleWaiters
+        }
+        Self.wake(waiters)
     }
 
     private func releaseSpentKeys() async -> Bool {
@@ -524,13 +682,78 @@ public final class CopyDriver: Sendable {
     }
 
     /// Sends the queue once and answers the counts.
+    ///
+    /// A drain already running is not run beside: the call asks it to drain once more and waits for it. While the
+    /// driver is held it sends nothing, and from `afterDrain` it only asks for another drain.
     @discardableResult
     public func sendNow() async -> SyncCounts {
-        if shouldDrain { _ = try? await copy.queue.drain() }
-        while await releaseSpentKeys() {
-            if shouldDrain { _ = try? await copy.queue.drain() }
+        if Self.settling == ObjectIdentifier(self) {
+            scheduleDrain(after: .zero)
+            return counts
         }
+        var asked = false
+        var ours = false
+        await waitUntil { state in
+            if state.closed || state.holds > 0 { return true }
+            if state.draining.running {
+                if !asked {
+                    state.draining.again = true
+                    asked = true
+                }
+                return false
+            }
+            if asked { return true }
+            state.draining.running = true
+            state.draining.again = false
+            ours = true
+            return true
+        }
+        if ours { await drainRounds() }
         return counts
+    }
+
+    // MARK: Holding
+
+    /// Stops the driver sending, filling and following until ``resume()``, for an app that reads the copy as it stands.
+    ///
+    /// It returns once a running drain, with its `afterDrain`, and a running fill have ended, and the driver's
+    /// ``WorkingCopy/updates()`` sequence is released; the copy stops following once the app releases its own too.
+    /// Writes through the driver still queue. ``sendNow()`` and ``catchUpNow()`` do nothing meanwhile, and platform
+    /// signals are ignored. ``close()`` and signing out still work, and a sign-out the app answers `sendFirst` drains.
+    ///
+    /// Holds nest: each call needs its own ``resume()``. Called from `afterDrain`, it does not wait for that drain.
+    public func hold() async {
+        let (following, retry) = state.withLock { state -> (Task<Void, Never>?, Task<Void, Never>?) in
+            state.holds += 1
+            state.draining.timer?.cancel()
+            state.draining.timer = nil
+            defer {
+                state.following = nil
+                state.hydrating.retry = nil
+                state.hydrating.retryAt = nil
+            }
+            return (state.following, state.hydrating.retry)
+        }
+        retry?.cancel()
+        following?.cancel()
+        await following?.value
+        let fromDrain = Self.settling == ObjectIdentifier(self)
+        await waitUntil { state in (fromDrain || !state.draining.running) && !state.hydrating.running }
+    }
+
+    /// Ends one ``hold()``, and after the last one starts following, draining and filling again.
+    ///
+    /// The driver drains at once, and fills if the copy needs it. A call with no hold to end does nothing.
+    public func resume() {
+        let resuming = state.withLock { state -> Bool in
+            guard state.holds > 0 else { return false }
+            state.holds -= 1
+            return state.holds == 0 && !state.closing && !state.closed
+        }
+        guard resuming else { return }
+        follow()
+        scheduleDrain(after: .zero)
+        hydrateIfNeeded()
     }
 
     // MARK: Catching up
@@ -538,11 +761,11 @@ public final class CopyDriver: Sendable {
     /// Sends the queue, then asks the server for what changed, or hydrates when the copy needs it.
     ///
     /// Answers the time the copy last caught up, or `nil` when it could not, when it hydrates instead, when another
-    /// call is already catching up, or when the server refused the key.
+    /// call is already catching up, when the server refused the key, or while the driver is held.
     @discardableResult
     public func catchUpNow() async -> Date? {
         let (connection, hydrationFailing) = state.withLock { state -> (CopyConnection?, Bool) in
-            guard !state.closed, !state.catchingUp else { return (nil, false) }
+            guard !state.closed, state.holds == 0, !state.catchingUp else { return (nil, false) }
             state.catchingUp = true
             return (state.connection, state.hydrating.attempts > 0)
         }
@@ -590,13 +813,15 @@ public final class CopyDriver: Sendable {
     }
 
     private func performClose() async {
-        let (tasks, watchers, sinks) = state.withLock { state in
+        let (tasks, watchers, sinks, waiters) = state.withLock { state in
             state.closed = true
             let tasks = [state.following, state.hydrating.retry, state.draining.timer].compactMap { $0 }
             let sinks = Array(state.countSinks.values)
             state.countSinks = [:]
-            return (tasks, state.watchers, sinks)
+            defer { state.idleWaiters = [] }
+            return (tasks, state.watchers, sinks, state.idleWaiters)
         }
+        Self.wake(waiters)
         for task in tasks { task.cancel() }
         for watcher in watchers { watcher.stop() }
         for sink in sinks { sink.finish() }
