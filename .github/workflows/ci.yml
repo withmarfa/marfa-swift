@@ -86,13 +86,17 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: scripts/check-comments.sh
-      - name: Test the retry, failure, release archive, vendor and comment scripts
+      # An app compiles its Release configuration against `MarfaTesting`, so a line outside `#if DEBUG` fails there.
+      - name: Check MarfaTesting sources sit inside #if DEBUG
+        run: scripts/check-testing-debug.sh
+      - name: Test the retry, failure, release archive, vendor, comment and MarfaTesting scripts
         run: |
           scripts/test-verdict.test.sh
           scripts/report-pin-bump-failure.test.sh
           scripts/release-archive.test.sh
           scripts/check-vendor.test.sh
           scripts/check-comments.test.sh
+          scripts/check-testing-debug.test.sh
 
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong.
   validate:
@@ -105,7 +109,7 @@ jobs:
       && (github.event_name != 'pull_request' || needs.lint.result == 'success') }}
     runs-on: xcode-27
     # About twice a run that builds the core: 20 minutes of core, 40 of tests, then 20 of both sample builds.
-    timeout-minutes: 150
+    timeout-minutes: 120
     # Inside the workspace: actions/cache refuses a path with `..` in it.
     env:
       MARFA_MONOREPO: ${{ github.workspace }}/.build/marfa
@@ -239,9 +243,6 @@ jobs:
             echo "::error::The package builds with warnings."
             exit 1
           fi
-          # An app compiles its Release configuration against every product, `MarfaTesting` included, whose
-          # sources sit inside `#if DEBUG`: a line left outside it builds in Debug and fails in Release.
-          swift build -c release --product MarfaTesting
           # The service is read from the tests, so the two cannot differ.
           service="$(sed -n 's/^ *let service = "\(.*\)"$/\1/p' Tests/MarfaTests/CredentialTests.swift)"
           [[ "${service}" =~ ^[a-z.-]+$ ]] || { echo "::error::CredentialTests.swift names no one service"; exit 1; }
