@@ -663,6 +663,38 @@ public struct Edges: Sendable {
         try await holder.run { core in try core.edgesTo(id: id).map(Edge.init) }
     }
 
+    /// One page of the edges the copy holds from one item whose type is one of `types`, oldest created first.
+    ///
+    /// `limit` and ``EdgePage/total`` span all of `types` together, so a limit for each type is one call for each
+    /// type. With no `limit` the page holds every edge, and `0` reads only the total. Pass a page's
+    /// ``EdgePage/nextCursor`` as `after` to read the next. Throws `invalid` for no `types`, a negative `limit` or an
+    /// `after` no page gave.
+    public func from(_ id: String, types: [String], limit: Int? = nil, after cursor: String? = nil) async throws
+        -> EdgePage
+    {
+        let limit = try Self.pageSize(limit)
+        return try await holder.run { core in
+            EdgePage(try core.edgesFromOfTypes(id: id, types: types, limit: limit, after: cursor))
+        }
+    }
+
+    /// One page of the edges the copy holds to one item whose type is one of `types`, as
+    /// ``from(_:types:limit:after:)`` reads those from one.
+    public func to(_ id: String, types: [String], limit: Int? = nil, after cursor: String? = nil) async throws
+        -> EdgePage
+    {
+        let limit = try Self.pageSize(limit)
+        return try await holder.run { core in
+            EdgePage(try core.edgesToOfTypes(id: id, types: types, limit: limit, after: cursor))
+        }
+    }
+
+    private static func pageSize(_ limit: Int?) throws -> UInt32? {
+        guard let limit else { return nil }
+        guard limit >= 0 else { throw MarfaError.invalid(message: "a limit is not negative") }
+        return UInt32(clamping: limit)
+    }
+
     /// Every edge of one type the copy holds, unsent ones included, oldest first.
     public func ofType(_ type: String) async throws -> [Edge] {
         try await holder.run { core in try core.edgesOfType(edgeType: type).map(Edge.init) }
@@ -872,6 +904,13 @@ public struct Queue: Sendable {
 
     public func all() async throws -> [QueuedWrite] {
         try await holder.run { core in try core.queue().map(QueuedWrite.init) }
+    }
+
+    /// The queued writes with these IDs, in the order of ``all()``, without reading the rest of the queue.
+    ///
+    /// An ID that names no write is left out.
+    public func named(_ ids: [String]) async throws -> [QueuedWrite] {
+        try await holder.run { core in try core.queueNamed(ids: ids).map(QueuedWrite.init) }
     }
 
     /// Sends what the queue holds once, and records each verdict.

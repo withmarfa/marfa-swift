@@ -14476,10 +14476,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/query`.
             public var query: Swift.String
-            /// `[name, value]` pairs with each name in lower case and the repeats of one name in the order they arrived, without any header whose name begins with `tailscale-`.
+            /// `[name, value]` pairs with each name in lower case and the repeats of one name in the order they arrived, without any header whose name begins with `tailscale-`. Empty when `headers_unreadable` is `true`.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/headers`.
             public var headers: [OpenAPIRuntime.OpenAPIArrayContainer]
+            /// `true` if the stored headers no longer read. Marfa then answers `headers` as an empty list. Present only then.
+            ///
+            /// - Remark: Generated from `#/components/schemas/InboundDelivery/headers_unreadable`.
+            public var headersUnreadable: Swift.Bool?
             /// The size of the body in bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/size`.
@@ -14567,7 +14571,8 @@ extension Components {
             ///   - receivedAt: When Marfa received the delivery.
             ///   - method: The HTTP method of the request.
             ///   - query: The query string as the sender sent it, without the `?`; empty if there was none.
-            ///   - headers: `[name, value]` pairs with each name in lower case and the repeats of one name in the order they arrived, without any header whose name begins with `tailscale-`.
+            ///   - headers: `[name, value]` pairs with each name in lower case and the repeats of one name in the order they arrived, without any header whose name begins with `tailscale-`. Empty when `headers_unreadable` is `true`.
+            ///   - headersUnreadable: `true` if the stored headers no longer read. Marfa then answers `headers` as an empty list. Present only then.
             ///   - size: The size of the body in bytes.
             ///   - sha256: The SHA-256 hash of the body, in hex.
             ///   - duplicateOf: The earliest retained delivery on the same endpoint with the same `duplicate_header` value and a `signature` of `null`; `null` if this is the first with its value, the delivery lacks the header, or the endpoint sets none.
@@ -14581,6 +14586,7 @@ extension Components {
                 method: Swift.String,
                 query: Swift.String,
                 headers: [OpenAPIRuntime.OpenAPIArrayContainer],
+                headersUnreadable: Swift.Bool? = nil,
                 size: Swift.Int,
                 sha256: Swift.String,
                 duplicateOf: Components.Schemas.InboundDelivery.DuplicateOfPayload? = nil,
@@ -14594,6 +14600,7 @@ extension Components {
                 self.method = method
                 self.query = query
                 self.headers = headers
+                self.headersUnreadable = headersUnreadable
                 self.size = size
                 self.sha256 = sha256
                 self.duplicateOf = duplicateOf
@@ -14608,6 +14615,7 @@ extension Components {
                 case method
                 case query
                 case headers
+                case headersUnreadable = "headers_unreadable"
                 case size
                 case sha256
                 case duplicateOf = "duplicate_of"
@@ -28686,6 +28694,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/when_any_kind`.
             public var whenAnyKind: [Swift.String]
+            /// Events no kind reads. Marfa declines a delivery whose event is one of these, whatever kinds are on. An event here can't also be in `events` or `when_any_kind`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/unread`.
+            public var unread: [Swift.String]?
             /// The check on the raw body. A delivery that does not verify is answered 400 signature_invalid and nothing is stored.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorInbound/signature`.
@@ -28716,22 +28728,26 @@ extension Components {
             ///   - eventHeader: The header whose value names the event. Marfa compares the name without regard to case.
             ///   - events: The events each kind reads, by the kind's name. A delivery is stored when a kind that lists its event is on.
             ///   - whenAnyKind: Events stored while at least one kind is on, and declined when every kind is off.
+            ///   - unread: Events no kind reads. Marfa declines a delivery whose event is one of these, whatever kinds are on. An event here can't also be in `events` or `when_any_kind`.
             ///   - signature: The check on the raw body. A delivery that does not verify is answered 400 signature_invalid and nothing is stored.
             public init(
                 eventHeader: Swift.String,
                 events: Components.Schemas.PluginConnectorInbound.EventsPayload,
                 whenAnyKind: [Swift.String],
+                unread: [Swift.String]? = nil,
                 signature: Components.Schemas.PluginConnectorInbound.SignaturePayload
             ) {
                 self.eventHeader = eventHeader
                 self.events = events
                 self.whenAnyKind = whenAnyKind
+                self.unread = unread
                 self.signature = signature
             }
             public enum CodingKeys: String, CodingKey {
                 case eventHeader = "event_header"
                 case events
                 case whenAnyKind = "when_any_kind"
+                case unread
                 case signature
             }
             public init(from decoder: any Swift.Decoder) throws {
@@ -28748,6 +28764,10 @@ extension Components {
                     [Swift.String].self,
                     forKey: .whenAnyKind
                 )
+                self.unread = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .unread
+                )
                 self.signature = try container.decode(
                     Components.Schemas.PluginConnectorInbound.SignaturePayload.self,
                     forKey: .signature
@@ -28756,6 +28776,7 @@ extension Components {
                     "event_header",
                     "events",
                     "when_any_kind",
+                    "unread",
                     "signature"
                 ])
             }
