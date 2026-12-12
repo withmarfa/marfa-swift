@@ -8899,6 +8899,10 @@ public struct Item: Equatable, Hashable {
      * Every other field is as the copy holds it. A hydration replaces the stored properties from the server.
      */
     public var unreadableProperties: String?
+    /**
+     * Why the connector that holds the item marked it read only, as the server last answered it.
+     */
+    public var readOnlyReason: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -8929,7 +8933,10 @@ public struct Item: Equatable, Hashable {
         /**
          * Why `properties` is empty where the copy holds the item but its stored properties cannot be read, such as a store written to by something else.
          * Every other field is as the copy holds it. A hydration replaces the stored properties from the server.
-         */unreadableProperties: String? = nil) {
+         */unreadableProperties: String? = nil, 
+        /**
+         * Why the connector that holds the item marked it read only, as the server last answered it.
+         */readOnlyReason: String? = nil) {
         self.id = id
         self.type = type
         self.properties = properties
@@ -8952,6 +8959,7 @@ public struct Item: Equatable, Hashable {
         self.title = title
         self.body = body
         self.unreadableProperties = unreadableProperties
+        self.readOnlyReason = readOnlyReason
     }
 
     
@@ -8991,7 +8999,8 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
                 readOnly: FfiConverterBool.read(from: &buf), 
                 title: FfiConverterOptionString.read(from: &buf), 
                 body: FfiConverterOptionString.read(from: &buf), 
-                unreadableProperties: FfiConverterOptionString.read(from: &buf)
+                unreadableProperties: FfiConverterOptionString.read(from: &buf), 
+                readOnlyReason: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -9018,6 +9027,7 @@ public struct FfiConverterTypeItem: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.title, into: &buf)
         FfiConverterOptionString.write(value.body, into: &buf)
         FfiConverterOptionString.write(value.unreadableProperties, into: &buf)
+        FfiConverterOptionString.write(value.readOnlyReason, into: &buf)
     }
 }
 

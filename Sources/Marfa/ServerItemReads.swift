@@ -151,7 +151,8 @@ extension Server {
             occurredAt: wire.occurredAt, createdAt: wire.createdAt, updatedAt: wire.updatedAt,
             lastActivityAt: wire.lastActivityAt, tags: tags,
             captureLatitude: wire.captureLatitude, captureLongitude: wire.captureLongitude,
-            trashedAt: wire.trashedAt, restoredAt: wire.restoredAt, readOnly: wire.readOnly ?? false)
+            trashedAt: wire.trashedAt, restoredAt: wire.restoredAt, readOnly: wire.readOnly ?? false,
+            readOnlyReason: wire.readOnlyReason)
     }
 
     private func hit(_ wire: SearchHitWire) throws(MarfaError) -> SearchHit {
@@ -199,6 +200,7 @@ private struct ItemWire: Decodable {
     let source: String
     let sourceId: String?
     let readOnly: Bool?
+    let readOnlyReason: String?
     let captureLatitude: Double?
     let captureLongitude: Double?
     let occurredAt: String
@@ -212,6 +214,7 @@ private struct ItemWire: Decodable {
         case schemaVersion = "schema_version"
         case sourceId = "source_id"
         case readOnly = "read_only"
+        case readOnlyReason = "read_only_reason"
         case captureLatitude = "capture_latitude"
         case captureLongitude = "capture_longitude"
         case occurredAt = "occurred_at"
