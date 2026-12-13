@@ -17,12 +17,20 @@ struct ACopyDriverStanding {
     static let grant = MissingGrant(kind: .type, name: "core.note", level: .write)
 
     static func write(
-        _ id: String, _ verdict: Verdict? = nil, dependsOn: [String] = [], follows: String? = nil,
-        waiting: Bool = false
+        _ id: String, _ verdict: Verdict? = nil, kind: WriteKind = .updateItem, dependsOn: [String] = [],
+        follows: String? = nil, waiting: Bool = false, body: JSONObject = [:]
     ) -> QueuedWrite {
         QueuedWrite(
-            id: id, kind: .updateItem, idempotencyKey: "key-\(id)", dependsOn: dependsOn, follows: follows,
-            verdict: verdict, waiting: waiting, queuedAt: "2026-12-13T00:00:00Z")
+            id: id, kind: kind, idempotencyKey: "key-\(id)", dependsOn: dependsOn, follows: follows,
+            verdict: verdict, waiting: waiting, body: body, queuedAt: "2026-12-13T00:00:00Z")
+    }
+
+    static func parked() -> Verdict { .blocked(reason: .credentialRefused) }
+
+    static func forbidden() -> Verdict {
+        .blocked(
+            reason: .credentialRefused,
+            refusal: Refusal(reason: "credential_refused", code: "forbidden", message: "no"))
     }
 
     static func created(_ driver: CopyDriver, _ title: String) async throws -> QueuedWrite {
@@ -208,6 +216,84 @@ struct ACopyDriverStanding {
         #expect(rig.driver.standings[create.id] == .needsPermission(Self.grant))
         #expect(rig.driver.standings[edit.id] == .waitsOn(create.id))
         #expect(counts == SyncCounts(unsent: 0, waiting: 1, stuck: 2))
+    }
+
+    @Test func aParkedWriteThatDependsOnARefusedWriteWaitsOnItAndIsStuck() {
+        let writes = [
+            Self.write("refused", .refused(Self.sentenceOnly())),
+            Self.write("parked", Self.parked(), dependsOn: ["refused"]),
+            Self.write("after", follows: "parked"),
+        ]
+        let standings = WriteStanding.of(writes, released: [])
+        #expect(standings["parked"] == .waitsOn("refused"))
+        #expect(standings["after"] == .willSend, "the core refuses the parked write, and what only follows it goes")
+        #expect(SyncCounts(counting: writes, by: standings) == SyncCounts(unsent: 1, waiting: 1, stuck: 2))
+    }
+
+    @Test func aParkedWriteThatFollowsAWriteNeedingAPermissionWaitsOnIt() {
+        let refusal = Refusal(reason: "forbidden", code: "forbidden", message: "no", grant: Self.grant)
+        let writes = [
+            Self.write("needs", .blocked(reason: .credentialRefused, refusal: refusal)),
+            Self.write("parked", Self.parked(), follows: "needs"), Self.write("free", Self.parked()),
+        ]
+        let standings = WriteStanding.of(writes, released: [])
+        #expect(standings["parked"] == .waitsOn("needs"))
+        #expect(standings["free"] == .waitsForSignIn)
+    }
+
+    @Test func aParkedWriteThatOnlyFollowsARefusedWriteStillWaitsForTheSignIn() {
+        let writes = [
+            Self.write("refused", .refused(Self.sentenceOnly())),
+            Self.write("parked", Self.parked(), follows: "refused"),
+        ]
+        #expect(WriteStanding.of(writes, released: [])["parked"] == .waitsForSignIn)
+    }
+
+    @Test func theCoreRefusesWhatDependsOnARefusedWriteAtAnyDepthSoOnlyDependenciesHoldFromIt() {
+        let writes = [
+            Self.write("R", .refused(Self.sentenceOnly())), Self.write("D", dependsOn: ["R"]),
+            Self.write("E", follows: "D"), Self.write("F", dependsOn: ["D"]), Self.write("G", follows: "F"),
+        ]
+        let standings = WriteStanding.of(writes, released: [])
+        #expect(standings["D"] == .waitsOn("R"))
+        #expect(standings["F"] == .waitsOn("R"))
+        #expect(standings["E"] == .willSend)
+        #expect(standings["G"] == .willSend)
+    }
+
+    @Test func aHeldWriteHoldsWhatFollowsAtAnyDepthToo() {
+        let writes = [
+            Self.write("held", .blocked(reason: .failingAlone)), Self.write("D", dependsOn: ["held"]),
+            Self.write("E", follows: "D"),
+        ]
+        #expect(WriteStanding.of(writes, released: [])["E"] == .waitsOn("held"))
+    }
+
+    // MARK: A source the key does not claim
+
+    @Test func aCreateRefusedForAnUnclaimedSourceNeedsTheOwnerAndSoDoesEveryCreateNamingIt() {
+        let writes = [
+            Self.write("refused", Self.forbidden(), kind: .createItem, body: ["source": "app.x"]),
+            Self.write("sibling", Self.parked(), kind: .createItem, body: ["source": "app.x"]),
+            Self.write("other", Self.parked(), kind: .createItem, body: ["source": "app.y"]),
+            Self.write("edit", follows: "sibling"),
+        ]
+        let standings = WriteStanding.of(writes, released: [])
+        #expect(standings["refused"] == .sourceUnclaimed("app.x"))
+        #expect(standings["sibling"] == .sourceUnclaimed("app.x"))
+        #expect(standings["edit"] == .waitsOn("sibling"))
+        #expect(standings["other"] == .waitsForSignIn, "witness: the same block naming another source is a sign-in")
+        #expect(SyncCounts(counting: writes, by: standings) == SyncCounts(unsent: 1, waiting: 1, stuck: 3))
+    }
+
+    @Test func aForbiddenBlockOnAnythingButACreateNamingASourceIsASignInBlock() {
+        let writes = [
+            Self.write("edit", Self.forbidden(), body: ["source": "app.x"]),
+            Self.write("create", Self.forbidden(), kind: .createItem),
+        ]
+        let standings = WriteStanding.of(writes, released: [])
+        #expect(standings["edit"] == .waitsForSignIn)
+        #expect(standings["create"] == .waitsForSignIn)
     }
 
     @Test(arguments: [

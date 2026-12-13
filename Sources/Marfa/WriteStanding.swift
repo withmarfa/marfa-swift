@@ -12,6 +12,9 @@ public enum WriteStanding: Sendable, Hashable {
     /// The server accepted the sign-in but it lacks this permission, so the server refuses the write on every send until
     /// it holds the permission.
     case needsPermission(MissingGrant)
+    /// The server accepted the sign-in but its key does not claim the source this create names, so it refuses every
+    /// create naming the source on each send until the owner allows the key the source.
+    case sourceUnclaimed(String)
     /// Held behind the write with this ID, which is not sent without the app or the person acting on it.
     ///
     /// The ID is the write at the end of the chain, never one that is itself held behind another.
@@ -29,19 +32,21 @@ public enum WriteStanding: Sendable, Hashable {
     /// Whether the driver sends the write without the app or the person acting, for as long as it runs and is not held.
     ///
     /// A write that waits for a sign-in counts: it needs nothing done to it, and ``CopyConnection/keyRefused`` tells the
-    /// app the sign-in is the problem.
+    /// app the sign-in is the problem. One that needs a permission or a source does not: the owner must allow it.
     public var willBeSent: Bool {
         switch self {
         case .willSend, .willRelease, .waitsForSignIn: true
-        case .needsPermission, .waitsOn, .refused, .dead, .blocked: false
+        case .needsPermission, .sourceUnclaimed, .waitsOn, .refused, .dead, .blocked: false
         }
     }
 }
 
 extension WriteStanding {
     static func of(_ writes: [QueuedWrite], released: Set<String>) -> [String: WriteStanding] {
+        let unclaimed = Set(writes.compactMap(\.unclaimedSource))
         var standings: [String: WriteStanding] = [:]
         var open: [QueuedWrite] = []
+        var parked: [String] = []
         for write in writes {
             switch write.verdict {
             case nil: open.append(write)
@@ -51,7 +56,14 @@ extension WriteStanding {
             case .blocked(.keySpent, _)?:
                 standings[write.id] = released.contains(write.id) ? .blocked(.keySpent) : .willRelease
             case .blocked(.credentialRefused, let refusal)?:
-                standings[write.id] = refusal?.grant.map(WriteStanding.needsPermission) ?? .waitsForSignIn
+                if let grant = refusal?.grant {
+                    standings[write.id] = .needsPermission(grant)
+                } else if let source = write.createdSource, unclaimed.contains(source) {
+                    standings[write.id] = .sourceUnclaimed(source)
+                } else {
+                    open.append(write)
+                    parked.append(write.id)
+                }
             case .blocked(let reason, _)?: standings[write.id] = .blocked(reason)
             }
         }
@@ -61,15 +73,14 @@ extension WriteStanding {
             for dependency in write.dependsOn { behind[dependency, default: []].append((write.id, false)) }
             if let ahead = write.follows { behind[ahead, default: []].append((write.id, true)) }
         }
-        // Each pass reaches a write once, so a cycle or a long chain ends. A refused or dead write holds the writes that
-        // depend on it, not those that only follow it.
+        // Each pass reaches a write once, so a cycle or a long chain ends. The core refuses a write that depends on a
+        // refused or dead one without sending it, and its followers go, so that root holds only through `dependsOn`.
         func hold(by roots: [String], as held: (String) -> WriteStanding) {
             for root in roots {
-                let followed = standings[root] != .refused && standings[root] != .dead
+                let refusing = standings[root] == .refused || standings[root] == .dead
                 var reached = [root]
                 while let id = reached.popLast() {
-                    for next in behind[id] ?? []
-                    where standings[next.id] == nil && (followed || id != root || !next.follows) {
+                    for next in behind[id] ?? [] where standings[next.id] == nil && !(refusing && next.follows) {
                         standings[next.id] = held(root)
                         reached.append(next.id)
                     }
@@ -77,9 +88,24 @@ extension WriteStanding {
             }
         }
         hold(by: writes.map(\.id).filter { standings[$0].map { !$0.willBeSent } ?? false }, as: WriteStanding.waitsOn)
-        hold(by: writes.map(\.id).filter { standings[$0] == .waitsForSignIn }, as: { _ in .waitsForSignIn })
+        for id in parked where standings[id] == nil { standings[id] = .waitsForSignIn }
+        hold(by: parked.filter { standings[$0] == .waitsForSignIn }, as: { _ in .waitsForSignIn })
         for write in open where standings[write.id] == nil { standings[write.id] = .willSend }
         return standings
+    }
+}
+
+extension QueuedWrite {
+    fileprivate var createdSource: String? {
+        kind == .createItem ? body["source"]?.string : nil
+    }
+
+    /// The source a create was refused for, where the refusal is the server's `forbidden` naming no permission.
+    fileprivate var unclaimedSource: String? {
+        guard case .blocked(.credentialRefused, let refusal?)? = verdict, refusal.grant == nil,
+            refusal.code == "forbidden"
+        else { return nil }
+        return createdSource
     }
 }
 
