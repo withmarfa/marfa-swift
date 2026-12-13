@@ -89,7 +89,7 @@ jobs:
       # An app compiles its Release configuration against `MarfaTesting`, so a line outside `#if DEBUG` fails there.
       - name: Check MarfaTesting sources sit inside #if DEBUG
         run: scripts/check-testing-debug.sh
-      - name: Test the retry, failure, release archive, vendor, comment and MarfaTesting scripts
+      - name: Test the retry, failure, release archive, vendor, comment, MarfaTesting and core scripts
         run: |
           scripts/test-verdict.test.sh
           scripts/report-pin-bump-failure.test.sh
@@ -97,6 +97,7 @@ jobs:
           scripts/check-vendor.test.sh
           scripts/check-comments.test.sh
           scripts/check-testing-debug.test.sh
+          scripts/core.test.sh
 
   # A push to `main` runs it whatever the lint said, so its verdict is the whole of what is wrong.
   validate:
