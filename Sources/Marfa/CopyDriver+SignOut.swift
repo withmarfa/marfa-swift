@@ -12,7 +12,8 @@ extension CopyDriver {
             case nothingDiscarded
         }
 
-        /// Every write the server has not taken, as ``Queue/all()`` shows it.
+        /// Every write the server has not taken, as ``Queue/all()`` shows it; ``CopyDriver/standings(of:)`` says where
+        /// each stands.
         public var writes: [QueuedWrite]
         /// Why the question is asked again, or `nil` the first time.
         public var retry: Retry?
@@ -62,9 +63,12 @@ extension CopyDriver {
         /// Signed out. `unsent` is how many writes were unsent in the store when it closed, whether kept or removed, and
         /// `discarded` how many the app had taken out.
         ///
+        /// `authorization` is what ``Authorization/signOut()`` answered, so ``SignOutOutcome/notConfirmed`` tells the app
+        /// the grant may stand at the server; it is `nil` when no `Authorization` was passed.
+        ///
         /// A create the server already had, withdrawn by a discard, leaves the queue as accepted and counts in
         /// `discarded` although the server keeps it.
-        case signedOut(unsent: Int, discarded: Int, storeRemoved: Bool)
+        case signedOut(unsent: Int, discarded: Int, storeRemoved: Bool, authorization: SignOutOutcome?)
         /// Nothing changed: the app canceled, and the driver is still running.
         case canceled
         /// The store held writes the app had not been shown, so the app was not signed out and nothing was removed.
@@ -103,7 +107,8 @@ extension CopyDriver {
     ///
     /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, and the app is asked
     /// again if any write stands differently from what it was shown. Then the copy closes and `authorization` signs out,
-    /// when there is one. A store being removed goes last, only if each of its unsent writes is one the app answered
+    /// when there is one, and ``SignOutResult/signedOut(unsent:discarded:storeRemoved:authorization:)`` carries its
+    /// ``SignOutOutcome``. A store being removed goes last, only if each of its unsent writes is one the app answered
     /// for; otherwise the result is ``SignOutResult/unsentChanged(_:)``.
     ///
     /// A failure while asking throws with the driver still running; a later failure throws with the copy closed and the
@@ -172,12 +177,13 @@ extension CopyDriver {
         if removing, !Set(held.writes.map(\.id)).isSubset(of: answered) {
             return .unsentChanged(held)
         }
-        _ = try await authorization?.signOut()
+        let outcome = try await authorization?.signOut()
         guard removing else {
-            return .signedOut(unsent: held.writes.count, discarded: discarded, storeRemoved: false)
+            return .signedOut(
+                unsent: held.writes.count, discarded: discarded, storeRemoved: false, authorization: outcome)
         }
         try await WorkingCopy.remove(store: store, confirming: held)
-        return .signedOut(unsent: held.writes.count, discarded: discarded, storeRemoved: true)
+        return .signedOut(unsent: held.writes.count, discarded: discarded, storeRemoved: true, authorization: outcome)
     }
 
     private static func standings(of writes: [QueuedWrite]) -> [String: Standing] {
@@ -195,6 +201,7 @@ extension CopyDriver {
                     gone.insert(write.id)
                     continue
                 }
+                // An empty answer means the copy changed while the rows were read, so withdraw once more.
                 if withdrawn.isEmpty {
                     withdrawn = try await Self.absentAsGone({ try await queue.withdraw(write.id) }) ?? [write.id]
                 }

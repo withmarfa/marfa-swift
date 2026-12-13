@@ -85,7 +85,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         let rig = try await Self.rig(fake)
         let (result, questions) = try await Self.asking(rig) { _, _ in .sendFirst }
         #expect(questions.count == 1)
-        #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true, authorization: nil))
     }
 
     @Test func aRefusedWriteIsListedAsRefusedAndDiscardingItSignsOutWithoutAskingAgain() async throws {
@@ -97,7 +97,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         let (result, questions) = try await Self.asking(rig) { _, _ in .discard([refused.id]) }
         #expect(questions.count == 1)
         #expect(questions.first?.writes.first?.verdict == .refused(Self.refusal))
-        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: true, authorization: nil))
     }
 
     @Test func aWriteBlockedForTheSignInIsNotTakenOutByADiscard() async throws {
@@ -125,7 +125,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         let (result, questions) = try await Self.asking(rig) { _, _ in .discard([refused.id]) }
         #expect(questions.count == 1, "the person was asked again although what was left stood as they were told")
         #expect(questions.first?.writes.count == 2)
-        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: false))
+        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: false, authorization: nil))
     }
 
     @Test func discardingEverythingLeavesNothingToKeepSoTheStoreIsRemovedAsAsked() async throws {
@@ -135,7 +135,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         _ = try await fake.copy.queue.drain()
         let rig = try await Self.rig(fake)
         let (result, _) = try await Self.asking(rig, removingStore: true) { _, _ in .discard([refused.id]) }
-        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 1, storeRemoved: true, authorization: nil))
     }
 
     @Test func discardingTheWritesThatWaitOnADiscardedOneTakesThemAllAndSignsOut() async throws {
@@ -144,7 +144,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         let (result, questions) = try await Self.asking(rig) { _, _ in .discard([create, edit]) }
         #expect(questions.count == 1)
         #expect(Set(questions.first?.writes.map(\.id) ?? []) == [create, edit])
-        #expect(result == .signedOut(unsent: 0, discarded: 2, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 2, storeRemoved: true, authorization: nil))
     }
 
     @Test func discardingOnlyTheCreateLeavesItsRefusedEditStandingDifferentlyAndAsksAgain() async throws {
@@ -231,7 +231,7 @@ struct ACopyDriverSigningOutAsMarfaBrowserDoes {
         let rig = try await Self.rig(fake)
         let (result, questions) = try await Self.asking(rig) { _, _ in .discard([first.id, second.id]) }
         #expect(questions.count == 1)
-        #expect(result == .signedOut(unsent: 0, discarded: 2, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 2, storeRemoved: true, authorization: nil))
     }
 
     @Test func aQueueThatCannotBeReadStopsTheSignOutWithTheDriverRunning() async throws {

@@ -28,7 +28,7 @@ struct ACopyDriverSigningOut {
             asked.withLock { $0 += 1 }
             return .removeStore
         }
-        #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true, authorization: nil))
         #expect(asked.withLock { $0 } == 0)
         #expect(!FileManager.default.fileExists(atPath: store.path))
     }
@@ -68,7 +68,7 @@ struct ACopyDriverSigningOut {
         try await Self.note("one", in: driver)
         try await Self.note("two", in: driver)
         let result = try await driver.signOut(store: store, using: nil) { _ in .removeStore }
-        #expect(result == .signedOut(unsent: 2, discarded: 0, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 2, discarded: 0, storeRemoved: true, authorization: nil))
         #expect(!FileManager.default.fileExists(atPath: store.path))
     }
 
@@ -76,7 +76,7 @@ struct ACopyDriverSigningOut {
         let (store, driver) = try await Self.opened()
         try await Self.note("one", in: driver)
         let result = try await driver.signOut(store: store, using: nil) { _ in .keepStore }
-        #expect(result == .signedOut(unsent: 1, discarded: 0, storeRemoved: false))
+        #expect(result == .signedOut(unsent: 1, discarded: 0, storeRemoved: false, authorization: nil))
         let held = try await WorkingCopy.unsentWrites(in: store)
         #expect(held.writes.count == 1)
         try await WorkingCopy.remove(store: store, confirming: held)
@@ -94,7 +94,7 @@ struct ACopyDriverSigningOut {
             return asked == 1 ? .sendFirst : .keepStore
         }
         #expect(questions.withLock { $0 } == 2)
-        #expect(result == .signedOut(unsent: 1, discarded: 0, storeRemoved: false))
+        #expect(result == .signedOut(unsent: 1, discarded: 0, storeRemoved: false, authorization: nil))
         try await WorkingCopy.remove(store: store, confirming: try await WorkingCopy.unsentWrites(in: store))
     }
 
@@ -113,7 +113,7 @@ struct ACopyDriverSigningOut {
             return .removeStore
         }
         #expect(shown.withLock { $0 } == [1, 2], "the person was not asked again about the new write")
-        #expect(result == .signedOut(unsent: 2, discarded: 0, storeRemoved: true))
+        #expect(result == .signedOut(unsent: 2, discarded: 0, storeRemoved: true, authorization: nil))
     }
 
     @Test func aDriverSigningOutTakesNoNewWrite() async throws {
