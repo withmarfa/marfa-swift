@@ -3,11 +3,15 @@
 /// ``CopyDriver/standings`` and ``CopyDriver/standings(of:)`` give one for each write the server has not taken.
 public enum WriteStanding: Sendable, Hashable {
     /// The driver sends it by itself: it has no answer yet, and no write it goes after is held.
+    ///
+    /// Not once the server has refused the copy's key, whichever call it refused: then it is `waitsForSignIn`.
     case willSend
     /// Blocked on a spent key the driver has not released yet; the driver releases it once and sends it under a fresh key.
+    ///
+    /// Not once the server has refused the copy's key, whichever call it refused: then it is `waitsForSignIn`.
     case willRelease
-    /// The server did not accept the sign-in. The write, and any write behind it, goes once the copy has a sign-in the
-    /// server accepts.
+    /// The server did not accept the sign-in, whether it answered a write or the copy's own follow. The write, and any
+    /// write behind it, goes once ``CopyDriver/use(_:)`` gives the copy a sign-in the server accepts.
     case waitsForSignIn
     /// The server accepted the sign-in but it lacks this permission, so the server refuses the write on every send until
     /// it holds the permission.
@@ -42,7 +46,9 @@ public enum WriteStanding: Sendable, Hashable {
 }
 
 extension WriteStanding {
-    static func of(_ writes: [QueuedWrite], released: Set<String>) -> [String: WriteStanding] {
+    static func of(
+        _ writes: [QueuedWrite], released: Set<String>, keyRefused: Bool = false
+    ) -> [String: WriteStanding] {
         let unclaimed = Set(writes.compactMap(\.unclaimedSource))
         var standings: [String: WriteStanding] = [:]
         var open: [QueuedWrite] = []
@@ -91,6 +97,11 @@ extension WriteStanding {
         for id in parked where standings[id] == nil { standings[id] = .waitsForSignIn }
         hold(by: parked.filter { standings[$0] == .waitsForSignIn }, as: { _ in .waitsForSignIn })
         for write in open where standings[write.id] == nil { standings[write.id] = .willSend }
+        if keyRefused {
+            for (id, standing) in standings where standing == .willSend || standing == .willRelease {
+                standings[id] = .waitsForSignIn
+            }
+        }
         return standings
     }
 }

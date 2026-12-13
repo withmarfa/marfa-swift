@@ -44,6 +44,30 @@ extension LiveWorkingCopies {
             #expect(SyncCounts(counting: queue, by: standing) == SyncCounts(unsent: 2))
         }
 
+        @Test func aDriverWhoseFollowMeetsARefusedKeyHoldsItsWritesForASignInUntilTheAppGivesAGoodKey() async throws {
+            let server = try #require(Live.server)
+            let store = Live.store()
+            let id = try await { () async throws -> String in
+                let copy = try await Live.hydrated(store)
+                let note = try await copy.items.create(Live.note("driver standing \(UUID())"))
+                _ = try await copy.queue.drain()
+                await copy.close()
+                return try #require(note.itemId)
+            }()
+            let refused = try await WorkingCopy.open(store: store, server: server.with(key: "mk_not_a_key"))
+            let driver = CopyDriver(
+                copy: refused, hydrating: CopyHydration(types: ["core.note"], tier: .feed), pace: ACopyDriver.pace,
+                clock: .init(ManualClock()), platform: .silent)
+            let tag = try await driver.write { try await $0.tags.add("favorite", to: id) }
+            try await eventually("the write waits for a sign-in") { driver.standings[tag.id] == .waitsForSignIn }
+            #expect(driver.counts == SyncCounts(unsent: 1))
+
+            try await driver.use(server)
+            try await eventually("the new key sent it") { driver.counts == .none }
+            #expect(driver.standings.isEmpty)
+            await driver.close()
+        }
+
         @Test func aWriteTheKeyHasNoPermissionForNeedsItAndIsStuck() async throws {
             let server = try #require(Live.server)
             let narrow = try await narrowKey(server)
