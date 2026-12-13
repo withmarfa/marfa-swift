@@ -634,7 +634,7 @@ extension LiveWorkingCopies {
             }
         }
 
-        @Test func aWatchTellsPausedWhenTheFolderIsPausedAndTakesTheFolderBackWhenItIsResumed() async throws {
+        @Test func aWatchTellsPausedWhenTheFolderIsPausedAndKeepsTheFolderInStepAgainWhenItIsResumed() async throws {
             let directory = try await FolderFixture.synced()
             let watch = try await folders.watch(directory)
             let started = WatchStarted()
@@ -643,7 +643,7 @@ extension LiveWorkingCopies {
                 for try await event in watch {
                     started.hear(event)
                     events.append(event)
-                    if case .takenBack = event { break }
+                    if case .watchedAgain = event { break }
                 }
                 return events
             }
@@ -653,9 +653,9 @@ extension LiveWorkingCopies {
             _ = try await bounded("the resume", within: 30) { try await folders.resume(directory) }
             let events = try await bounded("the watch to take the folder back", within: 60) { try await heard.value }
             let paused = events.firstIndex { if case .paused = $0 { true } else { false } }
-            let takenBack = events.firstIndex { if case .takenBack = $0 { true } else { false } }
+            let watchedAgain = events.firstIndex { if case .watchedAgain = $0 { true } else { false } }
             #expect(paused != nil, "\(events)")
-            if let paused, let takenBack { #expect(paused < takenBack, "\(events)") }
+            if let paused, let watchedAgain { #expect(paused < watchedAgain, "\(events)") }
             try await bounded("the watch to stop", within: 20) { await watch.stop() }
         }
 

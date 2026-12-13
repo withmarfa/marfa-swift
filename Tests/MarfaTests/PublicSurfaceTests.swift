@@ -195,7 +195,7 @@ import Testing
     let told: Bool =
         switch event {
         case .watching, .watcherFailed, .retrying, .unreachable, .reachable, .waiting, .passed, .handedOver,
-            .heldElsewhere, .paused, .takenBack, .removed, .unlisted:
+            .heldElsewhere, .paused, .takenBack, .watchedAgain, .removed, .unlisted:
             true
         }
     #expect(told)
