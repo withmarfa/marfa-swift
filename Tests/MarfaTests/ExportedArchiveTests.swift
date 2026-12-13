@@ -48,7 +48,9 @@ private func line(_ hash: String, _ state: String) -> String {
     "{\"hash\":\"sha256:\(hash)\",\"mime_type\":\"text/plain\",\"size_bytes\":3,\"state\":\"\(state)\"}\n"
 }
 
-private func exported(_ tar: Data, _ check: @Sendable (ArchiveExport) -> Void) async throws {
+private func withExport(
+    _ tar: Data, _ body: @Sendable (Server, URL, ScriptedAuthServer) async throws -> Void
+) async throws {
     let scripted = ScriptedAuthServer { _ in
         .raw(200, tar, headers: ownerContract.merging(["Content-Type": "application/x-tar"]) { $1 })
     }
@@ -56,9 +58,18 @@ private func exported(_ tar: Data, _ check: @Sendable (ArchiveExport) -> Void) a
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("archive-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let destination = folder.appendingPathComponent("export.tar")
+        try await body(server, folder.appendingPathComponent("export.tar"), scripted)
+    }
+}
+
+private func beside(_ file: URL) throws -> [String] {
+    try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path).sorted()
+}
+
+private func exported(_ tar: Data, _ check: @Sendable (ArchiveExport) -> Void) async throws {
+    try await withExport(tar) { server, destination, _ in
         let answer = try await server.exportArchive(to: destination)
-        #expect(try Data(contentsOf: destination) == tar, "the archive is kept as it arrived")
+        #expect(try Data(contentsOf: answer.savedAt) == tar, "the archive is kept as it arrived")
         check(answer)
     }
 }
@@ -118,6 +129,84 @@ struct ExportedArchiveTests {
         ]
         for (what, tar) in cases {
             try await exported(tar) { #expect($0.files == .unreadable && $0.missingFiles.isEmpty, "\(what)") }
+        }
+    }
+
+    @Test func anArchiveThatLacksFilesOrCannotBeReadNeverReplacesAnEarlierBackup() async throws {
+        let lacking = archive(list: gzip(Data((line("aa", "carried") + line("bb", "not_carried")).utf8)))
+        let unreadable = archive(list: gzip(Data("not json\n".utf8)))
+        for (what, tar, files) in [
+            ("lacking", lacking, ArchiveFileCheck.lacking([.init(hash: "sha256:bb", reason: .notCarried)])),
+            ("unreadable", unreadable, .unreadable),
+        ] {
+            try await withExport(tar) { server, destination, _ in
+                let backup = Data("the last complete backup".utf8)
+                try backup.write(to: destination)
+                let incomplete = URL(fileURLWithPath: destination.path + ".incomplete")
+                try Data("an earlier incomplete archive".utf8).write(to: incomplete)
+                let answer = try await server.exportArchive(to: destination)
+                #expect(answer.files == files, "\(what)")
+                #expect(try Data(contentsOf: destination) == backup, "\(what): the backup is as it was")
+                #expect(answer.savedAt == incomplete.standardizedFileURL, "\(what)")
+                #expect(try Data(contentsOf: incomplete) == tar, "\(what): the new bytes replace the earlier one")
+                #expect(try beside(destination) == ["export.tar", "export.tar.incomplete"], "\(what)")
+            }
+        }
+    }
+
+    @Test func anIncompleteArchiveWhereNothingWasLeavesNoFileAtTheDestination() async throws {
+        let lacking = archive(list: gzip(Data(line("bb", "lost").utf8)))
+        try await withExport(lacking) { server, destination, _ in
+            let answer = try await server.exportArchive(to: destination)
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(try Data(contentsOf: answer.savedAt) == lacking)
+            #expect(try beside(destination) == ["export.tar.incomplete"])
+        }
+    }
+
+    @Test func aCompleteArchiveReplacesTheDestinationAndLeavesAnEarlierIncompleteAlone() async throws {
+        let whole = archive(list: gzip(Data(line("aa", "carried").utf8)))
+        try await withExport(whole) { server, destination, _ in
+            try Data("an earlier backup".utf8).write(to: destination)
+            let incomplete = URL(fileURLWithPath: destination.path + ".incomplete")
+            try Data("an earlier incomplete archive".utf8).write(to: incomplete)
+            let answer = try await server.exportArchive(to: destination)
+            #expect(answer.files == .complete && answer.savedAt == destination.standardizedFileURL)
+            #expect(try Data(contentsOf: destination) == whole)
+            #expect(try Data(contentsOf: incomplete) == Data("an earlier incomplete archive".utf8))
+        }
+    }
+
+    @Test func anIncompleteArchiveStaysInATemporaryFileWhenTheIncompleteNameCannotBeTaken() async throws {
+        let lacking = archive(list: gzip(Data(line("bb", "not_carried").utf8)))
+        try await withExport(lacking) { server, destination, _ in
+            let backup = Data("the last complete backup".utf8)
+            try backup.write(to: destination)
+            let folder = URL(fileURLWithPath: destination.path + ".incomplete")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let answer = try await server.exportArchive(to: destination)
+            #expect(try Data(contentsOf: destination) == backup)
+            #expect(answer.savedAt != folder.standardizedFileURL)
+            #expect(try Data(contentsOf: answer.savedAt) == lacking)
+            try? FileManager.default.removeItem(at: answer.savedAt.deletingLastPathComponent())
+        }
+    }
+
+    // The command line's export has no way to leave files out, so this follows its rule for an archive that names a
+    // file as `not_carried`, whatever the reason: the archive lacks it and goes to `.incomplete`.
+    @Test func anArchiveExportedWithoutFilesNamesEveryFileNotCarriedAndIsKeptApart() async throws {
+        let list = line("aa", "not_carried") + line("bb", "not_carried")
+        let tar = archive(list: gzip(Data(list.utf8)))
+        try await withExport(tar) { server, destination, scripted in
+            let answer = try await server.exportArchive(to: destination, includingFiles: false)
+            #expect(scripted.requests.last?.query?.contains("files=false") == true)
+            #expect(
+                answer.missingFiles == [
+                    .init(hash: "sha256:aa", reason: .notCarried), .init(hash: "sha256:bb", reason: .notCarried),
+                ])
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(try Data(contentsOf: answer.savedAt) == tar)
+            #expect(answer.savedAt.lastPathComponent == destination.lastPathComponent + ".incomplete")
         }
     }
 }

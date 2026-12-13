@@ -409,7 +409,7 @@ struct OwnerBackupTests {
 
     private static func tarEnd() -> Data { Data(repeating: 0, count: 1024) }
 
-    @Test func anArchiveStreamsToTheNamedFileOnlyOnceItEndsWhole() async throws {
+    @Test func anArchiveWithNoReadableFileListIsKeptApartWhole() async throws {
         var tar = Data(repeating: 7, count: 2048)
         tar.append(Self.tarEnd())
         let body = tar
@@ -427,8 +427,9 @@ struct OwnerBackupTests {
             defer { try? FileManager.default.removeItem(at: destination.deletingLastPathComponent()) }
             let written = try await server.exportArchive(
                 to: destination, filter: ArchiveFilter(type: "x.a", state: .any))
-            let onDisk = try Data(contentsOf: destination)
+            let onDisk = try Data(contentsOf: written.savedAt)
             #expect(written.byteCount == Int64(body.count) && onDisk == body)
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
             #expect(written.files == .unreadable && written.missingFiles.isEmpty)
             let query = try #require(scripted.requests.first?.query)
             #expect(query.contains("format=archive") && query.contains("type=x.a") && query.contains("state=any"))

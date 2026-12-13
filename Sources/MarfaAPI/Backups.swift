@@ -234,19 +234,23 @@ extension Server {
         return try connectorParse("a restore", data) { RestoreReport($0) }
     }
 
-    /// Writes an export to `destination`, a file you name, and answers how many bytes it holds and what an archive lacks.
+    /// Writes an export to `destination`, a file you name, and answers where it was saved, how many bytes it holds and what an archive lacks.
     ///
-    /// The export streams to a temporary file and is moved to `destination` only once all of it has arrived, so a
+    /// The export streams to a temporary file and is moved into place only once all of it has arrived, so a
     /// connection that drops leaves `destination` as it was and throws ``MarfaError/network(message:)``. An
     /// archive that ends before its tar trailer counts as dropped.
     ///
-    /// The archive is kept even when `files` of the answer says it lacks files' bytes or that its file list cannot be
-    /// read. As in the `marfa` command line, a file is lacking when the list names it in any state but `carried`; with
-    /// `includingFiles` false that is every file.
+    /// `destination` is replaced only by an export that is at least as complete as a backup should be: an archive
+    /// whose file list names every file as carried, or an export with no file list. As in the `marfa` command line, a
+    /// file is lacking when the list names it in any state but `carried`; with `includingFiles` false that is every
+    /// file. An archive that lacks files' bytes (`files` is ``ArchiveFileCheck/lacking(_:)``) or whose file list
+    /// cannot be read (``ArchiveFileCheck/unreadable``) leaves `destination` byte for byte as it was, or absent, and is
+    /// kept whole as `destination` with `.incomplete` added, which replaces only an earlier file of that name. Where
+    /// that name cannot be taken, the archive stays in a temporary file. ``ArchiveExport/savedAt`` says which, so
+    /// read it, and `files`, before treating the export as a backup.
     ///
     /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
     /// ``OwnerRefusal/entryUnrestorable(entry:)`` for an archive.
-    @discardableResult
     public func exportArchive(
         to destination: URL, format: ArchiveFormat = .archive, filter: ArchiveFilter = ArchiveFilter(),
         includingFiles: Bool = true, timeout: Duration = .seconds(120)
@@ -263,14 +267,23 @@ extension Server {
         add("occurred_after", filter.occurredAfter.map { ServerDates.text($0) })
         add("occurred_before", filter.occurredBefore.map { ServerDates.text($0) })
         if !includingFiles { add("files", "false") }
-        let bytes = try await download(
+        func settle(_ partial: PartialFile, _ bytes: Int64) async throws(MarfaError) -> ArchiveExport {
+            let files =
+                format == .archive
+                ? await Task.detached { ArchiveFileIndex.check(partial.url) }.value : ArchiveFileCheck.noFileList
+            switch files {
+            case .complete, .noFileList:
+                try partial.publish()
+                return ArchiveExport(byteCount: bytes, files: files, savedAt: partial.destination)
+            case .lacking, .unreadable:
+                return ArchiveExport(byteCount: bytes, files: files, savedAt: partial.keepApart())
+            }
+        }
+        return try await download(
             "/export", query: query, accepting: format == .archive ? "application/x-tar" : "application/x-ndjson",
-            to: destination, timeout: timeout
-        ) { tail in format == .ndjson || (tail.count == 1024 && tail.allSatisfy { $0 == 0 }) }
-        let files =
-            format == .archive
-            ? await Task.detached { ArchiveFileIndex.check(destination) }.value : ArchiveFileCheck.noFileList
-        return ArchiveExport(byteCount: bytes, files: files)
+            to: destination, timeout: timeout,
+            intact: { tail in format == .ndjson || (tail.count == 1024 && tail.allSatisfy { $0 == 0 }) },
+            settle: settle)
     }
 
     /// Restores the archive in `file`, which writes into this instance while other writes wait.

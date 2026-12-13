@@ -33,6 +33,9 @@ public enum ArchiveFileCheck: Sendable, Hashable {
 public struct ArchiveExport: Sendable, Hashable {
     public let byteCount: Int64
     public let files: ArchiveFileCheck
+    /// The file that holds the export: the destination, or, for an archive that lacks files' bytes or whose file list
+    /// cannot be read, where it was kept apart (see ``Server/exportArchive(to:format:filter:includingFiles:timeout:)``).
+    public let savedAt: URL
 
     /// The files whose bytes the archive lacks; empty unless ``files`` is ``ArchiveFileCheck/lacking(_:)``.
     public var missingFiles: [ArchiveMissingFile] {
