@@ -4169,7 +4169,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ItemWithMetadata/metadata`.
             public var metadata: Components.Schemas.Metadata
-            /// `true` when Marfa accepted a write and stored nothing: a create repeats an `id` you already created, its natural key matches a trashed item, or an update or upsert leaves the item as it is, so `item` is at the version it holds. Absent otherwise.
+            /// `true` when Marfa accepted a write and stored nothing: a create repeats an `id` you made or names the key of a trashed item with a mover recorded, or an update or upsert changes nothing, so `item` is at the version it holds. Absent otherwise.
             ///
             /// - Remark: Generated from `#/components/schemas/ItemWithMetadata/acknowledged`.
             public var acknowledged: Swift.Bool?
@@ -4178,7 +4178,7 @@ extension Components {
             /// - Parameters:
             ///   - item: The item.
             ///   - metadata: The item's metadata.
-            ///   - acknowledged: `true` when Marfa accepted a write and stored nothing: a create repeats an `id` you already created, its natural key matches a trashed item, or an update or upsert leaves the item as it is, so `item` is at the version it holds. Absent otherwise.
+            ///   - acknowledged: `true` when Marfa accepted a write and stored nothing: a create repeats an `id` you made or names the key of a trashed item with a mover recorded, or an update or upsert changes nothing, so `item` is at the version it holds. Absent otherwise.
             public init(
                 item: Components.Schemas.Item,
                 metadata: Components.Schemas.Metadata,
@@ -6735,7 +6735,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BulkResultEntry/id`.
             public var id: Swift.String?
-            /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and edge type. Under `upsert`: `trashed`, a trashed item matches, or `unchanged`.
+            /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and type. Under `upsert`: `trashed` (one with a mover recorded) or `unchanged`.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkResultEntry/reason`.
             @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -6745,7 +6745,7 @@ extension Components {
                 case trashed = "trashed"
                 case unchanged = "unchanged"
             }
-            /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and edge type. Under `upsert`: `trashed`, a trashed item matches, or `unchanged`.
+            /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and type. Under `upsert`: `trashed` (one with a mover recorded) or `unchanged`.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkResultEntry/reason`.
             public var reason: Components.Schemas.BulkResultEntry.ReasonPayload?
@@ -6759,7 +6759,7 @@ extension Components {
             ///   - index: The entry's position in the request, counting from 0.
             ///   - outcome: What happened to the entry.
             ///   - id: The id of what the entry wrote or resolved. Absent where an item entry's natural key resolved an item of a type the credential may not read: the entry learns that its key is taken and nothing of the item.
-            ///   - reason: Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and edge type. Under `upsert`: `trashed`, a trashed item matches, or `unchanged`.
+            ///   - reason: Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and type. Under `upsert`: `trashed` (one with a mover recorded) or `unchanged`.
             ///   - error: Why the entry was refused. Present when `outcome` is `errored`.
             public init(
                 index: Swift.Int,
