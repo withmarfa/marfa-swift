@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import MarfaTestSupport
 import MarfaTypes
 import Synchronization
 import Testing
@@ -22,7 +23,7 @@ private func thrown(_ call: () async throws -> some Any) async -> MarfaError? {
 }
 
 private func directory() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appending(path: "holders-\(UUID())")
+    let url = TestRun.folder.appending(path: "holders-\(UUID())")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }

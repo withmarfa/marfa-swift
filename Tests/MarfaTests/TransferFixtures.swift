@@ -1,4 +1,5 @@
 import Foundation
+import MarfaTestSupport
 import MarfaTesting
 import MarfaTypes
 import Synchronization
@@ -49,7 +50,7 @@ func transferServer(_ scripted: ScriptedAuthServer) throws -> Server {
 }
 
 func transferFolder() throws -> URL {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let directory = TestRun.folder.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     return directory
 }

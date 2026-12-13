@@ -1,12 +1,13 @@
 #if DEBUG
 import Foundation
+import MarfaTestSupport
 import Marfa
 import MarfaTesting
 import Synchronization
 import Testing
 
 func temporaryStore() -> URL {
-    FileManager.default.temporaryDirectory.appending(path: "marfa-\(UUID()).sqlite")
+    TestRun.folder.appending(path: "marfa-\(UUID()).sqlite")
 }
 
 // A missed bound must end the test: the lines after a wait read what it waited for.

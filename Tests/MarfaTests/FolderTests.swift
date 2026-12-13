@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import MarfaTestSupport
 import MarfaAPI
 import MarfaTesting
 import Security
@@ -25,7 +26,7 @@ final class WatchStarted: Sendable {
 enum FolderFixture {
     /// Named before any folder call reads it, and named once, so no call reads the environment while it changes.
     static let registry: URL = {
-        let file = FileManager.default.temporaryDirectory.appending(path: "marfa-folders-\(UUID())/folders.json")
+        let file = TestRun.folder.appending(path: "marfa-folders-\(UUID())/folders.json")
         setenv("MARFA_FOLDER_REGISTRY", file.path(percentEncoded: false), 1)
         return file
     }()
@@ -41,7 +42,7 @@ enum FolderFixture {
 
     // `folders remove` takes a path through a symbolic link only where it is the listed one, and `/var` links to `/private/var`.
     static func directory() -> URL {
-        let temporary = FileManager.default.temporaryDirectory.path(percentEncoded: false)
+        let temporary = TestRun.folder.path(percentEncoded: false)
         let resolved = realpath(temporary, nil).map { pointer in
             defer { free(pointer) }
             return String(cString: pointer)
