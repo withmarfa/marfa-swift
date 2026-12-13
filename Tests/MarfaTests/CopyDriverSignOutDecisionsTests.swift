@@ -94,6 +94,28 @@ struct ACopyDriverAskingBeforeSigningOut {
         if asked.count == 2 { #expect(asked[1].writes.first?.verdict != asked[0].writes.first?.verdict) }
     }
 
+    @Test func keepingTheStoreAsksAgainWhenTheDriverReleasedAWriteOnASpentKeyAfterTheAnswer() async throws {
+        let rig = try await ACopyDriver.rig()
+        let edit = try await rig.driver.update(rig.id, rig.edit(["title": "B"]))
+        rig.fake.verdict = { _ in ACopyDriverStanding.spent() }
+        _ = try await rig.copy.queue.drain()
+        let questions = Mutex<[CopyDriver.SignOutQuestion]>([])
+        _ = try await rig.driver.signOut(store: Self.store, using: nil) { question in
+            let count = questions.withLock { list -> Int in
+                list.append(question)
+                return list.count
+            }
+            guard count == 1 else { return .cancel }
+            await rig.driver.drainForSignOut()
+            return .keepStore
+        }
+        let asked = questions.withLock { $0 }
+        #expect(asked.count == 2, "the app was shown a write the driver would release, and it has since released it")
+        guard asked.count == 2 else { return }
+        #expect(rig.driver.standings(of: asked[1].writes)[edit.id] == .blocked(.keySpent))
+        #expect(asked[1].writes.first?.verdict == asked[0].writes.first?.verdict)
+    }
+
     @Test func discardingWhatTheCopyWillNotTakeOutSaysNothingWasDiscarded() async throws {
         let rig = try await ACopyDriver.rig()
         rig.fake.verdict = { _ in nil }

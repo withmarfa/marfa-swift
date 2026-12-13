@@ -2,14 +2,24 @@ import Foundation
 import Synchronization
 
 /// How many writes an app has not got to its server, as ``CopyDriver/counts`` tells it.
+///
+/// Each write the server has not taken is in exactly one of `unsent` and `stuck`, by its ``WriteStanding``.
 public struct SyncCounts: Sendable, Hashable {
-    /// Writes with no answer yet, `waiting` ones included.
-    public var unsent: Int
-    /// The writes in `unsent` held behind another write; they go once that one is answered.
-    public var waiting: Int
-    /// Writes the server refused or blocked, and dead ones.
+    /// Writes the driver sends without the app or the person acting on a write.
     ///
-    /// They are not sent again until the app or the person acts.
+    /// They are writes with no answer yet that nothing holds back, writes blocked on a spent key the driver has not
+    /// released yet, writes waiting for a sign-in the server accepts, and writes held behind any of these.
+    public var unsent: Int
+    /// Writes held behind another write, also counted in `unsent` when that write will be sent and in `stuck` when it
+    /// will not.
+    ///
+    /// It is not a third share: `unsent + stuck` is every write the server has not taken, and `unsent - waiting` is not
+    /// the writes going now.
+    public var waiting: Int
+    /// Writes not sent until the app or the person acts on them, or on the write they wait behind: refused, dead and
+    /// blocked writes (a write that needs a permission its sign-in lacks, a create naming a source its key does not
+    /// claim, and one blocked on a spent key the driver already released once, included), and the writes held behind
+    /// those.
     public var stuck: Int
 
     public init(unsent: Int = 0, waiting: Int = 0, stuck: Int = 0) {
@@ -98,11 +108,18 @@ public final class CopyDriver: Sendable {
     private struct State {
         var hydration: CopyHydration
         var counts = SyncCounts.none
+        var standings: [String: WriteStanding] = [:]
         var countsRead = 0
         var countsShown = 0
         var countSinks: [UUID: AsyncStream<SyncCounts>.Continuation] = [:]
         var connection = CopyConnection.connecting
+        var connectionRefused: Bool {
+            if case .keyRefused = connection { true } else { false }
+        }
         var hydrating = Hydrating()
+        // Nothing is sent or filled until the app gives the copy another key: its connection says so, or a fill of the
+        // driver's own was refused while the copy reads as needing one.
+        var keyRefused: Bool { connectionRefused || hydrating.held }
         var draining = Draining()
         var released: Set<String> = []
         var closing = false
@@ -224,7 +241,26 @@ public final class CopyDriver: Sendable {
     /// The counts as they stand, updated before a call made through the driver returns.
     public var counts: SyncCounts { state.withLock { $0.counts } }
 
-    /// The counts now and again each time they change.
+    /// Where each write the server has not taken stands, as of the queue read that produced ``counts``.
+    ///
+    /// The same read gives both, classified with the writes the driver had released once and the connection it had when
+    /// the read came back. Once the server has refused the copy's key, a write the driver would send reads
+    /// ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new key. After the
+    /// driver is closed it holds the last one it read.
+    public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
+
+    /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
+    ///
+    /// Pass every write of ``Queue/all()``, or of a ``SignOutQuestion``: a write held behind one that is not in `writes`
+    /// is not held, and an answered write has no entry.
+    public func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] {
+        let (released, keyRefused) = state.withLock { ($0.released, $0.keyRefused) }
+        return WriteStanding.of(writes, released: released, keyRefused: keyRefused)
+    }
+
+    func releasedOnce() -> Set<String> { state.withLock { $0.released } }
+
+    /// The counts now and again each time they or ``standings`` change, so the totals can repeat.
     public func countChanges() -> AsyncStream<SyncCounts> {
         let (stream, continuation) = AsyncStream<SyncCounts>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
@@ -239,11 +275,12 @@ public final class CopyDriver: Sendable {
         return stream
     }
 
-    private func publish(_ counts: SyncCounts, in state: inout State) -> (
+    private func publish(_ counts: SyncCounts, _ standings: [String: WriteStanding], in state: inout State) -> (
         SyncCounts, [AsyncStream<SyncCounts>.Continuation]
     )? {
-        guard counts != state.counts else { return nil }
+        guard counts != state.counts || standings != state.standings else { return nil }
         state.counts = counts
+        state.standings = standings
         return (counts, Array(state.countSinks.values))
     }
 
@@ -261,27 +298,19 @@ public final class CopyDriver: Sendable {
             return state.countsRead
         }
         guard let writes = try? await copy.queue.all() else { return nil }
-        var queued = SyncCounts()
-        for write in writes {
-            switch write.verdict {
-            case nil:
-                queued.unsent += 1
-                if write.waiting { queued.waiting += 1 }
-            case .accepted?, .merged?, .conflicted?: break
-            case .refused?, .blocked?, .dead?: queued.stuck += 1
-            }
-        }
-        let deferred = state.withLock { state -> Bool in
-            guard !duringDrain, state.draining.running else { return false }
+        let (deferred, released, keyRefused) = state.withLock { state -> (Bool, Set<String>, Bool) in
+            guard !duringDrain, state.draining.running else { return (false, state.released, state.keyRefused) }
             state.draining.recount = true
-            return true
+            return (true, [], false)
         }
         // The read after the drain publishes and clears together, so no answer leaves before the counts show it.
         if deferred { return writes }
+        let standings = WriteStanding.of(writes, released: released, keyRefused: keyRefused)
+        let counts = SyncCounts(counting: writes, by: standings)
         let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
             guard ticket > state.countsShown else { return nil }
             state.countsShown = ticket
-            return publish(queued, in: &state)
+            return publish(counts, standings, in: &state)
         }
         announce(published)
         guard answeredWrites == .clearedByDriver else { return writes }
@@ -377,16 +406,17 @@ public final class CopyDriver: Sendable {
     // MARK: Updates
 
     private func hear(_ update: CopyUpdate) async {
-        state.withLock { state in
-            let before = state.connection
+        let refusalMoved = state.withLock { state -> Bool in
+            let before = (state.keyRefused, state.connectionRefused)
             state.connection = update.connection
-            if case .keyRefused = update.connection {
+            if state.connectionRefused {
                 state.hydrating.held = true
-            } else if case .keyRefused = before {
+            } else if before.1 {
                 state.hydrating.held = false
                 state.hydrating.attempts = 0
                 state.hydrating.notBefore = nil
             }
+            return state.keyRefused != before.0
         }
         if case .needsHydration = update.connection { hydrateIfNeeded() }
         let touchesQueue =
@@ -394,7 +424,7 @@ public final class CopyDriver: Sendable {
             case .everything: true
             case .parts(let parts): parts.queue
             }
-        if touchesQueue { await readCounts(duringDrain: false) }
+        if touchesQueue || refusalMoved { await readCounts(duringDrain: false) }
     }
 
     // MARK: Hydrating
@@ -437,10 +467,10 @@ public final class CopyDriver: Sendable {
         do {
             _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
         } catch {
-            filled(.failure(error), adopting: hydration)
+            await filled(.failure(error), adopting: hydration)
             throw error
         }
-        filled(.success(()), adopting: hydration)
+        await filled(.success(()), adopting: hydration)
     }
 
     private func hydrateIfNeeded(retryingNow: Bool = false) {
@@ -485,16 +515,21 @@ public final class CopyDriver: Sendable {
     private func fill(_ hydration: CopyHydration) async {
         do {
             _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
-            filled(.success(()), adopting: nil)
+            await filled(.success(()), adopting: nil)
         } catch {
-            filled(.failure(error), adopting: nil)
+            await filled(.failure(error), adopting: nil)
         }
     }
 
-    private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?) {
+    private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?) async {
+        var refusalMoved = false
         let waiters = state.withLock { state in
+            let wasRefused = state.keyRefused
             state.hydrating.running = false
-            defer { state.idleWaiters = [] }
+            defer {
+                state.idleWaiters = []
+                refusalMoved = state.keyRefused != wasRefused
+            }
             switch outcome {
             case .success:
                 if let hydration { state.hydration = hydration }
@@ -520,6 +555,7 @@ public final class CopyDriver: Sendable {
         hydrateIfNeeded()
         // The core refuses a drain while the copy is not whole, so writes queued meanwhile wait for this one.
         if case .success = outcome { scheduleDrain(after: .zero) }
+        if refusalMoved { await readCounts() }
     }
 
     // MARK: Writing
@@ -527,13 +563,16 @@ public final class CopyDriver: Sendable {
     /// Gives the copy a new sign-in or key, as ``WorkingCopy/use(_:)`` does, and starts hydrating and draining again.
     public func use(_ server: Server) async throws {
         try await copy.use(server)
-        state.withLock { state in
+        let refusalMoved = state.withLock { state -> Bool in
+            let wasRefused = state.keyRefused
             state.hydrating.held = false
             state.hydrating.attempts = 0
             state.hydrating.notBefore = nil
+            return state.keyRefused != wasRefused
         }
         hydrateIfNeeded()
         scheduleDrain(after: .zero)
+        if refusalMoved { await readCounts() }
     }
 
     /// Queues an edit to the item, as ``Items/update(_:_:)`` does, and drains soon after.
@@ -665,7 +704,7 @@ public final class CopyDriver: Sendable {
         let may = state.withLock { state -> Bool in
             if state.closed { return false }
             if signingOut { return true }
-            if case .keyRefused = state.connection { return false }
+            if state.connectionRefused { return false }
             return !state.signingOut && state.holds == 0
         }
         guard may, let report = try? await copy.queue.drain() else { return }

@@ -42,7 +42,7 @@ extension LiveWorkingCopies {
                 return .removeStore
             }
             #expect(shown.withLock { $0 }.map(\.kind) == [.updateItem], "the unsent edit was not listed")
-            #expect(removed == .signedOut(unsent: 1, discarded: 0, storeRemoved: true))
+            #expect(removed == .signedOut(unsent: 1, discarded: 0, storeRemoved: true, authorization: nil))
             #expect(!FileManager.default.fileExists(atPath: store.path))
         }
 
@@ -59,7 +59,7 @@ extension LiveWorkingCopies {
                 return count == 1 ? .sendFirst : .removeStore
             }
             #expect(asked.withLock { $0 } == 1)
-            #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true))
+            #expect(result == .signedOut(unsent: 0, discarded: 0, storeRemoved: true, authorization: nil))
         }
     }
 }

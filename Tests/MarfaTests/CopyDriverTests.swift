@@ -196,18 +196,14 @@ struct ACopyDriver {
 
     @Test func aWriteBehindABlockedCreateIsWaitingAndTheCreateIsStuck() async throws {
         let rig = try await Self.rig()
-        rig.fake.verdict = { write in
-            write.kind == .createItem
-                ? .blocked(reason: .credentialRefused, refusal: Refusal(reason: "no", code: "no", message: "no"))
-                : .accepted
-        }
+        rig.fake.verdict = { $0.kind == .createItem ? .blocked(reason: .failingAlone) : .accepted }
         let created = try await rig.driver.write {
             try await $0.items.create(Draft(type: "core.note", properties: ["title": "N", "body": "n"]))
         }
         let id = try #require(created.itemId)
         _ = try await rig.driver.updateAsRead(id, Edit(properties: ["title": "M"], baseVersion: 0))
         let counts = await rig.driver.sendNow()
-        #expect(counts == SyncCounts(unsent: 1, waiting: 1, stuck: 1))
+        #expect(counts == SyncCounts(unsent: 0, waiting: 1, stuck: 2))
     }
 
     @Test func aRefusedWriteIsStuckAndNotUnsent() async throws {
