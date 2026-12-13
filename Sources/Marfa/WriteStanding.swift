@@ -65,7 +65,9 @@ extension WriteStanding {
             case .blocked(.credentialRefused, let refusal)?:
                 if let grant = refusal?.grant {
                     standings[write.id] = .needsPermission(grant)
-                } else if let source = write.createdSource, unclaimed.contains(source) {
+                } else if !keyRefused, refusal == nil || refusal?.code == "forbidden",
+                    let source = write.createdSource, unclaimed.contains(source)
+                {
                     standings[write.id] = .sourceUnclaimed(source)
                 } else {
                     open.append(write)

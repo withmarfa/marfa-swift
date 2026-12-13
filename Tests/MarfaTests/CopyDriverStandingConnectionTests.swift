@@ -78,6 +78,75 @@ extension ACopyDriverStanding {
         #expect(rig.driver.counts == SyncCounts(unsent: 1))
     }
 
+    static func unclaimedWrites() -> [Marfa.QueuedWrite] {
+        [
+            Self.write("S1", Self.forbidden(), kind: .createItem, body: ["source": "app.x"]),
+            Self.write("S2", Self.parked(), kind: .createItem, body: ["source": "app.x"]),
+            Self.write("after", follows: "S2"),
+        ]
+    }
+
+    @Test func aCreateParkedForARefusedKeyWaitsForASignInWhateverEnvelopeItStillCarries() {
+        let writes = Self.unclaimedWrites()
+        let refused = WriteStanding.of(writes, released: [], keyRefused: true)
+        #expect(refused["S1"] == .waitsForSignIn, "a stale forbidden envelope is not the key's source")
+        #expect(refused["S2"] == .waitsForSignIn)
+        #expect(refused["after"] == .waitsForSignIn)
+        #expect(SyncCounts(counting: writes, by: refused) == SyncCounts(unsent: 3, waiting: 0, stuck: 0))
+
+        let accepted = WriteStanding.of(writes, released: [], keyRefused: false)
+        #expect(accepted["S1"] == .sourceUnclaimed("app.x"), "witness: the same writes with the key accepted")
+        #expect(accepted["S2"] == .sourceUnclaimed("app.x"))
+        #expect(accepted["after"] == .waitsOn("S2"))
+    }
+
+    @Test func aCreateWhoseOwnRefusalIsA401IsNeverReadAsUnclaimed() {
+        let unauthorized = Marfa.Refusal(reason: "credential_refused", code: "unauthorized", message: "no")
+        let writes = [
+            Self.write("S1", Self.forbidden(), kind: .createItem, body: ["source": "app.x"]),
+            Self.write(
+                "S2", .blocked(reason: .credentialRefused, refusal: unauthorized), kind: .createItem,
+                body: ["source": "app.x"]),
+        ]
+        let standings = WriteStanding.of(writes, released: [], keyRefused: false)
+        #expect(standings["S1"] == .sourceUnclaimed("app.x"))
+        #expect(standings["S2"] == .waitsForSignIn)
+    }
+
+    @Test func aRefusedKeyMovesAnUnclaimedSourceToASignInOnAFakeCopyAndBackWhenTheKeyIsAccepted() async throws {
+        let rig = try await ACopyDriver.rig()
+        let stale = Mutex<String?>(nil)
+        rig.fake.verdict = { write in
+            guard write.kind == .createItem else { return .accepted }
+            return stale.withLock { $0 == write.id } ? Self.forbidden() : Self.parked()
+        }
+        func named(_ title: String) async throws -> Marfa.QueuedWrite {
+            try await rig.driver.write {
+                var draft = Draft(type: "core.note", properties: ["title": .string(title), "body": "n"])
+                draft.source = "app.x"
+                return try await $0.items.create(draft)
+            }
+        }
+        let first = try await named("S1")
+        stale.withLock { $0 = first.id }
+        let second = try await named("S2")
+        _ = await rig.driver.sendNow()
+        let unclaimed = [first.id: WriteStanding.sourceUnclaimed("app.x"), second.id: .sourceUnclaimed("app.x")]
+        #expect(rig.driver.standings == unclaimed)
+        #expect(rig.driver.counts == SyncCounts(stuck: 2))
+
+        rig.fake.sendUpdate(CopyUpdate(reread: .parts(Reread.Parts()), connection: .keyRefused(Self.refusedKey)))
+        try await eventually("the refused key holds both for a sign-in") {
+            rig.driver.standings == [first.id: .waitsForSignIn, second.id: .waitsForSignIn]
+        }
+        #expect(rig.driver.counts == SyncCounts(unsent: 2))
+        #expect(rig.driver.standings(of: try await rig.stored()) == rig.driver.standings)
+
+        rig.fake.sendUpdate(CopyUpdate(reread: .parts(Reread.Parts()), connection: .following))
+        try await eventually("the accepted key reads them as unclaimed again") { rig.driver.standings == unclaimed }
+        #expect(rig.driver.counts == SyncCounts(stuck: 2))
+    }
+
     @Test(arguments: [
         CopyConnection.connecting, .following, .offline(Marfa.MarfaError.closed(message: "offline")),
         .needsHydration(nil), .stopped(Marfa.MarfaError.closed(message: "stopped")),
