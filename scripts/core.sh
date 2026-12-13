@@ -63,7 +63,7 @@ rm -rf "${root}/Sources/MarfaCore"
 cp -R "${built}/Sources/MarfaCore" "${root}/Sources/MarfaCore"
 
 scratch="${MARFA_GENERATOR_BUILD:-${root}/generator/.build}"
-swift build --quiet -c release --package-path "${root}/generator" --scratch-path "${scratch}" \
+swift build --disable-keychain --quiet -c release --package-path "${root}/generator" --scratch-path "${scratch}" \
   --product swift-openapi-generator
 node "${root}/generator/generate.mjs" \
   "${scratch}/release/swift-openapi-generator" "${src}/openapi.json" "${root}/Sources/MarfaTypes" \
