@@ -246,8 +246,9 @@ extension Server {
     /// file. An archive that lacks files' bytes (`files` is ``ArchiveFileCheck/lacking(_:)``) or whose file list
     /// cannot be read (``ArchiveFileCheck/unreadable``) leaves `destination` byte for byte as it was, or absent, and is
     /// kept whole as `destination` with `.incomplete` added, which replaces only an earlier file of that name. Where
-    /// that name cannot be taken, the archive stays in a temporary file. ``ArchiveExport/savedAt`` says which, so
-    /// read it, and `files`, before treating the export as a backup.
+    /// that name cannot be taken, the archive stays in a temporary file, which the system may remove, so move it.
+    /// ``ArchiveExport/savedAt`` says which, so read it, and `files`, before treating the export as a backup. A
+    /// cancel before the archive is placed leaves `destination` and any `.incomplete` file as they were.
     ///
     /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
     /// ``OwnerRefusal/entryUnrestorable(entry:)`` for an archive.
@@ -271,6 +272,7 @@ extension Server {
             let files =
                 format == .archive
                 ? await Task.detached { ArchiveFileIndex.check(partial.url) }.value : ArchiveFileCheck.noFileList
+            if Task.isCancelled { throw .canceled(message: "the export was canceled") }
             switch files {
             case .complete, .noFileList:
                 try partial.publish()

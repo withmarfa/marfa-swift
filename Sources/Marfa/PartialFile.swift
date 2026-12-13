@@ -61,7 +61,7 @@ package final class PartialFile: @unchecked Sendable {
 
     // Keeps the file as `<destination>.incomplete`, replacing only an earlier file of that name, and answers where it
     // is. Where that name cannot be taken (a folder is there, or the app may write only the destination), the file stays
-    // in its temporary folder and that is where it is answered, so the bytes are never lost. `destination` is not touched.
+    // in its temporary folder and that is where it is answered, so the caller gets the bytes back. `destination` is not touched.
     package func keepApart() -> URL {
         try? handle.synchronize()
         try? handle.close()
