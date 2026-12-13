@@ -3,10 +3,10 @@ import Foundation
 
 /// The connector host on this Mac: installs it with its own install script and runs its command line.
 ///
-/// The host runs as the LaunchAgent `so.marfa.connector-host`, keeps its files in
-/// ``InstallConfiguration/connectorHostHome``, and is reached through the link at
-/// ``InstallConfiguration/connectorHost``. Each call runs a program and waits for it; canceling the task stops that
-/// program and every process it started.
+/// The host keeps its files in ``InstallConfiguration/connectorHostHome`` and runs as a LaunchAgent named for that
+/// folder: `so.marfa.connector-host` for the host's default folder, `so.marfa.connector-host.<hash>` for any other.
+/// It is reached through the link at ``InstallConfiguration/connectorHost``. Each call runs a program and waits for
+/// it; canceling the task stops that program and every process it started.
 public struct LocalConnectorHost: Sendable {
     /// A step of ``install(link:arguments:progress:)``, reported as it begins.
     public enum Progress: Sendable, Hashable {
