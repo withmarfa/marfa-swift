@@ -80,10 +80,12 @@ extension CopyDriver {
     private struct Standing: Hashable {
         var verdict: Verdict?
         var waiting: Bool
+        var released: Bool
 
-        init(_ write: QueuedWrite) {
+        init(_ write: QueuedWrite, released: Set<String>) {
             verdict = write.verdict
             waiting = write.waiting
+            self.released = released.contains(write.id)
         }
     }
 
@@ -127,7 +129,10 @@ extension CopyDriver {
             reading: while true {
                 try await self.savingText(savingText)
                 let unsent = try await copy.queue.all().filter(Self.isUnsent)
-                if let agreement = agreed, unsent.allSatisfy({ agreement.standings[$0.id] == Standing($0) }) {
+                let released = releasedOnce()
+                if let agreement = agreed,
+                    unsent.allSatisfy({ agreement.standings[$0.id] == Standing($0, released: released) })
+                {
                     removing = agreement.removing ?? (unsent.isEmpty ? removingStore : false)
                     answered = Set(unsent.map(\.id))
                     break
@@ -138,6 +143,7 @@ extension CopyDriver {
                     break
                 }
                 var question = SignOutQuestion(writes: unsent)
+                var shown = Self.standings(of: unsent, released: released)
                 while true {
                     let decision = await decide(question)
                     switch decision {
@@ -149,8 +155,7 @@ extension CopyDriver {
                         await drainForSignOut()
                         continue reading
                     case .keepStore, .removeStore:
-                        agreed = Agreement(
-                            standings: Self.standings(of: question.writes), removing: decision == .removeStore)
+                        agreed = Agreement(standings: shown, removing: decision == .removeStore)
                         continue reading
                     case .discard(let ids):
                         let taken = try await discard(ids, from: question.writes)
@@ -158,13 +163,16 @@ extension CopyDriver {
                         let after = try await copy.queue.all()
                         let left = after.filter(Self.isUnsent)
                         let sentInstead = after.count { ids.contains($0.id) && !Self.isUnsent($0) }
-                        let standings = Self.standings(of: question.writes.filter { !ids.contains($0.id) })
+                        let released = releasedOnce()
+                        let standings = shown.filter { !ids.contains($0.key) }
                         agreed = Agreement(standings: standings, removing: nil)
                         guard
-                            taken == 0 || sentInstead > 0 || left.contains(where: { standings[$0.id] != Standing($0) })
+                            taken == 0 || sentInstead > 0
+                                || left.contains(where: { standings[$0.id] != Standing($0, released: released) })
                         else { continue reading }
                         question = SignOutQuestion(
                             writes: left, retry: taken == 0 ? .nothingDiscarded : .changed, sentInstead: sentInstead)
+                        shown = Self.standings(of: left, released: released)
                     }
                 }
             }
@@ -186,8 +194,8 @@ extension CopyDriver {
         return .signedOut(unsent: held.writes.count, discarded: discarded, storeRemoved: true, authorization: outcome)
     }
 
-    private static func standings(of writes: [QueuedWrite]) -> [String: Standing] {
-        Dictionary(writes.map { ($0.id, Standing($0)) }, uniquingKeysWith: { first, _ in first })
+    private static func standings(of writes: [QueuedWrite], released: Set<String>) -> [String: Standing] {
+        Dictionary(writes.map { ($0.id, Standing($0, released: released)) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func discard(_ ids: Set<String>, from unsent: [QueuedWrite]) async throws -> Int {
