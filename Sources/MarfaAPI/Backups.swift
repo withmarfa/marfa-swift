@@ -234,11 +234,15 @@ extension Server {
         return try connectorParse("a restore", data) { RestoreReport($0) }
     }
 
-    /// Writes an export to `destination`, a file you name, and answers how many bytes it holds.
+    /// Writes an export to `destination`, a file you name, and answers how many bytes it holds and what an archive lacks.
     ///
     /// The export streams to a temporary file and is moved to `destination` only once all of it has arrived, so a
     /// connection that drops leaves `destination` as it was and throws ``MarfaError/network(message:)``. An
     /// archive that ends before its tar trailer counts as dropped.
+    ///
+    /// The archive is kept even when `files` of the answer says it lacks files' bytes or that its file list cannot be
+    /// read. As in the `marfa` command line, a file is lacking when the list names it in any state but `carried`; with
+    /// `includingFiles` false that is every file.
     ///
     /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
     /// ``OwnerRefusal/entryUnrestorable(entry:)`` for an archive.
@@ -246,7 +250,7 @@ extension Server {
     public func exportArchive(
         to destination: URL, format: ArchiveFormat = .archive, filter: ArchiveFilter = ArchiveFilter(),
         includingFiles: Bool = true, timeout: Duration = .seconds(120)
-    ) async throws(MarfaError) -> Int64 {
+    ) async throws(MarfaError) -> ArchiveExport {
         var query: [URLQueryItem] = [URLQueryItem(name: "format", value: format == .archive ? "archive" : "ndjson")]
         func add(_ name: String, _ value: String?) { if let value { query.append(.init(name: name, value: value)) } }
         add("type", filter.type)
@@ -259,10 +263,14 @@ extension Server {
         add("occurred_after", filter.occurredAfter.map { ServerDates.text($0) })
         add("occurred_before", filter.occurredBefore.map { ServerDates.text($0) })
         if !includingFiles { add("files", "false") }
-        return try await download(
+        let bytes = try await download(
             "/export", query: query, accepting: format == .archive ? "application/x-tar" : "application/x-ndjson",
             to: destination, timeout: timeout
         ) { tail in format == .ndjson || (tail.count == 1024 && tail.allSatisfy { $0 == 0 }) }
+        let files =
+            format == .archive
+            ? await Task.detached { ArchiveFileIndex.check(destination) }.value : ArchiveFileCheck.noFileList
+        return ArchiveExport(byteCount: bytes, files: files)
     }
 
     /// Restores the archive in `file`, which writes into this instance while other writes wait.
