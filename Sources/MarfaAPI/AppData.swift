@@ -175,14 +175,17 @@ extension Server {
     /// Removing `data` needs `items.purge`; the server refuses it with ``OwnerRefusal/bulkCapExceeded(cap:)`` while the
     /// app holds more than 1,000 items, and disconnects nothing, so delete each of the grant's `vendors` with
     /// ``removeAppData(vendor:_:expecting:timeout:)`` first. Needs `grants.manage`; throws ``OwnerRefusal/grantNotFound``.
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// answers here, and disconnect nothing.
     @discardableResult
     public func disconnect(
         grant id: String, revokingKeys: Bool = false, data removal: AppDataOnDisconnect = .keep,
-        timeout: Duration = Server.defaultTimeout
+        expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> SignInEnding {
         let path = "/grants/\(try ownerID(id, "a grant's ID"))"
         let data = try await ownerWrite(
-            "DELETE", path, query: Server.endingQuery(revokingKeys, removal), timeout: timeout)
+            "DELETE", path, query: Server.endingQuery(revokingKeys, removal), instanceID: instanceID, timeout: timeout)
         return try Server.ending(self, data)
     }
 
