@@ -240,14 +240,16 @@ extension Server {
     /// connection that drops leaves `destination` as it was and throws ``MarfaError/network(message:)``. An
     /// archive that ends before its tar trailer counts as dropped.
     ///
-    /// `destination` is replaced only by an export that is at least as complete as a backup should be: an archive
-    /// whose file list names every file as carried, or an export with no file list. As in the `marfa` command line, a
-    /// file is lacking when the list names it in any state but `carried`; with `includingFiles` false that is every
-    /// file. An archive that lacks files' bytes (`files` is ``ArchiveFileCheck/lacking(_:)``) or whose file list
-    /// cannot be read (``ArchiveFileCheck/unreadable``) leaves `destination` byte for byte as it was, or absent, and is
-    /// kept whole as `destination` with `.incomplete` added, which replaces only an earlier file of that name. Where
-    /// that name cannot be taken, the archive stays in a temporary file, which the system may remove, so move it.
-    /// ``ArchiveExport/savedAt`` says which, so read it, and `files`, before treating the export as a backup. A
+    /// `destination` is replaced only by an export with no file list, or an archive whose list names every file as
+    /// carried. As in the `marfa` command line, a file is lacking when the list names it in any other state; with
+    /// `includingFiles` false that is every file.
+    ///
+    /// An archive that lacks files' bytes (``ArchiveFileCheck/lacking(_:)``) or whose list cannot be read
+    /// (``ArchiveFileCheck/unreadable``) leaves `destination` as it was. It is kept as `destination` with
+    /// `.incomplete` added, replacing only an earlier file of that name, or, where that name cannot be taken, in a
+    /// temporary file the system may remove, so move it.
+    ///
+    /// ``ArchiveExport/savedAt`` says where the export is: read it, and `files`, before treating it as a backup. A
     /// cancel before the archive is placed leaves `destination` and any `.incomplete` file as they were.
     ///
     /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
