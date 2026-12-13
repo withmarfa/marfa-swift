@@ -234,19 +234,30 @@ extension Server {
         return try connectorParse("a restore", data) { RestoreReport($0) }
     }
 
-    /// Writes an export to `destination`, a file you name, and answers how many bytes it holds.
+    /// Writes an export to `destination`, a file you name, and answers where it was saved, how many bytes it holds and what an archive lacks.
     ///
-    /// The export streams to a temporary file and is moved to `destination` only once all of it has arrived, so a
+    /// The export streams to a temporary file and is moved into place only once all of it has arrived, so a
     /// connection that drops leaves `destination` as it was and throws ``MarfaError/network(message:)``. An
     /// archive that ends before its tar trailer counts as dropped.
     ///
+    /// `destination` is replaced only by an export with no file list, or an archive whose list names every file as
+    /// carried. As in the `marfa` command line, a file is lacking when the list names it in any other state; with
+    /// `includingFiles` false that is every file.
+    ///
+    /// An archive that lacks files' bytes (``ArchiveFileCheck/lacking(_:)``) or whose list cannot be read
+    /// (``ArchiveFileCheck/unreadable``) leaves `destination` as it was. It is kept as `destination` with
+    /// `.incomplete` added, replacing only an earlier file of that name, or, where that name cannot be taken, in a
+    /// temporary file the system may remove, so move it.
+    ///
+    /// ``ArchiveExport/savedAt`` says where the export is: read it, and `files`, before treating it as a backup. A
+    /// cancel before the archive is placed leaves `destination` and any `.incomplete` file as they were.
+    ///
     /// Raise `timeout`, which limits the time between bytes, for a slow server. Throws ``OwnerRefusal/enforcementUnreadable`` and
     /// ``OwnerRefusal/entryUnrestorable(entry:)`` for an archive.
-    @discardableResult
     public func exportArchive(
         to destination: URL, format: ArchiveFormat = .archive, filter: ArchiveFilter = ArchiveFilter(),
         includingFiles: Bool = true, timeout: Duration = .seconds(120)
-    ) async throws(MarfaError) -> Int64 {
+    ) async throws(MarfaError) -> ArchiveExport {
         var query: [URLQueryItem] = [URLQueryItem(name: "format", value: format == .archive ? "archive" : "ndjson")]
         func add(_ name: String, _ value: String?) { if let value { query.append(.init(name: name, value: value)) } }
         add("type", filter.type)
@@ -259,10 +270,24 @@ extension Server {
         add("occurred_after", filter.occurredAfter.map { ServerDates.text($0) })
         add("occurred_before", filter.occurredBefore.map { ServerDates.text($0) })
         if !includingFiles { add("files", "false") }
+        func settle(_ partial: PartialFile, _ bytes: Int64) async throws(MarfaError) -> ArchiveExport {
+            let files =
+                format == .archive
+                ? await Task.detached { ArchiveFileIndex.check(partial.url) }.value : ArchiveFileCheck.noFileList
+            if Task.isCancelled { throw .canceled(message: "the export was canceled") }
+            switch files {
+            case .complete, .noFileList:
+                try partial.publish()
+                return ArchiveExport(byteCount: bytes, files: files, savedAt: partial.destination)
+            case .lacking, .unreadable:
+                return ArchiveExport(byteCount: bytes, files: files, savedAt: partial.keepApart())
+            }
+        }
         return try await download(
             "/export", query: query, accepting: format == .archive ? "application/x-tar" : "application/x-ndjson",
-            to: destination, timeout: timeout
-        ) { tail in format == .ndjson || (tail.count == 1024 && tail.allSatisfy { $0 == 0 }) }
+            to: destination, timeout: timeout,
+            intact: { tail in format == .ndjson || (tail.count == 1024 && tail.allSatisfy { $0 == 0 }) },
+            settle: settle)
     }
 
     /// Restores the archive in `file`, which writes into this instance while other writes wait.

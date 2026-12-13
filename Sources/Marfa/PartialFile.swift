@@ -1,10 +1,10 @@
 import Foundation
 
-final class PartialFile: @unchecked Sendable {
+package final class PartialFile: @unchecked Sendable {
     private let handle: FileHandle
     private let folder: URL
     private let path: URL
-    private let destination: URL
+    package let destination: URL
 
     private init(handle: FileHandle, folder: URL, path: URL, destination: URL) {
         self.handle = handle
@@ -37,6 +37,9 @@ final class PartialFile: @unchecked Sendable {
             destination: target)
     }
 
+    // What has been written so far, for a check before the file is placed.
+    package var url: URL { path }
+
     func write(_ data: Data) throws {
         do {
             try handle.write(contentsOf: data)
@@ -45,7 +48,7 @@ final class PartialFile: @unchecked Sendable {
         }
     }
 
-    func publish() throws(MarfaError) {
+    package func publish() throws(MarfaError) {
         do {
             try handle.synchronize()
             try handle.close()
@@ -54,6 +57,23 @@ final class PartialFile: @unchecked Sendable {
             throw .io(message: "the export could not be moved into place: \(error.localizedDescription)")
         }
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    // Keeps the file as `<destination>.incomplete`, replacing only an earlier file of that name, and answers where it
+    // is. Where that name cannot be taken (a folder is there, or the app may write only the destination), the file stays
+    // in its temporary folder and that is where it is answered, so the caller gets the bytes back. `destination` is not touched.
+    package func keepApart() -> URL {
+        try? handle.synchronize()
+        try? handle.close()
+        let incomplete = destination.deletingLastPathComponent()
+            .appendingPathComponent(destination.lastPathComponent + ".incomplete")
+        var isFolder: ObjCBool = false
+        let held = FileManager.default.fileExists(atPath: incomplete.path, isDirectory: &isFolder)
+        guard !(held && isFolder.boolValue),
+            (try? FileManager.default.replaceItemAt(incomplete, withItemAt: path)) != nil
+        else { return path }
+        try? FileManager.default.removeItem(at: folder)
+        return incomplete
     }
 
     func discard() {

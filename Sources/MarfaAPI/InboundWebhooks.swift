@@ -47,6 +47,21 @@ public enum InboundOutcome: Sendable, Hashable, WireName {
     var unknownName: String? { if case .other(let name) = self { name } else { nil } }
 }
 
+/// Why an inbound delivery's signature is in doubt.
+public enum InboundSignature: Sendable, Hashable, WireName {
+    /// Marfa holds the delivery unchecked, out of the pending list, because the connector's signing secret did not read
+    /// when it arrived.
+    case held
+    /// Marfa checked a held delivery, it did not verify, and Marfa marked it rejected.
+    case failed
+    /// A state this build does not know, as the server names it; treat it as not verified.
+    case other(String)
+
+    static let known: [(name: String, value: InboundSignature)] = [("held", .held), ("failed", .failed)]
+    static func unknown(_ name: String) -> InboundSignature { .other(name) }
+    var unknownName: String? { if case .other(let name) = self { name } else { nil } }
+}
+
 /// Which inbound deliveries to list.
 public enum InboundDeliveryState: String, Sendable, Hashable {
     case pending
@@ -83,9 +98,15 @@ public struct InboundDelivery: Sendable, Hashable, Identifiable {
     /// The body's SHA-256, in hex.
     public let sha256: String
     public let duplicateOf: InboundDuplicate?
-    /// `nil` while the delivery is pending.
+    /// `nil` while the delivery is pending or held.
     public let handledAt: Date?
+    /// `nil` while the delivery is pending or held.
     public let outcome: InboundOutcome?
+    /// `nil` for a delivery whose signature is not in doubt.
+    ///
+    /// The server lists a ``InboundSignature/held`` delivery only for ``InboundDeliveryState/any``, refuses its body, and
+    /// refuses to mark it handled.
+    public let signature: InboundSignature?
 }
 
 /// A page of inbound deliveries, oldest first.
@@ -220,6 +241,7 @@ extension Server {
                     id: try $0.text("id"), outcome: try $0.optionalText("outcome").map(InboundOutcome.init(wire:)))
             },
             handledAt: try object.optionalDate("handled_at"),
-            outcome: try object.optionalText("outcome").map(InboundOutcome.init(wire:)))
+            outcome: try object.optionalText("outcome").map(InboundOutcome.init(wire:)),
+            signature: try object.optionalText("signature").map(InboundSignature.init(wire:)))
     }
 }
