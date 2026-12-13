@@ -30,7 +30,8 @@ public enum WriteStanding: Sendable, Hashable {
     /// Blocked for this reason, so the driver does not send it until the app or the person releases it.
     ///
     /// A write blocked on a spent key the driver already released once stands here too, since the driver releases a
-    /// write once. A write blocked for a refused sign-in is `waitsForSignIn` or `needsPermission`, never here.
+    /// write once. A write blocked for a refused sign-in is `waitsForSignIn`, `needsPermission` or `sourceUnclaimed`,
+    /// never here.
     case blocked(BlockedReason)
 
     /// Whether the driver sends the write without the app or the person acting, for as long as it runs and is not held.
