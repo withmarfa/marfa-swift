@@ -67,6 +67,8 @@ public struct Folders: FolderFileManaging {
     }
 
     /// Discards unchanged kept files and puts back those a program wrote to.
+    ///
+    /// Doesn't delete a file whose ``KeptFile/stoppedDiscard`` is set.
     public func discardKept(in directory: URL) async throws -> KeptDiscarded {
         try await run(reaching: .never) { folders in
             KeptDiscarded(try folders.discardKept(dir: directory.path(percentEncoded: false)))
