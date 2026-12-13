@@ -110,8 +110,10 @@ extension CopyDriver {
     /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, and the app is asked
     /// again if any write stands differently from what it was shown. Then the copy closes and `authorization` signs out,
     /// when there is one, and ``SignOutResult/signedOut(unsent:discarded:storeRemoved:authorization:)`` carries its
-    /// ``SignOutOutcome``. A store being removed goes last, only if each of its unsent writes is one the app answered
-    /// for; otherwise the result is ``SignOutResult/unsentChanged(_:)``.
+    /// ``SignOutOutcome``.
+    ///
+    /// A store being removed goes last, only if each of its unsent writes is one the app answered for; otherwise the
+    /// result is ``SignOutResult/unsentChanged(_:)``.
     ///
     /// A failure while asking throws with the driver still running; a later failure throws with the copy closed and the
     /// store kept.
