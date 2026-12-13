@@ -211,6 +211,7 @@ struct ItemsOffline {
         #expect(try await copy.items.list(ListFilters(states: [.trashed])).first?.trashedAt != nil)
         #expect(try await copy.items.list(ListFilters(states: [.active])).allSatisfy { $0.trashedAt == nil })
 
+        try await Task.sleep(for: .milliseconds(20))
         _ = try await copy.items.delete(second)
         try await Task.sleep(for: .milliseconds(20))
         _ = try await copy.items.transition(first, to: .trashed)
