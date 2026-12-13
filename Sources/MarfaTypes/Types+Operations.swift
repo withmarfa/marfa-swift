@@ -1572,7 +1572,7 @@ public enum Operations {
             }
             /// Returns the existing item and its metadata:
             /// - `source_id` matched a live item: Marfa updated it, or wrote nothing and set `acknowledged: true` if that changed nothing.
-            /// - `source_id` matched a trashed item: Marfa wrote nothing and set `acknowledged: true`.
+            /// - `source_id` matched a trashed item with a mover recorded (`trashed_by`): Marfa wrote nothing and set `acknowledged: true`.
             /// - `id` repeated a create you made: Marfa wrote nothing and set `acknowledged: true`, in any state.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/200`.
@@ -1665,7 +1665,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the new item and its metadata.
+            /// Returns the new item and its metadata. Marfa also creates a new item when `source_id` matches a trashed item that records no mover (`trashed_by` is null), which is how the `feed-expiry` job leaves one, and takes `source_id` and the link off that item.
             ///
             /// - Remark: Generated from `#/paths//items/post(createItem)/responses/201`.
             ///
@@ -24401,7 +24401,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns `counts` and a `results` entry for each item, in order: `created`, `updated`, `skipped` or `errored`. Under `upsert`, an entry is `skipped` with reason `trashed` where it matches a trashed item, or `unchanged` where it would leave its item as it is. Under `create_only`, a matching entry is `skipped` with reason `duplicate_source` or `duplicate_id`.
+            /// Returns `counts` and a `results` entry per item, in order: `created`, `updated`, `skipped` or `errored`. Under `upsert`, a trashed item with no mover recorded, as `feed-expiry` leaves it, gives `created`; another trashed item gives `skipped` with reason `trashed`; no change gives `unchanged`. Under `create_only`, a match is `skipped` with reason `duplicate_source` or `duplicate_id`.
             ///
             /// - Remark: Generated from `#/paths//items/bulk/post(bulkUpsertItems)/responses/200`.
             ///
