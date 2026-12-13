@@ -7,6 +7,7 @@ public protocol FolderFileManaging: Sendable {
     func removeUnmatched(in directory: URL, paths: [String]) async throws -> UnmatchedRemoved
     func keptFiles(in directory: URL) async throws -> [KeptFile]
     func discardKept(in directory: URL) async throws -> KeptDiscarded
+    func forgetKept(in directory: URL, paths: [String]) async throws -> KeptForgotten
     func heldFiles(in directory: URL) async throws -> [HeldFile]
     func trashHeld(in directory: URL, paths: [String]) async throws -> SettledHeld
     func keepHeld(in directory: URL, paths: [String], writeBack: Bool) async throws -> SettledHeld
@@ -72,19 +73,26 @@ public struct KeptFile: Sendable, Hashable {
     /// The UTC discard date as `YYYY-MM-DD`.
     public let until: String?
     public let reason: String
+    /// Whether a stopped discard left the file, which ``FolderFileManaging/discardKept(in:)`` doesn't delete.
+    ///
+    /// It stays listed until Marfa proves it gone or ``FolderFileManaging/forgetKept(in:paths:)`` clears its record.
+    public let stoppedDiscard: Bool
 
-    public init(path: String, from: String, writers: KeptWriters, until: String?, reason: String) {
+    public init(
+        path: String, from: String, writers: KeptWriters, until: String?, reason: String, stoppedDiscard: Bool = false
+    ) {
         self.path = path
         self.from = from
         self.writers = writers
         self.until = until
         self.reason = reason
+        self.stoppedDiscard = stoppedDiscard
     }
 
     init(_ core: MarfaCore.KeptFile) {
         self.init(
-            path: core.path, from: core.from, writers: KeptWriters(core.writers), until: core.until, reason: core.reason
-        )
+            path: core.path, from: core.from, writers: KeptWriters(core.writers), until: core.until,
+            reason: core.reason, stoppedDiscard: core.stoppedDiscard)
     }
 }
 
@@ -103,6 +111,40 @@ public struct KeptDiscarded: Sendable, Hashable {
 
     init(_ core: MarfaCore.KeptDiscarded) {
         self.init(discarded: core.discarded, putBack: core.putBack, kept: core.kept.map(KeptFile.init))
+    }
+}
+
+/// What ``FolderFileManaging/forgetKept(in:paths:)`` did.
+///
+/// No file is deleted.
+public struct KeptForgotten: Sendable, Hashable {
+    /// The paths whose record is cleared.
+    public let forgotten: [String]
+    /// The paths whose record stays, each with why.
+    public let notForgotten: [NotForgotten]
+
+    public init(forgotten: [String], notForgotten: [NotForgotten] = []) {
+        self.forgotten = forgotten
+        self.notForgotten = notForgotten
+    }
+
+    init(_ core: MarfaCore.KeptForgotten) {
+        self.init(forgotten: core.forgotten, notForgotten: core.notForgotten.map(NotForgotten.init))
+    }
+}
+
+/// A path ``FolderFileManaging/forgetKept(in:paths:)`` left as it was.
+public struct NotForgotten: Sendable, Hashable {
+    public let path: String
+    public let reason: String
+
+    public init(path: String, reason: String) {
+        self.path = path
+        self.reason = reason
+    }
+
+    init(_ core: MarfaCore.NotForgotten) {
+        self.init(path: core.path, reason: core.reason)
     }
 }
 

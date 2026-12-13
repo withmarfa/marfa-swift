@@ -161,6 +161,20 @@ func aHeldFileKeepsItsFlagAndReason(flag: String, expected: Marfa.FileStatus.Hol
     #expect(discard.kept.allSatisfy { $0.from == "old" && $0.reason == "busy" })
 }
 
+@Test(arguments: [true, false])
+func aKeptFileCarriesTheCoresStoppedDiscardFlag(stopped: Bool) {
+    let core = MarfaCore.KeptFile(
+        path: "aside", from: "old", writers: .open, until: nil, reason: "busy", stoppedDiscard: stopped)
+    #expect(Marfa.KeptFile(core).stoppedDiscard == stopped)
+}
+
+@Test func aForgetKeptResultCarriesBothListsInOrder() {
+    let refused = [Marfa.NotForgotten(path: "c", reason: "a file is at this path"), .init(path: "d", reason: "none")]
+    let core = MarfaCore.KeptForgotten(
+        forgotten: ["b", "a"], notForgotten: refused.map { .init(path: $0.path, reason: $0.reason) })
+    #expect(Marfa.KeptForgotten(core) == .init(forgotten: ["b", "a"], notForgotten: refused))
+}
+
 @Test(arguments: [(true, UInt64(3)), (false, UInt64(0)), (false, UInt64(7))])
 func aFolderStatusSaysWhetherItsSyncIsPausedAndHowManyDirectoriesAreUnwatched(paused: Bool, unwatched: UInt64) {
     let status = Marfa.FolderStatus(

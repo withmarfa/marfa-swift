@@ -73,6 +73,16 @@ public struct Folders: FolderFileManaging {
         }
     }
 
+    /// Clears the records of stopped discards at the named paths that ``keptFiles(in:)`` lists, once the person agrees.
+    ///
+    /// A path keeps its record, with why in ``KeptForgotten/notForgotten``, unless it names such a record and nothing is
+    /// at it now. Deletes no file. Needs no server.
+    public func forgetKept(in directory: URL, paths: [String]) async throws -> KeptForgotten {
+        try await run(reaching: .never) { folders in
+            KeptForgotten(try folders.forgetKept(dir: directory.path(percentEncoded: false), paths: paths))
+        }
+    }
+
     /// The files whose delete the folder holds, in path order, each with why; needs no server or sign-in.
     public func heldFiles(in directory: URL) async throws -> [HeldFile] {
         try await run(reaching: .never) { folders in
