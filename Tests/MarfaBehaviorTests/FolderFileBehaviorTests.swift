@@ -35,17 +35,22 @@ struct FolderFileBehaviorTests {
     @Test func folderScriptsReturnTheSelectedPathsAndDirectories() async throws {
         let fake = WorkingCopy.fake()
         let directory = URL(filePath: "/example")
-        let kept = KeptFile(path: "aside", from: "notes/a.md", writers: .unknown, until: "2026-12-01", reason: "busy")
+        let kept = KeptFile(
+            path: "aside", from: "notes/a.md", writers: .unknown, until: "2026-12-01", reason: "busy",
+            stoppedDiscard: true)
         let folders = fake.folders(
             removeUnmatched: { _, paths in
                 .init(removed: paths.map { .init(path: $0, itemId: nil) }, kept: [], ended: 1)
             },
             keptFiles: { _ in [kept] },
-            discardKept: { _ in .init(discarded: [], putBack: ["b.md"], kept: [kept]) })
+            discardKept: { _ in .init(discarded: [], putBack: ["b.md"], kept: [kept]) },
+            forgetKept: { _, paths in .init(forgotten: paths) })
         #expect(
             try await folders.removeUnmatched(in: directory, paths: ["a"]).removed == [.init(path: "a", itemId: nil)])
         #expect(try await folders.keptFiles(in: directory) == [kept])
         #expect(try await folders.discardKept(in: directory) == .init(discarded: [], putBack: ["b.md"], kept: [kept]))
+        #expect(try await folders.keptFiles(in: directory).first?.stoppedDiscard == true)
+        #expect(try await folders.forgetKept(in: directory, paths: ["aside"]) == .init(forgotten: ["aside"]))
         let client = fake.folderClient { id, under in
             .init(
                 folderId: id, under: under ?? "", directFiles: 1, totalFiles: 2, unreadablePlacements: 0,
@@ -53,6 +58,19 @@ struct FolderFileBehaviorTests {
         }
         let page = try await client.folderDirectories("folder", under: "notes")
         #expect(page.folderId == "folder" && page.under == "notes" && page.directFiles == 1 && page.totalFiles == 2)
+    }
+
+    @Test(arguments: [(["stopped"], ["stopped"]), (["other"], []), ([], [])])
+    func aScriptedForgetKeptAnswersForListedUnlistedAndNoPaths(paths: [String], cleared: [String]) async throws {
+        let folders = WorkingCopy.fake().folders(forgetKept: { _, paths in
+            let refused = paths.filter { $0 != "stopped" }
+            return .init(
+                forgotten: paths.filter { $0 == "stopped" },
+                notForgotten: refused.map { .init(path: $0, reason: "it names no record of a stopped discard") })
+        })
+        let result = try await folders.forgetKept(in: URL(filePath: "/example"), paths: paths)
+        #expect(result.forgotten == cleared)
+        #expect(result.notForgotten.map(\.path) == paths.filter { !cleared.contains($0) })
     }
 
     @Test(arguments: CopyKind.allCases)
@@ -82,6 +100,10 @@ struct FolderFileBehaviorTests {
                 discardKept: { dir in
                     #expect(dir == directory)
                     throw MarfaError.invalid(message: "unregistered directory")
+                },
+                forgetKept: { dir, paths in
+                    #expect(dir == directory && paths == ["edited.md"])
+                    throw MarfaError.invalid(message: "unregistered directory")
                 })
         }
         let removed = await #expect(throws: MarfaError.self) {
@@ -92,6 +114,10 @@ struct FolderFileBehaviorTests {
         #expect(refusesAsNotAFolder(listed))
         let discarded = await #expect(throws: MarfaError.self) { try await folders.discardKept(in: directory) }
         #expect(refusesAsNotAFolder(discarded))
+        let forgotten = await #expect(throws: MarfaError.self) {
+            try await folders.forgetKept(in: directory, paths: ["edited.md"])
+        }
+        #expect(refusesAsNotAFolder(forgotten))
         #expect(try Data(contentsOf: file) == bytes)
     }
 
@@ -345,6 +371,7 @@ struct FolderFileBehaviorTests {
             ("removeUnmatched", { _ = try await folders.removeUnmatched(in: directory, paths: ["a.md"]) }),
             ("keptFiles", { _ = try await folders.keptFiles(in: directory) }),
             ("discardKept", { _ = try await folders.discardKept(in: directory) }),
+            ("forgetKept", { _ = try await folders.forgetKept(in: directory, paths: ["a.md"]) }),
             ("confirmFirstSync", { _ = try await folders.confirmFirstSync(in: directory) }),
             ("confirmRemoval", { _ = try await folders.confirmRemoval(in: directory) }),
             ("remove", { _ = try await folders.remove(directory) }),

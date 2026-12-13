@@ -265,6 +265,7 @@ extension LiveWorkingCopies {
                 _ = try await folders.removeUnmatched(in: directory, paths: [])
                 _ = try await folders.keptFiles(in: directory)
                 _ = try await folders.discardKept(in: directory)
+                _ = try await folders.forgetKept(in: directory, paths: [])
                 _ = try await folders.heldFiles(in: directory)
                 _ = try await folders.trashHeld(in: directory, paths: [])
                 _ = try await folders.keepHeld(in: directory, paths: [])
@@ -575,6 +576,7 @@ extension LiveWorkingCopies {
             #expect(try await locked.removeUnmatched(in: directory, paths: ["missing.md"]).removed.isEmpty)
             #expect(try await locked.keptFiles(in: directory).isEmpty)
             #expect(try await locked.discardKept(in: directory).discarded.isEmpty)
+            #expect(try await locked.forgetKept(in: directory, paths: []).forgotten.isEmpty)
             #expect(try await locked.heldFiles(in: directory).isEmpty)
             #expect(memory.reads == reads, "a local call read the keychain")
 

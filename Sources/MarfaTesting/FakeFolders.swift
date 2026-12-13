@@ -33,6 +33,9 @@ extension FakeCopy {
         discardKept: @escaping @Sendable (URL) throws -> KeptDiscarded = { _ in
             throw FakeCopyError.unsupported(call: "folders.discardKept")
         },
+        forgetKept: @escaping @Sendable (URL, [String]) throws -> KeptForgotten = { _, _ in
+            throw FakeCopyError.unsupported(call: "folders.forgetKept")
+        },
         heldFiles: @escaping @Sendable (URL) throws -> [HeldFile] = { _ in
             throw FakeCopyError.unsupported(call: "folders.heldFiles")
         },
@@ -50,8 +53,8 @@ extension FakeCopy {
         }
     ) -> some FolderFileManaging {
         ScriptedFolderFiles(
-            remove: removeUnmatched, list: keptFiles, discard: discardKept, held: heldFiles, trash: trashHeld,
-            keep: keepHeld, recall: remembering, forgetting: forget)
+            remove: removeUnmatched, list: keptFiles, discard: discardKept, clear: forgetKept, held: heldFiles,
+            trash: trashHeld, keep: keepHeld, recall: remembering, forgetting: forget)
     }
 }
 
@@ -59,6 +62,7 @@ private struct ScriptedFolderFiles: FolderFileManaging {
     let remove: @Sendable (URL, [String]) throws -> UnmatchedRemoved
     let list: @Sendable (URL) throws -> [KeptFile]
     let discard: @Sendable (URL) throws -> KeptDiscarded
+    let clear: @Sendable (URL, [String]) throws -> KeptForgotten
     let held: @Sendable (URL) throws -> [HeldFile]
     let trash: @Sendable (URL, [String]) throws -> SettledHeld
     let keep: @Sendable (URL, [String], Bool) throws -> SettledHeld
@@ -72,6 +76,8 @@ private struct ScriptedFolderFiles: FolderFileManaging {
     func keptFiles(in directory: URL) async throws -> [KeptFile] { try list(directory) }
 
     func discardKept(in directory: URL) async throws -> KeptDiscarded { try discard(directory) }
+
+    func forgetKept(in directory: URL, paths: [String]) async throws -> KeptForgotten { try clear(directory, paths) }
 
     func heldFiles(in directory: URL) async throws -> [HeldFile] { try held(directory) }
 
