@@ -2,14 +2,19 @@ import Foundation
 import Synchronization
 
 /// How many writes an app has not got to its server, as ``CopyDriver/counts`` tells it.
+///
+/// Each write the server has not taken is in exactly one of `unsent` and `stuck`, by its ``WriteStanding``.
 public struct SyncCounts: Sendable, Hashable {
-    /// Writes with no answer yet, `waiting` ones included.
-    public var unsent: Int
-    /// The writes in `unsent` held behind another write; they go once that one is answered.
-    public var waiting: Int
-    /// Writes the server refused or blocked, and dead ones.
+    /// Writes the driver sends without the app or the person acting on a write.
     ///
-    /// They are not sent again until the app or the person acts.
+    /// They are writes with no answer yet that nothing holds back, writes blocked on a spent key the driver has not
+    /// released yet, writes waiting for a sign-in the server accepts, and writes held behind any of these.
+    public var unsent: Int
+    /// Writes held behind another write, in `unsent` when that write will be sent and in `stuck` when it will not.
+    public var waiting: Int
+    /// Writes not sent until the app or the person acts on them, or on the write they wait behind: refused, dead and
+    /// blocked writes (a write that needs a permission its sign-in lacks, and one blocked on a spent key the driver
+    /// already released once, included), and the writes held behind those.
     public var stuck: Int
 
     public init(unsent: Int = 0, waiting: Int = 0, stuck: Int = 0) {
@@ -98,6 +103,7 @@ public final class CopyDriver: Sendable {
     private struct State {
         var hydration: CopyHydration
         var counts = SyncCounts.none
+        var standings: [String: WriteStanding] = [:]
         var countsRead = 0
         var countsShown = 0
         var countSinks: [UUID: AsyncStream<SyncCounts>.Continuation] = [:]
@@ -224,6 +230,20 @@ public final class CopyDriver: Sendable {
     /// The counts as they stand, updated before a call made through the driver returns.
     public var counts: SyncCounts { state.withLock { $0.counts } }
 
+    /// Where each write the server has not taken stands, as of the queue read that produced ``counts``.
+    ///
+    /// The same read gives both, with the writes the driver had released once at that moment. After the driver is
+    /// closed it holds the last one it read.
+    public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
+
+    /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
+    ///
+    /// Pass every write of ``Queue/all()``, or of a ``SignOutQuestion``: a write held behind one that is not in `writes`
+    /// is not held, and an answered write has no entry.
+    public func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] {
+        state.withLock { WriteStanding.of(writes, released: $0.released) }
+    }
+
     /// The counts now and again each time they change.
     public func countChanges() -> AsyncStream<SyncCounts> {
         let (stream, continuation) = AsyncStream<SyncCounts>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -261,16 +281,6 @@ public final class CopyDriver: Sendable {
             return state.countsRead
         }
         guard let writes = try? await copy.queue.all() else { return nil }
-        var queued = SyncCounts()
-        for write in writes {
-            switch write.verdict {
-            case nil:
-                queued.unsent += 1
-                if write.waiting { queued.waiting += 1 }
-            case .accepted?, .merged?, .conflicted?: break
-            case .refused?, .blocked?, .dead?: queued.stuck += 1
-            }
-        }
         let deferred = state.withLock { state -> Bool in
             guard !duringDrain, state.draining.running else { return false }
             state.draining.recount = true
@@ -281,7 +291,9 @@ public final class CopyDriver: Sendable {
         let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
             guard ticket > state.countsShown else { return nil }
             state.countsShown = ticket
-            return publish(queued, in: &state)
+            let standings = WriteStanding.of(writes, released: state.released)
+            state.standings = standings
+            return publish(SyncCounts(counting: writes, by: standings), in: &state)
         }
         announce(published)
         guard answeredWrites == .clearedByDriver else { return writes }

@@ -1,0 +1,95 @@
+/// Where an unsent write stands with a ``CopyDriver``: whether the driver will still send it, and if not, what holds it.
+///
+/// ``CopyDriver/standings`` and ``CopyDriver/standings(of:)`` give one for each write the server has not taken.
+public enum WriteStanding: Sendable, Hashable {
+    /// The driver sends it by itself: it has no answer yet, and no write it goes after is held.
+    case willSend
+    /// Blocked on a spent key the driver has not released yet; the driver releases it once and sends it under a fresh key.
+    case willRelease
+    /// The server did not accept the sign-in. The write, and any write behind it, goes once the copy has a sign-in the
+    /// server accepts.
+    case waitsForSignIn
+    /// The server accepted the sign-in but it lacks this permission, so the server refuses the write on every send until
+    /// it holds the permission.
+    case needsPermission(MissingGrant)
+    /// Held behind the write with this ID, which is not sent without the app or the person acting on it.
+    ///
+    /// The ID is the write at the end of the chain, never one that is itself held behind another.
+    case waitsOn(String)
+    /// The server refused it, and it is not sent again.
+    case refused
+    /// Refused until the ceiling; released by the app or the person.
+    case dead
+    /// Blocked for this reason, so the driver does not send it until the app or the person releases it.
+    ///
+    /// A write blocked on a spent key the driver already released once stands here too, since the driver releases a
+    /// write once. A write blocked for a refused sign-in is `waitsForSignIn` or `needsPermission`, never here.
+    case blocked(BlockedReason)
+
+    /// Whether the driver sends the write without the app or the person acting.
+    ///
+    /// A write that waits for a sign-in counts: it needs nothing done to it, and ``CopyConnection/keyRefused`` tells the
+    /// app the sign-in is the problem.
+    public var willBeSent: Bool {
+        switch self {
+        case .willSend, .willRelease, .waitsForSignIn: true
+        case .needsPermission, .waitsOn, .refused, .dead, .blocked: false
+        }
+    }
+}
+
+extension WriteStanding {
+    static func of(_ writes: [QueuedWrite], released: Set<String>) -> [String: WriteStanding] {
+        var standings: [String: WriteStanding] = [:]
+        var open: [QueuedWrite] = []
+        for write in writes {
+            switch write.verdict {
+            case nil: open.append(write)
+            case .accepted?, .merged?, .conflicted?: break
+            case .refused?: standings[write.id] = .refused
+            case .dead?: standings[write.id] = .dead
+            case .blocked(.keySpent, _)?:
+                standings[write.id] = released.contains(write.id) ? .blocked(.keySpent) : .willRelease
+            case .blocked(.credentialRefused, let refusal)?:
+                standings[write.id] = refusal?.grant.map(WriteStanding.needsPermission) ?? .waitsForSignIn
+            case .blocked(let reason, _)?: standings[write.id] = .blocked(reason)
+            }
+        }
+
+        var behind: [String: [(id: String, follows: Bool)]] = [:]
+        for write in open {
+            for dependency in write.dependsOn { behind[dependency, default: []].append((write.id, false)) }
+            if let ahead = write.follows { behind[ahead, default: []].append((write.id, true)) }
+        }
+        // Each pass reaches a write once, so a cycle or a long chain ends. A refused or dead write holds the writes that
+        // depend on it, not those that only follow it.
+        func hold(by roots: [String], as held: (String) -> WriteStanding) {
+            for root in roots {
+                let followed = standings[root] != .refused && standings[root] != .dead
+                var reached = [root]
+                while let id = reached.popLast() {
+                    for next in behind[id] ?? []
+                    where standings[next.id] == nil && (followed || id != root || !next.follows) {
+                        standings[next.id] = held(root)
+                        reached.append(next.id)
+                    }
+                }
+            }
+        }
+        hold(by: writes.map(\.id).filter { standings[$0].map { !$0.willBeSent } ?? false }, as: WriteStanding.waitsOn)
+        hold(by: writes.map(\.id).filter { standings[$0] == .waitsForSignIn }, as: { _ in .waitsForSignIn })
+        for write in open where standings[write.id] == nil { standings[write.id] = .willSend }
+        return standings
+    }
+}
+
+extension SyncCounts {
+    init(counting writes: [QueuedWrite], by standings: [String: WriteStanding]) {
+        self.init()
+        for write in writes {
+            guard let standing = standings[write.id] else { continue }
+            if standing.willBeSent { unsent += 1 } else { stuck += 1 }
+            if case .waitsOn = standing { waiting += 1 } else if write.waiting { waiting += 1 }
+        }
+    }
+}
