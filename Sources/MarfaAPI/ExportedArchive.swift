@@ -75,7 +75,7 @@ enum ArchiveFileIndex {
         else { throw Unreadable() }
         let list = try header(of: file, at: manifest.next, named: "files.ndjson.gz")
 
-        var inflater = try Inflater()
+        let inflater = try Inflater()
         var lines = Lines()
         var finished = false
         var left = list.size
