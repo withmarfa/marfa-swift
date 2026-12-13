@@ -1,5 +1,6 @@
 import Foundation
 import MarfaCore
+import MarfaTestSupport
 import Network
 import Synchronization
 import Testing
@@ -7,7 +8,7 @@ import Testing
 @testable import Marfa
 
 func temporaryStore() -> URL {
-    FileManager.default.temporaryDirectory.appending(path: "marfa-\(UUID()).sqlite")
+    TestRun.folder.appending(path: "marfa-\(UUID()).sqlite")
 }
 
 // A missed bound must end the test: the lines after a wait index what it waited for.
@@ -862,7 +863,7 @@ final class OwnServer: Sendable {
     }
 
     static func boot() async throws -> OwnServer {
-        let state = FileManager.default.temporaryDirectory.appending(path: "marfa-own-server-\(UUID())")
+        let state = TestRun.folder.appending(path: "marfa-own-server-\(UUID())")
         let exports = try await up(state)
         return try OwnServer(state: state, exports: exports)
     }
@@ -892,7 +893,7 @@ final class OwnServer: Sendable {
 
     func replaced() async throws -> OwnServer {
         try await end()
-        let fresh = FileManager.default.temporaryDirectory.appending(path: "marfa-own-server-\(UUID())")
+        let fresh = TestRun.folder.appending(path: "marfa-own-server-\(UUID())")
         let exports = try await Self.up(fresh, port: url.port)
         let replacement = try OwnServer(state: fresh, exports: exports)
         guard replacement.url == url else {

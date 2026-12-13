@@ -1,5 +1,6 @@
 #if DEBUG && os(macOS)
 import Foundation
+import MarfaTestSupport
 import Marfa
 import MarfaTesting
 import Security
@@ -10,7 +11,7 @@ import Testing
 enum FolderRegistry {
     /// Named before any folder call reads it, and named once, so no call reads the environment while it changes.
     static let file: URL = {
-        let file = FileManager.default.temporaryDirectory.appending(path: "marfa-folders-\(UUID())/folders.json")
+        let file = TestRun.folder.appending(path: "marfa-folders-\(UUID())/folders.json")
         setenv("MARFA_FOLDER_REGISTRY", file.path(percentEncoded: false), 1)
         return file
     }()
@@ -34,17 +35,22 @@ struct FolderFileBehaviorTests {
     @Test func folderScriptsReturnTheSelectedPathsAndDirectories() async throws {
         let fake = WorkingCopy.fake()
         let directory = URL(filePath: "/example")
-        let kept = KeptFile(path: "aside", from: "notes/a.md", writers: .unknown, until: "2026-12-01", reason: "busy")
+        let kept = KeptFile(
+            path: "aside", from: "notes/a.md", writers: .unknown, until: "2026-12-01", reason: "busy",
+            stoppedDiscard: true)
         let folders = fake.folders(
             removeUnmatched: { _, paths in
                 .init(removed: paths.map { .init(path: $0, itemId: nil) }, kept: [], ended: 1)
             },
             keptFiles: { _ in [kept] },
-            discardKept: { _ in .init(discarded: [], putBack: ["b.md"], kept: [kept]) })
+            discardKept: { _ in .init(discarded: [], putBack: ["b.md"], kept: [kept]) },
+            forgetKept: { _, paths in .init(forgotten: paths) })
         #expect(
             try await folders.removeUnmatched(in: directory, paths: ["a"]).removed == [.init(path: "a", itemId: nil)])
         #expect(try await folders.keptFiles(in: directory) == [kept])
         #expect(try await folders.discardKept(in: directory) == .init(discarded: [], putBack: ["b.md"], kept: [kept]))
+        #expect(try await folders.keptFiles(in: directory).first?.stoppedDiscard == true)
+        #expect(try await folders.forgetKept(in: directory, paths: ["aside"]) == .init(forgotten: ["aside"]))
         let client = fake.folderClient { id, under in
             .init(
                 folderId: id, under: under ?? "", directFiles: 1, totalFiles: 2, unreadablePlacements: 0,
@@ -54,9 +60,22 @@ struct FolderFileBehaviorTests {
         #expect(page.folderId == "folder" && page.under == "notes" && page.directFiles == 1 && page.totalFiles == 2)
     }
 
+    @Test(arguments: [(["stopped"], ["stopped"]), (["other"], []), ([], [])])
+    func aScriptedForgetKeptAnswersForListedUnlistedAndNoPaths(paths: [String], cleared: [String]) async throws {
+        let folders = WorkingCopy.fake().folders(forgetKept: { _, paths in
+            let refused = paths.filter { $0 != "stopped" }
+            return .init(
+                forgotten: paths.filter { $0 == "stopped" },
+                notForgotten: refused.map { .init(path: $0, reason: "it names no record of a stopped discard") })
+        })
+        let result = try await folders.forgetKept(in: URL(filePath: "/example"), paths: paths)
+        #expect(result.forgotten == cleared)
+        #expect(result.notForgotten.map(\.path) == paths.filter { !cleared.contains($0) })
+    }
+
     @Test(arguments: CopyKind.allCases)
     func anUnregisteredDirectoryKeepsItsFile(kind: CopyKind) async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-folder-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-folder-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let bytes = Data("Keep my changes".utf8)
@@ -81,6 +100,10 @@ struct FolderFileBehaviorTests {
                 discardKept: { dir in
                     #expect(dir == directory)
                     throw MarfaError.invalid(message: "unregistered directory")
+                },
+                forgetKept: { dir, paths in
+                    #expect(dir == directory && paths == ["edited.md"])
+                    throw MarfaError.invalid(message: "unregistered directory")
                 })
         }
         let removed = await #expect(throws: MarfaError.self) {
@@ -91,6 +114,10 @@ struct FolderFileBehaviorTests {
         #expect(refusesAsNotAFolder(listed))
         let discarded = await #expect(throws: MarfaError.self) { try await folders.discardKept(in: directory) }
         #expect(refusesAsNotAFolder(discarded))
+        let forgotten = await #expect(throws: MarfaError.self) {
+            try await folders.forgetKept(in: directory, paths: ["edited.md"])
+        }
+        #expect(refusesAsNotAFolder(forgotten))
         #expect(try Data(contentsOf: file) == bytes)
     }
 
@@ -192,7 +219,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func aDirectoryNoFolderRemembersIsShownEmptyAndForgettingItChangesNothing(kind: CopyKind) async throws {
-        let gone = FileManager.default.temporaryDirectory.appending(
+        let gone = TestRun.folder.appending(
             path: "marfa-gone-\(UUID())", directoryHint: .isDirectory)
         let folders: any FolderFileManaging
         switch kind {
@@ -217,7 +244,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func anOccupiedPathIsNeitherShownNorForgottenAndKeepsItsFile(kind: CopyKind) async throws {
-        let occupied = FileManager.default.temporaryDirectory.appending(
+        let occupied = TestRun.folder.appending(
             path: "marfa-occupied-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: occupied, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: occupied) }
@@ -252,7 +279,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func aPathThatIsNotAFolderRefusesTheHeldCallsAndKeepsItsFile(kind: CopyKind) async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-held-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-held-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appending(path: "held.md")
@@ -295,7 +322,7 @@ struct FolderFileBehaviorTests {
     }
 
     @Test func theLocalHeldCallsReadNoSignIn() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-held-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-held-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let home = URL(string: "https://marfa.example")!
@@ -326,7 +353,7 @@ struct FolderFileBehaviorTests {
     }
 
     @Test func theLocalFolderCallsReadNoSignIn() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-local-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-local-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let home = URL(string: "https://marfa.example")!
@@ -344,6 +371,7 @@ struct FolderFileBehaviorTests {
             ("removeUnmatched", { _ = try await folders.removeUnmatched(in: directory, paths: ["a.md"]) }),
             ("keptFiles", { _ = try await folders.keptFiles(in: directory) }),
             ("discardKept", { _ = try await folders.discardKept(in: directory) }),
+            ("forgetKept", { _ = try await folders.forgetKept(in: directory, paths: ["a.md"]) }),
             ("confirmFirstSync", { _ = try await folders.confirmFirstSync(in: directory) }),
             ("confirmRemoval", { _ = try await folders.confirmRemoval(in: directory) }),
             ("remove", { _ = try await folders.remove(directory) }),

@@ -908,6 +908,29 @@ struct InboundWebhookCallsTests {
         }
     }
 
+    @Test func aDeliveryReadsItsSignatureAndAnUnknownOneIsKeptAsNotVerified() async throws {
+        let wire: [(String?, InboundSignature?)] = [
+            (nil, nil), ("null", nil), ("\"held\"", .held), ("\"failed\"", .failed),
+            ("\"quarantined\"", .other("quarantined")),
+        ]
+        let deliveries = wire.map { signature, _ in
+            signature.map {
+                inboundJSON.replacingOccurrences(
+                    of: "\"outcome\":null}", with: "\"outcome\":null,\"signature\":\($0)}")
+            } ?? inboundJSON
+        }
+        let scripted = ScriptedAuthServer { _ in
+            ownerOK("{\"data\":[\(deliveries.joined(separator: ","))],\"next_cursor\":null}")
+        }
+        try await withOwnerServer(scripted) { server in
+            let listed = try await server.inboundDeliveries(connector: "c1", state: .any).deliveries
+            #expect(listed.map(\.signature) == wire.map(\.1))
+            let marked = try await server.markInboundDeliveriesHandled(
+                connector: "c1", ids: ["i1"], outcome: .processed)
+            #expect(marked.map(\.signature) == wire.map(\.1))
+        }
+    }
+
     @Test func aBodyComesBackExactlyAndMarkingHandledSendsTheOutcome() async throws {
         let body = Data([0, 1, 2, 255, 10])
         let scripted = ScriptedAuthServer { request in

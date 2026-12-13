@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import MarfaCore
+import MarfaTestSupport
 import MarfaTesting
 import MarfaTypes
 import Synchronization
@@ -3269,7 +3270,7 @@ struct SigningOut {
             let (authorization, credential) = try signedIn(server, keychain, transport: server.transport())
             let made = try Server(url: server.url, credential: credential)
             try await authorization.signOut()
-            let store = FileManager.default.temporaryDirectory.appending(path: "marfa-signed-out-\(UUID()).db")
+            let store = TestRun.folder.appending(path: "marfa-signed-out-\(UUID()).db")
             defer { try? FileManager.default.removeItem(at: store) }
             await #expect(throws: SignInError.notSignedIn) { try await WorkingCopy.open(store: store, server: made) }
             #if os(macOS)

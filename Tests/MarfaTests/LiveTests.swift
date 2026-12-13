@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MarfaTestSupport
 import Testing
 
 @testable import Marfa
@@ -21,11 +22,11 @@ enum Live {
     }
 
     static func store() -> URL {
-        FileManager.default.temporaryDirectory.appending(path: "marfa-live-\(UUID()).sqlite")
+        TestRun.folder.appending(path: "marfa-live-\(UUID()).sqlite")
     }
 
     static func file(_ text: String, named name: String = "marfa-live-\(UUID()).txt") throws -> URL {
-        let file = FileManager.default.temporaryDirectory.appending(path: name)
+        let file = TestRun.folder.appending(path: name)
         try Data(text.utf8).write(to: file)
         return file
     }

@@ -7,6 +7,21 @@ extension Server {
         _ path: String, query: [URLQueryItem], accepting mediaType: String, to destination: URL, timeout: Duration,
         size: Int64? = nil, intact: @Sendable (_ tail: Data) -> Bool
     ) async throws(MarfaError) -> Int64 {
+        try await download(
+            path, query: query, accepting: mediaType, to: destination, timeout: timeout, size: size, intact: intact
+        ) { partial, written throws(MarfaError) in
+            try partial.publish()
+            return written
+        }
+    }
+
+    // As above, but `settle` places the whole file, given its byte count: it publishes it to `destination` or keeps it
+    // apart, and answers what the caller needs. A throw from `settle` discards the file.
+    package func download<Outcome>(
+        _ path: String, query: [URLQueryItem], accepting mediaType: String, to destination: URL, timeout: Duration,
+        size: Int64? = nil, intact: @Sendable (_ tail: Data) -> Bool,
+        settle: (PartialFile, Int64) async throws(MarfaError) -> Outcome
+    ) async throws(MarfaError) -> Outcome {
         let partial = try PartialFile.beside(destination)
         do throws(MarfaError) {
             let written = try await authorized { (token: String) async throws(MarfaError) -> Int64 in
@@ -17,8 +32,7 @@ extension Server {
             if let size, size != written {
                 throw MarfaError.network(message: "\(origin) sent \(written) bytes of a file of \(size)")
             }
-            try partial.publish()
-            return written
+            return try await settle(partial, written)
         } catch {
             partial.discard()
             throw error

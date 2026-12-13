@@ -67,9 +67,21 @@ public struct Folders: FolderFileManaging {
     }
 
     /// Discards unchanged kept files and puts back those a program wrote to.
+    ///
+    /// Doesn't delete a file whose ``KeptFile/stoppedDiscard`` is set.
     public func discardKept(in directory: URL) async throws -> KeptDiscarded {
         try await run(reaching: .never) { folders in
             KeptDiscarded(try folders.discardKept(dir: directory.path(percentEncoded: false)))
+        }
+    }
+
+    /// Clears the records of stopped discards at the named paths that ``keptFiles(in:)`` lists, once the person agrees.
+    ///
+    /// A path keeps its record, with why in ``KeptForgotten/notForgotten``, unless it names such a record and nothing is
+    /// at it now. Deletes no file. Needs no server.
+    public func forgetKept(in directory: URL, paths: [String]) async throws -> KeptForgotten {
+        try await run(reaching: .never) { folders in
+            KeptForgotten(try folders.forgetKept(dir: directory.path(percentEncoded: false), paths: paths))
         }
     }
 

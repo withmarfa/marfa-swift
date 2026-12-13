@@ -1,4 +1,5 @@
 import Foundation
+import MarfaTestSupport
 import Security
 
 @testable import Marfa
@@ -31,7 +32,7 @@ private struct IsolatedKeychain {
         SecKeychainGetUserInteractionAllowed(&allowed)
         precondition(!allowed.boolValue, "a keychain call in this process could wait on a person")
 
-        folder = FileManager.default.temporaryDirectory.appending(path: "marfa-keychain-\(UUID().uuidString)")
+        folder = TestRun.folder.appending(path: "marfa-keychain-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "keys.keychain-db")
         self.file = file
