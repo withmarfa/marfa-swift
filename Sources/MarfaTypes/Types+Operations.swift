@@ -194418,12 +194418,21 @@ public enum Operations {
             public var path: Operations.NarrowAppGrant.Input.Path
             /// - Remark: Generated from `#/paths/grants/{id}/PATCH/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/grants/{id}/PATCH/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.NarrowAppGrant.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.NarrowAppGrant.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.NarrowAppGrant.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -195051,12 +195060,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/grants/{id}/PATCH/responses/409/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/grants/{id}/PATCH/responses/409/content/application\/json`.
-                    case json(Components.Schemas.ConflictRefusal)
+                    case json(Components.Schemas.ConflictOrInstanceChangedRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.ConflictRefusal {
+                    public var json: Components.Schemas.ConflictOrInstanceChangedRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -195080,6 +195089,7 @@ public enum Operations {
                     self.body = body
                 }
             }
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is changed.
             /// - `conflict`: the grant's scopes changed; read them again before submitting.
             ///
             /// - Remark: Generated from `#/paths//grants/{id}/patch(narrowAppGrant)/responses/409`.
@@ -195740,12 +195750,21 @@ public enum Operations {
             public var query: Operations.RevokeAppGrant.Input.Query
             /// - Remark: Generated from `#/paths/grants/{id}/DELETE/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/grants/{id}/DELETE/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RevokeAppGrant.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RevokeAppGrant.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RevokeAppGrant.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -196285,7 +196304,7 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json/value1`.
-                        public var value1: Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal?
+                        public var value1: Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal?
                         /// - Remark: Generated from `#/paths/grants/{id}/DELETE/responses/409/content/json/value2`.
                         public var value2: Components.Schemas.ConfirmationStaleRefusal?
                         /// Creates a new `JsonPayload`.
@@ -196294,7 +196313,7 @@ public enum Operations {
                         ///   - value1:
                         ///   - value2:
                         public init(
-                            value1: Components.Schemas.TypeHasSubtypesOrTypeInUseRefusal? = nil,
+                            value1: Components.Schemas.InstanceChangedOrTypeHasSubtypesOrTypeInUseRefusal? = nil,
                             value2: Components.Schemas.ConfirmationStaleRefusal? = nil
                         ) {
                             self.value1 = value1
@@ -196357,9 +196376,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or table column outside the app's namespaces names one of its types.
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance.
+            /// - `type_in_use`: with `remove_data`, a folder, view, webhook or column outside the app's namespaces names one of its types.
             /// - `type_has_subtypes`: with `remove_data`, a type outside them inherits from one.
-            /// - `confirmation_stale`: with `confirm`, what ending would end, `revoke_keys` or `remove_data` differs from the dry run that gave it.
+            /// - `confirmation_stale`: `confirm` no longer matches what would end, `revoke_keys` or `remove_data`.
             ///
             /// Nothing is revoked.
             ///
