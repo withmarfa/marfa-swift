@@ -58,6 +58,7 @@ swift build
 swift test
 ```
 
+- `MARFA_CORE_LOCAL=<marfa checkout> scripts/core.sh` builds the core and the generated sources from your own marfa checkout, on any branch and with uncommitted changes, instead of the pin. Don't commit what it regenerates: run `scripts/core.sh` without the variable to restore it.
 - `scripts/lint.sh` runs the format check.
 - `Examples/MarfaSample` is a SwiftUI sample app. Run `xcodegen generate` in that folder to make its project.
 - [`AGENTS.md`](./AGENTS.md) holds the rules for working in this repository.
