@@ -10,7 +10,11 @@ public struct SyncCounts: Sendable, Hashable {
     /// They are writes with no answer yet that nothing holds back, writes blocked on a spent key the driver has not
     /// released yet, writes waiting for a sign-in the server accepts, and writes held behind any of these.
     public var unsent: Int
-    /// Writes held behind another write, in `unsent` when that write will be sent and in `stuck` when it will not.
+    /// Writes held behind another write, also counted in `unsent` when that write will be sent and in `stuck` when it
+    /// will not.
+    ///
+    /// It is not a third share: `unsent + stuck` is every write the server has not taken, and `unsent - waiting` is not
+    /// the writes going now.
     public var waiting: Int
     /// Writes not sent until the app or the person acts on them, or on the write they wait behind: refused, dead and
     /// blocked writes (a write that needs a permission its sign-in lacks, and one blocked on a spent key the driver
@@ -232,8 +236,8 @@ public final class CopyDriver: Sendable {
 
     /// Where each write the server has not taken stands, as of the queue read that produced ``counts``.
     ///
-    /// The same read gives both, with the writes the driver had released once at that moment. After the driver is
-    /// closed it holds the last one it read.
+    /// The same read gives both, classified with the writes the driver had released once when the read was published.
+    /// After the driver is closed it holds the last one it read.
     public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
 
     /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.

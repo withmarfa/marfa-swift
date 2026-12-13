@@ -26,7 +26,7 @@ public enum WriteStanding: Sendable, Hashable {
     /// write once. A write blocked for a refused sign-in is `waitsForSignIn` or `needsPermission`, never here.
     case blocked(BlockedReason)
 
-    /// Whether the driver sends the write without the app or the person acting.
+    /// Whether the driver sends the write without the app or the person acting, for as long as it runs and is not held.
     ///
     /// A write that waits for a sign-in counts: it needs nothing done to it, and ``CopyConnection/keyRefused`` tells the
     /// app the sign-in is the problem.
