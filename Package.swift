@@ -20,6 +20,12 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-http-types", from: "1.0.0"),
     ],
     targets: [
+        // Not a product: the folder every test process puts its files in.
+        .target(
+            name: "MarfaTestSupport",
+            path: "Tests/MarfaTestSupport",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .binaryTarget(name: "MarfaCoreFFI", path: "Frameworks/MarfaCoreFFI.xcframework"),
         // Swift 5, because the generated glue is not Swift 6 clean.
         .target(
@@ -74,12 +80,12 @@ let package = Package(
         ),
         .testTarget(
             name: "MarfaTests",
-            dependencies: ["Marfa", "MarfaAPI", "MarfaCore", "MarfaTesting", "MarfaTypes"],
+            dependencies: ["Marfa", "MarfaAPI", "MarfaCore", "MarfaTesting", "MarfaTestSupport", "MarfaTypes"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
             name: "MarfaBehaviorTests",
-            dependencies: ["Marfa", "MarfaTesting"],
+            dependencies: ["Marfa", "MarfaTesting", "MarfaTestSupport"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
@@ -99,7 +105,7 @@ let package = Package(
         ),
         .testTarget(
             name: "MarfaInstallTests",
-            dependencies: ["Marfa", "MarfaInstall"],
+            dependencies: ["Marfa", "MarfaInstall", "MarfaTestSupport"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

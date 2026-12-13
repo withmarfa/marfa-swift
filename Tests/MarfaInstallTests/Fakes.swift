@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import MarfaTestSupport
 import Synchronization
 
 @testable import MarfaInstall
@@ -73,7 +74,7 @@ final class Recorded<Value: Sendable>: Sendable {
 }
 
 func temporaryRoot() throws -> URL {
-    let root = FileManager.default.temporaryDirectory.appending(
+    let root = TestRun.folder.appending(
         path: "mi-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     return root

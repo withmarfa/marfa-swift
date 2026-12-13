@@ -1,5 +1,6 @@
 #if DEBUG && os(macOS)
 import Foundation
+import MarfaTestSupport
 import Marfa
 import MarfaTesting
 import Security
@@ -10,7 +11,7 @@ import Testing
 enum FolderRegistry {
     /// Named before any folder call reads it, and named once, so no call reads the environment while it changes.
     static let file: URL = {
-        let file = FileManager.default.temporaryDirectory.appending(path: "marfa-folders-\(UUID())/folders.json")
+        let file = TestRun.folder.appending(path: "marfa-folders-\(UUID())/folders.json")
         setenv("MARFA_FOLDER_REGISTRY", file.path(percentEncoded: false), 1)
         return file
     }()
@@ -56,7 +57,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func anUnregisteredDirectoryKeepsItsFile(kind: CopyKind) async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-folder-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-folder-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let bytes = Data("Keep my changes".utf8)
@@ -192,7 +193,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func aDirectoryNoFolderRemembersIsShownEmptyAndForgettingItChangesNothing(kind: CopyKind) async throws {
-        let gone = FileManager.default.temporaryDirectory.appending(
+        let gone = TestRun.folder.appending(
             path: "marfa-gone-\(UUID())", directoryHint: .isDirectory)
         let folders: any FolderFileManaging
         switch kind {
@@ -217,7 +218,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func anOccupiedPathIsNeitherShownNorForgottenAndKeepsItsFile(kind: CopyKind) async throws {
-        let occupied = FileManager.default.temporaryDirectory.appending(
+        let occupied = TestRun.folder.appending(
             path: "marfa-occupied-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: occupied, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: occupied) }
@@ -252,7 +253,7 @@ struct FolderFileBehaviorTests {
 
     @Test(arguments: CopyKind.allCases)
     func aPathThatIsNotAFolderRefusesTheHeldCallsAndKeepsItsFile(kind: CopyKind) async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-held-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-held-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appending(path: "held.md")
@@ -295,7 +296,7 @@ struct FolderFileBehaviorTests {
     }
 
     @Test func theLocalHeldCallsReadNoSignIn() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-held-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-held-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let home = URL(string: "https://marfa.example")!
@@ -326,7 +327,7 @@ struct FolderFileBehaviorTests {
     }
 
     @Test func theLocalFolderCallsReadNoSignIn() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "marfa-local-\(UUID())")
+        let directory = TestRun.folder.appending(path: "marfa-local-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let home = URL(string: "https://marfa.example")!

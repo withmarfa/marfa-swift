@@ -1,5 +1,6 @@
 import Foundation
 import Marfa
+import MarfaTestSupport
 import SQLite3
 import Testing
 
@@ -85,7 +86,7 @@ struct PropertyValues {
         let copy = try await Self.open(store)
         let host = try await Self.create(copy, ["title": "host"])
         let sound = try await Self.create(copy, ["title": "sound", "body": "kept"])
-        let file = FileManager.default.temporaryDirectory.appending(path: "clip-\(UUID()).mov")
+        let file = TestRun.folder.appending(path: "clip-\(UUID()).mov")
         try Data("bytes".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         // The witness: the same embed into a readable host queues a write of its body.

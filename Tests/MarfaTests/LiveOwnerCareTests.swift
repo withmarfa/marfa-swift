@@ -1,4 +1,5 @@
 import Foundation
+import MarfaTestSupport
 import Testing
 
 @testable import Marfa
@@ -144,7 +145,7 @@ struct LiveOwnerCare {
         try await withOwn { own in
             let tag = "live" + UUID().uuidString.lowercased().filter(\.isLetter).prefix(8)
             _ = try await note(own, tag)
-            let folder = FileManager.default.temporaryDirectory.appending(path: "marfa-care-\(UUID())")
+            let folder = TestRun.folder.appending(path: "marfa-care-\(UUID())")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
             let archive = folder.appending(path: "export.tar")

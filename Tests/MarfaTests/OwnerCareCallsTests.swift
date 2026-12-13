@@ -1,4 +1,5 @@
 import Foundation
+import MarfaTestSupport
 import Synchronization
 import Testing
 
@@ -15,7 +16,7 @@ extension MarfaError {
 }
 
 private func scratchFile() -> URL {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-calls-\(UUID().uuidString)")
+    let folder = TestRun.folder.appendingPathComponent("owner-calls-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     return folder.appendingPathComponent("file")
 }
