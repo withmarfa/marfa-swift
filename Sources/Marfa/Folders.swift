@@ -356,12 +356,16 @@ public enum FolderEvent: Sendable, Hashable {
     case passed(FolderPass)
     /// A call or a command asked for the folder, and the watch let it go. Passes don't run until `takenBack`.
     case handedOver
-    /// Another process holds the folder past the time a caller waits, with no call asking for it; reported once.
+    /// Another process holds the folder past the time a caller waits, with no call asking for it; reported once, and
+    /// `watchedAgain` follows when it lets go.
     case heldElsewhere
-    /// The directory's sync was paused with ``Folders/pause(_:)``, and the watch holds nothing until the pause ends.
+    /// The directory's sync was paused with ``Folders/pause(_:)``, and the watch holds nothing until `watchedAgain`.
     case paused
-    /// The watch took the folder back after `handedOver`, `heldElsewhere` or `paused`.
+    /// The watch took the folder back once the call or command it was let go to ended, after `handedOver`.
     case takenBack
+    /// The watch keeps the folder in step again after `paused` ended, or after another process let go of the folder
+    /// it held (`heldElsewhere`).
+    case watchedAgain
     /// The call the folder was let go to removed the folder from this Mac. The watch ends without an error.
     case removed
     /// The call the folder was let go to took it off the registry and left its state; the watch ends.
@@ -381,6 +385,7 @@ public enum FolderEvent: Sendable, Hashable {
         case .heldElsewhere: self = .heldElsewhere
         case .paused: self = .paused
         case .takenBack: self = .takenBack
+        case .watchedAgain: self = .watchedAgain
         case .removed: self = .removed
         case .unlisted: self = .unlisted
         }

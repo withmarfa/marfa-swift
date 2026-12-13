@@ -225,6 +225,11 @@ func aFolderStatusSaysWhetherTheServerWithholdsFingerprints(withheld: Bool) {
     #expect(Marfa.FolderEvent(MarfaCore.FolderEvent.paused) == .paused)
 }
 
+@Test func aWatchTellsWhenItKeepsTheFolderInStepAgainApartFromTakingItBack() {
+    #expect(Marfa.FolderEvent(MarfaCore.FolderEvent.watchedAgain) == .watchedAgain)
+    #expect(Marfa.FolderEvent(MarfaCore.FolderEvent.takenBack) == .takenBack)
+}
+
 @Test func aFolderInPlainStorageIsAddedWithNoCause() {
     let added = Marfa.AddedFolder(MarfaCore.AddedFolder(dir: "/Notes", folder: "f", storage: nil, gitTracked: false))
     #expect(added.storage == nil)

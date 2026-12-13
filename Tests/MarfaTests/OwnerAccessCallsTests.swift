@@ -498,6 +498,28 @@ struct AppCallsTests {
         }
     }
 
+    @Test func aDisconnectNamesTheInstanceAndAnotherInstanceEndsNothing() async throws {
+        let scripted = ScriptedAuthServer { _ in ownerOK("{\"ok\":true}") }
+        try await withOwnerServer(scripted) { server in
+            try await server.disconnect(
+                grant: "grt_1", revokingKeys: true, data: .remove(.ownerConfirmed), expecting: ownerInstance)
+            let sent = try #require(scripted.requests(to: "/grants/grt_1").first)
+            #expect(sent.method == "DELETE" && sent.headers["X-Marfa-Instance-Id"] == ownerInstance)
+
+            scripted.answer { _ in ownerRefused(409, "instance_changed") }
+            let refused = await ownerFailure {
+                try await server.disconnect(
+                    grant: "grt_1", revokingKeys: true, data: .remove(.ownerConfirmed), expecting: ownerInstance)
+            }
+            if case .instanceChanged? = refused {} else { Issue.record("\(String(describing: refused))") }
+            #expect(scripted.requests.count == 2)
+
+            scripted.answer { _ in ownerOK("{\"ok\":true}") }
+            try await server.disconnect(grant: "grt_1")
+            #expect(scripted.requests.last?.headers["X-Marfa-Instance-Id"] == nil)
+        }
+    }
+
     @Test func aDisconnectByDefaultSendsNeitherChoice() async throws {
         let scripted = ScriptedAuthServer { _ in ownerOK("{\"ok\":true}") }
         try await withOwnerServer(scripted) { server in

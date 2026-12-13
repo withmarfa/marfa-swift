@@ -8441,6 +8441,11 @@ public struct Client: ClientProtocol {
                     method: .patch
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Marfa-Instance-Id",
+                    value: input.headers.xMarfaInstanceId
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept
@@ -8556,6 +8561,11 @@ public struct Client: ClientProtocol {
                     explode: true,
                     name: "confirm",
                     value: input.query.confirm
+                )
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Marfa-Instance-Id",
+                    value: input.headers.xMarfaInstanceId
                 )
                 converter.setAcceptHeader(
                     in: &request.headerFields,

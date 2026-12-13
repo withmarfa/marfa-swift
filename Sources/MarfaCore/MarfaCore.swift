@@ -3659,9 +3659,9 @@ public protocol FoldersProtocol: AnyObject, Sendable {
      * refused at once with `ReadingHandle`.
      *
      * A call of `Folders`, or a command, that works the folder asks for it.
-     * The watch lets it go at the end of the step of its pass under way and
-     * tells `HandedOver`, then takes the folder back once the call ends and
-     * tells `TakenBack`.
+     * The watch lets it go after the step under way and tells `HandedOver`,
+     * then takes it back once the call ends and tells `TakenBack`, or
+     * `WatchedAgain` after a pause or another process's hold.
      *
      * A folder removed or taken off the registry meanwhile ends the watch,
      * after `Removed` or `Unlisted`. A pass under way when it is stopped
@@ -3998,9 +3998,9 @@ open func trashHeld(dir: String, paths: [String])throws  -> SettledHeld  {
      * refused at once with `ReadingHandle`.
      *
      * A call of `Folders`, or a command, that works the folder asks for it.
-     * The watch lets it go at the end of the step of its pass under way and
-     * tells `HandedOver`, then takes the folder back once the call ends and
-     * tells `TakenBack`.
+     * The watch lets it go after the step under way and tells `HandedOver`,
+     * then takes it back once the call ends and tells `TakenBack`, or
+     * `WatchedAgain` after a pause or another process's hold.
      *
      * A folder removed or taken off the registry meanwhile ends the watch,
      * after `Removed` or `Unlisted`. A pass under way when it is stopped
@@ -16295,6 +16295,7 @@ public enum FolderEvent: Equatable, Hashable {
     /**
      * A command or another call asked for the folder, and the watch let it go at the end of the step of its pass under way.
      * The watch waits, and takes the folder back once the folder is free: `TakenBack` says so.
+     * Told once until the folder is watched again.
      */
     case handedOver
     /**
@@ -16304,14 +16305,19 @@ public enum FolderEvent: Equatable, Hashable {
     case heldElsewhere
     /**
      * The directory's sync was paused with `Folders.pause`, and the watch let the folder go and waits, holding nothing, for `Folders.resume`.
-     * Told once for each pause; the watch takes the folder back once it ends.
+     * Told once for each pause; the watch keeps the folder in step again once it ends, and tells `WatchedAgain`.
      */
     case paused
     /**
-     * The watch took the folder back and keeps it in step again.
-     * It follows `HandedOver`, `HeldElsewhere` or `Paused`, and stands in for a second `Watching`.
+     * The watch took the folder back after the command or call it was let go to ended, and keeps it in step again.
+     * It follows `HandedOver`, and stands in for a second `Watching`.
      */
     case takenBack
+    /**
+     * The watch keeps the folder in step again after a pause ended, or after another process that held it let it go.
+     * It follows `Paused` or `HeldElsewhere`, and stands in for a second `Watching`.
+     */
+    case watchedAgain
     /**
      * The call the folder was let go to removed the folder from this machine, so there is nothing to watch.
      */
@@ -16369,9 +16375,11 @@ public struct FfiConverterTypeFolderEvent: FfiConverterRustBuffer {
         
         case 11: return .takenBack
         
-        case 12: return .removed
+        case 12: return .watchedAgain
         
-        case 13: return .unlisted
+        case 13: return .removed
+        
+        case 14: return .unlisted
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -16433,12 +16441,16 @@ public struct FfiConverterTypeFolderEvent: FfiConverterRustBuffer {
             writeInt(&buf, Int32(11))
         
         
-        case .removed:
+        case .watchedAgain:
             writeInt(&buf, Int32(12))
         
         
-        case .unlisted:
+        case .removed:
             writeInt(&buf, Int32(13))
+        
+        
+        case .unlisted:
+            writeInt(&buf, Int32(14))
         
         }
     }
@@ -22529,7 +22541,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_trash_held() != 33014) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 121) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 23198) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_credentialrenewer_renew() != 31547) {
