@@ -22,7 +22,6 @@ public enum TestRun {
         atexit {
             guard let own = made.withLock({ $0 }) else { return }
             try? FileManager.default.removeItem(at: own)
-            rmdir(own.deletingLastPathComponent().path(percentEncoded: false))
         }
         return own
     }()

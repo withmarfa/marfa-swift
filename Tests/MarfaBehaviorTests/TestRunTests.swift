@@ -24,10 +24,17 @@ struct TestRunTests {
         TestRun.sweep(root, isAlive: { _ in false })
         #expect(try manager.contentsOfDirectory(atPath: root.path(percentEncoded: false)) == ["left-by-hand"])
         TestRun.sweep(root.appending(path: "missing"))
+
+        let own = root.appending(path: "\(getpid())-\(UUID())", directoryHint: .isDirectory)
+        try manager.createDirectory(at: own, withIntermediateDirectories: true)
+        TestRun.sweep(root)
+        #expect(manager.fileExists(atPath: own.path(percentEncoded: false)))
     }
 
     @Test func aProcessIsGoneOnlyWhenTheSystemSaysNoSuchProcess() {
         #expect(TestRun.processIsAlive(getpid()))
         #expect(!TestRun.processIsAlive(pid_t.max))
+        // launchd: EPERM for a user, success for root; alive either way.
+        #expect(TestRun.processIsAlive(1))
     }
 }
