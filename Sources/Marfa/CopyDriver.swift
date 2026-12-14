@@ -50,9 +50,9 @@ public struct CopyHydration: Sendable, Hashable {
 /// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one.
 ///
 /// It drains the queue a short while after the last write made through it and at once when a hydration it runs
-/// succeeds, releases a write blocked on a spent key once after a drain that reached the queue, unless the app names it
-/// through ``neverRelease(_:)``, and catches up at once when the network path becomes
-/// satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
+/// succeeds, releases a write blocked on a spent key once after a drain that ran, unless the app names it through
+/// ``neverRelease(_:)``, and catches up at once when the network path becomes satisfied, when the Mac wakes, and on iOS
+/// when the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
@@ -124,6 +124,7 @@ public final class CopyDriver: Sendable {
         var draining = Draining()
         // Claimed in the same step that checks `neverReleased`, before the release is asked of the copy.
         var released: Set<String> = []
+        // The key each write was released from: a read still showing it is from before the release landed.
         var releasedFrom: [String: String] = [:]
         var neverReleased: Set<String>
         var closing = false
@@ -258,9 +259,9 @@ public final class CopyDriver: Sendable {
     /// Where each write the server has not taken stands, as of the queue read that produced ``counts``.
     ///
     /// The same read gives both, classified with the writes the driver had released once or was named never to release,
-    /// and the connection it had when the read came back. Once the server has refused the copy's key, a write the driver would send reads
-    /// ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new key. After the
-    /// driver is closed it holds the last one it read.
+    /// and the connection it had when the read came back. Once the server has refused the copy's key, a write the driver
+    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new
+    /// key. After the driver is closed it holds the last one it read.
     public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
 
     /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
