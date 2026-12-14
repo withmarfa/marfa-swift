@@ -292,7 +292,7 @@ struct ServerTransferTests {
 
         let report = try await prepared.confirm()
 
-        #expect(report.refused.map(\.position) == ["row 2", "row 3"])
+        #expect((report.refused as [Components.Schemas.TransferRefused]?)?.map(\.position) == ["row 2", "row 3"])
         #expect(report.created == 0)
     }
 
@@ -338,7 +338,7 @@ struct ServerTransferTests {
         let thrown = try #require(result.failure as? TransferFailure, "\(result)")
         #expect(thrown.kind == .canceled && thrown.id == transferID)
         #expect(thrown.transfer?.report?.value1?.created == 3)
-        #expect(thrown.transfer?.report?.value1?.undo.createdItems == ["item-1", "item-2", "item-3"])
+        #expect((thrown.transfer?.report?.value1?.undo)?.createdItems == ["item-1", "item-2", "item-3"])
         #expect(script.canceled.count == 1 && script.confirms.count == 1)
     }
 
@@ -373,7 +373,7 @@ struct ServerTransferTests {
         let thrown = try #require(result.failure as? TransferFailure, "\(result)")
         #expect(thrown.kind == .canceled && thrown.id == transferID)
         let report = try #require(thrown.transfer?.report?.value1)
-        #expect(report.created == 3 && report.undo.createdItems.count == 3)
+        #expect(report.created == 3 && (report.undo as Components.Schemas.TransferUndo?)?.createdItems.count == 3)
         #expect(script.canceled.count == 1)
     }
 
