@@ -8,7 +8,8 @@ public struct SyncCounts: Sendable, Hashable {
     /// Writes the driver sends without the app or the person acting on a write.
     ///
     /// They are writes with no answer yet that nothing holds back, writes blocked on a spent key the driver has not
-    /// released yet, writes waiting for a sign-in the server accepts, and writes held behind any of these.
+    /// released yet and the app has not named through ``CopyDriver/neverRelease(_:)``, writes waiting for a sign-in
+    /// the server accepts, and writes held behind any of these.
     public var unsent: Int
     /// Writes held behind another write, also counted in `unsent` when that write will be sent and in `stuck` when it
     /// will not.
@@ -18,8 +19,8 @@ public struct SyncCounts: Sendable, Hashable {
     public var waiting: Int
     /// Writes not sent until the app or the person acts on them, or on the write they wait behind: refused, dead and
     /// blocked writes (a write that needs a permission its sign-in lacks, a create naming a source its key does not
-    /// claim, and one blocked on a spent key the driver already released once, included), and the writes held behind
-    /// those.
+    /// claim, and one blocked on a spent key the driver already released once or the app named never to release,
+    /// included), and the writes held behind those.
     public var stuck: Int
 
     public init(unsent: Int = 0, waiting: Int = 0, stuck: Int = 0) {
@@ -50,8 +51,9 @@ public struct CopyHydration: Sendable, Hashable {
 /// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one.
 ///
 /// It drains the queue a short while after the last write made through it and at once when a hydration it runs
-/// succeeds, releases a write blocked on a spent key once, and catches up at once when the network path becomes
-/// satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
+/// succeeds, releases a write blocked on a spent key once after a drain that ran, unless the app names it through
+/// ``neverRelease(_:)``, and catches up at once when the network path becomes satisfied, when the Mac wakes, and on iOS
+/// when the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
@@ -121,7 +123,11 @@ public final class CopyDriver: Sendable {
         // driver's own was refused while the copy reads as needing one.
         var keyRefused: Bool { connectionRefused || hydrating.held }
         var draining = Draining()
+        // Claimed in the same step that checks `neverReleased`, before the release is asked of the copy.
         var released: Set<String> = []
+        // The key each write was released from: a read still showing it is from before the release landed.
+        var releasedFrom: [String: String] = [:]
+        var neverReleased: Set<String>
         var closing = false
         var closed = false
         var closeTask: Task<Void, Never>?
@@ -136,6 +142,13 @@ public final class CopyDriver: Sendable {
         var watchers: [PlatformWatch] = []
         // Callers waiting for a drain or a hydration to end; each checks its own condition again when woken.
         var idleWaiters: [CheckedContinuation<Bool, Never>] = []
+
+        var releases: Releases { Releases(done: released.union(neverReleased), from: releasedFrom) }
+    }
+
+    private struct Releases {
+        var done: Set<String>
+        var from: [String: String]
     }
 
     /// Who clears answered writes, as the app chose when it made the driver.
@@ -168,26 +181,29 @@ public final class CopyDriver: Sendable {
     ///
     /// Once the driver is closing or signing out, only a write made through the driver since the last drain began, or a
     /// released write on a spent key, runs another drain.
+    ///
+    /// `neverReleasing` names writes the driver never releases, as ``neverRelease(_:)`` does, from before its first
+    /// drain.
     public convenience init(
         copy: WorkingCopy, hydrating hydration: CopyHydration, answeredWrites: AnsweredWrites = .clearedByDriver,
-        afterDrain: (@Sendable (DrainReport) async -> Void)? = nil
+        neverReleasing: Set<String> = [], afterDrain: (@Sendable (DrainReport) async -> Void)? = nil
     ) {
         self.init(
-            copy: copy, hydrating: hydration, answeredWrites: answeredWrites, afterDrain: afterDrain, pace: .standard,
-            clock: .continuous, platform: .live)
+            copy: copy, hydrating: hydration, answeredWrites: answeredWrites, neverReleasing: neverReleasing,
+            afterDrain: afterDrain, pace: .standard, clock: .continuous, platform: .live)
     }
 
     init(
         copy: WorkingCopy, hydrating hydration: CopyHydration, answeredWrites: AnsweredWrites = .clearedByDriver,
-        afterDrain: (@Sendable (DrainReport) async -> Void)? = nil, pace: Pace, clock: Feed.RefillClock,
-        platform: PlatformSignals
+        neverReleasing: Set<String> = [], afterDrain: (@Sendable (DrainReport) async -> Void)? = nil, pace: Pace,
+        clock: Feed.RefillClock, platform: PlatformSignals
     ) {
         self.copy = copy
         self.answeredWrites = answeredWrites
         self.afterDrain = afterDrain
         self.pace = pace
         self.clock = clock
-        state = Mutex(State(hydration: hydration))
+        state = Mutex(State(hydration: hydration, neverReleased: neverReleasing))
         follow()
         let watchers = platform.start(self)
         state.withLock { $0.watchers = watchers }
@@ -243,22 +259,42 @@ public final class CopyDriver: Sendable {
 
     /// Where each write the server has not taken stands, as of the queue read that produced ``counts``.
     ///
-    /// The same read gives both, classified with the writes the driver had released once and the connection it had when
-    /// the read came back. Once the server has refused the copy's key, a write the driver would send reads
-    /// ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new key. After the
-    /// driver is closed it holds the last one it read.
+    /// The same read gives both, classified with the writes the driver had released once or was named never to release,
+    /// and the connection it had when the read came back. Once the server has refused the copy's key, a write the driver
+    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new
+    /// key. After the driver is closed it holds the last one it read.
     public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
 
     /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
     ///
     /// Pass every write of ``Queue/all()``, or of a ``SignOutQuestion``: a write held behind one that is not in `writes`
     /// is not held, and an answered write has no entry.
+    ///
+    /// A write the driver released that still shows the key it was released from is read from before the release, so it
+    /// stands ``WriteStanding/willRelease``.
     public func standings(of writes: [QueuedWrite]) -> [String: WriteStanding] {
-        let (released, keyRefused) = state.withLock { ($0.released, $0.keyRefused) }
-        return WriteStanding.of(writes, released: released, keyRefused: keyRefused)
+        let (releases, keyRefused) = state.withLock { ($0.releases, $0.keyRefused) }
+        return WriteStanding.of(writes, released: releases.done, releasedFrom: releases.from, keyRefused: keyRefused)
     }
 
-    func releasedOnce() -> Set<String> { state.withLock { $0.released } }
+    // The writes the driver will not release again, those named never to release included.
+    func releasedOnce() -> Set<String> { state.withLock { $0.releases.done } }
+
+    /// Never releases these writes when they are blocked on a spent key, so each stands
+    /// ``WriteStanding/blocked(_:)`` until the app releases or withdraws it.
+    ///
+    /// A release the driver began before the call still happens. The driver keeps which writes it released only while
+    /// it runs, so pass the writes the app has given up on as `neverReleasing` when making the next driver.
+    public func neverRelease(_ ids: some Sequence<String>) {
+        let named = state.withLock { state -> Bool in
+            let before = state.neverReleased.count
+            state.neverReleased.formUnion(ids)
+            return state.neverReleased.count > before && !state.closed
+        }
+        // A read that runs while a drain does is held back for that drain's own read, so the older snapshot never
+        // lands over this one.
+        if named { Task { await self.readCounts(duringDrain: false) } }
+    }
 
     /// The counts now and again each time they or ``standings`` change, so the totals can repeat.
     public func countChanges() -> AsyncStream<SyncCounts> {
@@ -298,14 +334,15 @@ public final class CopyDriver: Sendable {
             return state.countsRead
         }
         guard let writes = try? await copy.queue.all() else { return nil }
-        let (deferred, released, keyRefused) = state.withLock { state -> (Bool, Set<String>, Bool) in
-            guard !duringDrain, state.draining.running else { return (false, state.released, state.keyRefused) }
+        let (deferred, releases, keyRefused) = state.withLock { state -> (Bool, Releases, Bool) in
+            guard !duringDrain, state.draining.running else { return (false, state.releases, state.keyRefused) }
             state.draining.recount = true
-            return (true, [], false)
+            return (true, Releases(done: [], from: [:]), false)
         }
         // The read after the drain publishes and clears together, so no answer leaves before the counts show it.
         if deferred { return writes }
-        let standings = WriteStanding.of(writes, released: released, keyRefused: keyRefused)
+        let standings = WriteStanding.of(
+            writes, released: releases.done, releasedFrom: releases.from, keyRefused: keyRefused)
         let counts = SyncCounts(counting: writes, by: standings)
         let published = state.withLock { state -> (SyncCounts, [AsyncStream<SyncCounts>.Continuation])? in
             guard ticket > state.countsShown else { return nil }
@@ -678,8 +715,8 @@ public final class CopyDriver: Sendable {
     private func drainRounds(signingOut: Bool = false) async {
         while true {
             let writesBefore = state.withLock { $0.draining.writes }
-            await drainOnce(signingOut: signingOut)
-            let released = await releaseSpentKeys()
+            let drained = await drainOnce(signingOut: signingOut)
+            let released = await releaseSpentKeys(afterDrain: drained)
             let (again, recount, waiters) = state.withLock { state in
                 let asked =
                     state.closing || state.signingOut
@@ -700,15 +737,16 @@ public final class CopyDriver: Sendable {
         }
     }
 
-    private func drainOnce(signingOut: Bool) async {
+    // Whether the copy ran the drain.
+    private func drainOnce(signingOut: Bool) async -> Bool {
         let may = state.withLock { state -> Bool in
             if state.closed { return false }
             if signingOut { return true }
             if state.connectionRefused { return false }
             return !state.signingOut && state.holds == 0
         }
-        guard may, let report = try? await copy.queue.drain() else { return }
-        guard let afterDrain else { return }
+        guard may, let report = try? await copy.queue.drain() else { return false }
+        guard let afterDrain else { return true }
         let round = state.withLock { state -> Int in
             state.draining.rounds += 1
             state.draining.settling = state.draining.rounds
@@ -718,6 +756,7 @@ public final class CopyDriver: Sendable {
             await afterDrain(report)
         }
         state.withLock { $0.draining.settling = nil }
+        return true
     }
 
     // Sign-out drains when the app answers `sendFirst`, whatever else stops the driver draining.
@@ -731,21 +770,37 @@ public final class CopyDriver: Sendable {
         await drainRounds(signingOut: true)
     }
 
-    private func releaseSpentKeys() async -> Bool {
-        guard let writes = await readCounts() else { return false }
-        let spent = state.withLock { state in
-            writes.filter { write in
-                if case .blocked(.keySpent, _)? = write.verdict { return !state.released.contains(write.id) }
-                return false
-            }.map(\.id)
-        }
+    // A drain that did not run reached nothing, so nothing is released after it: a release there would only shorten
+    // the time the app has to name a write it gave up on.
+    private func releaseSpentKeys(afterDrain drained: Bool) async -> Bool {
+        guard let writes = await readCounts(), drained else { return false }
+        var claimed = false
         var released = false
-        for id in spent {
-            guard let done = try? await copy.queue.release(id, ifBlockedFor: .keySpent) else { continue }
-            state.withLock { _ = $0.released.insert(id) }
-            if done { released = true }
+        for write in writes {
+            guard case .blocked(.keySpent, _)? = write.verdict else { continue }
+            // The veto is checked and the claim made in one step, so a write named before it is never released.
+            let ours = state.withLock { state -> Bool in
+                guard !state.released.contains(write.id), !state.neverReleased.contains(write.id) else { return false }
+                state.released.insert(write.id)
+                state.releasedFrom[write.id] = write.idempotencyKey
+                return true
+            }
+            guard ours else { continue }
+            claimed = true
+            do {
+                if try await copy.queue.release(write.id, ifBlockedFor: .keySpent) {
+                    released = true
+                } else {
+                    state.withLock { _ = $0.releasedFrom.removeValue(forKey: write.id) }
+                }
+            } catch {
+                state.withLock { state in
+                    state.released.remove(write.id)
+                    state.releasedFrom[write.id] = nil
+                }
+            }
         }
-        if released { await readCounts() }
+        if claimed { await readCounts() }
         return released
     }
 
