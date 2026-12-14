@@ -99,6 +99,30 @@ struct ACopyDriverNeverReleasing {
         await spent.rig.driver.close()
     }
 
+    @Test func aWriteNamedAfterADrainThatFailedMovesThePublishedCountsToStuck() async throws {
+        let spent = try await Self.spent()
+        let writes = try await spent.rig.copy.queue.all().map(\.core)
+        await spent.rig.driver.close()
+        let core = FakeCore.writer()
+        core.state.withLock {
+            $0.queued = writes
+            $0.drainFails = ACopyDriverHydrating.offline
+        }
+        let rig = ACopyDriverHydrating.rig(core)
+        let id = spent.edit.id
+        #expect(await rig.driver.sendNow() == SyncCounts(unsent: 1))
+        #expect(rig.driver.standings[id] == .willRelease)
+
+        let changes = rig.driver.countChanges()
+        rig.driver.neverRelease([id])
+        try await eventually("the counts moved to stuck", within: 5) { rig.driver.counts.stuck == 1 }
+        var shown = changes.makeAsyncIterator()
+        #expect(await shown.next() == SyncCounts(stuck: 1))
+        #expect(rig.driver.counts == SyncCounts(stuck: 1))
+        #expect(rig.driver.standings[id] == .blocked(.keySpent))
+        await rig.driver.close()
+    }
+
     @Test func theSignOutDrainDoesNotReleaseANamedWrite() async throws {
         let spent = try await Self.spent()
         let driver = spent.rig.driver

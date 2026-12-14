@@ -8,7 +8,8 @@ public struct SyncCounts: Sendable, Hashable {
     /// Writes the driver sends without the app or the person acting on a write.
     ///
     /// They are writes with no answer yet that nothing holds back, writes blocked on a spent key the driver has not
-    /// released yet, writes waiting for a sign-in the server accepts, and writes held behind any of these.
+    /// released yet and the app has not named through ``CopyDriver/neverRelease(_:)``, writes waiting for a sign-in
+    /// the server accepts, and writes held behind any of these.
     public var unsent: Int
     /// Writes held behind another write, also counted in `unsent` when that write will be sent and in `stuck` when it
     /// will not.
@@ -285,7 +286,14 @@ public final class CopyDriver: Sendable {
     /// A release the driver began before the call still happens. The driver keeps which writes it released only while
     /// it runs, so pass the writes the app has given up on as `neverReleasing` when making the next driver.
     public func neverRelease(_ ids: some Sequence<String>) {
-        state.withLock { $0.neverReleased.formUnion(ids) }
+        let named = state.withLock { state -> Bool in
+            let before = state.neverReleased.count
+            state.neverReleased.formUnion(ids)
+            return state.neverReleased.count > before && !state.closed
+        }
+        // A read that runs while a drain does is held back for that drain's own read, so the older snapshot never
+        // lands over this one.
+        if named { Task { await self.readCounts(duringDrain: false) } }
     }
 
     /// The counts now and again each time they or ``standings`` change, so the totals can repeat.
