@@ -13494,7 +13494,7 @@ public enum Operations {
     }
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type and `items.purge`. A plugin's connector key needs no `items.purge` for an item its connector alone wrote (`plugins/purge-own-source`).
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.
@@ -130961,13 +130961,37 @@ public enum Operations {
     }
     /// List orphaned blobs
     ///
-    /// Returns the blobs that nothing references, as the last run of the `blob-orphans` housekeeping job found them, oldest first. Requires `instance.read`.
+    /// Returns the blobs that nothing references, as the last `blob-orphans` run found them, oldest first, a page at a time. Also gives the count, total size and run time for the whole list. Requires `instance.read`.
     ///
     /// - Remark: HTTP `GET /blobs/orphans`.
     /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)`.
     public enum ListBlobOrphans {
         public static let id: Swift.String = "listBlobOrphans"
         public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/blobs/orphans/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// The maximum number of results to return.
+                ///
+                /// - Remark: Generated from `#/paths/blobs/orphans/GET/query/limit`.
+                public var limit: Swift.Int?
+                /// The `next_cursor` from the previous page. Leave it out to get the first page.
+                ///
+                /// - Remark: Generated from `#/paths/blobs/orphans/GET/query/cursor`.
+                public var cursor: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - limit: The maximum number of results to return.
+                ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
+                public init(
+                    limit: Swift.Int? = nil,
+                    cursor: Swift.String? = nil
+                ) {
+                    self.limit = limit
+                    self.cursor = cursor
+                }
+            }
+            public var query: Operations.ListBlobOrphans.Input.Query
             /// - Remark: Generated from `#/paths/blobs/orphans/GET/header`.
             public struct Headers: Sendable, Hashable {
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListBlobOrphans.AcceptableContentType>]
@@ -130983,8 +131007,13 @@ public enum Operations {
             /// Creates a new `Input`.
             ///
             /// - Parameters:
+            ///   - query:
             ///   - headers:
-            public init(headers: Operations.ListBlobOrphans.Input.Headers = .init()) {
+            public init(
+                query: Operations.ListBlobOrphans.Input.Query = .init(),
+                headers: Operations.ListBlobOrphans.Input.Headers = .init()
+            ) {
+                self.query = query
                 self.headers = headers
             }
         }
@@ -131047,7 +131076,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns every orphan, in one page. A later run purges a blob once it has been listed longer than the grace period. It leaves the list if something references it again or you upload its bytes again.
+            /// Returns a page of orphans and the totals of the whole list. A later run purges a blob once it has been listed longer than the grace period. It leaves the list if something references it again or you upload its bytes again.
             ///
             /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)/responses/200`.
             ///
@@ -131135,7 +131164,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: the query has a parameter this endpoint doesn't take.
+            /// - `validation_error`: the query has a parameter this endpoint doesn't take, `limit` is not a whole number from 1 to 200, or `cursor` is malformed or came from another listing.
             ///
             /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)/responses/400`.
             ///

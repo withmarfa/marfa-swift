@@ -76,7 +76,7 @@ public protocol APIProtocol: Sendable {
     func restoreItem(_ input: Operations.RestoreItem.Input) async throws -> Operations.RestoreItem.Output
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type and `items.purge`. A plugin's connector key needs no `items.purge` for an item its connector alone wrote (`plugins/purge-own-source`).
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.
@@ -776,7 +776,7 @@ public protocol APIProtocol: Sendable {
     func listBlobStores(_ input: Operations.ListBlobStores.Input) async throws -> Operations.ListBlobStores.Output
     /// List orphaned blobs
     ///
-    /// Returns the blobs that nothing references, as the last run of the `blob-orphans` housekeeping job found them, oldest first. Requires `instance.read`.
+    /// Returns the blobs that nothing references, as the last `blob-orphans` run found them, oldest first, a page at a time. Also gives the count, total size and run time for the whole list. Requires `instance.read`.
     ///
     /// - Remark: HTTP `GET /blobs/orphans`.
     /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)`.
@@ -1646,7 +1646,7 @@ extension APIProtocol {
     }
     /// Purge an item
     ///
-    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type, and `items.purge` unless you're a connector's key and only your connector wrote the item. `POST /items/lookup` reads its tombstone.
+    /// Permanently deletes a trashed item with its edges, metadata and extensions. Needs write on its type and `items.purge`. A plugin's connector key needs no `items.purge` for an item its connector alone wrote (`plugins/purge-own-source`).
     ///
     /// - Remark: HTTP `POST /items/{id}/purge`.
     /// - Remark: Generated from `#/paths//items/{id}/purge/post(purgeItem)`.
@@ -3178,12 +3178,18 @@ extension APIProtocol {
     }
     /// List orphaned blobs
     ///
-    /// Returns the blobs that nothing references, as the last run of the `blob-orphans` housekeeping job found them, oldest first. Requires `instance.read`.
+    /// Returns the blobs that nothing references, as the last `blob-orphans` run found them, oldest first, a page at a time. Also gives the count, total size and run time for the whole list. Requires `instance.read`.
     ///
     /// - Remark: HTTP `GET /blobs/orphans`.
     /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)`.
-    public func listBlobOrphans(headers: Operations.ListBlobOrphans.Input.Headers = .init()) async throws -> Operations.ListBlobOrphans.Output {
-        try await listBlobOrphans(Operations.ListBlobOrphans.Input(headers: headers))
+    public func listBlobOrphans(
+        query: Operations.ListBlobOrphans.Input.Query = .init(),
+        headers: Operations.ListBlobOrphans.Input.Headers = .init()
+    ) async throws -> Operations.ListBlobOrphans.Output {
+        try await listBlobOrphans(Operations.ListBlobOrphans.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Stream change events
     ///

@@ -497,7 +497,7 @@ public protocol ClientProtocol: Sendable {
     func listBlobStores(_ input: Operations.ListBlobStores.Input) async throws -> Operations.ListBlobStores.Output
     /// List orphaned blobs
     ///
-    /// Returns the blobs that nothing references, as the last run of the `blob-orphans` housekeeping job found them, oldest first. Requires `instance.read`.
+    /// Returns the blobs that nothing references, as the last `blob-orphans` run found them, oldest first, a page at a time. Also gives the count, total size and run time for the whole list. Requires `instance.read`.
     ///
     /// - Remark: HTTP `GET /blobs/orphans`.
     /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)`.
@@ -1996,12 +1996,18 @@ extension ClientProtocol {
     }
     /// List orphaned blobs
     ///
-    /// Returns the blobs that nothing references, as the last run of the `blob-orphans` housekeeping job found them, oldest first. Requires `instance.read`.
+    /// Returns the blobs that nothing references, as the last `blob-orphans` run found them, oldest first, a page at a time. Also gives the count, total size and run time for the whole list. Requires `instance.read`.
     ///
     /// - Remark: HTTP `GET /blobs/orphans`.
     /// - Remark: Generated from `#/paths//blobs/orphans/get(listBlobOrphans)`.
-    public func listBlobOrphans(headers: Operations.ListBlobOrphans.Input.Headers = .init()) async throws -> Operations.ListBlobOrphans.Output {
-        try await listBlobOrphans(Operations.ListBlobOrphans.Input(headers: headers))
+    public func listBlobOrphans(
+        query: Operations.ListBlobOrphans.Input.Query = .init(),
+        headers: Operations.ListBlobOrphans.Input.Headers = .init()
+    ) async throws -> Operations.ListBlobOrphans.Output {
+        try await listBlobOrphans(Operations.ListBlobOrphans.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// List webhooks
     ///
