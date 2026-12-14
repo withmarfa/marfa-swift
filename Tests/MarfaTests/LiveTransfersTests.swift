@@ -32,7 +32,7 @@ extension LiveWorkingCopies {
                 file: file, to: .items(type: type, name: "entries"), options: options)
             #expect(prepared.preview.counts.new == 3)
             let report = try await prepared.confirm()
-            #expect(report.created == 3 && report.saved && report.complete && report.refused.isEmpty)
+            #expect(report.created == 3 && report.saved && report.complete && report.refused?.isEmpty == true)
 
             let again = try await server.prepareImport(
                 file: file, to: .items(type: type, name: "entries"), options: options)
@@ -63,7 +63,7 @@ extension LiveWorkingCopies {
             #expect(prepared.preview.counts.new == 2)
             let report = try await prepared.confirm()
             #expect(report.created == 2 && report.saved && report.complete)
-            let itemID = try #require(report.table)
+            let itemID = try #require(report.table?.value)
 
             let exported = try transferFolder().appendingPathComponent("rows.csv")
             let rows = try await server.exportRows(item: itemID, table: "table", to: exported)
@@ -201,12 +201,12 @@ extension LiveWorkingCopies {
             #expect(TransferSession.ended.contains(try await server.transfer(prepared.id).phase))
             switch result {
             case .success(let report):
-                #expect(Int(report.created + report.updated) == present)
+                #expect(Int(try #require(report.created) + #require(report.updated)) == present)
             case .failure(let error):
                 let thrown = try #require(error as? TransferFailure, "\(error)")
                 #expect(thrown.kind == .canceled)
                 let report = try #require(thrown.transfer?.report?.value1)
-                #expect(Int(report.created + report.updated) == present)
+                #expect(Int(try #require(report.created) + #require(report.updated)) == present)
             }
         }
 
@@ -260,7 +260,7 @@ extension LiveWorkingCopies {
             let title = "Again \(UUID().uuidString.prefix(8))"
             let prepared = try await server.prepareImport(
                 file: try Self.write("again.csv", "Code\n001\n002\n"), to: .newTable(title: title))
-            let itemID = try #require(try await prepared.confirm().table)
+            let itemID = try #require(try await prepared.confirm().table?.value)
             let folder = try transferFolder()
             let seen = Mutex<String?>(nil)
             let first = try await server.exportRows(
