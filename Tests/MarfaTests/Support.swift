@@ -154,6 +154,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var watchGate: DispatchSemaphore?
         var watchGated = false
         var withdrawable: Set<String> = []
+        var releases: [String] = []
         var queued: [MarfaCore.QueuedWrite] = []
         var answered: Set<String> = []
         var refused: Set<String> = []
@@ -489,6 +490,11 @@ final class FakeCore: Core, @unchecked Sendable {
     override func createEdge(draft: MarfaCore.EdgeDraft) throws -> MarfaCore.QueuedWrite {
         if let failure = state.withLock({ $0.edgeWriteFails }) { throw failure }
         return try super.createEdge(draft: draft)
+    }
+
+    override func releaseIfBlocked(id: String, reason: MarfaCore.BlockedReason) throws -> Bool {
+        state.withLock { $0.releases.append(id) }
+        return true
     }
 
     override func withdraw(id: String) throws -> [String] {

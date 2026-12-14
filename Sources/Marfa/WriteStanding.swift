@@ -8,6 +8,8 @@ public enum WriteStanding: Sendable, Hashable {
     case willSend
     /// Blocked on a spent key the driver has not released yet; the driver releases it once and sends it under a fresh key.
     ///
+    /// Also a write the driver has released, read from before the release.
+    ///
     /// Not once the server has refused the copy's key, whichever call it refused: then it is `waitsForSignIn`.
     case willRelease
     /// The server did not accept the sign-in, whether it answered a write or the copy's own follow. The write, and any
@@ -30,7 +32,7 @@ public enum WriteStanding: Sendable, Hashable {
     /// Blocked for this reason, so the driver does not send it until the app or the person releases it.
     ///
     /// A write blocked on a spent key the driver already released once stands here too, since the driver releases a
-    /// write once. A write blocked for a refused sign-in is `waitsForSignIn`, `needsPermission` or `sourceUnclaimed`,
+    /// write once, and so does one named through ``CopyDriver/neverRelease(_:)``. A write blocked for a refused sign-in is `waitsForSignIn`, `needsPermission` or `sourceUnclaimed`,
     /// never here.
     case blocked(BlockedReason)
 
@@ -48,7 +50,7 @@ public enum WriteStanding: Sendable, Hashable {
 
 extension WriteStanding {
     static func of(
-        _ writes: [QueuedWrite], released: Set<String>, keyRefused: Bool = false
+        _ writes: [QueuedWrite], released: Set<String>, releasedFrom: [String: String] = [:], keyRefused: Bool = false
     ) -> [String: WriteStanding] {
         let unclaimed = Set(writes.compactMap(\.unclaimedSource))
         var standings: [String: WriteStanding] = [:]
@@ -61,7 +63,9 @@ extension WriteStanding {
             case .refused?: standings[write.id] = .refused
             case .dead?: standings[write.id] = .dead
             case .blocked(.keySpent, _)?:
-                standings[write.id] = released.contains(write.id) ? .blocked(.keySpent) : .willRelease
+                let readBeforeRelease = releasedFrom[write.id] == write.idempotencyKey
+                let held = released.contains(write.id) && !readBeforeRelease
+                standings[write.id] = held ? .blocked(.keySpent) : .willRelease
             case .blocked(.credentialRefused, let refusal)?:
                 if let grant = refusal?.grant {
                     standings[write.id] = .needsPermission(grant)
