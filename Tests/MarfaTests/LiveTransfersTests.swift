@@ -32,7 +32,7 @@ extension LiveWorkingCopies {
                 file: file, to: .items(type: type, name: "entries"), options: options)
             #expect(prepared.preview.counts.new == 3)
             let report = try await prepared.confirm()
-            #expect(report.created == 3 && report.saved && report.complete && report.refused?.isEmpty == true)
+            #expect(report.created == 3 && report.saved && report.complete && presentAndEmpty(report.refused))
 
             let again = try await server.prepareImport(
                 file: file, to: .items(type: type, name: "entries"), options: options)
@@ -63,7 +63,7 @@ extension LiveWorkingCopies {
             #expect(prepared.preview.counts.new == 2)
             let report = try await prepared.confirm()
             #expect(report.created == 2 && report.saved && report.complete)
-            let itemID = try #require(report.table?.value)
+            let itemID = try #require(tableID(report.table))
 
             let exported = try transferFolder().appendingPathComponent("rows.csv")
             let rows = try await server.exportRows(item: itemID, table: "table", to: exported)
@@ -201,12 +201,12 @@ extension LiveWorkingCopies {
             #expect(TransferSession.ended.contains(try await server.transfer(prepared.id).phase))
             switch result {
             case .success(let report):
-                #expect(Int(try #require(report.created) + #require(report.updated)) == present)
+                #expect(try counted(report.created) + counted(report.updated) == present)
             case .failure(let error):
                 let thrown = try #require(error as? TransferFailure, "\(error)")
                 #expect(thrown.kind == .canceled)
                 let report = try #require(thrown.transfer?.report?.value1)
-                #expect(Int(try #require(report.created) + #require(report.updated)) == present)
+                #expect(try counted(report.created) + counted(report.updated) == present)
             }
         }
 
@@ -260,7 +260,7 @@ extension LiveWorkingCopies {
             let title = "Again \(UUID().uuidString.prefix(8))"
             let prepared = try await server.prepareImport(
                 file: try Self.write("again.csv", "Code\n001\n002\n"), to: .newTable(title: title))
-            let itemID = try #require(try await prepared.confirm().table?.value)
+            let itemID = try #require(tableID(try await prepared.confirm().table))
             let folder = try transferFolder()
             let seen = Mutex<String?>(nil)
             let first = try await server.exportRows(
@@ -277,3 +277,9 @@ extension LiveWorkingCopies {
         }
     }
 }
+
+// Each takes the field as both the current pin and the next one type it.
+private func presentAndEmpty<Element>(_ list: [Element]?) -> Bool { list?.isEmpty == true }
+private func tableID(_ table: String?) -> String? { table }
+private func tableID(_ table: MarfaNullable<String>?) -> String? { table?.value }
+private func counted(_ count: Int?) throws -> Int { try #require(count) }
