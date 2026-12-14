@@ -12785,33 +12785,57 @@ extension Components {
                 case error
             }
         }
-        /// A page holding every orphan.
+        /// One page of orphans, with the totals of the whole list.
         ///
         /// - Remark: Generated from `#/components/schemas/BlobOrphanPage`.
         public struct BlobOrphanPage: Codable, Hashable, Sendable {
-            /// Every orphan.
+            /// The orphans on this page, oldest report first.
             ///
             /// - Remark: Generated from `#/components/schemas/BlobOrphanPage/data`.
             public var data: [Components.Schemas.BlobOrphan]
-            /// Always `null`: Marfa returns every orphan in one page.
+            /// Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
             ///
             /// - Remark: Generated from `#/components/schemas/BlobOrphanPage/next_cursor`.
             public var nextCursor: Swift.String?
+            /// How many orphans the whole list holds, not only this page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BlobOrphanPage/count`.
+            public var count: Swift.Int
+            /// The size in bytes of all the orphans together, not only this page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BlobOrphanPage/size_bytes`.
+            public var sizeBytes: Swift.Int
+            /// When the last run of the `blob-orphans` housekeeping job finished, in UTC. `null` unless that run succeeded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BlobOrphanPage/found_at`.
+            public var foundAt: Swift.String?
             /// Creates a new `BlobOrphanPage`.
             ///
             /// - Parameters:
-            ///   - data: Every orphan.
-            ///   - nextCursor: Always `null`: Marfa returns every orphan in one page.
+            ///   - data: The orphans on this page, oldest report first.
+            ///   - nextCursor: Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
+            ///   - count: How many orphans the whole list holds, not only this page.
+            ///   - sizeBytes: The size in bytes of all the orphans together, not only this page.
+            ///   - foundAt: When the last run of the `blob-orphans` housekeeping job finished, in UTC. `null` unless that run succeeded.
             public init(
                 data: [Components.Schemas.BlobOrphan],
-                nextCursor: Swift.String? = nil
+                nextCursor: Swift.String? = nil,
+                count: Swift.Int,
+                sizeBytes: Swift.Int,
+                foundAt: Swift.String? = nil
             ) {
                 self.data = data
                 self.nextCursor = nextCursor
+                self.count = count
+                self.sizeBytes = sizeBytes
+                self.foundAt = foundAt
             }
             public enum CodingKeys: String, CodingKey {
                 case data
                 case nextCursor = "next_cursor"
+                case count
+                case sizeBytes = "size_bytes"
+                case foundAt = "found_at"
             }
         }
         /// An orphan is a blob that nothing references, waiting to be purged.
@@ -34935,44 +34959,44 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/sent`.
             public var sent: Swift.Int
-            /// How many records have been saved as new so far.
+            /// How many records have been saved as new so far. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/created`.
-            public var created: Swift.Int
-            /// How many records have changed an existing item or row so far.
+            public var created: Swift.Int?
+            /// How many records have changed an existing item or row so far. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/updated`.
-            public var updated: Swift.Int
-            /// How many records already held what the file says.
+            public var updated: Swift.Int?
+            /// How many records already held what the file says. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/unchanged`.
-            public var unchanged: Swift.Int
-            /// How many records cannot be written, with the reasons in the preview or the report.
+            public var unchanged: Swift.Int?
+            /// How many records cannot be written, with the reasons in the preview or the report. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/refused`.
-            public var refused: Swift.Int
-            /// How many records Marfa refused when it sent them.
+            public var refused: Swift.Int?
+            /// How many records Marfa refused when it sent them. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferProgress/failed`.
-            public var failed: Swift.Int
+            public var failed: Swift.Int?
             /// Creates a new `TransferProgress`.
             ///
             /// - Parameters:
             ///   - records: How many records the file holds, or `null` until Marfa has read the file. For an export, how many records Marfa has read so far.
             ///   - sent: How many writes Marfa has sent so far. Always `0` for an export.
-            ///   - created: How many records have been saved as new so far.
-            ///   - updated: How many records have changed an existing item or row so far.
-            ///   - unchanged: How many records already held what the file says.
-            ///   - refused: How many records cannot be written, with the reasons in the preview or the report.
-            ///   - failed: How many records Marfa refused when it sent them.
+            ///   - created: How many records have been saved as new so far. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
+            ///   - updated: How many records have changed an existing item or row so far. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
+            ///   - unchanged: How many records already held what the file says. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
+            ///   - refused: How many records cannot be written, with the reasons in the preview or the report. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
+            ///   - failed: How many records Marfa refused when it sent them. Left out when the server cannot tell, which is when a write was stopped and what it had saved could not be read.
             public init(
                 records: Swift.Int? = nil,
                 sent: Swift.Int,
-                created: Swift.Int,
-                updated: Swift.Int,
-                unchanged: Swift.Int,
-                refused: Swift.Int,
-                failed: Swift.Int
+                created: Swift.Int? = nil,
+                updated: Swift.Int? = nil,
+                unchanged: Swift.Int? = nil,
+                refused: Swift.Int? = nil,
+                failed: Swift.Int? = nil
             ) {
                 self.records = records
                 self.sent = sent
@@ -35001,23 +35025,23 @@ extension Components {
                     Swift.Int.self,
                     forKey: .sent
                 )
-                self.created = try container.decode(
+                self.created = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .created
                 )
-                self.updated = try container.decode(
+                self.updated = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .updated
                 )
-                self.unchanged = try container.decode(
+                self.unchanged = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .unchanged
                 )
-                self.refused = try container.decode(
+                self.refused = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .refused
                 )
-                self.failed = try container.decode(
+                self.failed = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .failed
                 )
@@ -36102,54 +36126,54 @@ extension Components {
                 ])
             }
         }
-        /// What the import did, true at any point it ended: every record is in exactly one place.
+        /// What the import did, true at any point it ended. When the account is present, every record is in exactly one place. A transfer whose saved progress could not be read ends with `saved` `true`, `complete` `false`, `stopped` and no account: `created`, `updated`, `unchanged`, `refused`, `changed_since_preview`, `failed`, `unsettled`, `links_not_written`, `not_attempted`, `table`, `table_maybe`, `undo` and `totals` are then absent, and some records may be saved.
         ///
         /// - Remark: Generated from `#/components/schemas/TransferReport`.
         public struct TransferReport: Codable, Hashable, Sendable {
-            /// `true` if the transfer wrote what it was asked to, `false` if it ended before it wrote.
+            /// `true` if the transfer wrote what it was asked to, or may have written some of it. `false` if it ended before it wrote.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/saved`.
             public var saved: Swift.Bool
-            /// `true` if every record was written or already held what the file says.
+            /// `true` if every record was written or already held what the file says. `false` if any was not, or the account is absent.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/complete`.
             public var complete: Swift.Bool
             /// How many records were saved as new.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/created`.
-            public var created: Swift.Int
+            public var created: Swift.Int?
             /// How many records changed an existing item or row.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/updated`.
-            public var updated: Swift.Int
+            public var updated: Swift.Int?
             /// How many records already held what the file says.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/unchanged`.
-            public var unchanged: Swift.Int
+            public var unchanged: Swift.Int?
             /// Records the file holds that cannot be written, up to the first 1,000.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/refused`.
-            public var refused: [Components.Schemas.TransferRefused]
+            public var refused: [Components.Schemas.TransferRefused]?
             /// Records whose item or row changed after the preview, so Marfa left them as they were, up to the first 1,000.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/changed_since_preview`.
-            public var changedSincePreview: [Components.Schemas.TransferMark]
+            public var changedSincePreview: [Components.Schemas.TransferMark]?
             /// Records Marfa refused when it sent them, up to the first 1,000.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/failed`.
-            public var failed: [Components.Schemas.TransferMark]
+            public var failed: [Components.Schemas.TransferMark]?
             /// Records sent whose outcome is not known, because no answer came and Marfa could not read to find out, up to the first 1,000.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/unsettled`.
-            public var unsettled: [Components.Schemas.TransferMark]
+            public var unsettled: [Components.Schemas.TransferMark]?
             /// Links not written, or not known to be, for records counted as saved, up to the first 1,000.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/links_not_written`.
-            public var linksNotWritten: [Components.Schemas.TransferMark]
+            public var linksNotWritten: [Components.Schemas.TransferMark]?
             /// How many records Marfa never sent, because the transfer stopped.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/not_attempted`.
-            public var notAttempted: Swift.Int
+            public var notAttempted: Swift.Int?
             /// Why the transfer ended before the end of the file, or `null`.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/stopped`.
@@ -36157,15 +36181,15 @@ extension Components {
             /// The ID of the table item Marfa made for the file, or `null`.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/table`.
-            public var table: Swift.String?
+            public var table: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
             /// The ID of a table item Marfa tried to make, where no answer says whether it exists, or `null`.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/table_maybe`.
-            public var tableMaybe: Swift.String?
+            public var tableMaybe: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
             /// What you need to take back what the import saved.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/undo`.
-            public var undo: Components.Schemas.TransferUndo
+            public var undo: Components.Schemas.TransferUndo?
             /// How many records each list holds in all, which a list may show only in part.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
@@ -36252,12 +36276,12 @@ extension Components {
             /// How many records each list holds in all, which a list may show only in part.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
-            public var totals: Components.Schemas.TransferReport.TotalsPayload
+            public var totals: Components.Schemas.TransferReport.TotalsPayload?
             /// Creates a new `TransferReport`.
             ///
             /// - Parameters:
-            ///   - saved: `true` if the transfer wrote what it was asked to, `false` if it ended before it wrote.
-            ///   - complete: `true` if every record was written or already held what the file says.
+            ///   - saved: `true` if the transfer wrote what it was asked to, or may have written some of it. `false` if it ended before it wrote.
+            ///   - complete: `true` if every record was written or already held what the file says. `false` if any was not, or the account is absent.
             ///   - created: How many records were saved as new.
             ///   - updated: How many records changed an existing item or row.
             ///   - unchanged: How many records already held what the file says.
@@ -36275,20 +36299,20 @@ extension Components {
             public init(
                 saved: Swift.Bool,
                 complete: Swift.Bool,
-                created: Swift.Int,
-                updated: Swift.Int,
-                unchanged: Swift.Int,
-                refused: [Components.Schemas.TransferRefused],
-                changedSincePreview: [Components.Schemas.TransferMark],
-                failed: [Components.Schemas.TransferMark],
-                unsettled: [Components.Schemas.TransferMark],
-                linksNotWritten: [Components.Schemas.TransferMark],
-                notAttempted: Swift.Int,
+                created: Swift.Int? = nil,
+                updated: Swift.Int? = nil,
+                unchanged: Swift.Int? = nil,
+                refused: [Components.Schemas.TransferRefused]? = nil,
+                changedSincePreview: [Components.Schemas.TransferMark]? = nil,
+                failed: [Components.Schemas.TransferMark]? = nil,
+                unsettled: [Components.Schemas.TransferMark]? = nil,
+                linksNotWritten: [Components.Schemas.TransferMark]? = nil,
+                notAttempted: Swift.Int? = nil,
                 stopped: Swift.String? = nil,
-                table: Swift.String? = nil,
-                tableMaybe: Swift.String? = nil,
-                undo: Components.Schemas.TransferUndo,
-                totals: Components.Schemas.TransferReport.TotalsPayload
+                table: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
+                tableMaybe: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
+                undo: Components.Schemas.TransferUndo? = nil,
+                totals: Components.Schemas.TransferReport.TotalsPayload? = nil
             ) {
                 self.saved = saved
                 self.complete = complete
@@ -36335,39 +36359,39 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .complete
                 )
-                self.created = try container.decode(
+                self.created = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .created
                 )
-                self.updated = try container.decode(
+                self.updated = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .updated
                 )
-                self.unchanged = try container.decode(
+                self.unchanged = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .unchanged
                 )
-                self.refused = try container.decode(
+                self.refused = try container.decodeIfPresent(
                     [Components.Schemas.TransferRefused].self,
                     forKey: .refused
                 )
-                self.changedSincePreview = try container.decode(
+                self.changedSincePreview = try container.decodeIfPresent(
                     [Components.Schemas.TransferMark].self,
                     forKey: .changedSincePreview
                 )
-                self.failed = try container.decode(
+                self.failed = try container.decodeIfPresent(
                     [Components.Schemas.TransferMark].self,
                     forKey: .failed
                 )
-                self.unsettled = try container.decode(
+                self.unsettled = try container.decodeIfPresent(
                     [Components.Schemas.TransferMark].self,
                     forKey: .unsettled
                 )
-                self.linksNotWritten = try container.decode(
+                self.linksNotWritten = try container.decodeIfPresent(
                     [Components.Schemas.TransferMark].self,
                     forKey: .linksNotWritten
                 )
-                self.notAttempted = try container.decode(
+                self.notAttempted = try container.decodeIfPresent(
                     Swift.Int.self,
                     forKey: .notAttempted
                 )
@@ -36376,18 +36400,18 @@ extension Components {
                     forKey: .stopped
                 )
                 self.table = try container.decodeIfPresent(
-                    Swift.String.self,
+                    Components.Schemas.MarfaNullableMarfaInline00404e686415370f.self,
                     forKey: .table
                 )
                 self.tableMaybe = try container.decodeIfPresent(
-                    Swift.String.self,
+                    Components.Schemas.MarfaNullableMarfaInline00404e686415370f.self,
                     forKey: .tableMaybe
                 )
-                self.undo = try container.decode(
+                self.undo = try container.decodeIfPresent(
                     Components.Schemas.TransferUndo.self,
                     forKey: .undo
                 )
-                self.totals = try container.decode(
+                self.totals = try container.decodeIfPresent(
                     Components.Schemas.TransferReport.TotalsPayload.self,
                     forKey: .totals
                 )
