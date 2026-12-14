@@ -1182,21 +1182,21 @@ public protocol APIProtocol: Sendable {
     func listAppVendors(_ input: Operations.ListAppVendors.Input) async throws -> Operations.ListAppVendors.Output
     /// Give a vendor to an app
     ///
-    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Use it when the app that holds it has a new identity. Requires the owner's browser session or a `grants.manage` key the owner made.
+    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Requires a browser session signed in within fifteen minutes, or a `grants.manage` key the owner made.
     ///
     /// - Remark: HTTP `PUT /app-vendors/{vendor}`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/put(giveAppVendor)`.
     func giveAppVendor(_ input: Operations.GiveAppVendor.Input) async throws -> Operations.GiveAppVendor.Output
     /// List an app's data
     ///
-    /// Returns each type under an `app.<vendor>` namespace, registered or held by an item, with its items counted by state, and a page of those items in every state. Requires the browser session or `grants.manage`; a key also needs read on those types.
+    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage`; a key also needs read on those types.
     ///
     /// - Remark: HTTP `GET /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/get(listAppVendorData)`.
     func listAppVendorData(_ input: Operations.ListAppVendorData.Input) async throws -> Operations.ListAppVendorData.Output
     /// Delete an app's data
     ///
-    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, in every state, and its registered types once none is left. Needs `items.purge` and the browser session or `grants.manage`; a key also needs write on its types and `schema.write`.
+    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage` and `items.purge` with write on its types and `schema.write`.
     ///
     /// - Remark: HTTP `DELETE /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/delete(deleteAppVendorData)`.
@@ -4054,7 +4054,7 @@ extension APIProtocol {
     }
     /// Give a vendor to an app
     ///
-    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Use it when the app that holds it has a new identity. Requires the owner's browser session or a `grants.manage` key the owner made.
+    /// Gives an `app.<vendor>` namespace to the client you name, which then registers types under it and reaches its items. Requires a browser session signed in within fifteen minutes, or a `grants.manage` key the owner made.
     ///
     /// - Remark: HTTP `PUT /app-vendors/{vendor}`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/put(giveAppVendor)`.
@@ -4071,7 +4071,7 @@ extension APIProtocol {
     }
     /// List an app's data
     ///
-    /// Returns each type under an `app.<vendor>` namespace, registered or held by an item, with its items counted by state, and a page of those items in every state. Requires the browser session or `grants.manage`; a key also needs read on those types.
+    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage`; a key also needs read on those types.
     ///
     /// - Remark: HTTP `GET /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/get(listAppVendorData)`.
@@ -4088,7 +4088,7 @@ extension APIProtocol {
     }
     /// Delete an app's data
     ///
-    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, in every state, and its registered types once none is left. Needs `items.purge` and the browser session or `grants.manage`; a key also needs write on its types and `schema.write`.
+    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage` and `items.purge` with write on its types and `schema.write`.
     ///
     /// - Remark: HTTP `DELETE /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/delete(deleteAppVendorData)`.
