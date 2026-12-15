@@ -190,8 +190,8 @@ public struct LocalMarfa: Sendable {
     /// from ``InstallConfiguration/programs`` unless another install runs from that folder.
     ///
     /// It deletes with them the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
-    /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, and keeps them when
-    /// it keeps the programs. It never touches the files kept for another install in the folder.
+    /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
+    /// the programs. It never touches the files kept for another install in the folder.
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
     /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
@@ -219,14 +219,17 @@ public struct LocalMarfa: Sendable {
                 reason: "\(configuration.marfa.plainPath) is missing, so the server's service cannot be removed.")
         }
         let others = installsSharingPrograms()
-        if !others.isEmpty {
-            let present = ["marfa-server", "cloudflared"].filter {
-                FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
-            }
-            return RemoveReport(deleted: [], kept: present + keptProgramFiles(), keptFor: others)
+        let shared = ["marfa-server", "cloudflared"]
+        let present = shared.filter {
+            FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
         }
+        let deleted = try delete((others.isEmpty ? shared : []) + keptProgramFiles())
+        return RemoveReport(deleted: deleted, kept: others.isEmpty ? [] : present, keptFor: others)
+    }
+
+    private func delete(_ programs: [String]) throws(InstallFailure) -> [String] {
         var deleted: [String] = []
-        for program in ["marfa-server", "cloudflared"] + keptProgramFiles() {
+        for program in programs {
             let file = configuration.programs.appending(path: program, directoryHint: .notDirectory)
             do {
                 try FileManager.default.removeItem(at: file)
@@ -239,7 +242,7 @@ public struct LocalMarfa: Sendable {
                     reason: "\(file.plainPath) could not be deleted: \(error.localizedDescription)")
             }
         }
-        return RemoveReport(deleted: deleted, kept: [], keptFor: [])
+        return deleted
     }
 
     // The programs `marfa server run` kept for this install: `.<program>.ran.<name>`, and `.<program>.ran.<name>.<pid>`

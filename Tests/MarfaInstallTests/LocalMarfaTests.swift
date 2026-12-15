@@ -629,7 +629,7 @@ struct LocalMarfaRemoveTests {
         #expect(removed.kept.isEmpty && removed.keptFor.isEmpty)
     }
 
-    @Test func removingKeepsThisInstallsKeptProgramsWhileAnotherInstallRunsFromTheFolder() async throws {
+    @Test func removingDeletesThisInstallsKeptProgramsWhileAnotherInstallRunsFromTheFolder() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let ours = [".marfa-server.ran.marfa", ".marfa-server.ran.marfa.4242"]
@@ -640,9 +640,9 @@ struct LocalMarfaRemoveTests {
         let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
         let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
             .remove()
-        #expect(try left(root) == (["marfa", "marfa-server"] + ours + theirs).sorted())
-        #expect(removed.deleted.isEmpty)
-        #expect(removed.kept == ["marfa-server"] + ours.sorted())
+        #expect(try left(root) == (["marfa", "marfa-server"] + theirs).sorted())
+        #expect(removed.deleted == ours.sorted())
+        #expect(removed.kept == ["marfa-server"])
         #expect(removed.keptFor == ["so.marfa.server.work"])
     }
 

@@ -228,7 +228,7 @@ public struct RemoveReport: Sendable, Hashable {
     /// The programs deleted from ``InstallConfiguration/programs``, then the install's kept programs such as
     /// `.marfa-server.ran.marfa`.
     public let deleted: [String]
-    /// The programs, and the install's kept programs, kept because another install may run from the same folder.
+    /// The programs kept because another install may run from the same folder.
     public let kept: [String]
     /// The LaunchAgents of those other installs, such as `so.marfa.server.work`, including any that could not be read;
     /// or the path of `Library/LaunchAgents` when that folder could not be listed.
