@@ -68,7 +68,7 @@ public struct BlobOrphanPage: Sendable, Hashable {
     public let count: Int
     /// The total size of the whole list in bytes.
     public let size: Int64
-    /// When the last `blob-orphans` run succeeded, or `nil` when it has not.
+    /// When the last `blob-orphans` run finished, or `nil` when that run did not succeed.
     public let foundAt: Date?
 }
 
@@ -177,7 +177,7 @@ extension Server {
                         hash: try $0.text("hash"), mimeType: try $0.text("mime_type"), size: try $0.bytes("size_bytes"),
                         reportedAt: try $0.date("reported_at"))
                 },
-                next: try object.next(), count: Int(try object.bytes("count")),
+                next: try object.next(), count: try object.count("count"),
                 size: try object.bytes("size_bytes"), foundAt: try object.optionalDate("found_at"))
         }
     }
