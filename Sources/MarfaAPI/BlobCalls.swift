@@ -59,6 +59,19 @@ public struct BlobOrphan: Sendable, Hashable {
     public let reportedAt: Date
 }
 
+/// One page of the files nothing refers to, with the totals for the whole list.
+public struct BlobOrphanPage: Sendable, Hashable {
+    public let orphans: [BlobOrphan]
+    /// Pass this as `after` for the next page; `nil` on the last.
+    public let next: String?
+    /// How many files the whole list holds, not only this page.
+    public let count: Int
+    /// The total size of the whole list in bytes.
+    public let size: Int64
+    /// When the last `blob-orphans` run succeeded, or `nil` when it has not.
+    public let foundAt: Date?
+}
+
 extension Server {
     private static func blobHash(_ hash: String) throws(MarfaError) -> String {
         guard hash.wholeMatch(of: /sha256:[0-9a-f]{64}/) != nil else {
@@ -148,21 +161,24 @@ extension Server {
         return listing.0
     }
 
-    /// The files nothing refers to, oldest first, as the last `blob-orphans` run found them.
+    /// One page of the files nothing refers to, oldest first, as the last `blob-orphans` run found them.
     ///
-    /// Needs `instance.read`.
-    public func blobOrphans(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [BlobOrphan] {
-        let data = try await send("GET", "/blobs/orphans", timeout: timeout)
-        let listing = try connectorParse("the unreferenced files", data) { object in
-            (
-                try object.entries("data").map {
+    /// `limit` is 1 to 200, and the server's default applies when it is `nil`. Throws ``MarfaError/invalid(message:)``
+    /// before a request is sent for a `limit` outside that. Needs `instance.read`.
+    public func blobOrphans(
+        after cursor: String? = nil, limit: Int? = nil, timeout: Duration = Server.defaultTimeout
+    ) async throws(MarfaError) -> BlobOrphanPage {
+        let query = try ownerPage(after: cursor, limit: limit, maximum: 200, "the unreferenced files")
+        let data = try await send("GET", "/blobs/orphans", query: query, timeout: timeout)
+        return try connectorParse("the unreferenced files", data) { object in
+            BlobOrphanPage(
+                orphans: try object.entries("data").map {
                     BlobOrphan(
                         hash: try $0.text("hash"), mimeType: try $0.text("mime_type"), size: try $0.bytes("size_bytes"),
                         reportedAt: try $0.date("reported_at"))
-                }, object
-            )
+                },
+                next: try object.next(), count: Int(try object.bytes("count")),
+                size: try object.bytes("size_bytes"), foundAt: try object.optionalDate("found_at"))
         }
-        try wholeAnswer("the unreferenced files", listing.1)
-        return listing.0
     }
 }
