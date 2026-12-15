@@ -80,16 +80,36 @@ struct OwnerMaintenanceTests {
                 Issue.record("a named next page read as a whole answer")
                 return
             }
-            guard case .decoding? = await ownerFailure({ try await server.blobOrphans() }) else {
-                Issue.record("a named next page read as a whole answer")
-                return
-            }
         }
         let end = ScriptedAuthServer { _ in ownerOK("{\"data\":[],\"next_cursor\":null}") }
         try await withOwnerServer(end) { server in
             let jobs = try await server.housekeepingJobs()
             let backups = try await server.backups()
             #expect(jobs.isEmpty && backups.isEmpty)
+        }
+    }
+
+    @Test func theUnusedFilesComePageByPageWithTheTotalsOfTheWholeList() async throws {
+        let hash = "sha256:" + String(repeating: "a", count: 64)
+        @Sendable func page(_ next: String, found: String) -> String {
+            "{\"data\":[{\"hash\":\"\(hash)\",\"mime_type\":\"image/png\",\"size_bytes\":9,\"reported_at\":\"2026-12-01T10:00:00Z\"}],"
+                + "\"next_cursor\":\(next),\"count\":2,\"size_bytes\":18,\"found_at\":\(found)}"
+        }
+        let scripted = ScriptedAuthServer { request in
+            request.query?.contains("cursor=c1") == true
+                ? ownerOK(page("null", found: "\"2026-12-01T10:00:00Z\""))
+                : ownerOK(page("\"c1\"", found: "null"))
+        }
+        try await withOwnerServer(scripted) { server in
+            let first = try await server.blobOrphans(limit: 1)
+            #expect(first.next == "c1" && first.count == 2 && first.size == 18 && first.foundAt == nil)
+            let last = try await server.blobOrphans(after: first.next, limit: 1)
+            #expect(last.next == nil && last.foundAt != nil && last.orphans.count == 1)
+            #expect(scripted.requests.first?.query?.contains("limit=1") == true)
+            guard case .invalid? = await ownerFailure({ try await server.blobOrphans(limit: 201) }) else {
+                Issue.record("a limit over 200 was sent")
+                return
+            }
         }
     }
 
@@ -523,7 +543,7 @@ struct OwnerBlobCloudBulkTests {
                 )
             default:
                 ownerOK(
-                    "{\"data\":[{\"hash\":\"\(hash)\",\"mime_type\":\"image/png\",\"size_bytes\":9,\"reported_at\":\"2026-12-01T10:00:00Z\"}],\"next_cursor\":null}"
+                    "{\"data\":[{\"hash\":\"\(hash)\",\"mime_type\":\"image/png\",\"size_bytes\":9,\"reported_at\":\"2026-12-01T10:00:00Z\"}],\"next_cursor\":null,\"count\":1,\"size_bytes\":9,\"found_at\":null}"
                 )
             }
         }
@@ -531,7 +551,7 @@ struct OwnerBlobCloudBulkTests {
             let copies = try await server.blobCopies(hash)
             #expect(copies.first?.kind == .other("tape") && copies.first?.verifiedAt == nil)
             #expect(try await server.blobStores().minCopies == 2)
-            #expect(try await server.blobOrphans().first?.size == 9)
+            #expect(try await server.blobOrphans().orphans.first?.size == 9)
             #expect(
                 await ownerFailure { try await server.deleteBlobCopy(hash, in: "s1") }?.ownerRefusal
                     == .copiesBelowMinimum)

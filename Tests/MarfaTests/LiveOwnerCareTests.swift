@@ -24,6 +24,17 @@ private func note(_ own: OwnServer, _ title: String) async throws -> String {
     return try #require(item["id"] as? String)
 }
 
+private func upload(_ own: OwnServer, _ body: Data) async throws {
+    var request = URLRequest(url: own.url.appending(path: "blobs"))
+    request.httpMethod = "POST"
+    request.setValue("Bearer \(own.key)", forHTTPHeaderField: "Authorization")
+    request.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+    request.httpBody = body
+    let (data, response) = try await URLSession.shared.data(for: request)
+    let status = try #require((response as? HTTPURLResponse)?.statusCode)
+    try #require(status == 201, "POST blobs answered \(status): \(String(decoding: data, as: UTF8.self))")
+}
+
 private func withOwn(_ body: (OwnServer) async throws -> Void) async throws {
     let own = try await OwnServer.boot()
     do {
@@ -94,6 +105,49 @@ struct LiveOwnerCare {
             let missing = "sha256:" + String(repeating: "0", count: 64)
             let refused = await Self.refusal { _ = try await server.blobLink(missing) }
             #expect(refused == .blobNotFound)
+        }
+    }
+
+    @Test func theUnusedFilesPageAgainstARealServer() async throws {
+        try await withOwn { own in
+            let server = own.server
+            var change = ConfigChange()
+            change.set(.blobCleanupEnabled, to: true)
+            change.set(.blobCleanupGraceSeconds, to: 86400)
+            _ = try await server.updateConfig(change)
+
+            _ = try await server.runHousekeeping("blob-orphans")
+            let empty = try await server.blobOrphans()
+            #expect(empty.orphans.isEmpty && empty.next == nil && empty.count == 0 && empty.size == 0)
+            #expect(empty.foundAt != nil)
+
+            let total = 120
+            var bytes: Int64 = 0
+            for index in 0..<total {
+                let body = Data("unused file \(index) \(UUID())".utf8)
+                bytes += Int64(body.count)
+                try await upload(own, body)
+            }
+            _ = try await server.runHousekeeping("blob-orphans")
+
+            let first = try await server.blobOrphans()
+            #expect(first.orphans.count == 50 && first.next != nil)
+            #expect(first.count == total && first.size == bytes && first.foundAt != nil)
+
+            var seen = first.orphans.map(\.hash)
+            var cursor = first.next
+            while let after = cursor {
+                let page = try await server.blobOrphans(after: after, limit: 50)
+                #expect(page.count == total && page.foundAt == first.foundAt)
+                seen += page.orphans.map(\.hash)
+                cursor = page.next
+            }
+            #expect(seen.count == total && Set(seen).count == total)
+
+            let exact = try await server.blobOrphans(limit: 120)
+            #expect(exact.orphans.count == total && exact.next == nil)
+            let short = try await server.blobOrphans(limit: 60)
+            #expect(short.orphans.count == 60 && short.next != nil)
         }
     }
 
