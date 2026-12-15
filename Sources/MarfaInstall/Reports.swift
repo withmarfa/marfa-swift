@@ -222,9 +222,11 @@ public struct ConnectorHostUpdate: Sendable, Hashable, Decodable {
     public let available: Bool
 }
 
-/// What ``LocalMarfa/remove()`` did with the programs it may delete, `marfa-server` and `cloudflared`.
+/// What ``LocalMarfa/remove()`` did with the programs it may delete, `marfa-server` and `cloudflared`, and the programs
+/// `marfa server run` kept for the install.
 public struct RemoveReport: Sendable, Hashable {
-    /// The programs deleted from ``InstallConfiguration/programs``.
+    /// The programs deleted from ``InstallConfiguration/programs``, then the install's kept programs such as
+    /// `.marfa-server.ran.marfa`.
     public let deleted: [String]
     /// The programs kept because another install may run from the same folder.
     public let kept: [String]

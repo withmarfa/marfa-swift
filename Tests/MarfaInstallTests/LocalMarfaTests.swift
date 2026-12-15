@@ -611,6 +611,41 @@ struct LocalMarfaRemoveTests {
         #expect(removed == RemoveReport(deleted: ["marfa-server"], kept: [], keptFor: []))
     }
 
+    @Test func removingDeletesThisInstallsKeptProgramsAndLeavesAnotherInstallsInTheSameFolder() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ours = [
+            ".marfa.ran.marfa", ".marfa-server.ran.marfa", ".cloudflared.ran.marfa", ".marfa-server.ran.marfa.4242",
+        ]
+        let theirs = [
+            ".marfa.ran.work", ".marfa-server.ran.work", ".marfa-server.ran.work.77", ".marfa-server.ran.marfa-2",
+        ]
+        try programs(root, ["marfa", "marfa-server", "cloudflared"] + ours + theirs)
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == (["marfa"] + theirs).sorted())
+        #expect(removed.deleted == ["marfa-server", "cloudflared"] + ours.sorted())
+        #expect(removed.kept.isEmpty && removed.keptFor.isEmpty)
+    }
+
+    @Test func removingDeletesThisInstallsKeptProgramsWhileAnotherInstallRunsFromTheFolder() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ours = [".marfa-server.ran.marfa", ".marfa-server.ran.marfa.4242"]
+        let theirs = [".marfa-server.ran.work"]
+        try programs(root, ["marfa", "marfa-server"] + ours + theirs)
+        try launchAgent(
+            name: "work", marfa: root.appending(path: "bin/marfa").path, dir: "/srv/work", in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == (["marfa", "marfa-server"] + theirs).sorted())
+        #expect(removed.deleted == ours.sorted())
+        #expect(removed.kept == ["marfa-server"])
+        #expect(removed.keptFor == ["so.marfa.server.work"])
+    }
+
     @Test func aRefusedUninstallDeletesNothing() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

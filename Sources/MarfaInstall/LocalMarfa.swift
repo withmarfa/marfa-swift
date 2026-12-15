@@ -172,10 +172,12 @@ public struct LocalMarfa: Sendable {
     /// Moves the install to the release of the programs in ``InstallConfiguration/programs``, after
     /// ``installPrograms(progress:)`` replaced them.
     ///
-    /// The command line first asks the new release whether it opens the install's database, and changes nothing when
-    /// it does not; the replaced programs stay, so the server refuses to start next time until
-    /// ``installPrograms(progress:)`` puts back the install's release. A database it upgrades is first copied beside it
-    /// as `marfa.db.before-upgrade`.
+    /// The command line first asks the new release whether it opens the install's database. When it does not, the
+    /// service and the database stay as they were. When it can, it puts back the programs that last ran, so the
+    /// server goes on serving that release, or the next start runs it, and it never restarts the server.
+    ///
+    /// When it cannot put them back, the refusal says why and how to install the earlier release. A database it
+    /// upgrades is first copied beside it as `marfa.db.before-upgrade`.
     @discardableResult
     public func upgrade() async throws(InstallFailure) -> UpgradeReport {
         let ran = try await marfa(
@@ -186,6 +188,10 @@ public struct LocalMarfa: Sendable {
 
     /// Takes Marfa off this Mac: stops the server, removes its service, and deletes `marfa-server` and `cloudflared`
     /// from ``InstallConfiguration/programs`` unless another install runs from that folder.
+    ///
+    /// It deletes with them the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
+    /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
+    /// the programs. It never touches the files kept for another install in the folder.
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
     /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
@@ -213,14 +219,17 @@ public struct LocalMarfa: Sendable {
                 reason: "\(configuration.marfa.plainPath) is missing, so the server's service cannot be removed.")
         }
         let others = installsSharingPrograms()
-        if !others.isEmpty {
-            let present = ["marfa-server", "cloudflared"].filter {
-                FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
-            }
-            return RemoveReport(deleted: [], kept: present, keptFor: others)
+        let shared = ["marfa-server", "cloudflared"]
+        let present = shared.filter {
+            FileManager.default.fileExists(atPath: configuration.programs.appending(path: $0).plainPath)
         }
+        let deleted = try delete((others.isEmpty ? shared : []) + keptProgramFiles())
+        return RemoveReport(deleted: deleted, kept: others.isEmpty ? [] : present, keptFor: others)
+    }
+
+    private func delete(_ programs: [String]) throws(InstallFailure) -> [String] {
         var deleted: [String] = []
-        for program in ["marfa-server", "cloudflared"] {
+        for program in programs {
             let file = configuration.programs.appending(path: program, directoryHint: .notDirectory)
             do {
                 try FileManager.default.removeItem(at: file)
@@ -233,7 +242,23 @@ public struct LocalMarfa: Sendable {
                     reason: "\(file.plainPath) could not be deleted: \(error.localizedDescription)")
             }
         }
-        return RemoveReport(deleted: deleted, kept: [], keptFor: [])
+        return deleted
+    }
+
+    // The programs `marfa server run` kept for this install: `.<program>.ran.<name>`, and `.<program>.ran.<name>.<pid>`
+    // while a start is unproven. Install names hold no dot, so another install's files never match.
+    private func keptProgramFiles() -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: configuration.programs.plainPath)) ?? []
+        return names.filter { file in
+            ["marfa", "marfa-server", "cloudflared"].contains { program in
+                let own = ".\(program).ran.\(configuration.name)"
+                guard file.hasPrefix(own) else { return false }
+                let pid = file.dropFirst(own.count)
+                return pid.isEmpty
+                    || (pid.hasPrefix(".") && pid.count > 1 && pid.dropFirst().allSatisfy(\.isASCII)
+                        && pid.dropFirst().allSatisfy(\.isNumber))
+            }
+        }.sorted()
     }
 
     private var hasInstall: Bool {
