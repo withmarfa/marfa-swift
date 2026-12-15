@@ -172,12 +172,12 @@ public struct LocalMarfa: Sendable {
     /// Moves the install to the release of the programs in ``InstallConfiguration/programs``, after
     /// ``installPrograms(progress:)`` replaced them.
     ///
-    /// The command line first asks the new release whether it opens the install's database, and changes nothing when
-    /// it does not. It then puts back the programs that last ran on the install, so the server goes on serving that
-    /// release, or the next start runs it, and it never restarts the server. When it cannot put them back, its refusal
-    /// says why and how to install the earlier release, and the replaced programs stay, so the server refuses to start
-    /// until ``installPrograms(progress:)`` puts back the install's release. A database it upgrades is first copied
-    /// beside it as `marfa.db.before-upgrade`.
+    /// The command line first asks the new release whether it opens the install's database. When it does not, the
+    /// service and the database stay as they were. When it can, it puts back the programs that last ran, so the
+    /// server goes on serving that release, or the next start runs it, and it never restarts the server.
+    ///
+    /// When it cannot put them back, the refusal says why and how to install the earlier release. A database it
+    /// upgrades is first copied beside it as `marfa.db.before-upgrade`.
     @discardableResult
     public func upgrade() async throws(InstallFailure) -> UpgradeReport {
         let ran = try await marfa(
