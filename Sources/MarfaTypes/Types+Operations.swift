@@ -63851,10 +63851,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `missing_required_field`: `from_id`, `to_id` or `edge_type` is missing.
-            /// - `invalid_id`: `from_id`, `to_id` or `id` isn't a valid ID.
+            /// - `missing_required_field`: a required field is missing.
+            /// - `invalid_id`: an ID isn't valid.
             /// - `validation_error`, `invalid_properties`: a field is invalid or undeclared, or a property breaks its schema.
-            /// - `edge_constraint_violation`, `edge_cycle`: the edge exists (`details.constraint` is `duplicate`), breaks its type's rules or closes a cycle.
+            /// - `edge_constraint_violation`, `edge_cycle`: the edge exists (`details.constraint` is `duplicate`), breaks its type's rules or closes a cycle. `details.log_head` is the latest event's ID then.
             ///
             /// - Remark: Generated from `#/paths//edges/post(createEdge)/responses/400`.
             ///
