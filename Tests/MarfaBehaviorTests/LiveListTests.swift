@@ -106,6 +106,71 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func aFarRowAskedForAfterThePrefetchDoesNotDropTheWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let window = try (200..<220).map { try #require(list.id(at: $0)) }
+
+        list.prefetch(200..<220)
+        #expect(list.item(at: 350) == nil)
+        #expect(list.item(at: 390) == nil)
+        try await eventually("the window's rows were read") { Set(log.fetched).isSuperset(of: window) }
+        try await eventually("the window's rows are held") { (200..<220).allSatisfy { list.item(at: $0) != nil } }
+
+        #expect(list.item(at: 10) != nil)
+        try await eventually("the far row was read") { list.item(at: 390) != nil }
+        #expect((200..<220).allSatisfy { list.item(at: $0) != nil })
+        #expect(Set(log.fetched).count == log.fetched.count)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aHeldRowAskedForReadsNothingAroundIt(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let beyond = try (45..<65).map { try #require(list.id(at: $0)) }
+        let window = try (200..<220).map { try #require(list.id(at: $0)) }
+
+        list.prefetch(200..<220)
+        #expect(list.item(at: 40) != nil)
+        try await eventually("the window's rows were read") { Set(log.fetched).isSuperset(of: window) }
+        #expect(Set(log.fetched).isDisjoint(with: beyond))
+
+        // The witness: a row not held, asked for the same way, reads the rows around it.
+        #expect(list.item(at: 50) == nil)
+        try await eventually("the rows around a missing row were read") { Set(log.fetched).isSuperset(of: beyond) }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func trimmingKeepsTheRowsAroundThePrefetchedWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(900, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        list.prefetch(0..<20)
+        try await Self.settled(list, rows: 0..<20)
+        let window = try (0..<20 + LiveList.margin).map { try #require(list.id(at: $0)) }
+
+        let far = stride(from: 100, to: 900 - LiveList.margin, by: 2 * LiveList.margin + 10)
+        for index in far {
+            try await eventually("row \(index) was read") { list.item(at: index) != nil }
+        }
+        #expect(Set(log.fetched).count > LiveList.heldLimit)
+
+        #expect((0..<20 + LiveList.margin).allSatisfy { list.item(at: $0) != nil })
+        let counts = Dictionary(log.fetched.map { ($0, 1) }, uniquingKeysWith: +)
+        #expect(window.allSatisfy { counts[$0] == 1 })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func anEditToAVisibleRowReadsThatRowAndShowsIt(kind: CopyKind) async throws {
         let copy = try await kind.open()
         let made = try await Self.notes(100, in: copy)
