@@ -79,7 +79,6 @@ struct LocalMarfaInstallTests {
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                 "HOME": root.appending(path: "home").path, "MARFA_INSTALL_DIR": root.appending(path: "bin").path,
                 "MARFA_VERSION": "0.0.137", "MARFA_CHECKSUMS_SHA256": release.checksumsDigest.sha256,
-                "MARFA_REQUIRE_PROOF": "1",
             ])
         let server = runs[1]
         #expect(server.executable.path == root.appending(path: "bin/marfa").path)

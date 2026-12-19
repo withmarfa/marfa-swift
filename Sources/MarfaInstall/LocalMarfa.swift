@@ -112,7 +112,6 @@ public struct LocalMarfa: Sendable {
             _ = try provenFiles(bundle, of: release, from: .marfa, covering: proven)
             environment["MARFA_CHECKSUMS_SHA256"] = proven.sha256
         }
-        if configuration.requireReleaseProof { environment["MARFA_REQUIRE_PROOF"] = "1" }
         let folder = try privateFolder(.downloading)
         let file = try write(script, named: "install.sh", in: folder)
         let watcher = ScriptProgress(progress, announced: release)
