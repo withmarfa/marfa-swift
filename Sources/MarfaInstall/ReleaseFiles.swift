@@ -55,6 +55,15 @@ enum ReleaseRepository: Sendable {
         }
     }
 
+    // Connector host releases before 0.0.43 publish an install script but no proof of who made it. Marfa's
+    // releases before the first that publishes its install script are refused by `noInstallScript`.
+    func publishesItsProof(_ release: String) -> Bool {
+        switch self {
+        case .marfa: true
+        case .plugins: !precedes(release, "0.0.43")
+        }
+    }
+
     private static func github(_ path: String) -> URL {
         var parts = URLComponents()
         parts.scheme = "https"
@@ -68,6 +77,16 @@ enum ReleaseRepository: Sendable {
 func isRelease(_ text: String) -> Bool {
     !text.isEmpty && text.unicodeScalars.allSatisfy { $0 == "." || ("0"..."9").contains($0) } && !text.hasPrefix(".")
         && !text.hasSuffix(".") && !text.contains("..")
+}
+
+// Whether release `a` comes before release `b`, both as `isRelease` reads them.
+func precedes(_ a: String, _ b: String) -> Bool {
+    let (left, right) = (a.split(separator: "."), b.split(separator: "."))
+    for (x, y) in zip(left, right) {
+        let (x, y) = (x.drop { $0 == "0" }, y.drop { $0 == "0" })
+        if x != y { return x.count != y.count ? x.count < y.count : x < y }
+    }
+    return left.count < right.count
 }
 
 struct FileDigest: Sendable, Hashable {
@@ -104,6 +123,12 @@ func listedDigests(of name: String, in checksums: Data) -> [String] {
 
 extension LocalMarfa {
     func release(of repository: ReleaseRepository, configured: String?) async throws(InstallFailure) -> String {
+        let release = try await named(repository, configured: configured)
+        guard repository.publishesItsProof(release) else { throw .noInstallScript(repository, release) }
+        return release
+    }
+
+    private func named(_ repository: ReleaseRepository, configured: String?) async throws(InstallFailure) -> String {
         if let configured {
             guard isRelease(configured) else {
                 throw InstallFailure(
@@ -162,7 +187,7 @@ extension LocalMarfa {
             switch failure.cause {
             case .canceled:
                 throw .downloading(failure)
-            case .unreachable, .status(500...599):
+            case .unreachable, .status(408), .status(429), .status(500...599):
                 let why = "The proof of who made \(repository.named(release)) could not be fetched"
                 guard !configuration.requireReleaseProof else {
                     throw InstallFailure(

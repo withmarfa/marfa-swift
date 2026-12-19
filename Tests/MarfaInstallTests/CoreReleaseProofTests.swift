@@ -4,7 +4,7 @@ import Testing
 
 @testable import MarfaInstall
 
-// Proofs the releases published: Marfa 0.0.121's of its checksum file, and the connector host 0.0.42's of its files.
+// Proofs the releases published: Marfa 0.0.121's of its checksum file, and the connector host 0.0.43's of its files.
 private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "Fixtures")
 
 private func fixture(_ name: String) throws -> Data {
@@ -28,9 +28,9 @@ struct CoreReleaseProofTests {
     }
 
     @Test func theConnectorHostsProofNamesItsChecksumFile() throws {
-        let checksums = FileDigest(name: "checksums.txt", of: try fixture("plugins-0.0.42-checksums.txt"))
+        let checksums = FileDigest(name: "checksums.txt", of: try fixture("plugins-0.0.43-checksums.txt"))
         let files = try CoreReleaseProof().provenFiles(
-            .plugins, release: "0.0.42", bundle: try fixture("plugins-0.0.42-attestation.sigstore.json"),
+            .plugins, release: "0.0.43", bundle: try fixture("plugins-0.0.43-attestation.sigstore.json"),
             covering: checksums)
         #expect(files.contains(checksums))
     }
@@ -61,7 +61,7 @@ struct CoreReleaseProofTests {
         let (release, checksums, proof) =
             repository == .marfa
             ? ("0.0.121", "marfa-0.0.121-checksums.txt", "marfa-0.0.121-checksums.txt.sigstore.json")
-            : ("0.0.42", "plugins-0.0.42-checksums.txt", "plugins-0.0.42-attestation.sigstore.json")
+            : ("0.0.43", "plugins-0.0.43-checksums.txt", "plugins-0.0.43-attestation.sigstore.json")
         let real = try fixture(proof)
         let bundle =
             switch body {
@@ -96,13 +96,31 @@ struct CoreReleaseProofTests {
         #expect(runner.runs.isEmpty)
     }
 
+    @Test func theRealConnectorHostInstallerRunsWithTheChecksumsItsRealProofNames() async throws {
+        var release = FakeRelease()
+        release.version = "0.0.43"
+        let checksums = try fixture("plugins-0.0.43-checksums.txt")
+        release.hostScript = try fixture("plugins-0.0.43-install-host.sh")
+        release.answers["checksums.txt"] = .success(checksums)
+        release.answers["attestation.sigstore.json"] = .success(try fixture("plugins-0.0.43-attestation.sigstore.json"))
+        var settings = configuration(URL(filePath: "/nowhere"))
+        settings.connectorHostRelease = "0.0.43"
+        let runner = FakeRunner()
+        try await LocalConnectorHost(
+            configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
+        ).install(link: URL(filePath: "/"))
+        let environment = try #require(runner.runs.first?.environment)
+        #expect(environment["MARFA_CONNECTOR_HOST_VERSION"] == "0.0.43")
+        #expect(environment["MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256"] == sha256Hex(of: checksums))
+    }
+
     @Test func aConnectorHostScriptTheRealProofDoesNotNameIsRefusedAndNothingRuns() async throws {
         var release = FakeRelease()
-        release.version = "0.0.42"
-        release.answers["checksums.txt"] = .success(try fixture("plugins-0.0.42-checksums.txt"))
-        release.answers["attestation.sigstore.json"] = .success(try fixture("plugins-0.0.42-attestation.sigstore.json"))
+        release.version = "0.0.43"
+        release.answers["checksums.txt"] = .success(try fixture("plugins-0.0.43-checksums.txt"))
+        release.answers["attestation.sigstore.json"] = .success(try fixture("plugins-0.0.43-attestation.sigstore.json"))
         var settings = configuration(URL(filePath: "/nowhere"))
-        settings.connectorHostRelease = "0.0.42"
+        settings.connectorHostRelease = "0.0.43"
         let runner = FakeRunner()
         let failed = await #expect(throws: InstallFailure.self) {
             try await LocalConnectorHost(
@@ -111,7 +129,7 @@ struct CoreReleaseProofTests {
         }
         #expect(failed?.kind == .proofFailed)
         #expect(
-            failed?.reason.hasPrefix("install-host.sh does not match the proof of connector host release 0.0.42")
+            failed?.reason.hasPrefix("install-host.sh does not match the proof of connector host release 0.0.43")
                 == true)
         #expect(runner.runs.isEmpty)
     }

@@ -55,7 +55,8 @@ private let missingProofs: [FetchFailure] = [
 ]
 
 private let unfetchedProofs: [FetchFailure] = [
-    .offline, .status(500, URL(filePath: "/proof")), .status(503, URL(filePath: "/proof")),
+    .offline, .status(408, URL(filePath: "/proof")), .status(429, URL(filePath: "/proof")),
+    .status(500, URL(filePath: "/proof")), .status(503, URL(filePath: "/proof")),
 ]
 
 @Suite(.timeLimit(.minutes(1)))
@@ -197,14 +198,14 @@ struct ReleaseProofTests {
     @Test(arguments: Install.allCases)
     func aConfiguredReleaseIsInstalledWithoutAskingForTheNewest(_ install: Install) async throws {
         var settings = settings
-        install.configure(&settings, release: "0.0.42")
+        install.configure(&settings, release: "0.0.142")
         var release = FakeRelease()
-        release.version = "0.0.42"
+        release.version = "0.0.142"
         let runner = FakeRunner()
         let fetcher = FakeFetcher(release)
         #expect(await install.run(settings, runner: runner, fetcher: fetcher, checker: FakeChecker(release)) == nil)
         #expect(fetcher.requests.allSatisfy { $0.limit != nil })
-        #expect(runner.runs.first?.environment[install.versionVariable] == "0.0.42")
+        #expect(runner.runs.first?.environment[install.versionVariable] == "0.0.142")
     }
 
     @Test(
@@ -251,6 +252,26 @@ struct ReleaseProofTests {
         #expect(failed.kind == .refused && failed.exitStatus == nil)
         #expect(failed.reason == "'\(release)' is not a release such as 0.0.70.")
         #expect(fetcher.requests.isEmpty && runner.runs.isEmpty)
+    }
+
+    @Test(arguments: ["0.0.15", "0.0.41", "0.0.42", "0.0.9"])
+    func aConnectorHostReleaseBeforeTheFirstWithItsProofIsRefusedBeforeAnyDownload(_ release: String) async throws {
+        var settings = settings
+        settings.connectorHostRelease = release
+        let runner = FakeRunner()
+        let fetcher = FakeFetcher()
+        let failed = try #require(
+            await Install.connectorHost.run(settings, runner: runner, fetcher: fetcher, checker: FakeChecker()))
+        #expect(failed == .noInstallScript(.plugins, release))
+        #expect(fetcher.requests.isEmpty && runner.runs.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("0.0.42", "0.0.43", true), ("0.0.43", "0.0.43", false), ("0.0.100", "0.0.43", false),
+        ("0.0.043", "0.0.43", false), ("0.1", "0.0.43", false), ("0.0", "0.0.43", true), ("1.0.0", "0.9.99", false),
+    ])
+    func releasesCompareByNumber(_ a: String, _ b: String, before: Bool) {
+        #expect(precedes(a, b) == before)
     }
 
     @Test(arguments: Install.allCases)

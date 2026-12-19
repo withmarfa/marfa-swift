@@ -43,7 +43,7 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///
     /// A proof that does not hold, or that GitHub does not serve, always stops the install, as
     /// ``InstallFailure/Kind/proofFailed``. With this on, the default, a proof that cannot be fetched, for no connection,
-    /// a time-out or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``.
+    /// a time-out, a rate limit or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``.
     ///
     /// With it off, such an install runs the script as GitHub's servers gave it, with nothing to prove who made it:
     /// Marfa's is checked only against the release's own checksum file, and the connector host's not at all. The
