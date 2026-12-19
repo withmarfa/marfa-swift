@@ -66,7 +66,7 @@ enum ReleaseRepository: Sendable {
 
 // The rule both install scripts hold a release to.
 func isRelease(_ text: String) -> Bool {
-    !text.isEmpty && text.allSatisfy { $0 == "." || ("0"..."9").contains($0) } && !text.hasPrefix(".")
+    !text.isEmpty && text.unicodeScalars.allSatisfy { $0 == "." || ("0"..."9").contains($0) } && !text.hasPrefix(".")
         && !text.hasSuffix(".") && !text.contains("..")
 }
 

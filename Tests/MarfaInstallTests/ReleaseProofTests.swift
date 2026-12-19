@@ -166,7 +166,7 @@ struct ReleaseProofTests {
         arguments: Install.allCases,
         [
             "REPO/releases", "REPO/releases/tag/latest", "REPO/releases/tag/v0.0.155-rc.1", "REPO/releases/tag/v",
-            "/withmarfa/other/releases/tag/v0.0.155",
+            "REPO/releases/tag/v0.0.155%EF%B8%8F", "/withmarfa/other/releases/tag/v0.0.155",
         ])
     func aLatestRedirectThatNamesNoReleaseRunsNothing(_ install: Install, path: String) async throws {
         let runner = FakeRunner()
@@ -191,7 +191,12 @@ struct ReleaseProofTests {
         #expect(runner.runs.isEmpty)
     }
 
-    @Test(arguments: Install.allCases, ["", "0.0.x", "v0.0.1", ".0.1", "0.1.", "0..1", "0.0.1/../../x", "٣.٠"])
+    @Test(
+        arguments: Install.allCases,
+        [
+            "", "0.0.x", "v0.0.1", ".0.1", "0.1.", "0..1", "0.0.1/../../x", "٣.٠", "0.0.1\u{FE0F}", "1\u{301}.0",
+            "0.0.1\u{20E3}",
+        ])
     func aConfiguredReleaseThatIsNotOneIsRefusedBeforeAnyDownload(_ install: Install, release: String) async throws {
         var settings = settings
         install.configure(&settings, release: release)
