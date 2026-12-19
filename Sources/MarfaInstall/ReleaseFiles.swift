@@ -158,21 +158,30 @@ extension LocalMarfa {
         switch await fetcher.fetch(address, limit: limits.proofBytes, timeLimit: limits.fetch) {
         case .success(let bundle):
             return bundle
-        case .failure(let failure) where failure.cause == .canceled:
-            throw .downloading(failure)
         case .failure(let failure):
-            let missing = failure.cause == .status(404)
-            let why =
-                missing
-                ? "\(capitalized(repository.named(release))) has no proof of who made it"
-                : "The proof of who made \(repository.named(release)) could not be fetched"
-            let detail = missing ? "" : " \(failure.reason)"
-            guard !configuration.requireReleaseProof else {
+            switch failure.cause {
+            case .canceled:
+                throw .downloading(failure)
+            case .unreachable, .status(500...599):
+                let why = "The proof of who made \(repository.named(release)) could not be fetched"
+                guard !configuration.requireReleaseProof else {
+                    throw InstallFailure(
+                        stage: .downloading, kind: .proofUnavailable,
+                        reason: "\(why), so nothing was installed. \(failure.reason)")
+                }
+                let checked =
+                    switch repository {
+                    case .marfa: "checked only against the release's own checksum file"
+                    case .plugins: "unchecked"
+                    }
+                warn("\(why), so its install script runs \(checked). \(failure.reason)")
+                return nil
+            case .status, .tooLarge:
                 throw InstallFailure(
-                    stage: .downloading, kind: .proofUnavailable, reason: "\(why), so nothing was installed.\(detail)")
+                    stage: .downloading, kind: .proofFailed,
+                    reason: "\(capitalized(repository.named(release))) has no proof of who made it that can be "
+                        + "checked, so nothing was installed. \(failure.reason)")
             }
-            warn("\(why), so the install script checks who made it, if this Mac has the GitHub CLI or cosign.\(detail)")
-            return nil
         }
     }
 

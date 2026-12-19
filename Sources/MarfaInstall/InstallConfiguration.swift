@@ -41,10 +41,14 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///   tags, its release workflow at the tag, and GitHub's answer to which release is the newest when none is set.
     ///   GitHub's download servers and the network are not trusted.
     ///
-    /// A proof that does not hold always stops the install, as ``InstallFailure/Kind/proofFailed``. With this on, the
-    /// default, a proof that cannot be fetched stops it as ``InstallFailure/Kind/proofUnavailable``. With it off, such
-    /// an install trusts GitHub's download servers for the script, which checks who made the release only with the
-    /// GitHub CLI or `cosign`, and ``LocalMarfa/Progress/warning(_:)`` says why.
+    /// A proof that does not hold, or that GitHub does not serve, always stops the install, as
+    /// ``InstallFailure/Kind/proofFailed``. With this on, the default, a proof that cannot be fetched, for no connection,
+    /// a time-out or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``.
+    ///
+    /// With it off, such an install runs the script as GitHub's servers gave it, with nothing to prove who made it:
+    /// Marfa's is checked only against the release's own checksum file, and the connector host's not at all. The
+    /// script's own check with the GitHub CLI or `cosign` adds nothing, since the unchecked script runs it.
+    /// ``LocalMarfa/Progress/warning(_:)`` and ``LocalConnectorHost/Progress/warning(_:)`` say so.
     public var requireReleaseProof: Bool
     /// The connector host's folder, as `MARFA_CONNECTOR_HOST_HOME`, or `nil` for the host's own default,
     /// `Library/Application Support/Marfa/Connector Host` in ``home``.

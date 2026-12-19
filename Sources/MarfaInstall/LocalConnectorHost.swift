@@ -14,6 +14,8 @@ public struct LocalConnectorHost: Sendable {
         case downloading
         /// The script downloading, checking and linking the host, then the host starting.
         case installing
+        /// A warning, such as that the release's proof could not be fetched.
+        case warning(String)
     }
 
     var local: LocalMarfa
@@ -40,8 +42,7 @@ public struct LocalConnectorHost: Sendable {
     /// script names a failure before it spends the link.
     ///
     /// When the proof cannot be fetched and ``InstallConfiguration/requireReleaseProof`` is off, the script runs
-    /// unchecked, with no warning, and as published installs nothing unless the GitHub CLI or `cosign` can check who
-    /// built the release.
+    /// unchecked, and ``Progress/warning(_:)`` says so.
     public func install(
         link: URL, arguments: [String] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) {
@@ -49,7 +50,7 @@ public struct LocalConnectorHost: Sendable {
         let release = try await local.release(of: .plugins, configured: configuration.connectorHostRelease)
         let script = try await local.installScript(of: release, from: .plugins)
         var environment = ["MARFA_CONNECTOR_HOST_VERSION": release]
-        if let bundle = try await local.proof(of: release, from: .plugins, warn: { _ in }) {
+        if let bundle = try await local.proof(of: release, from: .plugins, warn: { progress(.warning($0)) }) {
             let checksumsName = ReleaseRepository.plugins.checksums(release)
             let checksums = try await local.download(
                 checksumsName, of: release, from: .plugins, limit: local.limits.checksumBytes)

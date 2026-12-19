@@ -38,16 +38,19 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// The package refuses too, with no exit status, a release that is not digits and dots or has no install script
         /// an app can check.
         case refused
-        /// The release's proof of origin, or its install script, does not hold, so nothing was run.
+        /// The release's proof of origin does not hold or GitHub does not serve one, or its install script does not
+        /// match, so nothing was run.
         ///
-        /// What was downloaded is not what the release's workflow made. Offer no way past it, and do not run the same
-        /// install again.
+        /// Every release the package installs is published with its proof, so what was downloaded is not what the
+        /// release's workflow made, whatever ``InstallConfiguration/requireReleaseProof`` says. Offer no way past it,
+        /// and do not run the same install again.
         case proofFailed
-        /// The release's proof of origin could not be fetched, or the release has none, so nothing was run.
+        /// The release's proof of origin could not be fetched, for no connection, a time-out or a server error, so
+        /// nothing was run.
         ///
-        /// A download server or network that withholds the proof causes this too. An app may ask the person whether to
-        /// install without it, and if they agree, run the install again with
-        /// ``InstallConfiguration/requireReleaseProof`` off, which trusts GitHub's download servers for the script.
+        /// A network that drops the request for the proof causes this too. An app may ask the person whether to install
+        /// without it, and if they agree, run the install again with ``InstallConfiguration/requireReleaseProof`` off,
+        /// which runs the script with nothing to prove who made it.
         case proofUnavailable
         /// The program was ended by a signal from elsewhere.
         case killed

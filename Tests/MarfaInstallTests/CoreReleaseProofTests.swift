@@ -56,6 +56,25 @@ struct CoreReleaseProofTests {
         }
     }
 
+    @Test(arguments: [ReleaseRepository.marfa, .plugins], ["empty", "twice", "array"])
+    func aProofThatIsNotOneBundleIsRefused(_ repository: ReleaseRepository, body: String) throws {
+        let (release, checksums, proof) =
+            repository == .marfa
+            ? ("0.0.121", "marfa-0.0.121-checksums.txt", "marfa-0.0.121-checksums.txt.sigstore.json")
+            : ("0.0.42", "plugins-0.0.42-checksums.txt", "plugins-0.0.42-attestation.sigstore.json")
+        let real = try fixture(proof)
+        let bundle =
+            switch body {
+            case "empty": Data()
+            case "twice": real + real
+            default: Data("[".utf8) + real + Data("]".utf8)
+            }
+        let covering = FileDigest(name: repository.checksums(release), of: try fixture(checksums))
+        #expect(throws: ProofRefusal.self) {
+            try CoreReleaseProof().provenFiles(repository, release: release, bundle: bundle, covering: covering)
+        }
+    }
+
     @Test func aChecksumFileChangedToListAScriptFailsTheRealProofAndNothingRuns() async throws {
         var release = FakeRelease()
         release.version = "0.0.121"
