@@ -36,14 +36,14 @@ public final class LiveList {
 
     /// The items the list selects.
     ///
-    /// Assigning it clears the list and reads the IDs again at once.
+    /// Assigning it clears the list and reads the IDs, and the first rows, again at once.
     public var filters: ListFilters {
         didSet { restart() }
     }
 
     /// The order of the list; the copy's own order for `nil`.
     ///
-    /// Assigning it clears the list and reads the IDs again at once.
+    /// Assigning it clears the list and reads the IDs, and the first rows, again at once.
     public var sort: Sort? {
         didSet { restart() }
     }
@@ -134,8 +134,8 @@ public final class LiveList {
     /// Tells the list which indices are on screen, so it reads their rows, and the rows around them, ahead of the
     /// view asking.
     ///
-    /// The list keeps those rows, and reads any that go missing, until the next call. Indices past the end of the list
-    /// are left out.
+    /// The list keeps those rows, and reads any that go missing, until the next call or a change to ``filters`` or
+    /// ``sort``. Indices past the end of the list are left out.
     public func prefetch(_ visible: Range<Int>) {
         let range = max(0, visible.lowerBound)..<max(0, visible.upperBound)
         guard !range.isEmpty else { return }
@@ -168,6 +168,7 @@ public final class LiveList {
         absent = []
         completeness = .partial
         error = nil
+        anchor = 0..<Self.firstWindow
         asked = nil
         lastUse = [:]
         pending = Pending()

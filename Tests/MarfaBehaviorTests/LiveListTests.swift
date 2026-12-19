@@ -252,6 +252,29 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func aSortChangeReadsTheTopOfTheNewOrderAndNotThePrefetchedWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        list.prefetch(300..<320)
+        try await Self.settled(list, rows: 300..<320)
+        try await Self.quiet(log, list)
+        let before = log.fetched.count
+        let sort = Sort(field: .property(name: "title"), direction: .ascending)
+
+        list.sort = sort
+        try await Self.quiet(log, list)
+
+        let top = try await copy.items.listIDs(ListFilters(), sort: sort).rows.prefix(LiveList.firstWindow)
+        let read = log.fetched[before...]
+        #expect(Set(read).isSuperset(of: top))
+        #expect(read.count <= LiveList.firstWindow + LiveList.margin)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func anEditToAVisibleRowReadsThatRowAndShowsIt(kind: CopyKind) async throws {
         let copy = try await kind.open()
         let made = try await Self.notes(100, in: copy)
