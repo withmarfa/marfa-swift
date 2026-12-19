@@ -45,8 +45,9 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         case proofFailed
         /// The release's proof of origin could not be fetched, or the release has none, so nothing was run.
         ///
-        /// An app may ask the person whether to install without it, and if they agree, run the install again with
-        /// ``InstallConfiguration/requireReleaseProof`` off.
+        /// A download server or network that withholds the proof causes this too. An app may ask the person whether to
+        /// install without it, and if they agree, run the install again with
+        /// ``InstallConfiguration/requireReleaseProof`` off, which trusts GitHub's download servers for the script.
         case proofUnavailable
         /// The program was ended by a signal from elsewhere.
         case killed

@@ -86,7 +86,6 @@ extension InstallFailure {
     }
 }
 
-/// A folder only this account can read, removed when the value is dropped.
 final class PrivateFolder: Sendable {
     let url: URL
 

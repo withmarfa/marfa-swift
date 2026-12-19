@@ -39,8 +39,9 @@ public struct LocalConnectorHost: Sendable {
     /// release's proof and install script are checked, as ``InstallConfiguration/requireReleaseProof`` says, and the
     /// script names a failure before it spends the link.
     ///
-    /// When the proof cannot be fetched and ``InstallConfiguration/requireReleaseProof`` is off, the script installs
-    /// nothing unless the GitHub CLI or `cosign` can check who built the release.
+    /// When the proof cannot be fetched and ``InstallConfiguration/requireReleaseProof`` is off, the script runs
+    /// unchecked, with no warning, and as published installs nothing unless the GitHub CLI or `cosign` can check who
+    /// built the release.
     public func install(
         link: URL, arguments: [String] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) {

@@ -38,12 +38,13 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///   against the proof, and the script against the checksum file or the proof. The script then checks the archive
     ///   against the same checksum file.
     /// - Trusted: Sigstore's public-good trust root, GitHub Actions as the identity provider, the repository's `v`
-    ///   tags, and its release workflow at the tag. GitHub's download servers and the network are not trusted.
+    ///   tags, its release workflow at the tag, and GitHub's answer to which release is the newest when none is set.
+    ///   GitHub's download servers and the network are not trusted.
     ///
     /// A proof that does not hold always stops the install, as ``InstallFailure/Kind/proofFailed``. With this on, the
-    /// default, a proof that cannot be fetched stops it as ``InstallFailure/Kind/proofUnavailable``. With it off, the
-    /// install leaves the check to the script, which needs the GitHub CLI or `cosign` for it, and
-    /// ``LocalMarfa/Progress/warning(_:)`` says why.
+    /// default, a proof that cannot be fetched stops it as ``InstallFailure/Kind/proofUnavailable``. With it off, such
+    /// an install trusts GitHub's download servers for the script, which checks who made the release only with the
+    /// GitHub CLI or `cosign`, and ``LocalMarfa/Progress/warning(_:)`` says why.
     public var requireReleaseProof: Bool
     /// The connector host's folder, as `MARFA_CONNECTOR_HOST_HOME`, or `nil` for the host's own default,
     /// `Library/Application Support/Marfa/Connector Host` in ``home``.
