@@ -352,6 +352,47 @@ struct LiveLists {
         await copy.close()
     }
 
+    @Test(arguments: ["attached-to", "comments-on"])
+    func aListFilteredByPartFollowsAnEdgeAloneThroughTheRealCore(edgeType: String) async throws {
+        let copy = try await CopyKind.real.open()
+        let item = try await ItemsOffline.note("item", in: copy)
+        let host = try await ItemsOffline.note("host", in: copy)
+        let list = Self.open(copy, ReadLog(), filters: ListFilters(filter: "part eq false"))
+        try await Self.settled(list)
+        #expect(list.count == 2)
+
+        let edge = try #require(try await copy.edges.create(from: item, to: host, type: edgeType).edgeId)
+        try await eventually("the part left the list") { list.count == 1 }
+        #expect(list.id(at: 0) == host)
+
+        _ = try await copy.edges.delete(edge)
+        try await eventually("the item came back") { list.count == 2 }
+        await copy.close()
+    }
+
+    @Test func aListFilteredByAnEdgeFollowsAnEdgeAloneThroughTheRealCore() async throws {
+        let copy = try await CopyKind.real.open()
+        let item = try await ItemsOffline.note("item", in: copy)
+        let host = try await ItemsOffline.note("host", in: copy)
+        let linked = try FilterExpression(
+            conditions: [
+                .condition(
+                    FilterCondition(field: .edge(type: "references", direction: .outbound), operator: .exists))
+            ]
+        ).encoded()
+        let list = Self.open(copy, ReadLog(), filters: ListFilters(filter: linked))
+        try await Self.settled(list)
+        #expect(list.count == 0)
+
+        let edge = try #require(try await copy.edges.create(from: item, to: host, type: "references").edgeId)
+        try await eventually("the item entered the list") { list.id(at: 0) == item }
+        #expect(list.count == 1)
+
+        _ = try await copy.edges.delete(edge)
+        try await eventually("the item left the list") { list.count == 0 }
+        await copy.close()
+    }
+
     @Test(arguments: CopyKind.allCases)
     func refreshReadsTheIDsAgain(kind: CopyKind) async throws {
         let copy = try await kind.open()
