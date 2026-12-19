@@ -36,6 +36,15 @@ A Mac app that sets up Marfa on its own Mac also adds the `MarfaInstall` product
 .product(name: "MarfaInstall", package: "marfa-swift", condition: .when(platforms: [.macOS])),
 ```
 
+### What MarfaInstall checks before it runs a script
+
+`MarfaInstall` runs the install script that each release publishes as one of its files: `marfa-<version>-install.sh` for Marfa and `install-host.sh` for the connector host. It runs nothing until it has checked what it downloaded.
+
+- **Checked:** the release's Sigstore proof of origin, which must show that the repository's release workflow made the release from its `v<version>` tag. The package checks it with the device core, so the Mac needs neither the GitHub CLI nor `cosign`. It then checks the release's checksum file against the proof, and the install script against the checksum file (Marfa) or the proof (connector host). The script checks the archive against the same checksum file.
+- **Trusted:** Sigstore's public-good trust root, as built into the core; GitHub Actions as the identity provider; the repositories' protected `v*` tags; each repository's release workflow at the tag; and the package and your app. GitHub's download servers and the network aren't trusted.
+
+A proof that doesn't hold always stops the install with `InstallFailure.Kind.proofFailed`. A proof that can't be fetched stops it with `proofUnavailable` while `InstallConfiguration.requireReleaseProof` is on, which is the default. Your app can then ask the person whether to go on, and run the install again with it off. The install script then checks the release itself with the GitHub CLI or `cosign`, if the Mac has one.
+
 The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it.
 
 The core is built for Apple silicon only. Set **Excluded Architectures** to `x86_64` in your app target, for **Any iOS Simulator SDK** in an iOS target and for every SDK in a Mac or multiplatform target, as the sample app does, or some builds fail to link.

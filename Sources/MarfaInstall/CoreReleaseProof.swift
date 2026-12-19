@@ -17,6 +17,8 @@ struct CoreReleaseProof: ProofChecker {
             ).map { FileDigest(name: $0.name, sha256: $0.sha256) }
         } catch ProofError.Refused(let reason) {
             throw ProofRefusal(reason: reason)
+        } catch ProofError.Fault(let message) {
+            throw ProofRefusal(reason: "The release's proof could not be checked: \(message)")
         } catch {
             throw ProofRefusal(reason: "The release's proof could not be checked: \(error)")
         }

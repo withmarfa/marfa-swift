@@ -2,7 +2,7 @@
 import CryptoKit
 import Foundation
 
-enum ReleaseRepository: Sendable, Hashable {
+enum ReleaseRepository: Sendable {
     case marfa
     case plugins
 
@@ -73,12 +73,9 @@ func isRelease(_ text: String) -> Bool {
 struct FileDigest: Sendable, Hashable {
     let name: String
     let sha256: String
+}
 
-    init(name: String, sha256: String) {
-        self.name = name
-        self.sha256 = sha256
-    }
-
+extension FileDigest {
     init(name: String, of data: Data) {
         self.init(name: name, sha256: sha256Hex(of: data))
     }

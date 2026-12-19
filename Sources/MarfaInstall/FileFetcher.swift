@@ -81,7 +81,8 @@ struct DownloadedFiles: FileFetcher {
 
 extension InstallFailure {
     static func downloading(_ failure: FetchFailure) -> InstallFailure {
-        InstallFailure(stage: .downloading, kind: failure.cause == .canceled ? .canceled : .network, reason: failure.reason)
+        InstallFailure(
+            stage: .downloading, kind: failure.cause == .canceled ? .canceled : .network, reason: failure.reason)
     }
 }
 

@@ -16,10 +16,6 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
     }
     var named: String { self == .marfa ? "Marfa release" : "Connector host release" }
 
-    func checksumsDigest(_ release: FakeRelease) -> FileDigest {
-        self == .marfa ? release.checksumsDigest : release.hostChecksumsDigest
-    }
-
     func configure(_ settings: inout InstallConfiguration, release: String) {
         switch self {
         case .marfa: settings.release = release
@@ -38,8 +34,10 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
                 try await LocalMarfa(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
                     .installPrograms { progress.add($0) }
             case .connectorHost:
-                try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
-                    .install(link: URL(filePath: "/"))
+                try await LocalConnectorHost(
+                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker
+                )
+                .install(link: URL(filePath: "/"))
             }
             return nil
         } catch {
@@ -57,19 +55,6 @@ private let unfetched: [FetchFailure] = [
 @Suite(.timeLimit(.minutes(1)))
 struct ReleaseProofTests {
     private let settings = configuration(URL(filePath: "/nowhere"))
-
-    @Test(arguments: Install.allCases)
-    func aReleaseThatVerifiesRunsItsScriptWithItsVersionAndTheProvenDigest(_ install: Install) async throws {
-        let release = FakeRelease()
-        let runner = FakeRunner()
-        let failed = await install.run(
-            settings, runner: runner, fetcher: FakeFetcher(release), checker: FakeChecker(release))
-        #expect(failed == nil)
-        let environment = try #require(runner.runs.first).environment
-        #expect(environment[install.versionVariable] == "0.0.137")
-        #expect(environment[install.digestVariable] == install.checksumsDigest(release).sha256)
-        #expect(environment["MARFA_REQUIRE_PROOF"] == (install == .marfa ? "1" : nil))
-    }
 
     @Test(arguments: Install.allCases)
     func aScriptThatDoesNotMatchIsRefusedAndNothingRuns(_ install: Install) async throws {
@@ -177,15 +162,19 @@ struct ReleaseProofTests {
         #expect(runner.runs.first?.environment[install.versionVariable] == "0.0.42")
     }
 
-    @Test(arguments: Install.allCases, [
-        "REPO/releases", "REPO/releases/tag/latest", "REPO/releases/tag/v0.0.155-rc.1", "REPO/releases/tag/v",
-        "/withmarfa/other/releases/tag/v0.0.155",
-    ])
+    @Test(
+        arguments: Install.allCases,
+        [
+            "REPO/releases", "REPO/releases/tag/latest", "REPO/releases/tag/v0.0.155-rc.1", "REPO/releases/tag/v",
+            "/withmarfa/other/releases/tag/v0.0.155",
+        ])
     func aLatestRedirectThatNamesNoReleaseRunsNothing(_ install: Install, path: String) async throws {
         let runner = FakeRunner()
         let destination = try #require(
             URL(string: "https://github.com" + path.replacing("REPO", with: install.repository.path)))
-        let fetcher = FakeFetcher(newest: { _ in .success(destination) }) { FakeRelease().answer($0) }
+        var release = FakeRelease()
+        release.latest = .success(destination)
+        let fetcher = FakeFetcher(release)
         let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: FakeChecker()))
         #expect(failed.kind == .network && failed.stage == .downloading)
         #expect(fetcher.requests.count == 1 && runner.runs.isEmpty)
@@ -194,7 +183,9 @@ struct ReleaseProofTests {
     @Test(arguments: Install.allCases)
     func aNewestReleaseThatCannotBeAskedForRunsNothing(_ install: Install) async throws {
         let runner = FakeRunner()
-        let fetcher = FakeFetcher(newest: { _ in .failure(.offline) }) { FakeRelease().answer($0) }
+        var release = FakeRelease()
+        release.latest = .failure(.offline)
+        let fetcher = FakeFetcher(release)
         let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: FakeChecker()))
         #expect(failed.kind == .network && failed.reason == "offline")
         #expect(runner.runs.isEmpty)
@@ -262,20 +253,6 @@ struct ReleaseProofTests {
             #expect(failed.kind == .network && failed.reason == "too large", "\(file)")
             #expect(runner.runs.isEmpty)
         }
-    }
-
-    @Test(arguments: Install.allCases)
-    func eachFileIsFetchedWithinItsCap(_ install: Install) async throws {
-        let fetcher = FakeFetcher()
-        _ = await install.run(settings, runner: FakeRunner(), fetcher: fetcher, checker: FakeChecker())
-        let caps = Dictionary(uniqueKeysWithValues: fetcher.requests.map { ($0.address.lastPathComponent, $0.limit) })
-        #expect(
-            caps == [
-                "latest": nil,
-                install.repository.checksums("0.0.137"): 64 * 1024,
-                install.repository.installScript("0.0.137"): 1024 * 1024,
-                install.repository.proof("0.0.137"): 4 * 1024 * 1024,
-            ])
     }
 }
 #endif

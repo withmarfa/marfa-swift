@@ -54,6 +54,8 @@ struct FakeRelease: Sendable {
     var hostScript = Data("#!/bin/sh\necho host\n".utf8)
     var proof = Data(#"{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}"#.utf8)
     var answers: [String: Result<Data, FetchFailure>] = [:]
+    // What a `HEAD` request for the newest release ends at, when not this release's tag.
+    var latest: Result<URL, FetchFailure>?
 
     var checksums: Data {
         Data(
@@ -90,7 +92,7 @@ struct FakeRelease: Sendable {
     }
 
     func newest(_ address: URL) -> Result<URL, FetchFailure> {
-        .success(address.deletingLastPathComponent().appending(path: "tag/v\(version)"))
+        latest ?? .success(address.deletingLastPathComponent().appending(path: "tag/v\(version)"))
     }
 }
 
@@ -114,17 +116,15 @@ final class FakeFetcher: FileFetcher {
     private let newest: @Sendable (URL) -> Result<URL, FetchFailure>
     private let seen = Mutex<[Request]>([])
 
-    convenience init(_ release: FakeRelease = FakeRelease()) {
-        self.init(newest: { release.newest($0) }) { release.answer($0) }
+    init(_ release: FakeRelease = FakeRelease()) {
+        answer = { release.answer($0) }
+        newest = { release.newest($0) }
     }
 
     // `answer` gives `nil` to hang until the task is canceled.
-    init(
-        newest: @escaping @Sendable (URL) -> Result<URL, FetchFailure> = { FakeRelease().newest($0) },
-        _ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>?
-    ) {
+    init(_ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>?) {
         self.answer = answer
-        self.newest = newest
+        newest = { FakeRelease().newest($0) }
     }
 
     var requests: [Request] { seen.withLock { $0 } }

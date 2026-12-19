@@ -22,10 +22,13 @@ public struct InstallConfiguration: Sendable, Hashable {
     public var port: UInt16?
     /// Whether Marfa starts when the person logs in.
     public var autostart: Bool
-    /// A Marfa release to install, such as `0.0.137`, or `nil` for the newest; one not of digits and dots is refused.
+    /// A Marfa release to install, such as `0.0.137`, or `nil` for the newest.
+    ///
+    /// An install refuses one that is not digits and dots, such as `v0.0.137`.
     public var release: String?
-    /// A connector host release to install, such as `0.0.42`, or `nil` for the newest; one not of digits and dots is
-    /// refused.
+    /// A connector host release to install, such as `0.0.42`, or `nil` for the newest.
+    ///
+    /// An install refuses one that is not digits and dots, such as `v0.0.42`.
     public var connectorHostRelease: String?
     /// Whether an install stops when the release's proof of origin cannot be fetched.
     ///

@@ -107,6 +107,7 @@ let package = Package(
         .testTarget(
             name: "MarfaInstallTests",
             dependencies: ["Marfa", "MarfaInstall", "MarfaTestSupport"],
+            exclude: ["Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
