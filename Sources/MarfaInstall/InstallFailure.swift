@@ -48,7 +48,7 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// The release's proof of origin could not be fetched, for no connection, a time-out or a server error, so
         /// nothing was run.
         ///
-        /// A network that drops the request for the proof causes this too. An app may ask the person whether to install
+        /// A download server or network can cause this on purpose. An app may ask the person whether to install
         /// without it, and if they agree, run the install again with ``InstallConfiguration/requireReleaseProof`` off,
         /// which runs the script with nothing to prove who made it.
         case proofUnavailable
