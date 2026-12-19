@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import Marfa
+import Observation
 import Synchronization
 import Testing
 
@@ -45,6 +46,38 @@ final class ReadLog: Sendable {
     }
 }
 
+final class UpdateCount: Sendable {
+    private let count = Mutex(0)
+
+    var value: Int { count.withLock { $0 } }
+
+    func follow(_ copy: WorkingCopy) {
+        let updates = copy.updates()
+        Task { for await _ in updates { self.count.withLock { $0 += 1 } } }
+    }
+}
+
+// Reads its rows again after every change to the list, as SwiftUI does for the views it keeps off screen.
+@MainActor final class Screen {
+    let list: LiveList
+    let indexes: [Int]
+
+    init(_ list: LiveList, showing indexes: [Int]) {
+        self.list = list
+        self.indexes = indexes
+    }
+
+    var allHeld: Bool { indexes.allSatisfy { list.item(at: $0) != nil } }
+
+    func show() {
+        withObservationTracking {
+            for index in indexes { _ = list.item(at: index) }
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.show() }
+        }
+    }
+}
+
 @MainActor @Suite(.timeLimit(.minutes(2)))
 struct LiveLists {
     static func notes(_ count: Int, in copy: WorkingCopy) async throws -> [String] {
@@ -62,6 +95,28 @@ struct LiveLists {
     static func settled(_ list: LiveList, rows: Range<Int> = 0..<0) async throws {
         try await eventually("the list was read") {
             !list.isLoading && rows.allSatisfy { list.item(at: $0) != nil }
+        }
+    }
+
+    static func quiet(_ log: ReadLog, _ list: LiveList) async throws {
+        var last = -1
+        while true {
+            let now = log.fetched.count + log.lists * 1_000_000
+            if now == last && !list.isLoading { return }
+            last = now
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    // Updates still arrive after a write returns: the copy reads its changes for each follower, and the list's update
+    // then hops to the main actor. Another follower going still for a while stands for the list's going still.
+    static func drained(_ updates: UpdateCount, past mark: Int) async throws {
+        try await eventually("an update arrived") { updates.value > mark }
+        var last = updates.value
+        while true {
+            try await Task.sleep(for: .milliseconds(300))
+            if updates.value == last { return }
+            last = updates.value
         }
     }
 
@@ -102,6 +157,143 @@ struct LiveLists {
         #expect(log.fetched.count - before <= 20 + 2 * LiveList.margin)
         #expect(Set(log.fetched).count == log.fetched.count)
         #expect(list.item(at: 100) == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aFarRowAskedForAfterThePrefetchDoesNotDropTheWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let window = try (200..<220).map { try #require(list.id(at: $0)) }
+
+        list.prefetch(200..<220)
+        #expect(list.item(at: 350) == nil)
+        #expect(list.item(at: 390) == nil)
+        try await eventually("the window's rows were read") { Set(log.fetched).isSuperset(of: window) }
+        try await eventually("the window's rows are held") { (200..<220).allSatisfy { list.item(at: $0) != nil } }
+
+        #expect(list.item(at: 10) != nil)
+        try await eventually("the far row was read") { list.item(at: 390) != nil }
+        #expect((200..<220).allSatisfy { list.item(at: $0) != nil })
+        #expect(Set(log.fetched).count == log.fetched.count)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aHeldRowAskedForReadsNothingAroundIt(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let beyond = try (45..<65).map { try #require(list.id(at: $0)) }
+        let window = try (200..<220).map { try #require(list.id(at: $0)) }
+
+        list.prefetch(200..<220)
+        #expect(list.item(at: 40) != nil)
+        try await eventually("the window's rows were read") { Set(log.fetched).isSuperset(of: window) }
+        #expect(Set(log.fetched).isDisjoint(with: beyond))
+
+        // The witness: a row not held, asked for the same way, reads the rows around it.
+        #expect(list.item(at: 50) == nil)
+        try await eventually("the rows around a missing row were read") { Set(log.fetched).isSuperset(of: beyond) }
+        await copy.close()
+    }
+
+    static func readFarRowsPastTheLimit(_ list: LiveList, _ log: ReadLog) async throws {
+        for index in stride(from: 100, to: 900 - LiveList.margin, by: 2 * LiveList.margin + 10) {
+            try await eventually("row \(index) was read") { list.item(at: index) != nil }
+        }
+        #expect(Set(log.fetched).count > LiveList.heldLimit)
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func trimmingKeepsTheRowsAroundThePrefetchedWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(900, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        list.prefetch(0..<20)
+        try await Self.settled(list, rows: 0..<20)
+        let window = try (0..<20 + LiveList.margin).map { try #require(list.id(at: $0)) }
+
+        try await Self.readFarRowsPastTheLimit(list, log)
+
+        #expect((0..<20 + LiveList.margin).allSatisfy { list.item(at: $0) != nil })
+        let counts = Dictionary(log.fetched.map { ($0, 1) }, uniquingKeysWith: +)
+        #expect(window.allSatisfy { counts[$0] == 1 })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func offScreenViewsThatAskAfterEveryChangeSettleWithoutReadingForever(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(900, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        list.prefetch(0..<20)
+        try await Self.settled(list, rows: 0..<20)
+        try await Self.readFarRowsPastTheLimit(list, log)
+
+        let offScreen = stride(from: 130, to: 880, by: 2 * LiveList.margin + 30)
+        let screen = Screen(list, showing: Array(0..<20) + Array(offScreen))
+        screen.show()
+        try await eventually("every row the views show is held") { screen.allHeld }
+        let fetched = log.fetched.count
+        // A list that evicts and reads these rows again keeps reading within this wait.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(log.fetched.count == fetched)
+        #expect(screen.allHeld)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aWindowPrefetchedDuringTheRelistIsReadWithoutAsking(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(idReadsUntil: gate)
+        let lists = log.lists
+        let sort = Sort(field: .property(name: "title"), direction: .ascending)
+
+        list.sort = sort
+        try await eventually("the relist is held") { log.lists > lists }
+        list.prefetch(200..<220)
+        release.yield()
+        try await Self.quiet(log, list)
+
+        let window = try await copy.items.listIDs(ListFilters(), sort: sort).rows[200..<220]
+        #expect(Set(log.fetched).isSuperset(of: window))
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aSortChangeReadsTheTopOfTheNewOrderAndNotThePrefetchedWindow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        list.prefetch(300..<320)
+        try await Self.settled(list, rows: 300..<320)
+        try await Self.quiet(log, list)
+        let before = log.fetched.count
+        let sort = Sort(field: .property(name: "title"), direction: .ascending)
+
+        list.sort = sort
+        try await Self.quiet(log, list)
+
+        let top = try await copy.items.listIDs(ListFilters(), sort: sort).rows.prefix(LiveList.firstWindow)
+        let read = log.fetched[before...]
+        #expect(Set(read).isSuperset(of: top))
+        #expect(read.count <= LiveList.firstWindow + LiveList.margin)
         await copy.close()
     }
 
@@ -275,15 +467,20 @@ struct LiveLists {
     @Test(arguments: CopyKind.allCases)
     func aBurstOfWritesWhileAReadRunsIsCoalescedIntoOneMoreRead(kind: CopyKind) async throws {
         let copy = try await kind.open()
+        let updates = UpdateCount()
+        updates.follow(copy)
         let log = ReadLog()
         let list = Self.open(copy, log)
         try await Self.settled(list)
+        try await Self.drained(updates, past: 0)
         let (gate, release) = AsyncStream<Void>.makeStream()
         log.hold(idReadsUntil: gate)
-        let before = log.lists
+        let (before, mark) = (log.lists, updates.value)
 
         _ = try await Self.notes(1_000, in: copy)
         try await eventually("a read is waiting on the gate") { log.lists > before }
+        try await Self.drained(updates, past: mark)
+        #expect(log.lists == before + 1)
         release.yield()
         try await eventually("every item is counted", within: 60) { list.count == 1_000 }
         try await eventually("the list is idle") { !list.isLoading }

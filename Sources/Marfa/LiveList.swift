@@ -36,14 +36,14 @@ public final class LiveList {
 
     /// The items the list selects.
     ///
-    /// Assigning it clears the list and reads the IDs again at once.
+    /// Assigning it clears the list and reads the IDs, and the first rows, again at once.
     public var filters: ListFilters {
         didSet { restart() }
     }
 
     /// The order of the list; the copy's own order for `nil`.
     ///
-    /// Assigning it clears the list and reads the IDs again at once.
+    /// Assigning it clears the list and reads the IDs, and the first rows, again at once.
     public var sort: Sort? {
         didSet { restart() }
     }
@@ -71,8 +71,10 @@ public final class LiveList {
     @ObservationIgnored private var schedule = ReadSchedule()
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var pending = Pending()
-    @ObservationIgnored private var focus = 0..<LiveList.firstWindow
-    @ObservationIgnored private var demand: Range<Int>?
+    @ObservationIgnored private var anchor = 0..<LiveList.firstWindow
+    @ObservationIgnored private var asked: Range<Int>?
+    @ObservationIgnored private var lastUse: [String: Int] = [:]
+    @ObservationIgnored private var readsStarted = 0
     @ObservationIgnored private var absent: Set<String> = []
     @ObservationIgnored private var fetchRequested = false
     nonisolated private let tasks = Tasks()
@@ -80,7 +82,7 @@ public final class LiveList {
 
     nonisolated static let batch = 100
     package nonisolated static let margin = 25
-    nonisolated static let heldLimit = 600
+    package nonisolated static let heldLimit = 600
     package nonisolated static let firstWindow = 20
 
     private struct Pending {
@@ -118,21 +120,27 @@ public final class LiveList {
     /// A row not read yet is read, with the rows around it, and the list changes when they arrive.
     public func item(at index: Int) -> Item? {
         guard ids.indices.contains(index) else { return nil }
-        want(index..<index + 1)
-        guard let row = rows[ids[index]] else {
-            if !absent.contains(ids[index]) { requestFetch() }
-            return nil
+        if let row = rows[ids[index]] {
+            lastUse[row.id] = readsStarted
+            return row
         }
-        return row
+        if !absent.contains(ids[index]) {
+            ask(index)
+            requestFetch()
+        }
+        return nil
     }
 
     /// Tells the list which indices are on screen, so it reads their rows, and the rows around them, ahead of the
     /// view asking.
     ///
-    /// Indices past the end of the list are left out.
+    /// The list keeps those rows, and reads any that go missing, until the next call or a change to ``filters`` or
+    /// ``sort``. Indices past the end of the list are left out.
     public func prefetch(_ visible: Range<Int>) {
-        want(visible)
-        requestFetch()
+        let range = max(0, visible.lowerBound)..<max(0, visible.upperBound)
+        guard !range.isEmpty else { return }
+        anchor = range
+        if missingRows(near: anchor) { requestFetch() }
     }
 
     /// Reads now, and returns after a read that began after this call.
@@ -160,22 +168,30 @@ public final class LiveList {
         absent = []
         completeness = .partial
         error = nil
-        focus = 0..<Self.firstWindow
-        demand = nil
+        anchor = 0..<Self.firstWindow
+        asked = nil
+        lastUse = [:]
         pending = Pending()
         startRead()
     }
 
-    private func want(_ wanted: Range<Int>) {
-        let range = max(0, wanted.lowerBound)..<max(0, wanted.upperBound)
-        guard !range.isEmpty else { return }
-        guard let held = demand,
-            range.lowerBound <= held.upperBound + Self.margin, held.lowerBound <= range.upperBound + Self.margin
-        else {
-            demand = range
+    private func ask(_ index: Int) {
+        guard !Self.near(anchor).contains(index) else { return }
+        guard let held = asked, Self.near(held).contains(index) else {
+            asked = index..<index + 1
             return
         }
-        demand = min(held.lowerBound, range.lowerBound)..<max(held.upperBound, range.upperBound)
+        let joined = min(held.lowerBound, index)..<max(held.upperBound, index + 1)
+        asked = joined.count <= Self.batch ? joined : index..<index + 1
+    }
+
+    nonisolated private static func near(_ window: Range<Int>) -> Range<Int> {
+        max(0, window.lowerBound - margin)..<(window.upperBound + margin)
+    }
+
+    private func missingRows(near window: Range<Int>) -> Bool {
+        let range = Self.near(window).clamped(to: ids.indices)
+        return range.contains { rows[ids[$0]] == nil && !absent.contains(ids[$0]) }
     }
 
     private func requestFetch() {
@@ -217,7 +233,7 @@ public final class LiveList {
         var relist: Bool
         var dropAll: Bool
         var changed: Set<String>
-        var window: Range<Int>
+        var windows: [Range<Int>]
         var listed: [String]
         var held: [String: Item]
         var absent: Set<String>
@@ -232,14 +248,13 @@ public final class LiveList {
 
     private func startRead() {
         let number = schedule.start()
-        if let demand {
-            focus = demand
-            self.demand = nil
-        }
+        readsStarted += 1
+        let windows = [anchor] + (asked.map { [$0] } ?? [])
+        asked = nil
         let taken = pending
         pending = Pending(relist: false, everything: false)
         let plan = Plan(
-            relist: taken.relist, dropAll: taken.everything, changed: taken.changed, window: focus, listed: ids,
+            relist: taken.relist, dropAll: taken.everything, changed: taken.changed, windows: windows, listed: ids,
             held: rows, absent: absent)
         if plan.relist { isLoading = true }
         let (reads, filters, sort) = (reads, filters, sort)
@@ -266,16 +281,17 @@ public final class LiveList {
             completeness = answer.completeness
         }
         let held = plan.dropAll ? [:] : plan.held
-        let lower = max(0, plan.window.lowerBound - Self.margin)
-        let upper = min(listed.count, plan.window.upperBound + Self.margin)
-        var wanted: [String] = lower < upper ? Array(listed[lower..<upper]) : []
+        var wanted = Set<String>()
+        for window in plan.windows {
+            for index in near(window).clamped(to: listed.indices) { wanted.insert(listed[index]) }
+        }
         wanted = wanted.filter { held[$0] == nil || plan.changed.contains($0) }
         if !plan.relist { wanted = wanted.filter { !plan.absent.contains($0) } }
         let listedSet = plan.relist ? Set(listed) : []
         let stale = held.keys.filter {
             plan.changed.contains($0) && (!plan.relist || listedSet.contains($0))
         }
-        var fetching = Set(wanted)
+        var fetching = wanted
         fetching.formUnion(stale)
         let order = listed.filter(fetching.contains)
 
@@ -299,15 +315,8 @@ public final class LiveList {
             apply(plan, result)
             isLoading = false
             finishWaiting()
-            if demand != nil, rowsWanted() { requestFetch() }
+            if missingRows(near: anchor) { requestFetch() }
         }
-    }
-
-    private func rowsWanted() -> Bool {
-        guard let demand else { return false }
-        let lower = max(0, demand.lowerBound)
-        let upper = min(demand.upperBound, ids.count)
-        return lower < upper && (lower..<upper).contains { rows[ids[$0]] == nil }
     }
 
     private func apply(_ plan: Plan, _ result: Result<Outcome, any Error>) {
@@ -323,9 +332,15 @@ public final class LiveList {
             let listed = plan.relist ? Set(outcome.listed) : nil
             var kept = plan.dropAll ? [:] : rows
             if let listed { kept = kept.filter { listed.contains($0.key) } }
-            for (id, item) in outcome.fresh where listed?.contains(id) ?? true { kept[id] = item }
+            for (id, item) in outcome.fresh where listed?.contains(id) ?? true {
+                kept[id] = item
+                lastUse[id] = readsStarted
+            }
             absent.formUnion(outcome.missing)
-            if plan.dropAll || !outcome.fresh.isEmpty || kept.count != rows.count { rows = trimmed(kept) }
+            if plan.dropAll || !outcome.fresh.isEmpty || kept.count != rows.count {
+                rows = trimmed(kept)
+                lastUse = lastUse.filter { rows[$0.key] != nil }
+            }
             if error != nil { error = nil }
         case .failure(let failure):
             pending.relist = pending.relist || plan.relist
@@ -335,14 +350,17 @@ public final class LiveList {
         }
     }
 
+    // Evicting by least recent use keeps the rows of the views SwiftUI still evaluates off screen; evicting by distance
+    // from the window makes those views ask again after every change and read forever.
     private func trimmed(_ kept: [String: Item]) -> [String: Item] {
         guard kept.count > Self.heldLimit else { return kept }
-        let centre = (focus.lowerBound + focus.upperBound) / 2
-        let nearest = ids.enumerated().filter { kept[$0.element] != nil }.sorted {
-            abs($0.offset - centre) < abs($1.offset - centre)
-        }.prefix(Self.heldLimit)
-        return Dictionary(
-            uniqueKeysWithValues: nearest.compactMap { entry in kept[entry.element].map { (entry.element, $0) } })
+        let window = Set(Self.near(anchor).clamped(to: ids.indices).map { ids[$0] })
+        var trimmed = kept.filter { window.contains($0.key) }
+        let others = kept.keys.filter { !window.contains($0) }.sorted {
+            lastUse[$0, default: 0] > lastUse[$1, default: 0]
+        }
+        for id in others.prefix(max(0, Self.heldLimit - trimmed.count)) { trimmed[id] = kept[id] }
+        return trimmed
     }
 
     private func finishWaiting() {
