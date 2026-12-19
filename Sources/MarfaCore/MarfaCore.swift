@@ -10931,6 +10931,60 @@ public func FfiConverterTypePinReport_lower(_ value: PinReport) -> RustBuffer {
 }
 
 
+public struct ProvenFile: Equatable, Hashable {
+    public var name: String
+    public var sha256: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, sha256: String) {
+        self.name = name
+        self.sha256 = sha256
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProvenFile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProvenFile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProvenFile {
+        return
+            try ProvenFile(
+                name: FfiConverterString.read(from: &buf), 
+                sha256: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProvenFile, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.sha256, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProvenFile_lift(_ buf: RustBuffer) throws -> ProvenFile {
+    return try FfiConverterTypeProvenFile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProvenFile_lower(_ value: ProvenFile) -> RustBuffer {
+    return FfiConverterTypeProvenFile.lower(value)
+}
+
+
 /**
  * One queued write and what became of it.
  */
@@ -18106,6 +18160,163 @@ public func FfiConverterTypeOutsideQuery_lower(_ value: OutsideQuery) -> RustBuf
 
 
 
+public enum ProofError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    /**
+     * The proof does not hold; `reason` is one sentence saying why.
+     */
+    case Refused(reason: String
+    )
+    case Fault(message: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension ProofError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProofError: FfiConverterRustBuffer {
+    typealias SwiftType = ProofError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProofError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Refused(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .Fault(
+            message: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProofError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .Refused(reason):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Fault(message):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(message, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProofError_lift(_ buf: RustBuffer) throws -> ProofError {
+    return try FfiConverterTypeProofError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProofError_lower(_ value: ProofError) -> RustBuffer {
+    return FfiConverterTypeProofError.lower(value)
+}
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The repository whose release workflow made a release.
+ */
+
+public enum ReleaseSource: Equatable, Hashable, CaseIterable {
+    
+    case marfa
+    case plugins
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ReleaseSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReleaseSource: FfiConverterRustBuffer {
+    typealias SwiftType = ReleaseSource
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReleaseSource {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .marfa
+        
+        case 2: return .plugins
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ReleaseSource, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .marfa:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .plugins:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReleaseSource_lift(_ buf: RustBuffer) throws -> ReleaseSource {
+    return try FfiConverterTypeReleaseSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReleaseSource_lower(_ value: ReleaseSource) -> RustBuffer {
+    return FfiConverterTypeReleaseSource.lower(value)
+}
+
+
+
 /**
  * Why an app's `CredentialRenewer` could not renew, so the core can tell a sign-in that ended from one the network interrupted.
  */
@@ -21303,6 +21514,31 @@ fileprivate struct FfiConverterSequenceTypeNotHeld: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeProvenFile: FfiConverterRustBuffer {
+    typealias SwiftType = [ProvenFile]
+
+    public static func write(_ value: [ProvenFile], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeProvenFile.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ProvenFile] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ProvenFile]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeProvenFile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeQueuedWrite: FfiConverterRustBuffer {
     typealias SwiftType = [QueuedWrite]
 
@@ -22096,6 +22332,17 @@ public func instanceDescription(url: String)throws  -> InstanceDescription  {
     )
 })
 }
+public func releaseProof(source: ReleaseSource, version: String, bundle: Data, file: String, sha256: String)throws  -> [ProvenFile]  {
+    return try  FfiConverterSequenceTypeProvenFile.lift(try rustCallWithError(FfiConverterTypeProofError_lift) {
+    uniffi_marfa_core_ffi_fn_func_release_proof(
+        FfiConverterTypeReleaseSource_lower(source),
+        FfiConverterString.lower(version),
+        FfiConverterData.lower(bundle),
+        FfiConverterString.lower(file),
+        FfiConverterString.lower(sha256),$0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -22140,6 +22387,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_instance_description() != 5508) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_func_release_proof() != 47061) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_blobpath_path() != 32251) {
