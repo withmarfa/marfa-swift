@@ -10,10 +10,12 @@ import Foundation
 public struct LocalConnectorHost: Sendable {
     /// A step of ``install(link:arguments:progress:)``, reported as it begins.
     public enum Progress: Sendable, Hashable {
-        /// Fetching the install script.
+        /// Finding the release, then fetching and checking its install script.
         case downloading
         /// The script downloading, checking and linking the host, then the host starting.
         case installing
+        /// A warning, such as that the release's proof could not be fetched.
+        case warning(String)
     }
 
     var local: LocalMarfa
@@ -24,28 +26,49 @@ public struct LocalConnectorHost: Sendable {
         local = LocalMarfa(configuration: configuration)
     }
 
-    init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any ScriptFetcher) {
-        local = LocalMarfa(configuration: configuration, runner: runner, fetcher: fetcher)
+    init(
+        configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher,
+        checker: any ProofChecker
+    ) {
+        local = LocalMarfa(configuration: configuration, runner: runner, fetcher: fetcher, checker: checker)
     }
 
-    /// Installs the newest release, links it to a Marfa with `link`, and starts its service.
+    /// Installs the newest release, or ``InstallConfiguration/connectorHostRelease``, links it to a Marfa with `link`,
+    /// and starts its service.
     ///
     /// `link` is the one-time link from `MarfaAPI`'s `createConnectorHost` or `marfa hosts add`, which works once, for 15
-    /// minutes. `arguments` go to the host's `install` after the link, such as `--no-service`. The script names a
-    /// failure before it spends the link, and installs nothing unless the GitHub CLI or `cosign` can check who built the
-    /// release.
+    /// minutes. `arguments` go to the host's `install` after the link, such as `--no-service`. Nothing runs until the
+    /// release's proof and install script are checked, as ``InstallConfiguration/requireReleaseProof`` says, and the
+    /// script names a failure before it spends the link.
+    ///
+    /// When the proof cannot be fetched and ``InstallConfiguration/requireReleaseProof`` is off,
+    /// ``Progress/warning(_:)`` says the script runs unchecked. As published, the script then installs nothing unless
+    /// this Mac has the GitHub CLI or `cosign` to fetch and check the proof itself.
     public func install(
         link: URL, arguments: [String] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) {
         progress(.downloading)
-        let script = try await local.fetchScript(configuration.hostInstallScript)
+        let release = try await local.release(of: .plugins, configured: configuration.connectorHostRelease)
+        let script = try await local.installScript(of: release, from: .plugins)
+        var environment = ["MARFA_CONNECTOR_HOST_VERSION": release]
+        if let bundle = try await local.proof(of: release, from: .plugins, warn: { progress(.warning($0)) }) {
+            let checksumsName = ReleaseRepository.plugins.checksums(release)
+            let checksums = try await local.download(
+                checksumsName, of: release, from: .plugins, limit: local.limits.checksumBytes)
+            let proven = FileDigest(name: checksumsName, of: checksums)
+            let files = try local.provenFiles(bundle, of: release, from: .plugins, covering: proven)
+            guard files.contains(FileDigest(name: ReleaseRepository.plugins.installScript(release), of: script)) else {
+                throw .scriptMismatch(.plugins, release, against: "the proof")
+            }
+            environment["MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256"] = proven.sha256
+        }
         let folder = try local.privateFolder(.downloading)
         let file = try local.write(script, named: "install.sh", in: folder)
         progress(.installing)
         let ran = try await local.run(
             ProgramRun(
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath, link.absoluteString] + arguments,
-                environment: configuration.hostEnvironment(path: InstallConfiguration.scriptPath),
+                environment: configuration.hostEnvironment(environment, path: InstallConfiguration.scriptPath),
                 timeLimit: local.limits.script),
             stage: .installing)
         withExtendedLifetime(folder) {}

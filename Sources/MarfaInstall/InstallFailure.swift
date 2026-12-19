@@ -7,7 +7,7 @@ import Foundation
 public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible {
     /// The step that did not finish.
     public enum Stage: Sendable, Hashable {
-        /// Fetching an install script, or the script downloading a release.
+        /// Finding the release and checking its proof and install script, or the script downloading the release.
         case downloading
         /// The install script checking the release and putting the programs in place.
         case installing
@@ -31,10 +31,27 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         case canceled
         /// It did not end within its time limit, and was stopped.
         case timedOut
-        /// The script could not be downloaded.
+        /// A release's file could not be downloaded, or GitHub could not say which release is the newest.
         case network
         /// The program refused, with ``InstallFailure/exitStatus`` and ``InstallFailure/reason``.
+        ///
+        /// The package refuses too, with no exit status, a release that is not digits and dots or has no install script
+        /// an app can check.
         case refused
+        /// The release's proof of origin does not hold or GitHub does not serve one, or its install script does not
+        /// match, so nothing was run.
+        ///
+        /// Every release the package installs is published with its proof, so what was downloaded is not what the
+        /// release's workflow made, whatever ``InstallConfiguration/requireReleaseProof`` says. Offer no way past it,
+        /// and do not run the same install again.
+        case proofFailed
+        /// The release's proof of origin could not be fetched, for no connection, a time-out, a rate limit or a server
+        /// error, so nothing was run.
+        ///
+        /// A download server or network can cause this on purpose. An app may ask the person whether to install
+        /// without it, and if they agree, run the install again with ``InstallConfiguration/requireReleaseProof`` off,
+        /// which runs the script with nothing to prove who made it.
+        case proofUnavailable
         /// The program was ended by a signal from elsewhere.
         case killed
         /// The program finished but printed an answer this package cannot read.

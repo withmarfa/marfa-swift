@@ -47,23 +47,152 @@ final class FakeRunner: ProgramRunner {
     }
 }
 
-final class FakeFetcher: ScriptFetcher {
-    private let answer: @Sendable (URL) -> Result<Data, FetchFailure>?
-    private let seen = Mutex<[URL]>([])
+// One release of Marfa and of the connector host, as GitHub serves its files; a file it does not carry answers 404.
+struct FakeRelease: Sendable {
+    var version = "0.0.137"
+    var script = Data("#!/bin/sh\necho marfa\n".utf8)
+    var hostScript = Data("#!/bin/sh\necho host\n".utf8)
+    var proof = Data(#"{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}"#.utf8)
+    var answers: [String: Result<Data, FetchFailure>] = [:]
+    // What a `HEAD` request for the newest release ends at, when not this release's tag.
+    var latest: Result<URL, FetchFailure>?
 
-    init(
-        _ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>? = { _ in .success(Data("#!/bin/sh\n".utf8)) }
-    ) {
-        self.answer = answer
+    var checksums: Data {
+        Data(
+            """
+            \(String(repeating: "a", count: 64))  marfa-\(version)-darwin-arm64.tar.gz
+            \(sha256Hex(of: script))  marfa-\(version)-install.sh
+
+            """.utf8)
     }
 
-    var fetched: [URL] { seen.withLock { $0 } }
+    var hostChecksums: Data {
+        Data("\(String(repeating: "b", count: 64))  marfa-connector-host-\(version)-darwin-arm64.tar.gz\n".utf8)
+    }
 
-    func fetch(_ address: URL, timeLimit: Duration) async -> Result<Data, FetchFailure> {
-        seen.withLock { $0.append(address) }
+    var checksumsDigest: FileDigest { FileDigest(name: "marfa-\(version)-checksums.txt", of: checksums) }
+    var hostChecksumsDigest: FileDigest { FileDigest(name: "checksums.txt", of: hostChecksums) }
+
+    func answer(_ address: URL) -> Result<Data, FetchFailure> {
+        if let answer = answers[address.lastPathComponent] { return answer }
+        let marfa = "/withmarfa/marfa/releases/download/v\(version)/"
+        let plugins = "/withmarfa/plugins/releases/download/v\(version)/"
+        let files: [String: Data] = [
+            marfa + "marfa-\(version)-checksums.txt": checksums,
+            marfa + "marfa-\(version)-checksums.txt.sigstore.json": proof,
+            marfa + "marfa-\(version)-install.sh": script,
+            plugins + "checksums.txt": hostChecksums,
+            plugins + "attestation.sigstore.json": proof,
+            plugins + "install-host.sh": hostScript,
+        ]
+        guard address.host() == "github.com", let file = files[address.path(percentEncoded: false)] else {
+            return .failure(.status(404, address))
+        }
+        return .success(file)
+    }
+
+    func newest(_ address: URL) -> Result<URL, FetchFailure> {
+        latest ?? .success(address.deletingLastPathComponent().appending(path: "tag/v\(version)"))
+    }
+}
+
+extension FetchFailure {
+    static func status(_ status: Int, _ address: URL) -> FetchFailure {
+        FetchFailure(cause: .status(status), reason: "\(address.absoluteString) answered \(status).")
+    }
+
+    static let offline = FetchFailure(cause: .unreachable, reason: "offline")
+    static let tooLarge = FetchFailure(cause: .tooLarge, reason: "too large")
+}
+
+final class FakeFetcher: FileFetcher {
+    struct Request: Sendable, Hashable {
+        let address: URL
+        // `nil` for a `HEAD` request.
+        let limit: Int?
+    }
+
+    private let answer: @Sendable (URL) -> Result<Data, FetchFailure>?
+    private let newest: @Sendable (URL) -> Result<URL, FetchFailure>
+    private let seen = Mutex<[Request]>([])
+
+    init(_ release: FakeRelease = FakeRelease()) {
+        answer = { release.answer($0) }
+        newest = { release.newest($0) }
+    }
+
+    // `answer` gives `nil` to hang until the task is canceled.
+    init(_ answer: @escaping @Sendable (URL) -> Result<Data, FetchFailure>?) {
+        self.answer = answer
+        newest = { FakeRelease().newest($0) }
+    }
+
+    var requests: [Request] { seen.withLock { $0 } }
+    var fetched: [URL] { requests.map(\.address) }
+    var downloaded: [URL] { requests.filter { $0.limit != nil }.map(\.address) }
+
+    func fetch(_ address: URL, limit: Int, timeLimit: Duration) async -> Result<Data, FetchFailure> {
+        seen.withLock { $0.append(Request(address: address, limit: limit)) }
         if let answer = answer(address) { return answer }
         while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
-        return .failure(FetchFailure(reason: "The download was canceled.", canceled: true))
+        return .failure(FetchFailure(cause: .canceled, reason: "The download was canceled."))
+    }
+
+    func destination(of address: URL, timeLimit: Duration) async -> Result<URL, FetchFailure> {
+        seen.withLock { $0.append(Request(address: address, limit: nil)) }
+        return newest(address)
+    }
+}
+
+// Holds a proof as the core does: only when it names `file` at the release's real checksum file, answering the files
+// a real proof of the release names.
+final class FakeChecker: ProofChecker {
+    struct Check: Sendable, Hashable {
+        let repository: ReleaseRepository
+        let release: String
+        let bundle: Data
+        let file: FileDigest
+    }
+
+    private let release: FakeRelease
+    private let refusal: String?
+    private let seen = Mutex<[Check]>([])
+
+    init(_ release: FakeRelease = FakeRelease(), refusing refusal: String? = nil) {
+        self.release = release
+        self.refusal = refusal
+    }
+
+    var checks: [Check] { seen.withLock { $0 } }
+
+    func provenFiles(_ repository: ReleaseRepository, release version: String, bundle: Data, covering file: FileDigest)
+        throws(ProofRefusal) -> [FileDigest]
+    {
+        seen.withLock { $0.append(Check(repository: repository, release: version, bundle: bundle, file: file)) }
+        if let refusal { throw ProofRefusal(reason: refusal) }
+        let named: [FileDigest] =
+            switch repository {
+            case .marfa:
+                [release.checksumsDigest, FileDigest(name: "marfa-\(version)-darwin-arm64.tar.gz", sha256: "")]
+            case .plugins:
+                [release.hostChecksumsDigest, FileDigest(name: "install-host.sh", of: release.hostScript)]
+            }
+        guard version == release.version, named.contains(file) else {
+            throw ProofRefusal(reason: "GitHub's proof of release \(version)'s origin does not name this \(file.name).")
+        }
+        return named
+    }
+}
+
+extension LocalMarfa {
+    init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher) {
+        self.init(configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker())
+    }
+}
+
+extension LocalConnectorHost {
+    init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher) {
+        self.init(configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker())
     }
 }
 

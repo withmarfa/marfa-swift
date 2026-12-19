@@ -13,14 +13,14 @@ import Synchronization
 public struct LocalMarfa: Sendable {
     /// A step of ``install(progress:)``, reported as it begins.
     public enum Progress: Sendable, Hashable {
-        /// Fetching the install script, then the release, once the script names it.
+        /// Finding the release, then fetching and checking its install script, then the script downloading it.
         case downloading(release: String?)
         /// Checking the release and putting the programs in place.
         case installing(release: String?)
         /// Setting up and starting the server, which can take two minutes and reports nothing until it is done.
         case starting
-        /// A warning the install script gave, without its `Warning: `, such as that it could not check who made the
-        /// release.
+        /// A warning, such as that the release's proof could not be fetched, or one the install script gave, without its
+        /// `Warning: `.
         case warning(String)
     }
 
@@ -36,7 +36,8 @@ public struct LocalMarfa: Sendable {
 
     public let configuration: InstallConfiguration
     let runner: any ProgramRunner
-    let fetcher: any ScriptFetcher
+    let fetcher: any FileFetcher
+    let checker: any ProofChecker
     var limits = Limits()
 
     struct Limits: Sendable {
@@ -44,16 +45,25 @@ public struct LocalMarfa: Sendable {
         var script: Duration = .seconds(900)
         var serverInstall: Duration = .seconds(300)
         var command: Duration = .seconds(180)
+        var checksumBytes = 64 << 10
+        var scriptBytes = 1 << 20
+        var proofBytes = 4 << 20
     }
 
     public init(configuration: InstallConfiguration = InstallConfiguration()) {
-        self.init(configuration: configuration, runner: SpawnedPrograms(), fetcher: DownloadedScripts())
+        self.init(
+            configuration: configuration, runner: SpawnedPrograms(), fetcher: DownloadedFiles(),
+            checker: CoreReleaseProof())
     }
 
-    init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any ScriptFetcher) {
+    init(
+        configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher,
+        checker: any ProofChecker
+    ) {
         self.configuration = configuration
         self.runner = runner
         self.fetcher = fetcher
+        self.checker = checker
     }
 
     /// Installs the newest release, or ``InstallConfiguration/release``, and starts the server, which only this Mac
@@ -86,13 +96,25 @@ public struct LocalMarfa: Sendable {
         async throws(InstallFailure)
     {
         progress(.downloading(release: nil))
-        let script = try await fetchScript(configuration.installScript)
+        let release = try await release(of: .marfa, configured: configuration.release)
+        progress(.downloading(release: release))
+        let checksumsName = ReleaseRepository.marfa.checksums(release)
+        let checksums = try await download(checksumsName, of: release, from: .marfa, limit: limits.checksumBytes)
+        let listed = listedDigests(of: ReleaseRepository.marfa.installScript(release), in: checksums)
+        guard listed.count == 1 else { throw .noInstallScript(.marfa, release) }
+        let script = try await installScript(of: release, from: .marfa)
+        guard sha256Hex(of: script) == listed[0] else {
+            throw .scriptMismatch(.marfa, release, against: "the checksum file")
+        }
+        var environment = ["MARFA_INSTALL_DIR": configuration.programs.plainPath, "MARFA_VERSION": release]
+        if let bundle = try await proof(of: release, from: .marfa, warn: { progress(.warning($0)) }) {
+            let proven = FileDigest(name: checksumsName, of: checksums)
+            _ = try provenFiles(bundle, of: release, from: .marfa, covering: proven)
+            environment["MARFA_CHECKSUMS_SHA256"] = proven.sha256
+        }
         let folder = try privateFolder(.downloading)
         let file = try write(script, named: "install.sh", in: folder)
-        var environment = ["MARFA_INSTALL_DIR": configuration.programs.plainPath]
-        if let release = configuration.release { environment["MARFA_VERSION"] = release }
-        if configuration.requireReleaseProof { environment["MARFA_REQUIRE_PROOF"] = "1" }
-        let watcher = ScriptProgress(progress)
+        let watcher = ScriptProgress(progress, announced: release)
         let ran = try await run(
             ProgramRun(
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath],
@@ -339,21 +361,6 @@ public struct LocalMarfa: Sendable {
         }
     }
 
-    func fetchScript(_ address: URL) async throws(InstallFailure) -> Data {
-        switch await fetcher.fetch(address, timeLimit: limits.fetch) {
-        case .failure(let failure):
-            throw InstallFailure(
-                stage: .downloading, kind: failure.canceled ? .canceled : .network, reason: failure.reason)
-        case .success(let script):
-            guard script.starts(with: Data("#!".utf8)) else {
-                throw InstallFailure(
-                    stage: .downloading, kind: .network,
-                    reason: "\(address.absoluteString) answered with something other than a script.")
-            }
-            return script
-        }
-    }
-
     func privateFolder(_ stage: InstallFailure.Stage) throws(InstallFailure) -> PrivateFolder {
         do {
             return try PrivateFolder()
@@ -394,10 +401,12 @@ func decode<T: Decodable>(_ ran: ProgramResult, stage: InstallFailure.Stage, wha
 // once the archive is down.
 private final class ScriptProgress: Sendable {
     private let report: @Sendable (LocalMarfa.Progress) -> Void
+    private let announced: String
     private let state = Mutex<(release: String?, stage: InstallFailure.Stage)>((nil, .downloading))
 
-    init(_ report: @escaping @Sendable (LocalMarfa.Progress) -> Void) {
+    init(_ report: @escaping @Sendable (LocalMarfa.Progress) -> Void, announced: String) {
         self.report = report
+        self.announced = announced
     }
 
     var stage: InstallFailure.Stage { state.withLock { $0.stage } }
@@ -409,7 +418,7 @@ private final class ScriptProgress: Sendable {
             if line.hasPrefix("Downloading marfa "), words.count > 2 {
                 let release = String(words[2])
                 state.withLock { $0.release = release }
-                report(.downloading(release: release))
+                if release != announced { report(.downloading(release: release)) }
                 return
             }
             let moved = state.withLock { state -> String?? in

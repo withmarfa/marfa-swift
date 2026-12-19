@@ -60,6 +60,7 @@ let package = Package(
         ),
         .target(
             name: "MarfaInstall",
+            dependencies: ["MarfaCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
@@ -106,6 +107,7 @@ let package = Package(
         .testTarget(
             name: "MarfaInstallTests",
             dependencies: ["Marfa", "MarfaInstall", "MarfaTestSupport"],
+            exclude: ["Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
