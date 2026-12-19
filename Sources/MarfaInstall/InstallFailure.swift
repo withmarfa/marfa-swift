@@ -86,7 +86,7 @@ struct Refusal: Sendable, Hashable {
         return plain(result, prefix: "marfa: ")
     }
 
-    // `install.sh` writes each refusal as `marfa install: <reason>`, and `install-host.sh` and the connector host as
+    // `install.sh` writes each refusal as `marfa install: <reason>`, and the connector host and its installer as
     // `marfa-connector-host: <reason>`.
     static func plain(_ result: ProgramResult, prefix: String) -> Refusal {
         let errors = result.errors.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }

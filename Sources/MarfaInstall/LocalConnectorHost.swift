@@ -32,19 +32,21 @@ public struct LocalConnectorHost: Sendable {
     ///
     /// `link` is the one-time link from `MarfaAPI`'s `createConnectorHost` or `marfa hosts add`, which works once, for 15
     /// minutes. `arguments` go to the host's `install` after the link, such as `--no-service`. The script names a
-    /// failure before it spends the link.
+    /// failure before it spends the link, and installs nothing unless the GitHub CLI or `cosign` can check who built the
+    /// release.
     public func install(
         link: URL, arguments: [String] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) {
         progress(.downloading)
         let script = try await local.fetchScript(configuration.hostInstallScript)
         let folder = try local.privateFolder(.downloading)
-        let file = try local.write(script, named: "install-host.sh", in: folder)
+        let file = try local.write(script, named: "install.sh", in: folder)
         progress(.installing)
         let ran = try await local.run(
             ProgramRun(
                 executable: URL(filePath: "/bin/sh"), arguments: [file.plainPath, link.absoluteString] + arguments,
-                environment: configuration.hostEnvironment(), timeLimit: local.limits.script),
+                environment: configuration.hostEnvironment(path: InstallConfiguration.scriptPath),
+                timeLimit: local.limits.script),
             stage: .installing)
         withExtendedLifetime(folder) {}
         if let failure = InstallFailure.of(

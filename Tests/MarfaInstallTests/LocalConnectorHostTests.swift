@@ -39,14 +39,14 @@ struct LocalConnectorHostTests {
         #expect(fetcher.fetched == [settings.hostInstallScript])
         #expect(
             settings.hostInstallScript.absoluteString
-                == "https://github.com/withmarfa/plugins/releases/latest/download/install-host.sh")
+                == "https://raw.githubusercontent.com/withmarfa/plugins/main/host/install.sh")
         #expect(progress.all == [.downloading, .installing])
         let run = try #require(runner.runs.first)
         #expect(run.executable.path == "/bin/sh")
         #expect(Array(run.arguments.dropFirst()) == [link.absoluteString, "--no-service"])
         #expect(
             run.environment == [
-                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                 "HOME": root.appending(path: "home").path,
                 "MARFA_CONNECTOR_HOST_HOME": root.appending(path: "host").path,
             ])
@@ -55,7 +55,7 @@ struct LocalConnectorHostTests {
     @Test func aFailedInstallGivesTheHostsReason() async throws {
         let runner = FakeRunner { _ in
             Scripted(
-                errors: ["marfa-connector-host: The checksum of host-darwin-arm64.tar.gz does not match."],
+                errors: ["marfa-connector-host: GitHub's proof of who built the connector host does not hold."],
                 end: .exited(1))
         }
         await #expect {
@@ -66,7 +66,7 @@ struct LocalConnectorHostTests {
         } throws: { error in
             let failed = error as? InstallFailure
             return failed?.stage == .installing
-                && failed?.reason == "The checksum of host-darwin-arm64.tar.gz does not match."
+                && failed?.reason == "GitHub's proof of who built the connector host does not hold."
         }
     }
 
