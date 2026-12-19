@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import Marfa
+import Observation
 import Synchronization
 import Testing
 
@@ -42,6 +43,27 @@ final class ReadLog: Sendable {
                 if let gate { for await _ in gate { break } }
                 return try await copy.items.get(ids, includingBin: true)
             })
+    }
+}
+
+// Reads its rows again after every change to the list, as SwiftUI does for the views it keeps off screen.
+@MainActor final class Screen {
+    let list: LiveList
+    let indexes: [Int]
+
+    init(_ list: LiveList, showing indexes: [Int]) {
+        self.list = list
+        self.indexes = indexes
+    }
+
+    var allHeld: Bool { indexes.allSatisfy { list.item(at: $0) != nil } }
+
+    func show() {
+        withObservationTracking {
+            for index in indexes { _ = list.item(at: index) }
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.show() }
+        }
     }
 }
 
@@ -148,6 +170,13 @@ struct LiveLists {
         await copy.close()
     }
 
+    static func readFarRowsPastTheLimit(_ list: LiveList, _ log: ReadLog) async throws {
+        for index in stride(from: 100, to: 900 - LiveList.margin, by: 2 * LiveList.margin + 10) {
+            try await eventually("row \(index) was read") { list.item(at: index) != nil }
+        }
+        #expect(Set(log.fetched).count > LiveList.heldLimit)
+    }
+
     @Test(arguments: CopyKind.allCases)
     func trimmingKeepsTheRowsAroundThePrefetchedWindow(kind: CopyKind) async throws {
         let copy = try await kind.open()
@@ -158,15 +187,34 @@ struct LiveLists {
         try await Self.settled(list, rows: 0..<20)
         let window = try (0..<20 + LiveList.margin).map { try #require(list.id(at: $0)) }
 
-        let far = stride(from: 100, to: 900 - LiveList.margin, by: 2 * LiveList.margin + 10)
-        for index in far {
-            try await eventually("row \(index) was read") { list.item(at: index) != nil }
-        }
-        #expect(Set(log.fetched).count > LiveList.heldLimit)
+        try await Self.readFarRowsPastTheLimit(list, log)
 
         #expect((0..<20 + LiveList.margin).allSatisfy { list.item(at: $0) != nil })
         let counts = Dictionary(log.fetched.map { ($0, 1) }, uniquingKeysWith: +)
         #expect(window.allSatisfy { counts[$0] == 1 })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func offScreenViewsThatAskAfterEveryChangeSettleWithoutReadingForever(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(900, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        list.prefetch(0..<20)
+        try await Self.settled(list, rows: 0..<20)
+        try await Self.readFarRowsPastTheLimit(list, log)
+
+        let offScreen = stride(from: 130, to: 880, by: 2 * LiveList.margin + 30)
+        let screen = Screen(list, showing: Array(0..<20) + Array(offScreen))
+        screen.show()
+        try await eventually("every row the views show is held") { screen.allHeld }
+        let fetched = log.fetched.count
+        // A list that evicts and reads these rows again keeps reading within this wait.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(log.fetched.count == fetched)
+        #expect(screen.allHeld)
         await copy.close()
     }
 

@@ -24,8 +24,7 @@ package struct LiveListReads: Sendable {
 ///
 /// Create it on the main actor. It holds every ID but reads a row only when a view asks for it with
 /// ``item(at:)`` or ``prefetch(_:)``, a window of rows plus a margin around it, so its cost follows the screen and not
-/// the list. The window from ``prefetch(_:)`` stays read and held until the next call moves it; a row ``item(at:)``
-/// asks for elsewhere is read as well.
+/// the list.
 ///
 /// On a copy update it reads the IDs again when any item was added, removed or changed, since an edit can move an item
 /// or take it out of the filter, and reads again only the held rows the update names. After
@@ -74,6 +73,8 @@ public final class LiveList {
     @ObservationIgnored private var pending = Pending()
     @ObservationIgnored private var anchor = 0..<LiveList.firstWindow
     @ObservationIgnored private var asked: Range<Int>?
+    @ObservationIgnored private var lastUse: [String: Int] = [:]
+    @ObservationIgnored private var readsStarted = 0
     @ObservationIgnored private var absent: Set<String> = []
     @ObservationIgnored private var fetchRequested = false
     nonisolated private let tasks = Tasks()
@@ -82,9 +83,6 @@ public final class LiveList {
     nonisolated static let batch = 100
     package nonisolated static let margin = 25
     package nonisolated static let heldLimit = 600
-    // Trimming well below the limit leaves room for the off-screen rows SwiftUI evaluates after every change; trimming
-    // to the limit evicts them, they ask again, and two of them can evict each other forever.
-    nonisolated static let heldAfterTrim = 300
     package nonisolated static let firstWindow = 20
 
     private struct Pending {
@@ -122,7 +120,10 @@ public final class LiveList {
     /// A row not read yet is read, with the rows around it, and the list changes when they arrive.
     public func item(at index: Int) -> Item? {
         guard ids.indices.contains(index) else { return nil }
-        if let row = rows[ids[index]] { return row }
+        if let row = rows[ids[index]] {
+            lastUse[row.id] = readsStarted
+            return row
+        }
         if !absent.contains(ids[index]) {
             ask(index)
             requestFetch()
@@ -131,9 +132,10 @@ public final class LiveList {
     }
 
     /// Tells the list which indices are on screen, so it reads their rows, and the rows around them, ahead of the
-    /// view asking, and keeps them while it holds rows elsewhere.
+    /// view asking.
     ///
-    /// Indices past the end of the list are left out.
+    /// The list keeps those rows, and reads any that go missing, until the next call. Indices past the end of the list
+    /// are left out.
     public func prefetch(_ visible: Range<Int>) {
         let range = max(0, visible.lowerBound)..<max(0, visible.upperBound)
         guard !range.isEmpty else { return }
@@ -167,6 +169,7 @@ public final class LiveList {
         completeness = .partial
         error = nil
         asked = nil
+        lastUse = [:]
         pending = Pending()
         startRead()
     }
@@ -244,6 +247,7 @@ public final class LiveList {
 
     private func startRead() {
         let number = schedule.start()
+        readsStarted += 1
         let windows = [anchor] + (asked.map { [$0] } ?? [])
         asked = nil
         let taken = pending
@@ -310,7 +314,7 @@ public final class LiveList {
             apply(plan, result)
             isLoading = false
             finishWaiting()
-            if missingRows(near: anchor) || asked.map(missingRows(near:)) == true { requestFetch() }
+            if missingRows(near: anchor) { requestFetch() }
         }
     }
 
@@ -327,10 +331,14 @@ public final class LiveList {
             let listed = plan.relist ? Set(outcome.listed) : nil
             var kept = plan.dropAll ? [:] : rows
             if let listed { kept = kept.filter { listed.contains($0.key) } }
-            for (id, item) in outcome.fresh where listed?.contains(id) ?? true { kept[id] = item }
+            for (id, item) in outcome.fresh where listed?.contains(id) ?? true {
+                kept[id] = item
+                lastUse[id] = readsStarted
+            }
             absent.formUnion(outcome.missing)
             if plan.dropAll || !outcome.fresh.isEmpty || kept.count != rows.count {
-                rows = trimmed(kept, keeping: Set(outcome.fresh.keys))
+                rows = trimmed(kept)
+                lastUse = lastUse.filter { rows[$0.key] != nil }
             }
             if error != nil { error = nil }
         case .failure(let failure):
@@ -341,18 +349,16 @@ public final class LiveList {
         }
     }
 
-    private func trimmed(_ kept: [String: Item], keeping fresh: Set<String>) -> [String: Item] {
+    // Evicting by least recent use keeps the rows of the views SwiftUI still evaluates off screen; evicting by distance
+    // from the window makes those views ask again after every change and read forever.
+    private func trimmed(_ kept: [String: Item]) -> [String: Item] {
         guard kept.count > Self.heldLimit else { return kept }
-        let window = Self.near(anchor)
-        func distance(_ index: Int) -> Int {
-            max(0, window.lowerBound - index, index - window.upperBound + 1)
+        let window = Set(Self.near(anchor).clamped(to: ids.indices).map { ids[$0] })
+        var trimmed = kept.filter { window.contains($0.key) }
+        let others = kept.keys.filter { !window.contains($0) }.sorted {
+            lastUse[$0, default: 0] > lastUse[$1, default: 0]
         }
-        let nearest = ids.indices.filter { kept[ids[$0]] != nil }.sorted { distance($0) < distance($1) }
-        var trimmed: [String: Item] = [:]
-        for index in nearest
-        where trimmed.count < Self.heldAfterTrim || window.contains(index) || fresh.contains(ids[index]) {
-            trimmed[ids[index]] = kept[ids[index]]
-        }
+        for id in others.prefix(max(0, Self.heldLimit - trimmed.count)) { trimmed[id] = kept[id] }
         return trimmed
     }
 
