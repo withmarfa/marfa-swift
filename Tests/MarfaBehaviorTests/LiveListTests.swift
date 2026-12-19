@@ -46,6 +46,17 @@ final class ReadLog: Sendable {
     }
 }
 
+final class UpdateCount: Sendable {
+    private let count = Mutex(0)
+
+    var value: Int { count.withLock { $0 } }
+
+    func follow(_ copy: WorkingCopy) {
+        let updates = copy.updates()
+        Task { for await _ in updates { self.count.withLock { $0 += 1 } } }
+    }
+}
+
 // Reads its rows again after every change to the list, as SwiftUI does for the views it keeps off screen.
 @MainActor final class Screen {
     let list: LiveList
@@ -94,6 +105,18 @@ struct LiveLists {
             if now == last && !list.isLoading { return }
             last = now
             try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    // Updates still arrive after a write returns: the copy reads its changes for each follower, and the list's update
+    // then hops to the main actor. Another follower going still for a while stands for the list's going still.
+    static func drained(_ updates: UpdateCount, past mark: Int) async throws {
+        try await eventually("an update arrived") { updates.value > mark }
+        var last = updates.value
+        while true {
+            try await Task.sleep(for: .milliseconds(300))
+            if updates.value == last { return }
+            last = updates.value
         }
     }
 
@@ -444,15 +467,20 @@ struct LiveLists {
     @Test(arguments: CopyKind.allCases)
     func aBurstOfWritesWhileAReadRunsIsCoalescedIntoOneMoreRead(kind: CopyKind) async throws {
         let copy = try await kind.open()
+        let updates = UpdateCount()
+        updates.follow(copy)
         let log = ReadLog()
         let list = Self.open(copy, log)
         try await Self.settled(list)
+        try await Self.drained(updates, past: 0)
         let (gate, release) = AsyncStream<Void>.makeStream()
         log.hold(idReadsUntil: gate)
-        let before = log.lists
+        let (before, mark) = (log.lists, updates.value)
 
         _ = try await Self.notes(1_000, in: copy)
         try await eventually("a read is waiting on the gate") { log.lists > before }
+        try await Self.drained(updates, past: mark)
+        #expect(log.lists == before + 1)
         release.yield()
         try await eventually("every item is counted", within: 60) { list.count == 1_000 }
         try await eventually("the list is idle") { !list.isLoading }
