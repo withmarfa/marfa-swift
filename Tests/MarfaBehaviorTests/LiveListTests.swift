@@ -87,6 +87,16 @@ struct LiveLists {
         }
     }
 
+    static func quiet(_ log: ReadLog, _ list: LiveList) async throws {
+        var last = -1
+        while true {
+            let now = log.fetched.count + log.lists * 1_000_000
+            if now == last && !list.isLoading { return }
+            last = now
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
     static func retitle(_ id: String, _ title: String, in copy: WorkingCopy) async throws {
         let held = try #require(try await copy.items.get(id))
         _ = try await copy.items.update(id, Edit(properties: ["title": .string(title)], baseVersion: held.version))
@@ -215,6 +225,29 @@ struct LiveLists {
 
         #expect(log.fetched.count == fetched)
         #expect(screen.allHeld)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aWindowPrefetchedDuringTheRelistIsReadWithoutAsking(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(400, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(idReadsUntil: gate)
+        let lists = log.lists
+        let sort = Sort(field: .property(name: "title"), direction: .ascending)
+
+        list.sort = sort
+        try await eventually("the relist is held") { log.lists > lists }
+        list.prefetch(200..<220)
+        release.yield()
+        try await Self.quiet(log, list)
+
+        let window = try await copy.items.listIDs(ListFilters(), sort: sort).rows[200..<220]
+        #expect(Set(log.fetched).isSuperset(of: window))
         await copy.close()
     }
 
