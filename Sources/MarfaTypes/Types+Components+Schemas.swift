@@ -15073,7 +15073,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             public var kind: Components.Schemas.AttentionConcern.KindPayload
-            /// A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret setting's key, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
+            /// A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/reference`.
             public var reference: Swift.String
@@ -15089,7 +15089,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - kind: health: degraded or down; job: run failed; connector: failing or quiet; folder: sync problems; key: expiring; webhook: failing a day; backup: none, off or failing; setting: secret to set; clock: ahead or behind; fault: recent; unavailable: no answer.
-            ///   - reference: A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret setting's key, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
+            ///   - reference: A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
             ///   - title: A short name for the concern.
             ///   - description: What needs attention or remains unknown.
             public init(

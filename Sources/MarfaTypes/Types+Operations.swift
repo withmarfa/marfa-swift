@@ -138691,7 +138691,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the webhook with its whole new `secret`, which no later response shows.
+            /// Returns the webhook with its whole new `secret`, which no later response shows. If the webhook is on, Marfa sends again the deliveries that failed because it couldn't read the old secret, as far as the audit retention and the webhook's backlog allow.
             ///
             /// - Remark: Generated from `#/paths//webhooks/{id}/secret/post(replaceWebhookSecret)/responses/200`.
             ///
