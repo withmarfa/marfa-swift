@@ -22,17 +22,26 @@ public struct InstallConfiguration: Sendable, Hashable {
     public var port: UInt16?
     /// Whether Marfa starts when the person logs in.
     public var autostart: Bool
-    /// A release to install, such as `0.0.137`, as `MARFA_VERSION`, or `nil` for the newest.
+    /// A Marfa release to install, such as `0.0.137`, or `nil` for the newest; one not of digits and dots is refused.
     public var release: String?
-    /// Whether `install.sh` refuses a release whose maker it cannot check, as `MARFA_REQUIRE_PROOF`.
+    /// A connector host release to install, such as `0.0.42`, or `nil` for the newest; one not of digits and dots is
+    /// refused.
+    public var connectorHostRelease: String?
+    /// Whether an install stops when the release's proof of origin cannot be fetched.
     ///
-    /// The check needs the GitHub CLI, signed in, or `cosign`, from Homebrew or the system. Without this, a Mac with
-    /// neither installs on the checksum alone and ``LocalMarfa/Progress/warning(_:)`` says so.
+    /// Each install runs the install script the release itself carries, and checks what it downloads first:
+    ///
+    /// - Checked: the release's Sigstore proof that its repository's release workflow made it, the checksum file
+    ///   against the proof, and the script against the checksum file or the proof. The script then checks the archive
+    ///   against the same checksum file.
+    /// - Trusted: Sigstore's public-good trust root, GitHub Actions as the identity provider, the repository's `v`
+    ///   tags, and its release workflow at the tag. GitHub's download servers and the network are not trusted.
+    ///
+    /// A proof that does not hold always stops the install, as ``InstallFailure/Kind/proofFailed``. With this on, the
+    /// default, a proof that cannot be fetched stops it as ``InstallFailure/Kind/proofUnavailable``. With it off, the
+    /// install leaves the check to the script, which needs the GitHub CLI or `cosign` for it, and
+    /// ``LocalMarfa/Progress/warning(_:)`` says why.
     public var requireReleaseProof: Bool
-    /// Where `install.sh` is fetched from.
-    public var installScript: URL
-    /// Where the connector host's installer, `host/install.sh` on withmarfa/plugins' default branch, is fetched from.
-    public var hostInstallScript: URL
     /// The connector host's folder, as `MARFA_CONNECTOR_HOST_HOME`, or `nil` for the host's own default,
     /// `Library/Application Support/Marfa/Connector Host` in ``home``.
     public var connectorHostHome: URL?
@@ -51,9 +60,8 @@ public struct InstallConfiguration: Sendable, Hashable {
         port = nil
         autostart = true
         release = nil
-        requireReleaseProof = false
-        installScript = Self.https("raw.githubusercontent.com", "/withmarfa/marfa/main/scripts/install.sh")
-        hostInstallScript = Self.https("raw.githubusercontent.com", "/withmarfa/plugins/main/host/install.sh")
+        connectorHostRelease = nil
+        requireReleaseProof = true
         connectorHostHome = nil
     }
 
@@ -75,14 +83,6 @@ public struct InstallConfiguration: Sendable, Hashable {
         home.appending(path: ".local/bin/marfa-connector-host", directoryHint: .notDirectory)
     }
 
-    private static func https(_ host: String, _ path: String) -> URL {
-        var parts = URLComponents()
-        parts.scheme = "https"
-        parts.host = host
-        parts.path = path
-        return parts.url ?? URL(filePath: path)
-    }
-
     // `FileManager`'s home is the container in a sandboxed app, and `HOME` is whatever launched it.
     private static var accountHome: URL {
         if let entry = getpwuid(getuid()), let directory = entry.pointee.pw_dir {
@@ -101,8 +101,10 @@ public struct InstallConfiguration: Sendable, Hashable {
         return environment
     }
 
-    func hostEnvironment(path: String = systemPath) -> [String: String] {
-        environment(connectorHostHome.map { ["MARFA_CONNECTOR_HOST_HOME": $0.plainPath] } ?? [:], path: path)
+    func hostEnvironment(_ extra: [String: String] = [:], path: String = systemPath) -> [String: String] {
+        var host = extra
+        if let connectorHostHome { host["MARFA_CONNECTOR_HOST_HOME"] = connectorHostHome.plainPath }
+        return environment(host, path: path)
     }
 
     var launchAgents: URL { home.appending(path: "Library/LaunchAgents", directoryHint: .isDirectory) }

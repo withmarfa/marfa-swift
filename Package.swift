@@ -60,6 +60,7 @@ let package = Package(
         ),
         .target(
             name: "MarfaInstall",
+            dependencies: ["MarfaCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(

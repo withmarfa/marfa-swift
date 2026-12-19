@@ -44,16 +44,25 @@ struct LocalMarfaInstallTests {
             }
             return script
         }
-        let fetcher = FakeFetcher { _ in .success(Data("#!/bin/sh\necho hi\n".utf8)) }
+        var release = FakeRelease()
+        release.script = Data("#!/bin/sh\necho hi\n".utf8)
+        let fetcher = FakeFetcher(release)
+        let checker = FakeChecker(release)
         let progress = Recorded<LocalMarfa.Progress>()
-        let report = try await LocalMarfa(configuration: settings, runner: runner, fetcher: fetcher).install {
-            progress.add($0)
-        }
+        let report = try await LocalMarfa(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
+            .install { progress.add($0) }
 
-        #expect(fetcher.fetched == [settings.installScript])
+        let files = "https://github.com/withmarfa/marfa/releases/download/v0.0.137/"
         #expect(
-            settings.installScript.absoluteString
-                == "https://raw.githubusercontent.com/withmarfa/marfa/main/scripts/install.sh")
+            fetcher.requests.map { "\($0.address.absoluteString) \($0.limit ?? 0)" } == [
+                files + "marfa-0.0.137-checksums.txt 65536", files + "marfa-0.0.137-install.sh 1048576",
+                files + "marfa-0.0.137-checksums.txt.sigstore.json 4194304",
+            ])
+        #expect(
+            checker.checks == [
+                FakeChecker.Check(
+                    repository: .marfa, release: "0.0.137", bundle: release.proof, file: release.checksumsDigest)
+            ])
         #expect(
             progress.all == [
                 .downloading(release: nil), .downloading(release: "0.0.137"), .installing(release: "0.0.137"),
@@ -69,7 +78,8 @@ struct LocalMarfaInstallTests {
             script.environment == [
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                 "HOME": root.appending(path: "home").path, "MARFA_INSTALL_DIR": root.appending(path: "bin").path,
-                "MARFA_VERSION": "0.0.137",
+                "MARFA_VERSION": "0.0.137", "MARFA_CHECKSUMS_SHA256": release.checksumsDigest.sha256,
+                "MARFA_REQUIRE_PROOF": "1",
             ])
         let server = runs[1]
         #expect(server.executable.path == root.appending(path: "bin/marfa").path)
@@ -108,18 +118,6 @@ struct LocalMarfaInstallTests {
         let arguments = runner.runs[1].arguments
         #expect(!arguments.contains("--port") && !arguments.contains("--no-autostart"))
         #expect(arguments.contains("--name") && arguments[arguments.firstIndex(of: "--name")! + 1] == "marfa")
-        #expect(runner.runs[0].environment["MARFA_VERSION"] == nil)
-        #expect(runner.runs[0].environment["MARFA_REQUIRE_PROOF"] == nil)
-    }
-
-    @Test func requiringTheReleasesProofAsksTheScriptForIt() async throws {
-        let root = try temporaryRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        var settings = configuration(root)
-        settings.requireReleaseProof = true
-        let runner = installing()
-        try await LocalMarfa(configuration: settings, runner: runner, fetcher: FakeFetcher()).installPrograms()
-        #expect(runner.runs[0].environment["MARFA_REQUIRE_PROOF"] == "1")
     }
 
     @Test func theScriptsWarningsReachTheCaller() async throws {
@@ -198,15 +196,16 @@ struct LocalMarfaInstallFailureTests {
         let runner = installing()
         let failed = try await failure(
             runner: runner,
-            fetcher: FakeFetcher { _ in .failure(FetchFailure(reason: "offline", canceled: false)) })
+            fetcher: FakeFetcher { _ in .failure(.offline) })
         #expect(failed.stage == .downloading && failed.kind == .network && failed.reason == "offline")
         #expect(runner.runs.isEmpty)
     }
 
     @Test func aPageInPlaceOfTheScriptIsNeverRun() async throws {
         let runner = installing()
-        let failed = try await failure(
-            runner: runner, fetcher: FakeFetcher { _ in .success(Data("<html>Sign in to the Wi-Fi</html>".utf8)) })
+        var release = FakeRelease()
+        release.script = Data("<html>Sign in to the Wi-Fi</html>".utf8)
+        let failed = try await failure(runner: runner, fetcher: FakeFetcher(release))
         #expect(failed.stage == .downloading && failed.kind == .network)
         #expect(runner.runs.isEmpty)
     }

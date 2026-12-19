@@ -30,16 +30,24 @@ struct LocalConnectorHostTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let settings = try hostConfiguration(root)
         let runner = FakeRunner()
-        let fetcher = FakeFetcher()
+        let release = FakeRelease()
+        let fetcher = FakeFetcher(release)
+        let checker = FakeChecker(release)
         let progress = Recorded<LocalConnectorHost.Progress>()
         let link = try #require(URL(string: "https://mira.marfa.so/hosts/redeem#t=abc"))
-        try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher).install(
-            link: link, arguments: ["--no-service"]
-        ) { progress.add($0) }
-        #expect(fetcher.fetched == [settings.hostInstallScript])
+        try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
+            .install(link: link, arguments: ["--no-service"]) { progress.add($0) }
+        let files = "https://github.com/withmarfa/plugins/releases/download/v0.0.137/"
         #expect(
-            settings.hostInstallScript.absoluteString
-                == "https://raw.githubusercontent.com/withmarfa/plugins/main/host/install.sh")
+            fetcher.requests.map { "\($0.address.absoluteString) \($0.limit ?? 0)" } == [
+                "https://github.com/withmarfa/plugins/releases/latest 0", files + "install-host.sh 1048576",
+                files + "attestation.sigstore.json 4194304", files + "checksums.txt 65536",
+            ])
+        #expect(
+            checker.checks == [
+                FakeChecker.Check(
+                    repository: .plugins, release: "0.0.137", bundle: release.proof, file: release.hostChecksumsDigest)
+            ])
         #expect(progress.all == [.downloading, .installing])
         let run = try #require(runner.runs.first)
         #expect(run.executable.path == "/bin/sh")
@@ -49,6 +57,8 @@ struct LocalConnectorHostTests {
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                 "HOME": root.appending(path: "home").path,
                 "MARFA_CONNECTOR_HOST_HOME": root.appending(path: "host").path,
+                "MARFA_CONNECTOR_HOST_VERSION": "0.0.137",
+                "MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256": release.hostChecksumsDigest.sha256,
             ])
     }
 
