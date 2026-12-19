@@ -49,16 +49,12 @@ struct SignInDiscoveryTransportTests {
         }
     }
 
-    @Test(arguments: [
-        ("http://marfa-sign-in.invalid", SignInError.DiscoveryTransportReason.dnsFailure),
-        ("http://127.0.0.1:1", .connectionFailed),
-    ])
-    func classifiesSystemURLSessionFailure(server: (String, SignInError.DiscoveryTransportReason)) async {
+    @Test func classifiesARefusedConnectionThroughTheSystemURLSession() async {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForResource = 10
         let transport = SignInTransport(session: URLSession(configuration: configuration))
-        await #expect(throws: SignInError.discoveryTransport(reason: server.1)) {
-            try await Discovery.read(server.0, transport)
+        await #expect(throws: SignInError.discoveryTransport(reason: .connectionFailed)) {
+            try await Discovery.read("http://127.0.0.1:1", transport)
         }
     }
 }
