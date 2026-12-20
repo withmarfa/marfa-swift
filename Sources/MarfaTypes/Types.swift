@@ -116,6 +116,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /items/blobs`.
     /// - Remark: Generated from `#/paths//items/blobs/post(findItemsByBlob)`.
     func findItemsByBlob(_ input: Operations.FindItemsByBlob.Input) async throws -> Operations.FindItemsByBlob.Output
+    /// Find items by address
+    ///
+    /// For each web address, finds the items that hold it in a `url` field or a list of `url` values, however the address is written. Marfa compares the normalized form of each address, and omits `system.*` and `app.*` items.
+    ///
+    /// - Remark: HTTP `POST /items/addresses`.
+    /// - Remark: Generated from `#/paths//items/addresses/post(findItemsByAddress)`.
+    func findItemsByAddress(_ input: Operations.FindItemsByAddress.Input) async throws -> Operations.FindItemsByAddress.Output
     /// Get items in bulk
     ///
     /// Returns up to 100 items by ID in one call, in the order you named them, each once. Items you can't read, trashed items and IDs that name nothing are left out.
@@ -1738,6 +1745,21 @@ extension APIProtocol {
         body: Operations.FindItemsByBlob.Input.Body
     ) async throws -> Operations.FindItemsByBlob.Output {
         try await findItemsByBlob(Operations.FindItemsByBlob.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Find items by address
+    ///
+    /// For each web address, finds the items that hold it in a `url` field or a list of `url` values, however the address is written. Marfa compares the normalized form of each address, and omits `system.*` and `app.*` items.
+    ///
+    /// - Remark: HTTP `POST /items/addresses`.
+    /// - Remark: Generated from `#/paths//items/addresses/post(findItemsByAddress)`.
+    public func findItemsByAddress(
+        headers: Operations.FindItemsByAddress.Input.Headers = .init(),
+        body: Operations.FindItemsByAddress.Input.Body
+    ) async throws -> Operations.FindItemsByAddress.Output {
+        try await findItemsByAddress(Operations.FindItemsByAddress.Input(
             headers: headers,
             body: body
         ))

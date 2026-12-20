@@ -7628,6 +7628,68 @@ extension Components {
                 case title
             }
         }
+        /// An item that holds an address you asked about.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AddressedItem`.
+        public struct AddressedItem: Codable, Hashable, Sendable {
+            /// The item's ID.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/id`.
+            public var id: Swift.String
+            /// The item's type.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/type`.
+            public var _type: Swift.String
+            /// The item's title, or `null` if its title property is absent or does not hold text.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/title`.
+            public var title: Swift.String?
+            /// The item's lifecycle state. `trashed` means the item is in the bin.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/state`.
+            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case active = "active"
+                case archived = "archived"
+                case trashed = "trashed"
+                case revoked = "revoked"
+            }
+            /// The item's lifecycle state. `trashed` means the item is in the bin.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/state`.
+            public var state: Components.Schemas.AddressedItem.StatePayload
+            /// The fields that hold the address, in name order. A field other than `url`, such as `source_url`, usually means the item mentions the page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AddressedItem/fields`.
+            public var fields: [Swift.String]
+            /// Creates a new `AddressedItem`.
+            ///
+            /// - Parameters:
+            ///   - id: The item's ID.
+            ///   - _type: The item's type.
+            ///   - title: The item's title, or `null` if its title property is absent or does not hold text.
+            ///   - state: The item's lifecycle state. `trashed` means the item is in the bin.
+            ///   - fields: The fields that hold the address, in name order. A field other than `url`, such as `source_url`, usually means the item mentions the page.
+            public init(
+                id: Swift.String,
+                _type: Swift.String,
+                title: Swift.String? = nil,
+                state: Components.Schemas.AddressedItem.StatePayload,
+                fields: [Swift.String]
+            ) {
+                self.id = id
+                self._type = _type
+                self.title = title
+                self.state = state
+                self.fields = fields
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case _type = "type"
+                case title
+                case state
+                case fields
+            }
+        }
         /// An error response.
         ///
         /// - Remark: Generated from `#/components/schemas/MissingRequiredFieldOrValidationErrorRefusal`.
