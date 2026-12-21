@@ -15115,7 +15115,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/AttentionConcern`.
         public struct AttentionConcern: Codable, Hashable, Sendable {
-            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync problems; key: expiring; webhook: failing a day; backup: none, off or failing; setting: secret to set; clock: ahead or behind; fault: recent; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -15129,13 +15129,14 @@ extension Components {
                 case setting = "setting"
                 case clock = "clock"
                 case fault = "fault"
+                case file = "file"
                 case unavailable = "unavailable"
             }
-            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync problems; key: expiring; webhook: failing a day; backup: none, off or failing; setting: secret to set; clock: ahead or behind; fault: recent; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             public var kind: Components.Schemas.AttentionConcern.KindPayload
-            /// A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
+            /// A component, job, connector, folder, key or webhook ID, an unanswered check, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, `damaged`, or `other`.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/reference`.
             public var reference: Swift.String
@@ -15150,8 +15151,8 @@ extension Components {
             /// Creates a new `AttentionConcern`.
             ///
             /// - Parameters:
-            ///   - kind: health: degraded or down; job: run failed; connector: failing or quiet; folder: sync problems; key: expiring; webhook: failing a day; backup: none, off or failing; setting: secret to set; clock: ahead or behind; fault: recent; unavailable: no answer.
-            ///   - reference: A component, job, connector, folder, key or webhook ID, a check that couldn't answer, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, or `other`.
+            ///   - kind: health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            ///   - reference: A component, job, connector, folder, key or webhook ID, an unanswered check, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, `damaged`, or `other`.
             ///   - title: A short name for the concern.
             ///   - description: What needs attention or remains unknown.
             public init(
@@ -20400,6 +20401,89 @@ extension Components {
         }
         /// An error response.
         ///
+        /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal`.
+        public struct LogWentBackOrReachChangedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case logWentBack = "log_went_back"
+                    case reachChanged = "reach_changed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error/code`.
+                public var code: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error/details`.
+                public var details: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LogWentBackOrReachChangedRefusal/error`.
+            public var error: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload
+            /// Creates a new `LogWentBackOrReachChangedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.LogWentBackOrReachChangedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
         /// - Remark: Generated from `#/components/schemas/ReachChangedRefusal`.
         public struct ReachChangedRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
@@ -20846,6 +20930,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ItemEventFrame/listed`.
             public var listed: Swift.Bool?
+            /// Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ItemEventFrame/event_fingerprint`.
+            public var eventFingerprint: Swift.String
             /// Creates a new `ItemEventFrame`.
             ///
             /// - Parameters:
@@ -20854,18 +20942,21 @@ extension Components {
             ///   - metadata: The item's tags and extensions after the change, or before it on `item.purged`, with only the namespaces you can read. A webhook sends `null`.
             ///   - restoredWith: On `item.restored` of an item another item's restore brought back: the ID of that item, if you can read its type.
             ///   - listed: Only on a copy stream: `true` if the item is in the set you can list, `false` if you can read it only by ID.
+            ///   - eventFingerprint: Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
             public init(
                 eventType: Components.Schemas.ItemEventFrame.EventTypePayload,
                 item: Components.Schemas.Item,
                 metadata: Components.Schemas.MarfaNullableMetadata? = nil,
                 restoredWith: Swift.String? = nil,
-                listed: Swift.Bool? = nil
+                listed: Swift.Bool? = nil,
+                eventFingerprint: Swift.String
             ) {
                 self.eventType = eventType
                 self.item = item
                 self.metadata = metadata
                 self.restoredWith = restoredWith
                 self.listed = listed
+                self.eventFingerprint = eventFingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
@@ -20873,6 +20964,7 @@ extension Components {
                 case metadata
                 case restoredWith = "restored_with"
                 case listed
+                case eventFingerprint = "event_fingerprint"
             }
         }
         /// An edge event: a change to an edge. You receive it only if you can read both the edge type and `from_type`, and, except on a copy stream, only if your source filter shows the item the edge points from.
@@ -20903,6 +20995,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeEventFrame/purged_with`.
             public var purgedWith: Swift.String?
+            /// Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EdgeEventFrame/event_fingerprint`.
+            public var eventFingerprint: Swift.String
             /// Creates a new `EdgeEventFrame`.
             ///
             /// - Parameters:
@@ -20910,22 +21006,26 @@ extension Components {
             ///   - edge: The edge after the change, or before it for `edge.deleted`.
             ///   - fromType: The type of the item the edge points from when the event happened.
             ///   - purgedWith: On `edge.deleted` of an edge a purge removed: the ID of the purged item.
+            ///   - eventFingerprint: Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
             public init(
                 eventType: Components.Schemas.EdgeEventFrame.EventTypePayload,
                 edge: Components.Schemas.Edge,
                 fromType: Swift.String? = nil,
-                purgedWith: Swift.String? = nil
+                purgedWith: Swift.String? = nil,
+                eventFingerprint: Swift.String
             ) {
                 self.eventType = eventType
                 self.edge = edge
                 self.fromType = fromType
                 self.purgedWith = purgedWith
+                self.eventFingerprint = eventFingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
                 case edge
                 case fromType = "from_type"
                 case purgedWith = "purged_with"
+                case eventFingerprint = "event_fingerprint"
             }
         }
         /// The stream's first frame, with no `id:`: where the log stood when the stream opened. If Marfa can't read the log within 5 seconds, an ordinary stream leaves it out, so don't wait for it, and a copy stream ends with `stream_incomplete`.
@@ -20946,6 +21046,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/cursor`.
             public var cursor: Swift.String
+            /// Only if you sent `X-Marfa-Cursor-Fingerprint`: the `event_fingerprint` of the event at `cursor`, or `null` if the log holds none there. To resume from `cursor`, send it as `X-Marfa-Cursor-Fingerprint`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/cursor_fingerprint`.
+            public var cursorFingerprint: Components.Schemas.MarfaNullableMarfaInline102ad6a91c271012?
+            /// Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if you sent `none` or the log no longer holds that event, so Marfa compared nothing.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/resume_checked`.
+            public var resumeChecked: Swift.Bool?
             /// Only on a copy stream: the instance's ID, as `GET /` returns it.
             ///
             /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/instance_id`.
@@ -20959,22 +21067,30 @@ extension Components {
             /// - Parameters:
             ///   - eventType: The frame's name, which is also its `event:`.
             ///   - cursor: The ID of the latest event in the log, or `0` if it's empty. Read state after this frame, and you can resume from this ID without missing a change.
+            ///   - cursorFingerprint: Only if you sent `X-Marfa-Cursor-Fingerprint`: the `event_fingerprint` of the event at `cursor`, or `null` if the log holds none there. To resume from `cursor`, send it as `X-Marfa-Cursor-Fingerprint`.
+            ///   - resumeChecked: Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if you sent `none` or the log no longer holds that event, so Marfa compared nothing.
             ///   - instanceId: Only on a copy stream: the instance's ID, as `GET /` returns it.
             ///   - reach: Only on a copy stream: the reach to send as `X-Marfa-Reach`, to resume or to read the working copy's data.
             public init(
                 eventType: Components.Schemas.StreamCursorFrame.EventTypePayload,
                 cursor: Swift.String,
+                cursorFingerprint: Components.Schemas.MarfaNullableMarfaInline102ad6a91c271012? = nil,
+                resumeChecked: Swift.Bool? = nil,
                 instanceId: Swift.String? = nil,
                 reach: Swift.String? = nil
             ) {
                 self.eventType = eventType
                 self.cursor = cursor
+                self.cursorFingerprint = cursorFingerprint
+                self.resumeChecked = resumeChecked
                 self.instanceId = instanceId
                 self.reach = reach
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
                 case cursor
+                case cursorFingerprint = "cursor_fingerprint"
+                case resumeChecked = "resume_checked"
                 case instanceId = "instance_id"
                 case reach
             }
@@ -20997,6 +21113,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/StreamLiveFrame/cursor`.
             public var cursor: Swift.String?
+            /// Only if you sent `X-Marfa-Cursor-Fingerprint`: the `event_fingerprint` of the event at `cursor`, or `null` if the log holds none there. To resume from `cursor`, send it as `X-Marfa-Cursor-Fingerprint`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/StreamLiveFrame/cursor_fingerprint`.
+            public var cursorFingerprint: Components.Schemas.MarfaNullableMarfaInline102ad6a91c271012?
             /// Only on a copy stream: the instance's ID, as `GET /` returns it.
             ///
             /// - Remark: Generated from `#/components/schemas/StreamLiveFrame/instance_id`.
@@ -21010,22 +21130,26 @@ extension Components {
             /// - Parameters:
             ///   - eventType: The frame's name, which is also its `event:`.
             ///   - cursor: A position you can resume from without receiving again what the catch-up covered. `null` only on a copy stream, when Marfa couldn't read the log in time and had nothing to replay.
+            ///   - cursorFingerprint: Only if you sent `X-Marfa-Cursor-Fingerprint`: the `event_fingerprint` of the event at `cursor`, or `null` if the log holds none there. To resume from `cursor`, send it as `X-Marfa-Cursor-Fingerprint`.
             ///   - instanceId: Only on a copy stream: the instance's ID, as `GET /` returns it.
             ///   - reach: Only on a copy stream: the reach to send as `X-Marfa-Reach`, to resume or to read the working copy's data.
             public init(
                 eventType: Components.Schemas.StreamLiveFrame.EventTypePayload,
                 cursor: Swift.String? = nil,
+                cursorFingerprint: Components.Schemas.MarfaNullableMarfaInline102ad6a91c271012? = nil,
                 instanceId: Swift.String? = nil,
                 reach: Swift.String? = nil
             ) {
                 self.eventType = eventType
                 self.cursor = cursor
+                self.cursorFingerprint = cursorFingerprint
                 self.instanceId = instanceId
                 self.reach = reach
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
                 case cursor
+                case cursorFingerprint = "cursor_fingerprint"
                 case instanceId = "instance_id"
                 case reach
             }
@@ -23734,6 +23858,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/rows`.
             public var rows: Components.Schemas.RowsChangedFrame.RowsPayload
+            /// Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RowsChangedFrame/event_fingerprint`.
+            public var eventFingerprint: Swift.String
             /// Creates a new `RowsChangedFrame`.
             ///
             /// - Parameters:
@@ -23745,6 +23873,7 @@ extension Components {
             ///   - lastActivityAt: The time of the batch, in UTC. An item that held a later `last_activity_at` keeps it.
             ///   - valuesIncluded: Present, as `false`, when the batch's values were too large to carry: each entry of `rows` then holds only its `id`, and `deleted` for a removed row.
             ///   - rows: Each row the batch changed, as the batch left it, or with `deleted` `true` for a removed row. A row changed at `last_activity_at`.
+            ///   - eventFingerprint: Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
             public init(
                 eventType: Components.Schemas.RowsChangedFrame.EventTypePayload,
                 item: Components.Schemas.RowsChangedFrame.ItemPayload,
@@ -23753,7 +23882,8 @@ extension Components {
                 undoes: Swift.String? = nil,
                 lastActivityAt: Swift.String,
                 valuesIncluded: Swift.Bool? = nil,
-                rows: Components.Schemas.RowsChangedFrame.RowsPayload
+                rows: Components.Schemas.RowsChangedFrame.RowsPayload,
+                eventFingerprint: Swift.String
             ) {
                 self.eventType = eventType
                 self.item = item
@@ -23763,6 +23893,7 @@ extension Components {
                 self.lastActivityAt = lastActivityAt
                 self.valuesIncluded = valuesIncluded
                 self.rows = rows
+                self.eventFingerprint = eventFingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
@@ -23773,6 +23904,7 @@ extension Components {
                 case lastActivityAt = "last_activity_at"
                 case valuesIncluded = "values_included"
                 case rows
+                case eventFingerprint = "event_fingerprint"
             }
         }
         /// The body of a webhook delivery of a rows event.
@@ -24891,21 +25023,29 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionEventFrame/attention`.
             public var attention: Components.Schemas.AttentionEventEntry
+            /// Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. Absent only from a delivery of a fault sent while the database fails, which no log holds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AttentionEventFrame/event_fingerprint`.
+            public var eventFingerprint: Swift.String?
             /// Creates a new `AttentionEventFrame`.
             ///
             /// - Parameters:
             ///   - eventType: The event, which is also the frame's `event:`.
             ///   - attention: The new entry: its kind and reference, with a sentence fixed for its kind.
+            ///   - eventFingerprint: Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. Absent only from a delivery of a fault sent while the database fails, which no log holds.
             public init(
                 eventType: Components.Schemas.AttentionEventFrame.EventTypePayload,
-                attention: Components.Schemas.AttentionEventEntry
+                attention: Components.Schemas.AttentionEventEntry,
+                eventFingerprint: Swift.String? = nil
             ) {
                 self.eventType = eventType
                 self.attention = attention
+                self.eventFingerprint = eventFingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
                 case attention
+                case eventFingerprint = "event_fingerprint"
             }
         }
         /// Which entry is new, with a sentence fixed for its kind. The entry's title and description, which can name a file path or an error, are read from `GET /attention`.
@@ -24926,6 +25066,7 @@ extension Components {
                 case setting = "setting"
                 case clock = "clock"
                 case fault = "fault"
+                case file = "file"
                 case unavailable = "unavailable"
             }
             /// The entry's `kind`, as `GET /attention` lists it.
@@ -26697,21 +26838,29 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLinkEventFrame/cloud_link`.
             public var cloudLink: Components.Schemas.CloudLink
+            /// Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CloudLinkEventFrame/event_fingerprint`.
+            public var eventFingerprint: Swift.String
             /// Creates a new `CloudLinkEventFrame`.
             ///
             /// - Parameters:
             ///   - eventType: The event, which is also the frame's `event:`.
             ///   - cloudLink: The link as `GET /cloud/link` returns it.
+            ///   - eventFingerprint: Tells this event from another that Marfa writes at the same ID after its data directory is restored from an earlier copy. To resume after this event, send it as `X-Marfa-Cursor-Fingerprint` with its ID.
             public init(
                 eventType: Components.Schemas.CloudLinkEventFrame.EventTypePayload,
-                cloudLink: Components.Schemas.CloudLink
+                cloudLink: Components.Schemas.CloudLink,
+                eventFingerprint: Swift.String
             ) {
                 self.eventType = eventType
                 self.cloudLink = cloudLink
+                self.eventFingerprint = eventFingerprint
             }
             public enum CodingKeys: String, CodingKey {
                 case eventType = "event_type"
                 case cloudLink = "cloud_link"
+                case eventFingerprint = "event_fingerprint"
             }
         }
         /// A plugin's bundle, `<name>.plugin.json`: its identity, version, types and edge types.
@@ -38395,6 +38544,8 @@ extension Components {
                 try self.value2?.encode(to: encoder)
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MarfaInline102ad6a91c271012`.
+        public typealias MarfaInline102ad6a91c271012 = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline022f9ec8b80ec885`.
         public typealias MarfaInline022f9ec8b80ec885 = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInlinef0765dbf409c74f0`.
@@ -38501,6 +38652,8 @@ extension Components {
         public typealias MarfaNullableMarfaInlinef5e21acab2df7137 = MarfaNullable<Components.Schemas.MarfaInlinef5e21acab2df7137>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMetadata`.
         public typealias MarfaNullableMetadata = MarfaNullable<Components.Schemas.Metadata>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline102ad6a91c271012`.
+        public typealias MarfaNullableMarfaInline102ad6a91c271012 = MarfaNullable<Components.Schemas.MarfaInline102ad6a91c271012>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline022f9ec8b80ec885`.
         public typealias MarfaNullableMarfaInline022f9ec8b80ec885 = MarfaNullable<Components.Schemas.MarfaInline022f9ec8b80ec885>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInlinef0765dbf409c74f0`.
