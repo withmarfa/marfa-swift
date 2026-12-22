@@ -442,12 +442,14 @@ extension LiveWorkingCopies {
         @Test func aFolderWhoseDirectoryIsGoneIsTakenOffTheRegistry() async throws {
             let directory = try await FolderFixture.synced()
             // The witness: it is listed before the directory goes.
-            #expect(FolderFixture.listed(directory, in: try await folders.list()))
+            let listed = try await folders.list()
+            let entry = try #require(listed.first { $0.directory.lastPathComponent == directory.lastPathComponent })
             try FileManager.default.removeItem(at: directory)
             await #expect(throws: MarfaError.self) { try await folders.status(of: directory) }
             await #expect(throws: MarfaError.self) { try await folders.sync(directory) }
             let removal = try await folders.remove(directory)
-            #expect(!removal.removed && removal.folderId == nil, "only its registry entry went")
+            // The registry entry still names the folder, so the removal does too.
+            #expect(!removal.removed && removal.folderId == entry.folderId, "only its registry entry went")
             #expect(try #require(removal.reason).isEmpty == false)
             #expect(removal.unsent == 0 && removal.files.isEmpty)
             #expect(!FolderFixture.listed(directory, in: try await folders.list()))

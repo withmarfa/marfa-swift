@@ -493,8 +493,10 @@ public struct Items: Sendable {
 
     /// Moves one item to the bin, and queues the delete; its cascade children and parts stay where they are.
     ///
-    /// The write carries the version the copy holds and is sent as `POST /items/trash-named`. This call does not
-    /// report a refusal: it arrives as the write's verdict when the queue drains. A `block` edge gives a refusal with
+    /// The write carries the version the copy holds and is sent as `POST /items/trash-named`. An item the copy holds in
+    /// the bin throws `MarfaError.notFound` with the code `item_not_found`, and nothing is queued.
+    ///
+    /// A refusal from the server arrives as the write's verdict when the queue drains. A `block` edge gives a refusal with
     /// `edge_constraint_violation`, and a version the server has moved past leaves the write `blocked` until the conflict
     /// is resolved.
     public func trashNamed(_ id: String) async throws -> QueuedWrite {
@@ -543,6 +545,9 @@ public struct Items: Sendable {
     ///
     /// Pass the state the person saw as `from` to refuse a stale move: a mismatch throws `MarfaError.validation` with code
     /// `state_conflict`. If the item moves on the server first, the write's refused verdict carries the server's code.
+    ///
+    /// A move the server's graph does not hold, such as from the bin to archived or to the state the item is in, throws
+    /// `MarfaError.validation` with the code `invalid_transition`, and nothing is queued.
     public func transition(_ id: String, to state: ItemState, from: ItemState? = nil) async throws -> QueuedWrite {
         try await write { core in try core.transitionItem(id: id, state: state.core, from: from?.core) }
     }

@@ -208,7 +208,11 @@ extension Server {
     ///
     /// The link works once, within 15 minutes, and the server does not show its code again. Throws
     /// ``MarfaError/invalid(message:)`` before a request is sent for a `name` empty once trimmed or over 100
-    /// characters. Needs `connectors.manage`.
+    /// characters.
+    ///
+    /// Needs `connectors.manage` and a sign-in from the last fifteen minutes. A server not set up with `confirming`
+    /// throws ``MarfaError/confirmationRequired(maxAgeSeconds:message:server:)``: confirm the sign-in and call again.
+    /// One made from a key throws ``MarfaError/appSignInRequired(message:server:)``.
     public func createConnectorHost(
         named name: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorHostLink {
@@ -224,7 +228,8 @@ extension Server {
     /// Makes a fresh one-time link for the host, to move it to a new machine.
     ///
     /// It replaces any link the host has not redeemed, and redeeming it revokes the host's key. Needs
-    /// `connectors.manage`; throws ``ConnectorRefusal/connectorHostNotFound``.
+    /// `connectors.manage` and a sign-in from the last fifteen minutes, with the same refusals as
+    /// ``createConnectorHost(named:expecting:timeout:)``; throws ``ConnectorRefusal/connectorHostNotFound``.
     public func createConnectorHostLink(
         id: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ConnectorHostLink {
