@@ -191,9 +191,9 @@ extension InMemoryCore {
     }
 
     private static func refuseUnfittingEnds(_ edge: Proposed, _ edgeType: EdgeType, in state: State) throws {
-        func end(_ name: String, _ id: String) throws -> String? {
+        func end(_ name: String, _ id: String, takingParts: Bool = false) throws -> String? {
             guard let item = state.items[id] else { return nil }
-            if item.state == .trashed {
+            if item.state == .trashed, !takingParts {
                 throw Refuse.notFound("item_not_found", "Edge \(name) item not found: \(id)")
             }
             return item.type
@@ -203,7 +203,7 @@ extension InMemoryCore {
         case .made(_, let type): fromType = type
         case .held(let id): fromType = try end("from", id)
         }
-        let toType = try end("to", edge.toId)
+        let toType = try end("to", edge.toId, takingParts: edgeType.cascadeOnDelete == "with-hosts")
         let types = state.resolvedItemTypes()
         if let fromType, let lineage = lineage(of: fromType, in: types),
             lineage.admitted(by: edgeType.fromTypeConstraints) == false

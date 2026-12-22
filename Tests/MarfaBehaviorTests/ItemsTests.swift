@@ -225,7 +225,7 @@ struct ItemsOffline {
 
         let before = try #require(
             try await copy.items.list(ListFilters(states: [.trashed])).first { $0.id == second }?.trashedAt)
-        _ = try await copy.items.transition(second, to: .trashed)
+        await #expect(throws: MarfaError.self) { _ = try await copy.items.transition(second, to: .trashed) }
         #expect(
             try await copy.items.list(ListFilters(states: [.trashed])).first { $0.id == second }?.trashedAt == before)
         _ = try await copy.items.restore(second)
@@ -717,8 +717,10 @@ struct ItemsOffline {
         await #expect {
             _ = try await copy.items.transition(live, to: .revoked)
         } throws: { Self.refused("validation_error", containing: "state: a device cannot move")($0) }
+        await #expect {
+            _ = try await copy.tags.add("still", to: trashed)
+        } throws: { Self.notFound("item_not_found")($0) }
         #expect(try await copy.queue.all() == before)
-        _ = try await copy.tags.add("still", to: trashed)
         await copy.close()
     }
 
