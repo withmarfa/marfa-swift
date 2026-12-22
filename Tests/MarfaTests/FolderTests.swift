@@ -593,8 +593,9 @@ extension LiveWorkingCopies {
             #expect(memory.reads > pausedReads, "the count sees a read")
 
             let removing = memory.reads
-            _ = try await locked.remove(directory)
-            #expect(memory.reads == removing, "remove read the keychain")
+            let removal = try await locked.remove(directory)
+            #expect(removal.removed && removal.reportKept != nil, "the server may still hold the report")
+            #expect(memory.reads > removing, "remove tries the sign-in")
             #expect(try await !locked.list().contains { FolderFixture.listed(directory, in: [$0]) })
         }
 
