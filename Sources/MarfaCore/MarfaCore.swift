@@ -3658,10 +3658,10 @@ public protocol FoldersProtocol: AnyObject, Sendable {
      * unasked; a watch does not ask for a folder another process holds, and is
      * refused at once with `ReadingHandle`.
      *
-     * A call of `Folders`, or a command, that works the folder asks for it.
-     * The watch lets it go after the step under way and tells `HandedOver`,
-     * then takes it back once the call ends and tells `TakenBack`, or
-     * `WatchedAgain` after a pause or another process's hold.
+     * A call or command that works the folder asks for it. The watch lets it
+     * go after the step under way and tells `HandedOver`, then takes it back
+     * and tells `TakenBack`, or `WatchedAgain` after a pause, another
+     * process's hold, or a gone directory that came back.
      *
      * A folder removed or taken off the registry meanwhile ends the watch,
      * after `Removed` or `Unlisted`. A pass under way when it is stopped
@@ -3997,10 +3997,10 @@ open func trashHeld(dir: String, paths: [String])throws  -> SettledHeld  {
      * unasked; a watch does not ask for a folder another process holds, and is
      * refused at once with `ReadingHandle`.
      *
-     * A call of `Folders`, or a command, that works the folder asks for it.
-     * The watch lets it go after the step under way and tells `HandedOver`,
-     * then takes it back once the call ends and tells `TakenBack`, or
-     * `WatchedAgain` after a pause or another process's hold.
+     * A call or command that works the folder asks for it. The watch lets it
+     * go after the step under way and tells `HandedOver`, then takes it back
+     * and tells `TakenBack`, or `WatchedAgain` after a pause, another
+     * process's hold, or a gone directory that came back.
      *
      * A folder removed or taken off the registry meanwhile ends the watch,
      * after `Removed` or `Unlisted`. A pass under way when it is stopped
@@ -16336,8 +16336,8 @@ public enum FolderEvent: Equatable, Hashable {
      */
     case reachable
     /**
-     * The folder's directory is gone, and the watch waits for it.
-     * Told once for as long as it stays gone.
+     * The folder's directory is gone or replaced, and the watch lets the folder go and looks for it at growing intervals.
+     * Told once for as long as it stays gone; `WatchedAgain` says it is back.
      */
     case waiting(reason: String
     )
@@ -16368,8 +16368,8 @@ public enum FolderEvent: Equatable, Hashable {
      */
     case takenBack
     /**
-     * The watch keeps the folder in step again after a pause ended, or after another process that held it let it go.
-     * It follows `Paused` or `HeldElsewhere`, and stands in for a second `Watching`.
+     * The watch keeps the folder in step again after a pause ended, after another process that held it let it go, or after its directory came back.
+     * It follows `Paused`, `HeldElsewhere` or `Waiting`, and stands in for a second `Watching`.
      */
     case watchedAgain
     /**
@@ -16377,7 +16377,7 @@ public enum FolderEvent: Equatable, Hashable {
      */
     case removed
     /**
-     * The call the folder was let go to took the folder off the machine's registry and left its state, so the watch ends and the folder stays off the registry.
+     * The folder was taken off the machine's registry while the watch had let it go, so the watch ends and the folder stays off the registry.
      */
     case unlisted
 
@@ -22791,7 +22791,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_trash_held() != 33014) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 23198) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_watch() != 43997) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_credentialrenewer_renew() != 31547) {

@@ -3643,7 +3643,7 @@ struct RenewalRefusalReachesAnApp {
             case "/items/stats": return (200, json, #"{"core.note":0}"#)
             case "/events":
                 let marker = { (kind: String) in
-                    "event: \(kind)\ndata: {\"event_type\":\"\(kind)\",\"cursor\":\"10\",\"instance_id\":\"test-instance\",\"reach\":\"\(LocalServer.reach)\"}\n\n"
+                    "event: \(kind)\ndata: {\"event_type\":\"\(kind)\",\"cursor\":\"10\",\"cursor_fingerprint\":null,\"instance_id\":\"test-instance\",\"reach\":\"\(LocalServer.reach)\"}\n\n"
                 }
                 return (200, "text/event-stream", marker("stream_cursor") + marker("stream_live"))
             case "/items/bulk-get": return (200, json, #"{"items":[],"metadata":[],"listed":[]}"#)
