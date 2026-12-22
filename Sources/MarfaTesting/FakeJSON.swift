@@ -209,6 +209,10 @@ enum Refuse {
         notFound("item_not_found", "\(id) is not a row this copy holds")
     }
 
+    static func inBin(_ id: String) -> MarfaCore.MarfaError {
+        notFound("item_not_found", "\(id) is in the bin in this working copy; restore it to change it")
+    }
+
     static func edge(_ id: String) -> MarfaCore.MarfaError {
         notFound("edge_not_found", "\(id) is not an edge this copy holds")
     }

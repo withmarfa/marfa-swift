@@ -258,6 +258,7 @@ extension InMemoryCore {
     private func trash(_ id: String, as kind: WriteKind) throws -> QueuedWrite {
         try state.withLock { state in
             guard var held = state.items[id] else { throw Refuse.item(id) }
+            if held.state == .trashed { throw Refuse.inBin(id) }
             let body = JsonObject(members: [JsonMember(key: "version", value: .integer(held.version))])
             let at = Minted.now()
             let read = held
@@ -300,6 +301,10 @@ extension InMemoryCore {
                     "state_conflict", "\(id) is \(held.state.name), not \(from.name)",
                     details: Refuse.details(["expected": .string(from.name), "actual": .string(held.state.name)]))
             }
+            guard Self.moves(from: held.state, to: target) else {
+                throw Refuse.validation(
+                    "invalid_transition", "\(id) cannot move from \(held.state.name) to \(target.name)")
+            }
             let body = JsonObject(members: [
                 JsonMember(key: "state", value: .string(target.name)),
                 JsonMember(key: "from", value: .string(held.state.name)),
@@ -310,6 +315,16 @@ extension InMemoryCore {
             return state.append(
                 .transitionItem, item: id, body: body, dependsOn: state.pendingCreates(of: id),
                 effect: .state(target, at: at))
+        }
+    }
+
+    private static func moves(from: ItemState, to: ItemState) -> Bool {
+        switch (from, to) {
+        case (.active, .archived), (.active, .trashed), (.archived, .active), (.archived, .trashed),
+            (.trashed, .active):
+            true
+        default:
+            false
         }
     }
 
@@ -339,6 +354,7 @@ extension InMemoryCore {
     ) throws -> QueuedWrite {
         try state.withLock { state in
             guard var held = state.items[id] else { throw Refuse.item(id) }
+            if held.state == .trashed { throw Refuse.inBin(id) }
             let read = held.tags
             let before = held.tags.count
             held.tags = Self.applying(change, to: held.tags)
@@ -355,7 +371,8 @@ extension InMemoryCore {
         try Properties.cross(body)
         try Properties.keptAsWritten(body)
         return try state.withLock { state in
-            guard state.items[id] != nil else { throw Refuse.item(id) }
+            guard let held = state.items[id] else { throw Refuse.item(id) }
+            if held.state == .trashed { throw Refuse.inBin(id) }
             try Properties.refuseTooDeep(body)
             return state.append(
                 .writeExtension, item: id, namespace: namespace, body: body, dependsOn: state.pendingCreates(of: id))
@@ -365,7 +382,8 @@ extension InMemoryCore {
     func deleteExtension(id: String, namespace: String, readRevision: String?) throws -> QueuedWrite {
         try Self.refuseEmpty(namespace, readRevision)
         return try state.withLock { state in
-            guard state.items[id] != nil else { throw Refuse.item(id) }
+            guard let held = state.items[id] else { throw Refuse.item(id) }
+            if held.state == .trashed { throw Refuse.inBin(id) }
             return state.append(
                 .deleteExtension, item: id, namespace: namespace, body: JsonObject(),
                 dependsOn: state.pendingCreates(of: id))
