@@ -893,6 +893,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /folders/{id}/status`.
     /// - Remark: Generated from `#/paths//folders/{id}/status/put(reportFolderStatus)`.
     func reportFolderStatus(_ input: Operations.ReportFolderStatus.Input) async throws -> Operations.ReportFolderStatus.Output
+    /// Delete a folder copy report
+    ///
+    /// Deletes the reports of one folder copy, such as a copy removed from a machine. The sign-in that reported it deletes its own report. A credential that writes `system.folder` deletes every sign-in's report of that copy.
+    ///
+    /// - Remark: HTTP `DELETE /folders/{id}/status/{copy}`.
+    /// - Remark: Generated from `#/paths//folders/{id}/status/{copy}/delete(deleteFolderCopyReport)`.
+    func deleteFolderCopyReport(_ input: Operations.DeleteFolderCopyReport.Input) async throws -> Operations.DeleteFolderCopyReport.Output
     /// Get folder directories
     ///
     /// Returns one level of a folder's directory tree with file counts. Counts include items you can list with an `in-folder` edge, archived ones too, and leave out the trash. `unreadable_placements` counts placements left out for a damaged path.
@@ -3440,6 +3447,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Delete a folder copy report
+    ///
+    /// Deletes the reports of one folder copy, such as a copy removed from a machine. The sign-in that reported it deletes its own report. A credential that writes `system.folder` deletes every sign-in's report of that copy.
+    ///
+    /// - Remark: HTTP `DELETE /folders/{id}/status/{copy}`.
+    /// - Remark: Generated from `#/paths//folders/{id}/status/{copy}/delete(deleteFolderCopyReport)`.
+    public func deleteFolderCopyReport(
+        path: Operations.DeleteFolderCopyReport.Input.Path,
+        headers: Operations.DeleteFolderCopyReport.Input.Headers = .init()
+    ) async throws -> Operations.DeleteFolderCopyReport.Output {
+        try await deleteFolderCopyReport(Operations.DeleteFolderCopyReport.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Get folder directories
