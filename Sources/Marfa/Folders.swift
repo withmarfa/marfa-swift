@@ -192,6 +192,9 @@ public struct Folders: FolderFileManaging {
 
     /// Takes the folder off this Mac, and leaves its files as plain files.
     ///
+    /// Where the app is signed in, first asks the folder's server to drop this copy's status report, and
+    /// ``FolderRemoval/reportKept`` says why the server may still hold it.
+    ///
     /// Throws `MarfaError.invalid`:
     /// - while writes wait to be sent, so sync first, unless another Marfa instance answers at the folder's server or
     ///   the server can't be asked after one did: the folder is then removed and ``FolderRemoval/files`` names each file
@@ -203,7 +206,7 @@ public struct Folders: FolderFileManaging {
     /// the directory; a deleted or moved file's change is in no file of the folder.
     public func remove(_ directory: URL) async throws -> FolderRemoval {
         let dir = directory.path(percentEncoded: false)
-        return FolderRemoval(try await run(reaching: .never) { folders in try folders.remove(dir: dir) })
+        return FolderRemoval(try await run(reaching: .whenSignedIn) { folders in try folders.remove(dir: dir) })
     }
 
     /// Starts keeping the folder in step while the app runs, as `marfa folders watch` does.
@@ -444,12 +447,16 @@ public struct FolderRemoval: Sendable, Hashable {
     /// `false` where only the folder's entry on the registry went; ``reason`` says why.
     public let removed: Bool
     public let reason: String?
-    /// The item the folder followed, where its state went.
+    /// The item the folder followed.
     public let folderId: String?
     /// How many writes waited unsent; counted only when another Marfa instance answers at the folder's server.
     public let unsent: UInt64
     /// The files that hold changes the folder could not send; empty does not show that no other file differs.
     public let files: [UnsentFile]
+    /// The copy's `folder_store_id`, where the folder's server held or may hold its status report.
+    public let copy: String?
+    /// Why the folder's server may still hold the copy's status report; `nil` once it holds none.
+    public let reportKept: String?
 
     init(_ core: MarfaCore.FolderRemoval) {
         directory = folderPath(core.dir)
@@ -458,6 +465,8 @@ public struct FolderRemoval: Sendable, Hashable {
         folderId = core.folder
         unsent = core.unsent
         files = core.files.map(UnsentFile.init)
+        copy = core.copy
+        reportKept = core.reportKept
     }
 }
 
