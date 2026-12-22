@@ -879,7 +879,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/updated_at`.
             public var updatedAt: Swift.String
-            /// When the item or one of its rows last changed, in UTC. A row change moves it and leaves `updated_at` and `version` alone.
+            /// When the item or one of its rows last changed, in UTC. A row change moves it and leaves `updated_at` and `version` alone. An extension write, or a change to `read_only_reason` alone, doesn't move it.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/last_activity_at`.
             public var lastActivityAt: Swift.String
@@ -995,7 +995,7 @@ extension Components {
             ///   - occurredAt: When the item happened, in UTC. Defaults to when it was created.
             ///   - createdAt: When the item was created, in UTC.
             ///   - updatedAt: When the item was last written, in UTC. A tag or extension write moves it too.
-            ///   - lastActivityAt: When the item or one of its rows last changed, in UTC. A row change moves it and leaves `updated_at` and `version` alone.
+            ///   - lastActivityAt: When the item or one of its rows last changed, in UTC. A row change moves it and leaves `updated_at` and `version` alone. An extension write, or a change to `read_only_reason` alone, doesn't move it.
             ///   - trashedAt: When the item went to the trash, in UTC, or when a `system.*` item was revoked. A later write to the item leaves it as it is, and a restore clears it. `null` for an item outside the trash, and for one an archive restored to the trash without a time.
             ///   - restoredAt: When the item was last brought back from the trash, in UTC, or `null` if it never was. Once set, feed expiry leaves the item alone, whatever its `tier`.
             ///   - trashedByCascade: Always `true` where present: the item went to the trash with another item, through a cascading edge such as `parent-of`. Present while it stays in the trash. Absent on an item trashed on its own.
@@ -20034,7 +20034,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AuditEntry/created_at`.
             public var createdAt: Swift.String
-            /// The ID of the credential that acted, or `null` if the entry names none, as for Marfa's own housekeeping.
+            /// The ID of the credential that acted: a key's ID, an app's sign-in ID as `GET /grants` lists it, `owner:<session ID>` for the owner's browser, or `local:process` for the local command. `null` if the entry names none, as for Marfa's own housekeeping.
             ///
             /// - Remark: Generated from `#/components/schemas/AuditEntry/key_id`.
             public var keyId: Swift.String?
@@ -20084,7 +20084,7 @@ extension Components {
             ///   - actor: The sign-in name and kind recorded when the action happened, Marfa for server work, or null when unknown.
             ///   - id: Unique identifier for the entry.
             ///   - createdAt: When Marfa recorded the entry, in UTC.
-            ///   - keyId: The ID of the credential that acted, or `null` if the entry names none, as for Marfa's own housekeeping.
+            ///   - keyId: The ID of the credential that acted: a key's ID, an app's sign-in ID as `GET /grants` lists it, `owner:<session ID>` for the owner's browser, or `local:process` for the local command. `null` if the entry names none, as for Marfa's own housekeeping.
             ///   - action: What happened, such as `key.create` or `owner.claimed`.
             ///   - resourceType: The kind of resource acted on, such as `key`.
             ///   - resourceId: The ID of the resource acted on, or `null` if there is none.
