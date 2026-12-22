@@ -270,6 +270,7 @@ public struct RequestLimit: Sendable, Hashable {
 }
 
 public struct FieldRefusal: Sendable, Hashable {
+    /// The JSON pointer to the fault in what the write sent, such as `/properties/title` or `/tags/1`.
     public var field: String
     public var message: String
 

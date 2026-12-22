@@ -847,7 +847,7 @@ extension LiveWorkingCopies {
                 return
             }
             #expect(refusal.code == "invalid_properties")
-            #expect(refusal.fields.map(\.field) == ["serves"])
+            #expect(refusal.fields.map(\.field) == ["/properties/serves"])
             #expect(refusal.fields.first?.message.isEmpty == false)
             #expect(answer.itemId == refused.itemId)
             try await eventually("the drain told which write it answered") {

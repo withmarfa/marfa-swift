@@ -49,7 +49,7 @@ struct Leak: Sendable, CustomTestStringConvertible {
             name: "overlapping secrets", secrets: ["token": "QKVW", "client_secret": "QKVWLONGERTAIL"],
             reply: refused(
                 400, "validation_error", message: "echo QKVWLONGERTAIL",
-                details: ["errors": [["path": "client_secret", "message": "bad QKVWLONGERTAIL"]]])),
+                details: ["errors": [["path": "/client_secret", "message": "bad QKVWLONGERTAIL"]]])),
         Leak(
             name: "in a refusal's details", secrets: ["token": "QZXJ-wvkp-9137"],
             reply: refused(
@@ -265,8 +265,8 @@ struct ConnectorSettingsTests {
                 400, "validation_error", message: "bad e and token",
                 details: [
                     "errors": [
-                        ["path": "token", "message": "padded e"], ["path": "e", "message": "no setting e"],
-                        ["path": "elsewhere", "message": "ZZYQ"],
+                        ["path": "/token", "message": "padded e"], ["path": "/e", "message": "no setting e"],
+                        ["path": "/elsewhere", "message": "ZZYQ"], ["path": "e", "message": "a bare name"],
                     ],
                     "hint": "e",
                 ],
@@ -285,8 +285,8 @@ struct ConnectorSettingsTests {
                     (
                         "errors",
                         .array([
-                            .object(JSONObject([("path", .string("token"))])),
-                            .object(JSONObject([("path", .string("e"))])),
+                            .object(JSONObject([("path", .string("/token"))])),
+                            .object(JSONObject([("path", .string("/e"))])),
                         ])
                     )
                 ]))
