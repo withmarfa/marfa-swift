@@ -350,7 +350,8 @@ public enum FolderEvent: Sendable, Hashable {
     /// The server can't be reached, and writes wait; reported when it changes.
     case unreachable(reason: String)
     case reachable
-    /// The folder's directory is gone, and the watch waits for it to come back.
+    /// The folder's directory is gone or replaced. The watch holds nothing and looks for it at growing intervals, and
+    /// `watchedAgain` follows when it comes back or a folder is added again at its path.
     case waiting(reason: String)
     /// A pass that changed something, or found something new to report.
     case passed(FolderPass)
@@ -363,12 +364,13 @@ public enum FolderEvent: Sendable, Hashable {
     case paused
     /// The watch took the folder back once the call or command it was let go to ended, after `handedOver`.
     case takenBack
-    /// The watch keeps the folder in step again after `paused` ended, or after another process let go of the folder
-    /// it held (`heldElsewhere`).
+    /// The watch keeps the folder in step again after `paused` ended, after another process let go of the folder it
+    /// held (`heldElsewhere`), or after its directory came back (`waiting`).
     case watchedAgain
     /// The call the folder was let go to removed the folder from this Mac. The watch ends without an error.
     case removed
-    /// The call the folder was let go to took it off the registry and left its state; the watch ends.
+    /// The folder was taken off the registry while the watch had let it go, for a call or because its directory was
+    /// gone, and its state was left. The watch ends.
     case unlisted
 
     init(_ core: MarfaCore.FolderEvent) {

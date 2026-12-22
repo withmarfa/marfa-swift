@@ -398,7 +398,7 @@ private final class HydrationScript: Sendable {
             ))
 
         private static func marker(_ kind: String, cursor: String, instance: String = "test-instance") -> String {
-            "event: \(kind)\ndata: {\"event_type\":\"\(kind)\",\"cursor\":\"\(cursor)\",\"instance_id\":\"\(instance)\",\"reach\":\"\(LocalServer.reach)\"}\n\n"
+            "event: \(kind)\ndata: {\"event_type\":\"\(kind)\",\"cursor\":\"\(cursor)\",\"cursor_fingerprint\":null,\"instance_id\":\"\(instance)\",\"reach\":\"\(LocalServer.reach)\"}\n\n"
         }
     }
 }

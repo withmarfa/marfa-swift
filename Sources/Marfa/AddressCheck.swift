@@ -87,7 +87,7 @@ extension Server {
     ///
     /// A working copy refuses an older server with ``MarfaError/serverTooOld(served:oldest:message:)``, naming the same
     /// release.
-    public static let oldestRelease = "0.0.130"
+    public static let oldestRelease = "0.0.160"
 
     /// Reads what answers at the server's address, before a sign-in, with no credential.
     ///

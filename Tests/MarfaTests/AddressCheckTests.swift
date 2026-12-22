@@ -4,7 +4,7 @@ import Testing
 
 @testable import Marfa
 
-private func root(version: String? = "0.0.137", contract: Int = marfaContractVersion) -> ScriptedAuthServer.Reply {
+private func root(version: String? = "0.0.160", contract: Int = marfaContractVersion) -> ScriptedAuthServer.Reply {
     var body: [String: any Sendable] = [
         "name": "Marfa", "instance_id": "019a1950-3b30-7000-8000-000000000001", "contract": contract,
         "features": [String](), "max_request_bytes": 1_048_576,
@@ -95,14 +95,14 @@ struct AddressCheckTests {
         #expect(try await check(scripted) == .otherAddress(URL(string: "http://localhost:8600")!, hasOwner: true))
     }
 
-    @Test(arguments: ["0.0.129", "0.0.1", "0.0.99"])
+    @Test(arguments: ["0.0.159", "0.0.1", "0.0.99"])
     func anOlderMarfaIsTooOldAndOnlyItsRootIsRead(version: String) async throws {
         let scripted = marfa(root: root(version: version), health: health(claimed: true))
         #expect(try await check(scripted) == .tooOld(served: version, oldest: Server.oldestRelease))
         #expect(scripted.requests.map(\.path) == ["/"])
     }
 
-    @Test(arguments: ["0.0.130", "0.1.0", "1.0.0", "0.0.0", "build-test", "0.0.12a"])
+    @Test(arguments: ["0.0.160", "0.1.0", "1.0.0", "0.0.0", "build-test", "0.0.12a"])
     func aReleaseTheCoreDoesNotCallOldIsNotTooOld(version: String) async throws {
         #expect(try await check(marfa(root: root(version: version), health: health(claimed: true))) == .signIn)
     }
