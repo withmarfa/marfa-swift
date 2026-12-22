@@ -594,7 +594,7 @@ public protocol APIProtocol: Sendable {
     func listConnectorHosts(_ input: Operations.ListConnectorHosts.Input) async throws -> Operations.ListConnectorHosts.Output
     /// Create a connector host
     ///
-    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes.
+    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts`.
     /// - Remark: Generated from `#/paths//connector-hosts/post(createConnectorHost)`.
@@ -615,7 +615,7 @@ public protocol APIProtocol: Sendable {
     func deleteConnectorHost(_ input: Operations.DeleteConnectorHost.Input) async throws -> Operations.DeleteConnectorHost.Output
     /// Create a one-time link
     ///
-    /// Creates a fresh one-time link for a connector host, to move it to a new machine. The link replaces any the host has not redeemed; redeeming it revokes the host's key.
+    /// Creates a fresh one-time link to move a connector host to a new machine. It replaces any unredeemed link; redeeming it revokes the host's key. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts/{id}/link`.
     /// - Remark: Generated from `#/paths//connector-hosts/{id}/link/post(createConnectorHostLink)`.
@@ -893,6 +893,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /folders/{id}/status`.
     /// - Remark: Generated from `#/paths//folders/{id}/status/put(reportFolderStatus)`.
     func reportFolderStatus(_ input: Operations.ReportFolderStatus.Input) async throws -> Operations.ReportFolderStatus.Output
+    /// Delete a folder copy report
+    ///
+    /// Deletes the reports of one folder copy, such as a copy removed from a machine. The sign-in that reported it deletes its own report. A credential that writes `system.folder` deletes every sign-in's report of that copy.
+    ///
+    /// - Remark: HTTP `DELETE /folders/{id}/status/{copy}`.
+    /// - Remark: Generated from `#/paths//folders/{id}/status/{copy}/delete(deleteFolderCopyReport)`.
+    func deleteFolderCopyReport(_ input: Operations.DeleteFolderCopyReport.Input) async throws -> Operations.DeleteFolderCopyReport.Output
     /// Get folder directories
     ///
     /// Returns one level of a folder's directory tree with file counts. Counts include items you can list with an `in-folder` edge, archived ones too, and leave out the trash. `unreadable_placements` counts placements left out for a damaged path.
@@ -2803,7 +2810,7 @@ extension APIProtocol {
     }
     /// Create a connector host
     ///
-    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes.
+    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts`.
     /// - Remark: Generated from `#/paths//connector-hosts/post(createConnectorHost)`.
@@ -2848,7 +2855,7 @@ extension APIProtocol {
     }
     /// Create a one-time link
     ///
-    /// Creates a fresh one-time link for a connector host, to move it to a new machine. The link replaces any the host has not redeemed; redeeming it revokes the host's key.
+    /// Creates a fresh one-time link to move a connector host to a new machine. It replaces any unredeemed link; redeeming it revokes the host's key. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts/{id}/link`.
     /// - Remark: Generated from `#/paths//connector-hosts/{id}/link/post(createConnectorHostLink)`.
@@ -3440,6 +3447,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Delete a folder copy report
+    ///
+    /// Deletes the reports of one folder copy, such as a copy removed from a machine. The sign-in that reported it deletes its own report. A credential that writes `system.folder` deletes every sign-in's report of that copy.
+    ///
+    /// - Remark: HTTP `DELETE /folders/{id}/status/{copy}`.
+    /// - Remark: Generated from `#/paths//folders/{id}/status/{copy}/delete(deleteFolderCopyReport)`.
+    public func deleteFolderCopyReport(
+        path: Operations.DeleteFolderCopyReport.Input.Path,
+        headers: Operations.DeleteFolderCopyReport.Input.Headers = .init()
+    ) async throws -> Operations.DeleteFolderCopyReport.Output {
+        try await deleteFolderCopyReport(Operations.DeleteFolderCopyReport.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Get folder directories

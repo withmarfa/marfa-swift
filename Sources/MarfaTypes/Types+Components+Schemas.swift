@@ -15358,6 +15358,35 @@ extension Components {
                 ])
             }
         }
+        /// Confirms the withdrawal and counts the reports of the copy that remain.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FolderCopyWithdrawal`.
+        public struct FolderCopyWithdrawal: Codable, Hashable, Sendable {
+            /// Always `true`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderCopyWithdrawal/ok`.
+            public var ok: Swift.Bool
+            /// How many reports of the copy the folder still holds from other sign-ins that still stand. `0` once the folder's totals and attention leave the copy out.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderCopyWithdrawal/remaining`.
+            public var remaining: Swift.Int
+            /// Creates a new `FolderCopyWithdrawal`.
+            ///
+            /// - Parameters:
+            ///   - ok: Always `true`.
+            ///   - remaining: How many reports of the copy the folder still holds from other sign-ins that still stand. `0` once the folder's totals and attention leave the copy out.
+            public init(
+                ok: Swift.Bool,
+                remaining: Swift.Int
+            ) {
+                self.ok = ok
+                self.remaining = remaining
+            }
+            public enum CodingKeys: String, CodingKey {
+                case ok
+                case remaining
+            }
+        }
         /// What a new file takes where its frontmatter leaves a blank.
         ///
         /// - Remark: Generated from `#/components/schemas/FolderDefaults`.
@@ -38220,6 +38249,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.ConflictOrInstanceChangedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal`.
+        public struct FolderCopyNotFoundOrItemNotFoundRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case folderCopyNotFound = "folder_copy_not_found"
+                    case itemNotFound = "item_not_found"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error/code`.
+                public var code: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error/details`.
+                public var details: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderCopyNotFoundOrItemNotFoundRefusal/error`.
+            public var error: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload
+            /// Creates a new `FolderCopyNotFoundOrItemNotFoundRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
