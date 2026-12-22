@@ -13,7 +13,8 @@ import Testing
             MarfaCore.UnsentFile(change: .new, path: "b.md", from: nil, item: nil),
             MarfaCore.UnsentFile(change: .moved, path: "d/c.md", from: "c.md", item: "item-c"),
             MarfaCore.UnsentFile(change: .deleted, path: nil, from: nil, item: nil),
-        ])
+        ],
+        copy: "copy-1", reportKept: nil)
 
     let removal = FolderRemoval(core)
 
@@ -29,7 +30,8 @@ import Testing
 
 @Test func aRemovalThatOnlyTookTheRegistryEntryAnswersWhyAndNoFolder() {
     let core = MarfaCore.FolderRemoval(
-        dir: "/Folders/Gone", removed: false, reason: "the directory is gone", folder: nil, unsent: 0, files: [])
+        dir: "/Folders/Gone", removed: false, reason: "the directory is gone", folder: nil, unsent: 0, files: [],
+        copy: nil, reportKept: nil)
 
     let removal = FolderRemoval(core)
 
