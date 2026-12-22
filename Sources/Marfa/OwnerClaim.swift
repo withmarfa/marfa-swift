@@ -25,15 +25,15 @@ public enum OwnerClaimField: Sendable, Hashable {
     case password
     case name
     case email
-    /// A field this build does not know, as the server names it.
+    /// A field this build does not know, as the JSON pointer the server names it by.
     case other(String)
 
     init(path: String) {
         switch path {
-        case "username": self = .username
-        case "password": self = .password
-        case "name": self = .name
-        case "email": self = .email
+        case "/username": self = .username
+        case "/password": self = .password
+        case "/name": self = .name
+        case "/email": self = .email
         default: self = .other(path)
         }
     }

@@ -136,7 +136,7 @@ extension Server {
     ///
     /// When `changes` holds a ``ConnectorSettingChange/secret(_:)``, the error thrown keeps no words of the answer: its
     /// message is a fixed sentence, and it keeps the case, the status, a `code` and request ID only in the shape of one,
-    /// and for a validation refusal the `path` of each `server.details.errors` entry that names a key of `changes`.
+    /// and for a validation refusal the `path` of each `server.details.errors` entry that points at a key of `changes`.
     @discardableResult
     public func changeConnectorSettings(
         _ changes: [String: ConnectorSettingChange], ofPlugin name: String, expecting instanceID: String? = nil,
@@ -235,7 +235,11 @@ extension MarfaError {
         }
         let paths = { (details: JSONValue?) -> JSONValue? in
             guard let errors = details?.object?["errors"]?.array else { return nil }
-            let named = errors.compactMap { $0.object?["path"]?.string }.filter(names.contains)
+            let pointers = Set(
+                names.map {
+                    "/" + $0.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+                })
+            let named = errors.compactMap { $0.object?["path"]?.string }.filter(pointers.contains)
             return .object(JSONObject([("errors", .array(named.map { .object(JSONObject([("path", .string($0))])) }))]))
         }
         return switch self {
