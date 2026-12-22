@@ -76027,7 +76027,7 @@ public enum Operations {
     }
     /// Install a plugin
     ///
-    /// Installs a plugin's bundle in one write and records the plugin on each type. Needs `schema.write`, write on each type and edge type name, and `connectors.manage` for a `connector`.
+    /// Installs a plugin's bundle in one write and records the plugin on each type. Needs `schema.write`, write on each type and edge type name, and `connectors.manage` for a `connector`; a recent sign-in to change its `code` or `sign_in`.
     ///
     /// - Remark: HTTP `POST /plugins`.
     /// - Remark: Generated from `#/paths//plugins/post(installPlugin)`.
@@ -76399,7 +76399,7 @@ public enum Operations {
                 }
             }
             /// - `unauthorized`: the request has no credential, or its credential is not valid. For a key that has expired, `details.expired_at` says when it expired.
-            /// - `insufficient_user_authentication`: you are an app adding, changing or removing a type's guidance, and your owner signed in more than fifteen minutes ago. Send them through `GET /oauth/authorize` with `max_age`.
+            /// - `insufficient_user_authentication`: you are an app changing a type's guidance or a connector's `code` or `sign_in`, and your owner signed in more than fifteen minutes ago. Send them through `GET /oauth/authorize` with `max_age`.
             ///
             /// - Remark: Generated from `#/paths//plugins/post(installPlugin)/responses/401`.
             ///
@@ -76487,9 +76487,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: no `schema.write`, no `connectors.manage` for a `connector` (`details.required_scope`), a type under `core`, `system`, `marfa`, `app` or `user` (`details.namespace`), or guidance from an app-made key.
+            /// - `forbidden`: a missing scope (`details.required_scope`), a type in a reserved namespace (`details.namespace`), or guidance from an app-made key.
             /// - `type_not_permitted`: no write on a bundle type, or a parent outside it that isn't shipped or under `common`.
             /// - `edge_type_not_permitted`: no write on a bundle edge type.
+            /// - `app_sign_in_required`: a key changing a connector's `code` or `sign_in`.
             ///
             /// - Remark: Generated from `#/paths//plugins/post(installPlugin)/responses/403`.
             ///
@@ -76665,13 +76666,14 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `plugin_needs_newer_server`: it needs a later Marfa.
+            /// - `plugin_needs_newer_server`: needs a later Marfa.
+            /// - `plugin_version_installed`: other contents at this version.
             /// - `plugin_version_older`: a later version is installed.
-            /// - `type_exists`: it holds a type it did not install.
-            /// - `plugin_narrows`: a type or its connector narrows. See `details.changes`.
-            /// - `connector_source_held`: its connector's source is held.
+            /// - `type_exists`: holds a type it did not install.
+            /// - `plugin_narrows`: a type or connector narrows.
+            /// - `connector_source_held`: its source is held.
             /// - `plugin_child_conflict`: a type below clashes.
-            /// - `conflict`: an edge type is held in another shape.
+            /// - `conflict`: an edge type differs.
             ///
             /// - Remark: Generated from `#/paths//plugins/post(installPlugin)/responses/409`.
             ///

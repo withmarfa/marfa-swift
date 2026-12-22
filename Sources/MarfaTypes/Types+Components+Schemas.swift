@@ -27400,7 +27400,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginInstalled/updated_at`.
             public var updatedAt: Foundation.Date
-            /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed.
+            /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed with the same bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginInstalled/outcome`.
             @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
@@ -27408,7 +27408,7 @@ extension Components {
                 case updated = "updated"
                 case unchanged = "unchanged"
             }
-            /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed.
+            /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed with the same bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginInstalled/outcome`.
             public var outcome: Components.Schemas.PluginInstalled.OutcomePayload
@@ -27430,7 +27430,7 @@ extension Components {
             ///   - installedAt: When the plugin was first installed.
             ///   - installedBy: The sign-in that first installed the plugin, or `null` when it is not known.
             ///   - updatedAt: When the installed version last changed.
-            ///   - outcome: `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed.
+            ///   - outcome: `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed with the same bytes.
             public init(
                 name: Swift.String,
                 title: Swift.String,
@@ -28022,6 +28022,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/PluginInstallForbiddenRefusal/error/code`.
                 @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case appSignInRequired = "app_sign_in_required"
                     case forbidden = "forbidden"
                     case typeNotPermitted = "type_not_permitted"
                     case edgeTypeNotPermitted = "edge_type_not_permitted"
@@ -28112,6 +28113,7 @@ extension Components {
                     case pluginNarrows = "plugin_narrows"
                     case connectorSourceHeld = "connector_source_held"
                     case pluginNeedsNewerServer = "plugin_needs_newer_server"
+                    case pluginVersionInstalled = "plugin_version_installed"
                     case pluginVersionOlder = "plugin_version_older"
                     case instanceChanged = "instance_changed"
                 }
