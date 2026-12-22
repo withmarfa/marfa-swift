@@ -206,10 +206,13 @@ struct LiveOwnerAccess {
                                       "kinds": [ { "name": "thing", "type": "common.live\(part)", "direction": "in" } ] }
                     }
                     """.utf8))
-            let host = try await server.createConnectorHost(named: "Host \(part)")
-            _ = try await server.assignConnector(ofPlugin: name, toHost: host.host.id)
-            let redeemed = try await Self.post(own, "/connector-hosts/redeem", ["code": host.code], key: nil)
-            let hostKey = try #require(redeemed["key"] as? String)
+            var hostKey = ""
+            try await own.withRecentSignIn { owner in
+                let host = try await owner.createConnectorHost(named: "Host \(part)")
+                _ = try await server.assignConnector(ofPlugin: name, toHost: host.host.id)
+                let redeemed = try await Self.post(own, "/connector-hosts/redeem", ["code": host.code], key: nil)
+                hostKey = try #require(redeemed["key"] as? String)
+            }
             let minted = try await Self.post(own, "/connector-hosts/self/connectors/\(name)/key", [:], key: hostKey)
             let connectorServer = try Server(url: own.url, key: try #require(minted["key"] as? String))
             let registered = try await connectorServer.send(

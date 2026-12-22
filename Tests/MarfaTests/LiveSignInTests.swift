@@ -575,3 +575,19 @@ extension LiveSignIn {
         try await own.end()
     }
 }
+
+extension OwnServer {
+    func withRecentSignIn(_ body: (Server) async throws -> Void) async throws {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let authorization = try Authorization(
+                server: url,
+                client: Authorization.Client(
+                    name: "marfa-swift connector host live tests",
+                    redirect: URL(string: "com.withmarfa.marfa-swift.tests:/signed-in"), scopes: [],
+                    permissions: [.connectorsManage]),
+                keychain: keychain, service: LiveSignIn.service)
+            let credential = try await authorization.signIn(browser: LiveSignIn.browserApproval(on: self))
+            try await body(Server(url: url, credential: credential))
+        }
+    }
+}

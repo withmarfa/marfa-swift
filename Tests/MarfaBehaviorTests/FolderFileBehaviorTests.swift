@@ -374,7 +374,6 @@ struct FolderFileBehaviorTests {
             ("forgetKept", { _ = try await folders.forgetKept(in: directory, paths: ["a.md"]) }),
             ("confirmFirstSync", { _ = try await folders.confirmFirstSync(in: directory) }),
             ("confirmRemoval", { _ = try await folders.confirmRemoval(in: directory) }),
-            ("remove", { _ = try await folders.remove(directory) }),
         ]
         for (call, work) in local {
             let refused = await #expect(throws: MarfaError.self, "\(call)") { try await work() }
@@ -389,6 +388,7 @@ struct FolderFileBehaviorTests {
         let reporting: [(String, () async throws -> Void)] = [
             ("pause", { _ = try await folders.pause(directory) }),
             ("resume", { _ = try await folders.resume(directory) }),
+            ("remove", { _ = try await folders.remove(directory) }),
         ]
         for (call, work) in reporting {
             let refused = await #expect(throws: MarfaError.self, "\(call)") { try await work() }

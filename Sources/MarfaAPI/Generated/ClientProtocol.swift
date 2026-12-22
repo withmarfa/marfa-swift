@@ -343,7 +343,7 @@ public protocol ClientProtocol: Sendable {
     func listConnectorHosts(_ input: Operations.ListConnectorHosts.Input) async throws -> Operations.ListConnectorHosts.Output
     /// Create a connector host
     ///
-    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes.
+    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts`.
     /// - Remark: Generated from `#/paths//connector-hosts/post(createConnectorHost)`.
@@ -364,7 +364,7 @@ public protocol ClientProtocol: Sendable {
     func deleteConnectorHost(_ input: Operations.DeleteConnectorHost.Input) async throws -> Operations.DeleteConnectorHost.Output
     /// Create a one-time link
     ///
-    /// Creates a fresh one-time link for a connector host, to move it to a new machine. The link replaces any the host has not redeemed; redeeming it revokes the host's key.
+    /// Creates a fresh one-time link to move a connector host to a new machine. It replaces any unredeemed link; redeeming it revokes the host's key. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts/{id}/link`.
     /// - Remark: Generated from `#/paths//connector-hosts/{id}/link/post(createConnectorHostLink)`.
@@ -1676,7 +1676,7 @@ extension ClientProtocol {
     }
     /// Create a connector host
     ///
-    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes.
+    /// Creates a connector host and returns a one-time link that gives the host program its own key. The link works once, within 15 minutes. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts`.
     /// - Remark: Generated from `#/paths//connector-hosts/post(createConnectorHost)`.
@@ -1721,7 +1721,7 @@ extension ClientProtocol {
     }
     /// Create a one-time link
     ///
-    /// Creates a fresh one-time link for a connector host, to move it to a new machine. The link replaces any the host has not redeemed; redeeming it revokes the host's key.
+    /// Creates a fresh one-time link to move a connector host to a new machine. It replaces any unredeemed link; redeeming it revokes the host's key. Needs a sign-in from the last fifteen minutes.
     ///
     /// - Remark: HTTP `POST /connector-hosts/{id}/link`.
     /// - Remark: Generated from `#/paths//connector-hosts/{id}/link/post(createConnectorHostLink)`.

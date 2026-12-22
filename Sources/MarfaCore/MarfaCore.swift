@@ -1289,6 +1289,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     /**
      * Moves an item to another lifecycle state.
      * With `from`, the state the person saw it in, throws `state_conflict` and queues nothing where the copy shows another.
+     * A move the server's graph does not hold, such as from the bin to archived, throws `invalid_transition` and queues nothing.
      */
     func transitionItem(id: String, state: ItemState, from: ItemState?) throws  -> QueuedWrite
     
@@ -2414,6 +2415,7 @@ open func thumbnail(id: String)throws  -> Thumbnail?  {
     /**
      * Moves an item to another lifecycle state.
      * With `from`, the state the person saw it in, throws `state_conflict` and queues nothing where the copy shows another.
+     * A move the server's graph does not hold, such as from the bin to archived, throws `invalid_transition` and queues nothing.
      */
 open func transitionItem(id: String, state: ItemState, from: ItemState? = nil)throws  -> QueuedWrite  {
     return try  FfiConverterTypeQueuedWrite_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -3611,6 +3613,7 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     
     /**
      * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
+     * First asks the folder's server to drop this copy's status report; `report_kept` says why it may still hold it.
      * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
      * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
@@ -3899,6 +3902,7 @@ open func remembering(dir: String)throws  -> Remembered  {
     
     /**
      * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
+     * First asks the folder's server to drop this copy's status report; `report_kept` says why it may still hold it.
      * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
      * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
@@ -7510,7 +7514,7 @@ public struct FolderRemoval: Equatable, Hashable {
      */
     public var reason: String?
     /**
-     * The id of the `system.folder` it followed, where its state went: what `Folders.add` takes to follow that folder again.
+     * The id of the `system.folder` it followed: what `Folders.add` takes to follow that folder again.
      */
     public var folder: String?
     /**
@@ -7521,6 +7525,14 @@ public struct FolderRemoval: Equatable, Hashable {
      * The files that hold changes the folder could not send.
      */
     public var files: [UnsentFile]
+    /**
+     * The copy's `folder_store_id`, where the folder's server held or may hold its status report.
+     */
+    public var copy: String?
+    /**
+     * Why the folder's server may still hold the copy's status report; `None` once it holds none.
+     */
+    public var reportKept: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -7535,20 +7547,28 @@ public struct FolderRemoval: Equatable, Hashable {
          * Why nothing was deleted, where `removed` is false.
          */reason: String?, 
         /**
-         * The id of the `system.folder` it followed, where its state went: what `Folders.add` takes to follow that folder again.
+         * The id of the `system.folder` it followed: what `Folders.add` takes to follow that folder again.
          */folder: String?, 
         /**
          * Writes that waited unsent, because another Marfa instance answers at the folder's server.
          */unsent: UInt64, 
         /**
          * The files that hold changes the folder could not send.
-         */files: [UnsentFile]) {
+         */files: [UnsentFile], 
+        /**
+         * The copy's `folder_store_id`, where the folder's server held or may hold its status report.
+         */copy: String?, 
+        /**
+         * Why the folder's server may still hold the copy's status report; `None` once it holds none.
+         */reportKept: String?) {
         self.dir = dir
         self.removed = removed
         self.reason = reason
         self.folder = folder
         self.unsent = unsent
         self.files = files
+        self.copy = copy
+        self.reportKept = reportKept
     }
 
     
@@ -7572,7 +7592,9 @@ public struct FfiConverterTypeFolderRemoval: FfiConverterRustBuffer {
                 reason: FfiConverterOptionString.read(from: &buf), 
                 folder: FfiConverterOptionString.read(from: &buf), 
                 unsent: FfiConverterUInt64.read(from: &buf), 
-                files: FfiConverterSequenceTypeUnsentFile.read(from: &buf)
+                files: FfiConverterSequenceTypeUnsentFile.read(from: &buf), 
+                copy: FfiConverterOptionString.read(from: &buf), 
+                reportKept: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -7583,6 +7605,8 @@ public struct FfiConverterTypeFolderRemoval: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.folder, into: &buf)
         FfiConverterUInt64.write(value.unsent, into: &buf)
         FfiConverterSequenceTypeUnsentFile.write(value.files, into: &buf)
+        FfiConverterOptionString.write(value.copy, into: &buf)
+        FfiConverterOptionString.write(value.reportKept, into: &buf)
     }
 }
 
@@ -22593,7 +22617,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_thumbnail() != 55312) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_transition_item() != 48201) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_transition_item() != 15449) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_trash_named_item() != 34861) {
@@ -22770,7 +22794,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_remembering() != 6573) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 60031) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 50610) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_remove_unmatched() != 5259) {
