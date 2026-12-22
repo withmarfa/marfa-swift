@@ -494,8 +494,9 @@ public struct Items: Sendable {
     /// Moves one item to the bin, and queues the delete; its cascade children and parts stay where they are.
     ///
     /// The write carries the version the copy holds and is sent as `POST /items/trash-named`. An item the copy holds in
-    /// the bin throws `MarfaError.notFound` with the code `item_not_found`, and nothing is queued. A refusal from the
-    /// server arrives as the write's verdict when the queue drains. A `block` edge gives a refusal with
+    /// the bin throws `MarfaError.notFound` with the code `item_not_found`, and nothing is queued.
+    ///
+    /// A refusal from the server arrives as the write's verdict when the queue drains. A `block` edge gives a refusal with
     /// `edge_constraint_violation`, and a version the server has moved past leaves the write `blocked` until the conflict
     /// is resolved.
     public func trashNamed(_ id: String) async throws -> QueuedWrite {
