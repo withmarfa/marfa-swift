@@ -24,9 +24,46 @@ struct LiveConnectorCalls {
     }
 
     @Test func aConnectorIsControlledMappedAndPreviewedAgainstARealServer() async throws {
+        try await Self.withOwn { own, owner in try await Self.run(own.server, owner: owner) }
+    }
+
+    @Test func clearingAConnectorsHostLeavesItOnNoHost() async throws {
+        try await Self.withOwn { own, owner in try await Self.clearHost(Client(own.server), Client(owner)) }
+    }
+
+    private static func clearHost(_ api: Client, _ owner: Client) async throws {
+        let part = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased()
+        let name = "host-\(part)"
+        let root = "host\(part)"
+        let bundle = Data(
+            """
+            {"format":1,"name":"\(name)","title":"Host clear","description":"A connector the live test assigns and clears.","mark":"lucide:rss","maker":"Tests","marfa":"0.0.1","version":"1.0.0","types":[{"id":"\(root).entry","description":"An entry.","fields":{"note":{"type":"string"}}}],"edge_types":[],"connector":{"source":"\(name)","source_name":"Example service","source_mark":"lucide:rss","kinds":[{"name":"entry","type":"\(root).entry","direction":"in"}],"runs":{"on":"host"}}}
+            """.utf8)
+        let decoded = try JSONDecoder().decode(Components.Schemas.PluginBundle.self, from: bundle)
+        let installed = try await api.installPlugin(body: .json(decoded)).created.body.json
+        #expect(installed.connectorHost == nil, "a new connector starts on no host")
+
+        let made = try await owner.createConnectorHost(body: .json(.init(name: "Host \(part)"))).created.body.json
+        let hostID = made.host.value1.id
+        let assigned = try await api.replacePluginConnectorHost(
+            path: .init(name: name), body: .json(.init(host: .value(hostID)))
+        ).ok.body.json
+        #expect(assigned.host == hostID)
+        #expect(try await api.getPlugin(path: .init(name: name)).ok.body.json.connectorHost == hostID)
+
+        let cleared = try await api.replacePluginConnectorHost(
+            path: .init(name: name), body: .json(.init(host: .null))
+        ).ok.body.json
+        #expect(cleared.host == nil)
+        #expect(
+            try await api.getPlugin(path: .init(name: name)).ok.body.json.connectorHost == nil,
+            "clearing the host leaves the connector on no host")
+    }
+
+    private static func withOwn(_ body: (_ own: OwnServer, _ owner: Server) async throws -> Void) async throws {
         let own = try await OwnServer.boot()
         do {
-            try await Self.run(own.server)
+            try await own.withRecentSignIn { owner in try await body(own, owner) }
         } catch {
             try await own.end()
             throw error
@@ -34,7 +71,7 @@ struct LiveConnectorCalls {
         try await own.end()
     }
 
-    private static func run(_ server: Server) async throws {
+    private static func run(_ server: Server, owner: Server) async throws {
         let part = UUID().uuidString.prefix(8).lowercased()
         let name = "live-\(part)"
         try await server.install(pluginBundle: bundle(name: name, type: "common.live\(part)"))
@@ -43,14 +80,23 @@ struct LiveConnectorCalls {
         #expect(plugin.connector?.source == name && plugin.connectorHost == nil)
         #expect(try await server.plugins().contains { $0.name == name })
 
-        let host = try await server.createConnectorHost(named: "Studio \(part)")
+        do {
+            _ = try await server.createConnectorHost(named: "Studio \(part)")
+            Issue.record("a key made a connector host")
+        } catch {
+            guard case .appSignInRequired = error else {
+                Issue.record("\(error)")
+                return
+            }
+        }
+        let host = try await owner.createConnectorHost(named: "Studio \(part)")
         #expect(host.host.isLinked == false && !host.code.isEmpty && host.host.connectors.isEmpty)
         let assigned = try await server.assignConnector(ofPlugin: name, toHost: host.host.id)
         #expect(assigned.host == host.host.id)
         #expect(try await server.connectorHost(id: host.host.id).connectors.map(\.plugin) == [name])
         #expect(try await server.connectorHosts().contains { $0.id == host.host.id })
 
-        let relinked = try await server.createConnectorHostLink(id: host.host.id)
+        let relinked = try await owner.createConnectorHostLink(id: host.host.id)
         #expect(relinked.code != host.code && !relinked.code.isEmpty && relinked.host.id == host.host.id)
         #expect(relinked.host.linkExpiresAt != nil && relinked.expiresAt > Date())
 
