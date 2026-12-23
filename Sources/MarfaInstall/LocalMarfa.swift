@@ -109,7 +109,14 @@ public struct LocalMarfa: Sendable {
             throw .scriptMismatch(.marfa, release, against: "the checksum file")
         }
         var environment = ["MARFA_INSTALL_DIR": configuration.programs.plainPath, "MARFA_VERSION": release]
-        if let bundle = try await proof(of: release, from: .marfa, warn: { progress(.warning($0)) }) {
+        let downloaded = await downloadProof(of: release, from: .marfa)
+        if case .failure(let failure) = downloaded, failure.isUnavailable, !configuration.requireReleaseProof {
+            progress(
+                .warning(
+                    "The proof of who made Marfa release \(release) could not be fetched, so its install script runs "
+                        + "checked only against the release's own checksum file. \(failure.reason)"))
+        } else {
+            let bundle = try proof(downloaded, of: release, from: .marfa)
             let proven = FileDigest(name: checksumsName, of: checksums)
             _ = try provenFiles(bundle, of: release, from: .marfa, covering: proven)
             environment["MARFA_CHECKSUMS_SHA256"] = proven.sha256

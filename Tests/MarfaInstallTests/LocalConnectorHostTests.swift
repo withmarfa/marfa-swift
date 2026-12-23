@@ -38,7 +38,7 @@ struct LocalConnectorHostTests {
         let link = try #require(URL(string: "https://mira.marfa.so/hosts/redeem#t=abc"))
         let host = LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
         let checked = try await host.checkRelease { progress.add($0) }
-        #expect(checked.version == "0.0.137" && checked.isProved)
+        #expect(checked.version == "0.0.137")
         #expect(progress.all == [.downloading] && runner.runs.isEmpty)
         try await host.install(checked, link: link, arguments: ["--no-service"]) { progress.add($0) }
         let files = "https://github.com/withmarfa/plugins/releases/download/v0.0.137/"
@@ -72,8 +72,10 @@ struct LocalConnectorHostTests {
         try await host.install(release, link: makingLink())
     }
 
-    @Test func aReleaseThatIsRefusedOrCannotBeProvedMakesNoLink() async throws {
-        let settings = configuration(URL(filePath: "/nowhere"))
+    @Test(arguments: [true, false])
+    func aReleaseThatIsRefusedOrCannotBeProvedMakesNoLinkWhateverTheSetting(required: Bool) async throws {
+        var settings = configuration(URL(filePath: "/nowhere"))
+        settings.requireReleaseProof = required
         let links = Recorded<URL>()
         let runner = FakeRunner()
         func makeLink() -> URL {
@@ -124,30 +126,9 @@ struct LocalConnectorHostTests {
         await #expect(throws: InstallFailure.self) { _ = try await host.checkRelease() }
     }
 
-    @Test func aReleaseCheckedWithoutItsProofInstallsOnlyWhileNoneIsRequired() async throws {
-        var settings = configuration(URL(filePath: "/nowhere"))
-        settings.requireReleaseProof = false
-        var release = FakeRelease()
-        release.answers["attestation.sigstore.json"] = .failure(.offline)
-        let runner = FakeRunner()
-        let warnings = Recorded<LocalConnectorHost.Progress>()
-        let lax = LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher(release))
-        let checked = try await lax.checkRelease { warnings.add($0) }
-        #expect(!checked.isProved && warnings.all.count == 2)
-        settings.requireReleaseProof = true
-        let strict = LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher(release))
-        let failed = await #expect(throws: InstallFailure.self) {
-            try await strict.install(checked, link: URL(filePath: "/"))
-        }
-        #expect(failed?.kind == .proofUnavailable && runner.runs.isEmpty)
-        try await lax.install(checked, link: URL(filePath: "/"))
-        #expect(runner.runs.count == 1)
-    }
-
     @Test func aStandInReleaseInstallsNothing() async throws {
-        let release = ConnectorHostRelease.unchecked(version: "0.0.99", isProved: true)
-        #expect(release.version == "0.0.99" && release.isProved)
-        #expect(!ConnectorHostRelease.unchecked(version: "0.0.99", isProved: false).isProved)
+        let release = ConnectorHostRelease.unchecked(version: "0.0.99")
+        #expect(release.version == "0.0.99")
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let failed = await #expect(throws: InstallFailure.self) {

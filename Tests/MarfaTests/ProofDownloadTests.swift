@@ -85,6 +85,27 @@ struct ProofDownloadTests {
     }
 
     @Test(arguments: [
+        (Duration.seconds(30), [Duration.seconds(30), .seconds(30), .seconds(30)]),
+        (.seconds(40), [.seconds(30), .seconds(30), .seconds(10)]), (.seconds(45), [.seconds(30), .seconds(30)]),
+    ])
+    func noTryIsGivenALimitOfZeroOrLessThoughEveryLookAtTheClockTakesTime(_ step: Duration, limits: [Duration]) async {
+        let clock = Mutex(ContinuousClock.now)
+        let given = Mutex<[Duration]>([])
+        let download = ProofDownload(
+            now: {
+                clock.withLock { now in
+                    defer { now += step }
+                    return now
+                }
+            }, sleep: { _ in })
+        let fetched = await download.fetch { limit in
+            given.withLock { $0.append(limit) }
+            return failed(.unreachable)
+        }
+        #expect(fetched == failed(.unreachable) && given.withLock { $0 } == limits)
+    }
+
+    @Test(arguments: [
         (Duration.seconds(5), [Duration.seconds(5), .seconds(5)]), (.seconds(2), [.seconds(2), .seconds(3)]),
         (.seconds(3600), [.seconds(10), .seconds(10)]), (.seconds(UInt64.max), [.seconds(10), .seconds(10)]),
         (.zero, [.seconds(1), .seconds(3)]),

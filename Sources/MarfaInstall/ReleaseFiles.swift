@@ -167,33 +167,26 @@ extension LocalMarfa {
         }
     }
 
-    // `nil` when the proof cannot be fetched and the configuration lets the install go on without it.
-    func proof(of release: String, from repository: ReleaseRepository, warn: (String) -> Void)
-        async throws(InstallFailure) -> Data?
-    {
+    func downloadProof(of release: String, from repository: ReleaseRepository) async -> Result<Data, FetchFailure> {
         let address = repository.file(repository.proof(release), of: release)
-        let fetched = await proofDownload.fetch { timeLimit in
+        return await proofDownload.fetch { timeLimit in
             await fetcher.fetch(address, limit: ProofDownload.sizeLimit, timeLimit: timeLimit)
         }
-        switch fetched {
+    }
+
+    func proof(_ downloaded: Result<Data, FetchFailure>, of release: String, from repository: ReleaseRepository)
+        throws(InstallFailure) -> Data
+    {
+        switch downloaded {
         case .success(let bundle):
             return bundle
         case .failure(let failure) where failure.cause == .canceled:
             throw .downloading(failure)
         case .failure(let failure) where failure.isUnavailable:
-            let why = "The proof of who made \(repository.named(release)) could not be fetched"
-            guard !configuration.requireReleaseProof else {
-                throw InstallFailure(
-                    stage: .downloading, kind: .proofUnavailable,
-                    reason: "\(why), so nothing was installed. \(failure.reason)")
-            }
-            let checked =
-                switch repository {
-                case .marfa: "checked only against the release's own checksum file"
-                case .plugins: "unchecked"
-                }
-            warn("\(why), so its install script runs \(checked). \(failure.reason)")
-            return nil
+            throw InstallFailure(
+                stage: .downloading, kind: .proofUnavailable,
+                reason: "The proof of who made \(repository.named(release)) could not be fetched, so nothing was "
+                    + "installed. \(failure.reason)")
         case .failure(let failure):
             throw InstallFailure(
                 stage: .downloading, kind: .proofFailed,

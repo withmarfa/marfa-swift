@@ -96,6 +96,7 @@ struct PluginReleaseProofTests {
         #expect(entry.release == "0.0.43")
         let read = try await server.release(folder).bundle(for: entry)
         #expect(read.bytes == (try published()[voiceMemos]))
+        #expect(server.tries(of: proof) == 1)
     }
 
     @Test func anIndexWithOneByteChangedIsRefused() async throws {
@@ -120,22 +121,28 @@ struct PluginReleaseProofTests {
         }
     }
 
-    // An entry naming the changed bytes stands in for an index that agrees with them.
-    @Test func aBundleItsEntryAgreesWithIsStillRefusedWhenTheProofDoesNotNameIt() async throws {
-        let altered = try changed(try published()[voiceMemos])
-        let server = try server { $0[voiceMemos] = altered }
-        let listed = try await entry(from: server)
-        let entry = PluginIndexEntry(
-            name: listed.name, title: listed.title, description: listed.description, mark: listed.mark,
-            maker: listed.maker, marfa: listed.marfa, version: listed.version, hasConnector: listed.hasConnector,
-            bundle: listed.bundle, sha256: sha256Hex(of: altered), source: listed.source)
-        let error = await failure { () async throws(PluginReleaseError) in try await server.release().bundle(for: entry)
+    @Test func anIndexListingABundleTheProofDoesNotNameIsRefused() async throws {
+        let server = try server()
+        let listed = try await server.release().index()
+        let named = listed.map { ProvenFile(name: $0.bundle, sha256: $0.sha256) }
+        let others = named.filter { $0.name != voiceMemos }
+        func read(naming files: [ProvenFile]) async -> PluginReleaseError? {
+            await failure { () async throws(PluginReleaseError) in
+                try await PluginRelease(
+                    address: server.address(), through: server.scripted.transport().session, timeout: .seconds(30),
+                    prove: { _, _, _ in files }
+                ).index()
+            }
         }
-        guard case .proofFailed(server.address(), let reason)? = error else {
-            Issue.record("\(String(describing: error))")
-            return
+        for files in [others, others + [ProvenFile(name: voiceMemos, sha256: others[0].sha256)]] {
+            guard case .proofFailed(server.address(), let reason)? = await read(naming: files) else {
+                Issue.record("the index was taken")
+                continue
+            }
+            #expect(reason.contains(voiceMemos))
         }
-        #expect(reason.contains("does not match any subject"))
+        // The witness: the same files, each named, whatever the case of the digests.
+        #expect(await read(naming: named.map { ProvenFile(name: $0.name, sha256: $0.sha256.uppercased()) }) == nil)
     }
 
     @Test func aReleaseServedUnderAnotherTagIsRefused() async throws {
@@ -170,15 +177,15 @@ struct PluginReleaseProofTests {
         #expect(server.tries(of: proof) == 1)
     }
 
-    @Test func aProofThatIsTooLargeOrForbiddenIsRefusedWithoutTryingAgain() async throws {
+    @Test func aProofThatIsTooLargeOrRefusedWasNotDownloadedAndIsNotTriedAgain() async throws {
         for (reply, why) in [
             (ScriptedAuthServer.Reply.raw(200, Data(count: ProofDownload.sizeLimit + 1)), "larger than"),
-            (.raw(403, Data()), "answered 403"),
+            (.raw(403, Data()), "answered 403"), (.raw(410, Data()), "answered 410"),
         ] {
             let server = try server()
             server.answer(proof, with: reply)
             let error = await failure { () async throws(PluginReleaseError) in try await server.release().index() }
-            guard case .proofFailed(_, let reason)? = error else {
+            guard case .proofUnavailable(server.address(), let reason)? = error else {
                 Issue.record("\(why): \(String(describing: error))")
                 continue
             }
@@ -193,22 +200,13 @@ struct PluginReleaseProofTests {
             .failure(.cannotConnectToHost), .failure(.timedOut),
         ] {
             let server = try server()
-            let entry = try await entry(from: server)
             server.answer(proof, with: reply)
-            let before = server.tries(of: proof)
             let error = await failure { () async throws(PluginReleaseError) in try await server.release().index() }
             guard case .proofUnavailable(server.address(), _)? = error else {
                 Issue.record("\(reply): \(String(describing: error))")
                 continue
             }
-            #expect(server.tries(of: proof) == before + 3)
-            let bundle = await failure { () async throws(PluginReleaseError) in
-                try await server.release().bundle(for: entry)
-            }
-            guard case .proofUnavailable? = bundle else {
-                Issue.record("\(reply): \(String(describing: bundle))")
-                continue
-            }
+            #expect(server.tries(of: proof) == 3)
         }
     }
 
@@ -259,8 +257,8 @@ struct PluginReleaseProofTests {
 
     @Test func aProofThatNeverArrivesEndsWithItsTrysTimeLimit() async throws {
         let server = try server()
-        server.answer(proof, with: .silence)
-        // The clock stands still 50 ms before the deadline, so each try gets a 50 ms time limit.
+        server.answer(proof, with: .raw(503, Data()))
+        // From the first wait on, the server is silent and the clock stands still 50 ms before the deadline.
         let start = ContinuousClock.now
         let asked = Mutex(false)
         let download = ProofDownload(
@@ -269,7 +267,7 @@ struct PluginReleaseProofTests {
                     defer { asked = true }
                     return asked ? start + ProofDownload.budget - .milliseconds(50) : start
                 }
-            }, sleep: { _ in })
+            }, sleep: { _ in server.answer(proof, with: .silence) })
         let release = try PluginRelease(
             address: server.address(), through: server.scripted.transport().session, timeout: .seconds(600),
             proofDownload: download)
@@ -278,6 +276,7 @@ struct PluginReleaseProofTests {
             error
                 == .proofUnavailable(
                     address: server.address(), reason: "attestation.sigstore.json did not arrive in time"))
+        #expect(server.tries(of: proof) == 3)
     }
 
     @Test func aCancelDuringTheProofsDownloadIsCanceled() async throws {

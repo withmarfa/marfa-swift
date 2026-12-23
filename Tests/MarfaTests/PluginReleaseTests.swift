@@ -64,7 +64,9 @@ private func release(_ files: [String: Data], at scripted: ScriptedAuthServer) t
 
 // These tests are of all but the proof, which `PluginReleaseProofTests` holds to the real check.
 private func unproved(_ address: String, through scripted: ScriptedAuthServer) throws -> PluginRelease {
-    try PluginRelease(address: address, through: scripted.transport().session, timeout: .seconds(30)) { _, _, _, _ in }
+    try PluginRelease(
+        address: address, through: scripted.transport().session, timeout: .seconds(30),
+        prove: PluginRelease.takingAnyProof)
 }
 
 private func failure<T: Sendable>(_ call: () async throws(PluginReleaseError) -> T) async -> PluginReleaseError? {
@@ -236,7 +238,6 @@ struct PluginReleaseTests {
         #expect(
             scripted.requests.map(\.path) == [
                 "/v0.0.43/plugins.json", "/v0.0.43/attestation.sigstore.json", "/v0.0.43/reading.plugin.json",
-                "/v0.0.43/attestation.sigstore.json",
             ])
         for request in scripted.requests {
             let names = Set(request.headers.keys.map { $0.lowercased() })

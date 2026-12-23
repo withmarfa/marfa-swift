@@ -22,8 +22,8 @@ extension ConnectorHostRelease {
     /// A release made from nothing, for a test that stands in for ``LocalConnectorHost``.
     ///
     /// Its install script only refuses, so installing it changes nothing.
-    public static func standIn(version: String = "0.0.43", isProved: Bool = true) -> ConnectorHostRelease {
-        unchecked(version: version, isProved: isProved)
+    public static func standIn(version: String = "0.0.43") -> ConnectorHostRelease {
+        unchecked(version: version)
     }
 }
 #endif

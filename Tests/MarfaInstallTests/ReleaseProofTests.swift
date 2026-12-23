@@ -41,8 +41,7 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
                 let host = LocalConnectorHost(
                     configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
                     proofDownload: .withoutWaiting)
-                let release = try await host.checkRelease { if case .warning(let text) = $0 { warnings.add(text) } }
-                try await host.install(release, link: URL(filePath: "/"))
+                try await host.checkAndInstall()
             }
             return nil
         } catch {
@@ -119,10 +118,13 @@ struct ReleaseProofTests {
         }
     }
 
-    @Test(arguments: Install.allCases, unfetchedProofs)
-    func aProofThatCannotBeFetchedStopsTheInstallWhenRequired(_ install: Install, failure: FetchFailure)
-        async throws
-    {
+    @Test(arguments: [(Install.marfa, true), (.connectorHost, true), (.connectorHost, false)], unfetchedProofs)
+    func aProofThatCannotBeFetchedStopsMarfasInstallWhenRequiredAndTheConnectorHostsAlways(
+        _ run: (install: Install, required: Bool), failure: FetchFailure
+    ) async throws {
+        let install = run.install
+        var settings = settings
+        settings.requireReleaseProof = run.required
         var release = FakeRelease()
         release.answers[install.repository.proof(release.version)] = .failure(failure)
         let runner = FakeRunner()
@@ -136,36 +138,26 @@ struct ReleaseProofTests {
         #expect(runner.runs.isEmpty && checker.checks.isEmpty)
     }
 
-    @Test(arguments: Install.allCases, unfetchedProofs)
-    func aProofThatCannotBeFetchedRunsTheScriptUnprovenWithAWarningWhenNotRequired(
-        _ install: Install, failure: FetchFailure
-    ) async throws {
+    @Test(arguments: unfetchedProofs)
+    func aProofThatCannotBeFetchedRunsMarfasScriptUnprovenWithAWarningWhenNotRequired(failure: FetchFailure)
+        async throws
+    {
         var settings = settings
         settings.requireReleaseProof = false
         var release = FakeRelease()
-        release.answers[install.repository.proof(release.version)] = .failure(failure)
+        release.answers[ReleaseRepository.marfa.proof(release.version)] = .failure(failure)
         let runner = FakeRunner()
-        let fetcher = FakeFetcher(release)
         let warnings = Recorded<String>()
-        let failed = await install.run(
-            settings, runner: runner, fetcher: fetcher, checker: FakeChecker(), warnings: warnings)
+        let failed = await Install.marfa.run(
+            settings, runner: runner, fetcher: FakeFetcher(release), checker: FakeChecker(), warnings: warnings)
         #expect(failed == nil)
         let environment = try #require(runner.runs.first).environment
-        #expect(environment[install.versionVariable] == "0.0.137")
-        #expect(environment[install.digestVariable] == nil)
-        let unproven =
-            switch install {
-            case .marfa:
+        #expect(environment["MARFA_VERSION"] == "0.0.137" && environment["MARFA_CHECKSUMS_SHA256"] == nil)
+        #expect(
+            warnings.all == [
                 "The proof of who made Marfa release 0.0.137 could not be fetched, so its install script runs checked "
-                    + "only against the release's own checksum file."
-            case .connectorHost:
-                "The proof of who made connector host release 0.0.137 could not be fetched, so its install script "
-                    + "runs unchecked."
-            }
-        #expect(warnings.all == ["\(unproven) \(failure.reason)"])
-        if install == .connectorHost {
-            #expect(!fetcher.downloaded.map(\.lastPathComponent).contains("checksums.txt"))
-        }
+                    + "only against the release's own checksum file. \(failure.reason)"
+            ])
     }
 
     @Test(arguments: Install.allCases)

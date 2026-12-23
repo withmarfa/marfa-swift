@@ -15,8 +15,6 @@ public struct LocalConnectorHost: Sendable {
         case downloading
         /// The script downloading, checking and linking the host, then the host starting.
         case installing
-        /// A warning, such as that the release's proof could not be fetched.
-        case warning(String)
     }
 
     var local: LocalMarfa
@@ -39,18 +37,16 @@ public struct LocalConnectorHost: Sendable {
     /// Finds the newest release, or ``InstallConfiguration/connectorHostRelease``, downloads its install script and
     /// checks it, and installs nothing.
     ///
-    /// Check first, and make the one-time link only once this returns. A release that is refused, or whose proof cannot
-    /// be fetched while ``InstallConfiguration/requireReleaseProof`` is on, throws. With it off, a proof that cannot be
-    /// fetched gives a release whose ``ConnectorHostRelease/isProved`` is false, and ``Progress/warning(_:)`` says so.
+    /// Check first, and make the one-time link only once this returns. A release whose proof of origin does not hold or
+    /// cannot be fetched always throws, whatever ``InstallConfiguration/requireReleaseProof`` says.
     public func checkRelease(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> ConnectorHostRelease
     {
         progress(.downloading)
         let release = try await local.release(of: .plugins, configured: configuration.connectorHostRelease)
         let script = try await local.installScript(of: release, from: .plugins)
-        guard let bundle = try await local.proof(of: release, from: .plugins, warn: { progress(.warning($0)) }) else {
-            return ConnectorHostRelease(version: release, script: script, checksumsSHA256: nil)
-        }
+        let downloaded = await local.downloadProof(of: release, from: .plugins)
+        let bundle = try local.proof(downloaded, of: release, from: .plugins)
         let checksumsName = ReleaseRepository.plugins.checksums(release)
         let checksums = try await local.download(
             checksumsName, of: release, from: .plugins, limit: local.limits.checksumBytes)
@@ -67,22 +63,14 @@ public struct LocalConnectorHost: Sendable {
     /// `link` is the one-time link from `MarfaAPI`'s `createConnectorHost` or `marfa hosts add`, which works once, for 15
     /// minutes. `arguments` go to the host's `install` after the link, such as `--no-service`. The script names a
     /// failure before it spends the link.
-    ///
-    /// A release that is not proved is refused as ``InstallFailure/Kind/proofUnavailable`` while
-    /// ``InstallConfiguration/requireReleaseProof`` is on. With it off, the script as published installs nothing unless
-    /// this Mac has the GitHub CLI or `cosign` to fetch and check the proof itself.
     public func install(
         _ release: ConnectorHostRelease, link: URL, arguments: [String] = [],
         progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) {
-        guard release.isProved || !configuration.requireReleaseProof else {
-            throw InstallFailure(
-                stage: .installing, kind: .proofUnavailable,
-                reason: "Connector host release \(release.version) was checked without its proof of who made it, so "
-                    + "nothing was installed.")
-        }
-        var environment = ["MARFA_CONNECTOR_HOST_VERSION": release.version]
-        environment["MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256"] = release.checksumsSHA256
+        let environment = [
+            "MARFA_CONNECTOR_HOST_VERSION": release.version,
+            "MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256": release.checksumsSHA256,
+        ]
         let folder = try local.privateFolder(.installing)
         let file = try local.write(release.script, named: "install.sh", in: folder, .installing)
         progress(.installing)

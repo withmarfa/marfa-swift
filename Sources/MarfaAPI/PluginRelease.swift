@@ -56,6 +56,8 @@ public struct PluginIndexEntry: Sendable, Hashable, Identifiable {
     let source: PluginReleaseTag
 
     /// The version of the release that lists it, such as `0.0.43`.
+    ///
+    /// The proof does not show that a release is the newest: GitHub's answer to that is trusted.
     public var release: String { source.version }
 
     public var id: String { name }
@@ -161,9 +163,9 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
     case releaseUntagged(address: String)
     /// The release serves no proof of who made it.
     case proofMissing(address: String)
-    /// The release's proof does not show that the plugins repository's release workflow made the file read.
+    /// The release is not proved to be made by withmarfa/plugins, or its index lists a bundle the proof does not name.
     case proofFailed(address: String, reason: String)
-    /// The release's proof could not be downloaded in up to three tries, so trying again later can work.
+    /// The release's proof could not be downloaded, so nothing shows who made the release.
     case proofUnavailable(address: String, reason: String)
     /// The bundle's SHA-256 is not the one the index lists.
     case digestMismatch(file: String, found: String, listed: String)
@@ -181,7 +183,7 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
                 + "in `v` and a version, or serve its \(PluginRelease.indexFile) as a redirect to such an address"
         case .proofMissing(let address): "the plugins release at \(address) has no proof of who made it"
         case .proofFailed(let address, let reason):
-            "nothing proves who made the plugins release at \(address): \(reason)"
+            "the plugins release at \(address) is not proved to be made by withmarfa/plugins: \(reason)"
         case .proofUnavailable(let address, let reason):
             "the proof of who made the plugins release at \(address) could not be downloaded: \(reason)"
         case .digestMismatch(let file, let found, let listed):
@@ -194,8 +196,11 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
 /// A plugins release, read the way `marfa plugins install` reads it.
 ///
 /// A release is a folder at one address: `plugins.json`, each bundle, and `attestation.sigstore.json`, the proof that
-/// the plugins repository's release workflow made them. Nothing is given back unless the proof holds for the file
-/// read, at any address.
+/// the plugins repository's release workflow made them. Nothing is given back that the proof does not name, at any
+/// address.
+///
+/// A fork's plugin, or one from a release before proofs, installs by giving its bundle file to
+/// ``Server/install(pluginBundle:expecting:timeout:)``.
 ///
 /// Reading sends no credential, so an address carrying a user name or password is refused before any request. A
 /// redirect is followed up to five times, but not to an address with a user name or password, and not from `https` to
@@ -217,8 +222,9 @@ public struct PluginRelease: Sendable {
     private let proofDownload: ProofDownload
     private let prove: ProofCheck
 
+    // The files `proof` names, once it holds for `index` in release `version`.
     typealias ProofCheck =
-        @Sendable (_ version: String, _ proof: Data, _ file: String, _ sha256: String) throws(ProofRefusal) -> Void
+        @Sendable (_ version: String, _ proof: Data, _ index: Data) throws(ProofRefusal) -> [ProvenFile]
 
     /// A release at `address`, or the latest release where it is `nil` or blank.
     ///
@@ -247,19 +253,22 @@ public struct PluginRelease: Sendable {
         self.prove = prove
     }
 
-    private static let provenByCore: ProofCheck = { version, proof, file, sha256 throws(ProofRefusal) in
-        _ = try provenFiles(.plugins, version: version, proof: proof, file: file, sha256: sha256)
+    private static let provenByCore: ProofCheck = { version, proof, index throws(ProofRefusal) in
+        try Marfa.provenFiles(.plugins, version: version, proof: proof, file: indexFile, sha256: sha256Hex(of: index))
     }
 
     /// The plugins the release lists, in its order.
     ///
     /// Throws ``PluginReleaseError/unreachable(address:reason:)`` when `plugins.json` cannot be read, is not in
     /// index format 1, or lists an entry this build cannot use, and another ``PluginReleaseError`` when the release's
-    /// proof does not hold for it.
+    /// proof cannot be downloaded, does not hold for `plugins.json`, or does not name each bundle with the SHA-256
+    /// listed.
     public func index() async throws(PluginReleaseError) -> [PluginIndexEntry] {
         let release = try await tagged()
         let bytes = try await get(Self.indexFile, of: release)
-        try await requireProof(of: Self.indexFile, sha256: sha256Hex(of: bytes), in: release)
+        let named = Set(
+            try await provenFiles(of: release, index: bytes)
+                .map { ProvenFile(name: $0.name, sha256: $0.sha256.lowercased()) })
         func unreachable(_ reason: String) -> PluginReleaseError {
             .unreachable(address: release.address, reason: reason)
         }
@@ -268,7 +277,15 @@ public struct PluginRelease: Sendable {
             guard index.format == 1 else {
                 throw unreachable("\(Self.indexFile) is not in index format 1, which this build reads")
             }
-            return try index.plugins.map { try Self.entry(from: $0, in: release) }
+            return try index.plugins.map { wire in
+                let entry = try Self.entry(from: wire, in: release)
+                guard named.contains(ProvenFile(name: entry.bundle, sha256: entry.sha256.lowercased())) else {
+                    throw PluginReleaseError.proofFailed(
+                        address: release.address,
+                        reason: "the proof does not name \(entry.bundle) with the SHA-256 \(Self.indexFile) lists")
+                }
+                return entry
+            }
         } catch let error as PluginReleaseError {
             throw error
         } catch {
@@ -279,8 +296,8 @@ public struct PluginRelease: Sendable {
     /// The bundle `entry` lists, read from the release that listed it, even when a newer one is now the latest.
     ///
     /// Throws ``PluginReleaseError/digestMismatch(file:found:listed:)`` for bytes that differ from the index's SHA-256,
-    /// ``PluginReleaseError/unreachable(address:reason:)`` for a bundle of another plugin or one this build cannot
-    /// read, and another ``PluginReleaseError`` when the release's proof does not hold for the bundle.
+    /// which the release's proof names, and ``PluginReleaseError/unreachable(address:reason:)`` for a bundle that
+    /// cannot be read or is of another plugin.
     public func bundle(for entry: PluginIndexEntry) async throws(PluginReleaseError) -> ReleasedPlugin {
         let file = entry.bundle
         let bytes = try await get(file, of: entry.source)
@@ -288,7 +305,6 @@ public struct PluginRelease: Sendable {
         guard found == entry.sha256.lowercased() else {
             throw .digestMismatch(file: file, found: found, listed: entry.sha256)
         }
-        try await requireProof(of: file, sha256: found, in: entry.source)
         func unreachable(_ reason: String) -> PluginReleaseError {
             .unreachable(address: entry.source.address, reason: reason)
         }
@@ -324,8 +340,8 @@ public struct PluginRelease: Sendable {
         }
     }
 
-    private func requireProof(of file: String, sha256: String, in release: PluginReleaseTag)
-        async throws(PluginReleaseError)
+    private func provenFiles(of release: PluginReleaseTag, index: Data) async throws(PluginReleaseError)
+        -> [ProvenFile]
     {
         let fetched = await proofDownload.fetch { timeLimit in
             await fetch(Self.proofFile, of: release, limit: ProofDownload.sizeLimit, timeLimit: timeLimit)
@@ -333,7 +349,7 @@ public struct PluginRelease: Sendable {
         switch fetched {
         case .success(let proof):
             do {
-                try prove(release.version, proof, file, sha256)
+                return try prove(release.version, proof, index)
             } catch {
                 throw .proofFailed(address: release.address, reason: error.reason)
             }
@@ -341,10 +357,8 @@ public struct PluginRelease: Sendable {
             throw .canceled
         case .failure(let failure) where failure.cause == .status(404):
             throw .proofMissing(address: release.address)
-        case .failure(let failure) where failure.isUnavailable:
-            throw .proofUnavailable(address: release.address, reason: failure.reason)
         case .failure(let failure):
-            throw .proofFailed(address: release.address, reason: failure.reason)
+            throw .proofUnavailable(address: release.address, reason: failure.reason)
         }
     }
 
@@ -515,7 +529,12 @@ public struct PluginRelease: Sendable {
 #if DEBUG
 extension PluginRelease {
     package static func unproved(address: String, timeout: Duration) throws(PluginReleaseError) -> PluginRelease {
-        try PluginRelease(address: address, through: nil, timeout: timeout) { _, _, _, _ in }
+        try PluginRelease(address: address, through: nil, timeout: timeout, prove: takingAnyProof)
+    }
+
+    static let takingAnyProof: ProofCheck = { _, _, index in
+        let listed = try? JSONDecoder().decode(IndexWire.self, from: index).plugins
+        return (listed ?? []).map { ProvenFile(name: $0.bundle, sha256: $0.sha256) }
     }
 }
 #endif

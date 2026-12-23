@@ -9,21 +9,15 @@ public struct ConnectorHostRelease: Sendable, Hashable {
     /// The release's version, such as `0.0.43`.
     public let version: String
     let script: Data
-    let checksumsSHA256: String?
-
-    /// Whether the release's proof of origin holds for its files.
-    ///
-    /// False only when ``InstallConfiguration/requireReleaseProof`` was off and the proof could not be fetched.
-    public var isProved: Bool { checksumsSHA256 != nil }
+    let checksumsSHA256: String
 }
 
 #if DEBUG
 extension ConnectorHostRelease {
-    package static func unchecked(version: String, isProved: Bool) -> ConnectorHostRelease {
+    package static func unchecked(version: String) -> ConnectorHostRelease {
         let script = "#!/bin/sh\necho 'marfa-connector-host: a stand-in release installs nothing.' >&2\nexit 1\n"
         return ConnectorHostRelease(
-            version: version, script: Data(script.utf8),
-            checksumsSHA256: isProved ? String(repeating: "0", count: 64) : nil)
+            version: version, script: Data(script.utf8), checksumsSHA256: String(repeating: "0", count: 64))
     }
 }
 #endif

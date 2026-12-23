@@ -6,6 +6,8 @@ package func sha256Hex(of data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
+package typealias ProvenFile = MarfaCore.ProvenFile
+
 package struct ProofRefusal: Error, Sendable, Hashable {
     package let reason: String
 
@@ -89,17 +91,19 @@ package struct ProofDownload: Sendable {
 
     // `attempt` downloads the proof once, within the time limit it is given.
     package func fetch(_ attempt: (Duration) async -> Result<Data, FetchFailure>) async -> Result<Data, FetchFailure> {
-        let deadline = now() + Self.budget
+        var left = Self.budget
+        let deadline = now() + left
         var waits = Self.waits[...]
         while true {
-            let fetched = await attempt(min(Self.tryLimit, now().duration(to: deadline)))
+            let fetched = await attempt(min(Self.tryLimit, left))
             guard case .failure(let failure) = fetched else { return fetched }
             if Task.isCancelled { return .failure(.canceled) }
             guard failure.isUnavailable, let wait = waits.popFirst() else { return fetched }
             let pause = max(wait, min(failure.retryAfter ?? .zero, Self.longestWait))
             do { try await sleep(pause) } catch { return .failure(.canceled) }
             // The Mac can sleep through the wait.
-            guard now() < deadline else { return fetched }
+            left = now().duration(to: deadline)
+            guard left > .zero else { return fetched }
         }
     }
 }
