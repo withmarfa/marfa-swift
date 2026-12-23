@@ -177,14 +177,15 @@ public final class CopyDriver: Sendable {
 
     /// Starts keeping `copy` in step, hydrating it as `hydration` says.
     ///
-    /// `afterDrain` gets the report of every drain the driver runs, before the driver releases writes on a spent key
-    /// and reads the counts, so what it changes in the queue shows in the same counts. It may write through the driver,
-    /// which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain, and
-    /// ``close()`` from it returns before the copy is closed.
+    /// `afterDrain` gets the report of every drain the driver finishes, before the driver releases writes on a spent
+    /// key and reads the counts, so what it changes in the queue shows in the same counts. It may write through the
+    /// driver, which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain,
+    /// and ``close()`` from it returns before the copy is closed.
     ///
-    /// The copy also drains by itself, such as when its server comes back, and `afterDrain` gets no report of that.
-    /// ``WorkingCopy/changes()`` tells the answers of such a drain that finishes. To find every answer in the queue,
-    /// use ``writeKeepingAnswer(_:)`` or ``AnsweredWrites/clearedByApp``.
+    /// It gets no report of a drain that ends in an error, though the server may have answered some writes first, or of
+    /// one the copy runs by itself, such as when its server comes back. ``WorkingCopy/changes()`` tells the answers of
+    /// any drain that finishes. To find every answer in the queue, use ``writeKeepingAnswer(_:)`` or
+    /// ``AnsweredWrites/clearedByApp``.
     ///
     /// Once the driver is closing or signing out, only a write made through the driver since the last drain began, or a
     /// released write on a spent key, runs another drain.
@@ -470,7 +471,7 @@ public final class CopyDriver: Sendable {
             case .parts(let parts): parts.queue
             }
         if touchesQueue || refusalMoved { await readCounts(duringDrain: false) }
-        // The core drains by itself only what an earlier drain left undelivered.
+        // The core drains by itself only after its server was lost or a drain left a write undelivered.
         let owed =
             arrived
             && state.withLock { state in

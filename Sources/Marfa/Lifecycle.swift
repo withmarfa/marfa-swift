@@ -316,7 +316,7 @@ final class Lifecycle: Sendable {
             state.mustPull = false
             state.needsHydration = false
             state.needed = nil
-            // A refused key outlives the sequences: only a new key lifts it.
+            // A refused key outlives the sequences.
             if !state.keyRefused { state.connection = follows ? .connecting : .local }
             if state.fills > 0 { startProgress(&state) }
             return (state.run, state.epoch, claimStream(&state))
