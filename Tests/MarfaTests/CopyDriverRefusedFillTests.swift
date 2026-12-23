@@ -56,8 +56,8 @@ extension ACopyDriverHydrating {
             if arrival == .beforeTheResume { try await use() }
             rig.driver.resume()
             if arrival == .afterTheResume {
-                try await eventually("needs a fill") {
-                    if case .needsHydration = rig.copy.lifecycle.connection { true } else { false }
+                try await eventually("told of the refused key") {
+                    if case .keyRefused = rig.copy.lifecycle.connection { true } else { false }
                 }
                 try await Task.sleep(for: .milliseconds(100))
                 #expect(rig.hydrations == 1, "filled again with the refused key")

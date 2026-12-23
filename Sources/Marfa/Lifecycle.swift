@@ -229,7 +229,7 @@ final class Lifecycle: Sendable {
         var needsHydration = false
         // Why the copy last needed a hydration, so the end of an `.offline` wait can say it again.
         var needed: MarfaError?
-        // Lets a first status read and a refused drain tell that a pull completed since they began, so they are stale.
+        // Lets a first status read and a refused drain tell that a pull completed since they began.
         var pulls = 0
         // The stream held or being taken, so no second one is taken beside it.
         var streamClaim: UUID?
@@ -631,9 +631,14 @@ final class Lifecycle: Sendable {
     func failed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, claim: UUID? = nil) {
         let error = error as? MarfaError ?? .store(message: "\(error)")
         locked { state in
-            guard state.active, !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
+            guard !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
                 keyEpoch == nil || keyEpoch == state.keyEpoch, claim == nil || state.streamClaim == claim
             else { return }
+            guard state.active else {
+                // The next sequence starts from this, so a refusal met while none is held is still told.
+                if epoch == nil, follows, error.isKeyRefusal { state.connection = .keyRefused(error) }
+                return
+            }
             guard follows else {
                 // Only a reader's watch, ended on a fault, fails here.
                 guard epoch != nil, reads, Self.failure(error) != .ignored else { return }
@@ -919,6 +924,7 @@ final class Lifecycle: Sendable {
                 cancelRetry(&state)
                 set(&state, .keyRefused(error))
             } else if error.isHydrationNeeded {
+                // A refusal newer than the pull is dropped too: the core's stream, which each pull reopens, tells it.
                 guard pulls == nil || pulls == state.pulls else { return }
                 state.mustPull = true
                 cancelDrain(&state)
