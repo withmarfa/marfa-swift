@@ -569,6 +569,23 @@ struct ServerTransferTests {
         #expect(report.created == 2 && script.confirms.count == 1)
     }
 
+    @Test func aRefusedConfirmOfATransferInAPhaseAddedSinceIsFollowed() async throws {
+        let script = TransferScript(
+            confirmOverride: { _ in transferRefusal(409, "transfer_not_previewed") },
+            override: { reads, script in
+                switch reads {
+                case 1: nil
+                case 2: script.reply(phase: "verifying")
+                default: script.reply(phase: "completed")
+                }
+            })
+        let prepared = try await prepare(script, file: try sheetFile())
+
+        let report = try await prepared.confirm()
+
+        #expect(report.created == 2 && script.confirms.count == 1)
+    }
+
     @Test func aStartThatIsAnsweredInFlightIsSentAgainUnderTheSameKey() async throws {
         let script = TransferScript(startOverride: { starts in
             switch starts {

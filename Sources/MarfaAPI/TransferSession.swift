@@ -233,8 +233,8 @@ struct TransferSession: Sendable {
             switch reading.phase {
             case .completed: return reading
             case .failed, .expired, .canceled: throw TransferFailure(ending: reading)
-            case .queued, .reading, .writing: break
-            case .previewed, .other: throw TransferFailure(request: cause, id: id, transfer: reading)
+            case .queued, .reading, .writing, .other: break
+            case .previewed: throw TransferFailure(request: cause, id: id, transfer: reading)
             }
         }
         return try await finish(id, progress)
