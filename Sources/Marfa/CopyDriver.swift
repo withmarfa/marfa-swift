@@ -51,10 +51,9 @@ public struct CopyHydration: Sendable, Hashable {
 /// than a rate limit asks, and stops after a refused key until ``use(_:)`` gives the copy a new one.
 ///
 /// It drains the queue a short while after the last write made through it, and at once when a hydration it runs
-/// succeeds or the copy starts following its server with a write to send, such as one an earlier run left. It releases
-/// a write blocked on a spent key once after a drain that ran, unless the app names it through ``neverRelease(_:)``,
-/// and catches up at once when the network path becomes satisfied, when the Mac wakes, and on iOS when the app returns
-/// to the foreground.
+/// succeeds or the copy starts following with a write to send. It releases a write blocked on a spent key once after a
+/// drain that ran, unless the app names it through ``neverRelease(_:)``, and catches up at once when the network path
+/// becomes satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
