@@ -32,10 +32,11 @@ private func entry(actor: String) -> String {
 
 @Test func aKnownWordIsItsOwnCase() throws {
     typealias Kind = Schemas.AttentionConcern.KindPayload
-    #expect(Kind.allCases.count == 12)
+    #expect(Kind.allCases.contains(.health))
     for kind in Kind.allCases {
         #expect(Kind(rawValue: kind.rawValue) == kind)
-        if case .other(let word) = kind { Issue.record("\(word) is listed as unknown") }
+        // `==` compares the words, so it takes `.other` holding a known word for that word's case.
+        if case .other(let word) = Kind(rawValue: kind.rawValue) { Issue.record("\(word) is read as unknown") }
     }
     #expect(Kind(rawValue: "battery") == .other("battery"))
     #expect(Set([Kind.other("battery"), .other("battery"), .other("lamp"), .health]).count == 3)

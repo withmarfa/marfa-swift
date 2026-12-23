@@ -1,6 +1,6 @@
 // A list of words in the document becomes a Swift enum that keeps a word added since in `.other`. Two kinds do not
 // take every word:
-// 1. The codes of a refusal, which the contract calls a closed set, stay closed.
+// 1. A refusal's `error.code`, which the contract calls a closed set, stays closed.
 // 2. A list that tells the members of a oneOf or anyOf apart, which the generated union reads by trying each member,
 //    refuses its siblings' words. One that holds a single word stays closed.
 const closedMark = "marfa-closed";
@@ -89,22 +89,23 @@ export function openLists(text, file) {
       written.push(line);
       continue;
     }
+    const source = lines[index - 1]?.match(/Generated from `([^`]+)`/)?.[1] ?? name;
     const cases = [];
     for (index += 1; lines[index] !== `${indent}}`; index += 1) {
       const [, label, word] = lines[index]?.match(/^ +case (\S+) = "(.*)"$/) ?? [];
       if (label === undefined)
-        throw new Error(`${file}:${index + 1}: ${name} holds a line this generator does not know: ${lines[index]?.trim()}`);
+        throw new Error(`${file}:${index + 1}: ${source} holds a line this generator does not know: ${lines[index]?.trim()}`);
       cases.push({ label, word });
     }
     const refused = cases.filter(({ word }) => word.startsWith(refusedMark));
     const known = cases.filter(({ word }) => word !== closedMark && !word.startsWith(refusedMark));
-    if (known.length === 0) throw new Error(`${file}: ${name} lists no word`);
+    if (known.length === 0) throw new Error(`${file}: ${source} lists no word`);
     if (cases.some(({ word }) => word === closedMark)) {
       written.push(line, ...known.map(({ label, word }) => `${indent}    case ${label} = "${word}"`), `${indent}}`);
       continue;
     }
     if (known.some(({ label }) => /^`?other`?$/.test(label)))
-      throw new Error(`${file}: ${name} lists a word whose case would be \`other\``);
+      throw new Error(`${file}: ${source} lists a word whose case would be \`other\`, the case for a word this build does not know`);
     written.push(
       ...[
         `@frozen public enum ${name}: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {`,
