@@ -46,7 +46,7 @@ scripts/lint.sh                               # before every push
   - A cancel or a time limit signals the process group the package started, never a process by name.
 - **`MarfaError.fixedText`** is what an app may send to its own reporting tool. Its type and sentence never include a value the error carries, and a server code passes only through `FixedErrorText.isCode`. The package itself sends nothing and carries no reporting code.
 - **`Server.install(pluginBundle:)` sends the bundle's bytes unchanged,** because the server records their SHA-256 as the plugin's `fingerprint`. The generated `installPlugin` encodes the bundle again, so do not use it for this.
-- **`PluginRelease` keeps the rules of `marfa plugins install`:** `cli/plugins-install-name`, `cli/plugins-install-tag`, `cli/plugins-install-untagged`, `cli/plugins-install-proof`, `cli/plugins-install-proof-absent`, `cli/plugins-install-unreachable`, `cli/plugins-address-credential`, `cli/plugins-address-unread` and `cli/plugins-install-digest` in marfa's `conformance/spec/cli.md`.
+- **`PluginRelease` keeps the rules of `marfa plugins install`:** `cli/plugins-install-name`, `cli/plugins-install-tag`, `cli/plugins-install-untagged`, `cli/plugins-install-proof`, `cli/plugins-install-proof-absent`, `cli/plugins-install-unreachable`, `cli/plugins-address-credential` and `cli/plugins-address-unread` in marfa's `conformance/spec/cli.md`.
 - **`ProofDownload` in `Marfa` is the one policy for downloading a release's proof,** for `MarfaInstall` and `PluginRelease` alike: its tries, waits and budget, and which failures are tried again.
 - Swift 6 language mode, except the generated glue, which is not Swift 6 clean.
 
