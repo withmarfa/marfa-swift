@@ -11234,7 +11234,7 @@ public struct Refusal: Equatable, Hashable {
     public var code: String?
     public var message: String?
     /**
-     * Each property the server would not take, and why.
+     * Each fault the server named in `details.errors`, by its `path`, and why.
      */
     public var fields: [FieldRefusal]
     /**
@@ -11260,7 +11260,7 @@ public struct Refusal: Equatable, Hashable {
          * The code in the server's envelope, where the server refused it.
          */code: String?, message: String?, 
         /**
-         * Each property the server would not take, and why.
+         * Each fault the server named in `details.errors`, by its `path`, and why.
          */fields: [FieldRefusal], 
         /**
          * The row the write named is in the bin, and can be restored.
