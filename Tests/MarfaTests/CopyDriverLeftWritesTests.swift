@@ -1,0 +1,105 @@
+#if DEBUG
+import Foundation
+import MarfaCore
+import MarfaTesting
+import Testing
+
+@testable import Marfa
+
+extension ACopyDriverHydrating {
+    static func flap(_ rig: Rig) async throws {
+        for _ in 0..<3 {
+            await rig.core.change(0, .serverUnreachable(reason: offline, cursor: "1"))
+            try await eventually("offline") {
+                if case .offline = rig.copy.lifecycle.connection { true } else { false }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+            await rig.core.change(0, .serverReachable(cursor: "1"))
+            try await eventually("following again") { rig.copy.lifecycle.connection == .following }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    @Test func aDriverSendsWhatAnEarlierRunLeftOnceTheCopyFollows() async throws {
+        let writes = try await Self.unanswered()
+        let core = FakeCore.writer()
+        core.state.withLock { $0.queued = writes }
+        let rig = Self.rig(core)
+        try await eventually("drained") { rig.drains == 1 }
+        #expect(rig.clock.waiting == 0, "the drain waited")
+        // Still unanswered, so each return of the stream sends it once more, and no more than once.
+        try await Self.flap(rig)
+        #expect(rig.drains == 4)
+        await rig.driver.close()
+    }
+
+    @Test func aDriverWithNothingToSendAsksForNoDrain() async throws {
+        let rig = Self.rig()
+        try await eventually("following") { rig.copy.lifecycle.connection == .following }
+        try await Self.flap(rig)
+        #expect(rig.drains == 0)
+        await rig.driver.close()
+    }
+
+    @Test func aWriteTheServerRefusedIsNotDrainedForAsTheStreamComesAndGoes() async throws {
+        var writes = try await Self.unanswered()
+        for index in writes.indices {
+            writes[index].verdict = Marfa.Verdict.refused(Marfa.Refusal(reason: "no", code: "no", message: "no")).core
+        }
+        let core = FakeCore.writer()
+        core.state.withLock { [writes] in $0.queued = writes }
+        let rig = Self.rig(core)
+        try await eventually("read") { rig.driver.standings.count == 2 }
+        try await Self.flap(rig)
+        #expect(rig.drains == 0)
+        await rig.driver.close()
+    }
+
+    @Test func aHeldDriverSendsNothingOnceTheCopyFollows() async throws {
+        let writes = try await Self.unanswered()
+        let pull = DispatchSemaphore(value: 0)
+        defer { pull.signal() }
+        let core = FakeCore.writer()
+        core.state.withLock {
+            $0.queued = writes
+            $0.catchUpScript = [(pull, nil)]
+        }
+        let rig = Self.rig(core)
+        await rig.driver.hold()
+        let updates = Updates(rig.copy.updates())
+        pull.signal()
+        try await eventually("following") { updates.connection == .following }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.drains == 0)
+        // The witness: the same queue is drained once the hold ends.
+        rig.driver.resume()
+        try await eventually("drained") { rig.drains >= 1 }
+        updates.cancel()
+        await rig.driver.close()
+    }
+}
+
+extension ACopyDriver {
+    @Test(arguments: [Marfa.Verdict.blocked(reason: .keySpent), nil])
+    func aNewDriverSendsAndReleasesWhatItFindsWithNoOtherCall(left: Marfa.Verdict?) async throws {
+        let fake = WorkingCopy.fake(itemTypes: [Self.noteType])
+        fake.verdict = { _ in left }
+        _ = try await fake.copy.items.create(Draft(type: "core.note", properties: ["title": "A", "body": "a"]))
+        _ = try await fake.copy.queue.drain()
+        #expect(try await fake.copy.queue.all().map(\.verdict) == [left])
+        fake.verdict = { _ in .accepted }
+
+        let driver = CopyDriver(
+            copy: fake.copy, hydrating: CopyHydration(types: ["*"], tier: .all), pace: Self.pace,
+            clock: .init(ManualClock()), platform: .silent)
+        let updates = Updates(fake.copy.updates())
+        try await eventually("the fake copy's first update") { !updates.all.isEmpty }
+        fake.sendUpdate(CopyUpdate(reread: .everything, connection: .following))
+
+        try await eventually("sent") { try await fake.copy.queue.all().isEmpty }
+        #expect(fake.writes.map(\.verdict) == [.accepted])
+        updates.cancel()
+        await driver.close()
+    }
+}
+#endif
