@@ -1,0 +1,24 @@
+#if os(macOS)
+import Foundation
+
+/// A connector host release that ``LocalConnectorHost/checkRelease(progress:)`` checked, to give to
+/// ``LocalConnectorHost/install(_:link:arguments:progress:)``.
+///
+/// It holds the install script the check downloaded, so that script is what runs, whatever the server serves later.
+public struct ConnectorHostRelease: Sendable, Hashable {
+    /// The release's version, such as `0.0.43`.
+    public let version: String
+    let script: Data
+    let checksumsSHA256: String
+}
+
+#if DEBUG
+extension ConnectorHostRelease {
+    package static func unchecked(version: String) -> ConnectorHostRelease {
+        let script = "#!/bin/sh\necho 'marfa-connector-host: a stand-in release installs nothing.' >&2\nexit 1\n"
+        return ConnectorHostRelease(
+            version: version, script: Data(script.utf8), checksumsSHA256: String(repeating: "0", count: 64))
+    }
+}
+#endif
+#endif

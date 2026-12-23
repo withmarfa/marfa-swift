@@ -26,11 +26,11 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///
     /// An install refuses one that is not digits and dots, such as `v0.0.137`.
     public var release: String?
-    /// A connector host release to install, such as `0.0.42`, or `nil` for the newest.
+    /// A connector host release to install, such as `0.0.43`, or `nil` for the newest.
     ///
-    /// An install refuses one that is not digits and dots, such as `v0.0.42`.
+    /// ``LocalConnectorHost/checkRelease(progress:)`` refuses one that is not digits and dots, such as `v0.0.43`.
     public var connectorHostRelease: String?
-    /// Whether an install stops when the release's proof of origin cannot be fetched.
+    /// Whether Marfa's own install stops when the release's proof of origin cannot be fetched.
     ///
     /// Each install runs the install script the release itself carries, and checks what it downloads first:
     ///
@@ -42,13 +42,13 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///   GitHub's download servers and the network are not trusted.
     ///
     /// A proof that does not hold, or that GitHub does not serve, always stops the install, as
-    /// ``InstallFailure/Kind/proofFailed``. With this on, the default, a proof that cannot be fetched, for no connection,
-    /// a time-out, a rate limit or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``.
+    /// ``InstallFailure/Kind/proofFailed``. A proof that cannot be fetched in up to three tries, for no connection, a
+    /// time-out, a rate limit or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``: the connector
+    /// host's always, and Marfa's while this is on, the default.
     ///
-    /// With it off, such an install runs the script as GitHub's servers gave it, with nothing to prove who made it:
-    /// Marfa's is checked only against the release's own checksum file, and the connector host's not at all. The
+    /// With it off, Marfa's install then runs the script as GitHub's servers gave it, with nothing to prove who made
+    /// it, checked only against the release's own checksum file, and ``LocalMarfa/Progress/warning(_:)`` says so. The
     /// script's own check with the GitHub CLI or `cosign` adds nothing, since the unchecked script runs it.
-    /// ``LocalMarfa/Progress/warning(_:)`` and ``LocalConnectorHost/Progress/warning(_:)`` say so.
     public var requireReleaseProof: Bool
     /// The connector host's folder, as `MARFA_CONNECTOR_HOST_HOME`, or `nil` for the host's own default,
     /// `Library/Application Support/Marfa/Connector Host` in ``home``.

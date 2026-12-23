@@ -1,6 +1,6 @@
 #if os(macOS)
-import CryptoKit
 import Foundation
+import Marfa
 
 enum ReleaseRepository: Sendable {
     case marfa
@@ -100,14 +100,6 @@ extension FileDigest {
     }
 }
 
-func sha256Hex(of data: Data) -> String {
-    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-}
-
-struct ProofRefusal: Error, Sendable, Hashable {
-    let reason: String
-}
-
 protocol ProofChecker: Sendable {
     func provenFiles(_ repository: ReleaseRepository, release: String, bundle: Data, covering file: FileDigest)
         throws(ProofRefusal) -> [FileDigest]
@@ -175,38 +167,31 @@ extension LocalMarfa {
         }
     }
 
-    // `nil` when the proof cannot be fetched and the configuration lets the install go on without it.
-    func proof(of release: String, from repository: ReleaseRepository, warn: (String) -> Void)
-        async throws(InstallFailure) -> Data?
-    {
+    func downloadProof(of release: String, from repository: ReleaseRepository) async -> Result<Data, FetchFailure> {
         let address = repository.file(repository.proof(release), of: release)
-        switch await fetcher.fetch(address, limit: limits.proofBytes, timeLimit: limits.fetch) {
+        return await proofDownload.fetch { timeLimit in
+            await fetcher.fetch(address, limit: ProofDownload.sizeLimit, timeLimit: timeLimit)
+        }
+    }
+
+    func proof(_ downloaded: Result<Data, FetchFailure>, of release: String, from repository: ReleaseRepository)
+        throws(InstallFailure) -> Data
+    {
+        switch downloaded {
         case .success(let bundle):
             return bundle
+        case .failure(let failure) where failure.cause == .canceled:
+            throw .downloading(failure)
+        case .failure(let failure) where failure.isUnavailable:
+            throw InstallFailure(
+                stage: .downloading, kind: .proofUnavailable,
+                reason: "The proof of who made \(repository.named(release)) could not be fetched, so nothing was "
+                    + "installed. \(failure.reason)")
         case .failure(let failure):
-            switch failure.cause {
-            case .canceled:
-                throw .downloading(failure)
-            case .unreachable, .status(408), .status(429), .status(500...599):
-                let why = "The proof of who made \(repository.named(release)) could not be fetched"
-                guard !configuration.requireReleaseProof else {
-                    throw InstallFailure(
-                        stage: .downloading, kind: .proofUnavailable,
-                        reason: "\(why), so nothing was installed. \(failure.reason)")
-                }
-                let checked =
-                    switch repository {
-                    case .marfa: "checked only against the release's own checksum file"
-                    case .plugins: "unchecked"
-                    }
-                warn("\(why), so its install script runs \(checked). \(failure.reason)")
-                return nil
-            case .status, .tooLarge:
-                throw InstallFailure(
-                    stage: .downloading, kind: .proofFailed,
-                    reason: "\(capitalized(repository.named(release))) has no proof of who made it that can be "
-                        + "checked, so nothing was installed. \(failure.reason)")
-            }
+            throw InstallFailure(
+                stage: .downloading, kind: .proofFailed,
+                reason: "\(capitalized(repository.named(release))) has no proof of who made it that can be "
+                    + "checked, so nothing was installed. \(failure.reason)")
         }
     }
 

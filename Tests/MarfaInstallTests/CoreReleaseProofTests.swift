@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Testing
 
 @testable import MarfaInstall
@@ -108,7 +109,7 @@ struct CoreReleaseProofTests {
         let runner = FakeRunner()
         try await LocalConnectorHost(
             configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
-        ).install(link: URL(filePath: "/"))
+        ).checkAndInstall()
         let environment = try #require(runner.runs.first?.environment)
         #expect(environment["MARFA_CONNECTOR_HOST_VERSION"] == "0.0.43")
         #expect(environment["MARFA_CONNECTOR_HOST_CHECKSUMS_SHA256"] == sha256Hex(of: checksums))
@@ -125,7 +126,7 @@ struct CoreReleaseProofTests {
         let failed = await #expect(throws: InstallFailure.self) {
             try await LocalConnectorHost(
                 configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
-            ).install(link: URL(filePath: "/"))
+            ).checkAndInstall()
         }
         #expect(failed?.kind == .proofFailed)
         #expect(

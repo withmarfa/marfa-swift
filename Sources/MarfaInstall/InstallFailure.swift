@@ -45,12 +45,13 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// release's workflow made, whatever ``InstallConfiguration/requireReleaseProof`` says. Offer no way past it,
         /// and do not run the same install again.
         case proofFailed
-        /// The release's proof of origin could not be fetched, for no connection, a time-out, a rate limit or a server
-        /// error, so nothing was run.
+        /// The release's proof of origin could not be fetched in up to three tries over at most 90 seconds, for no
+        /// connection, a time-out, a rate limit or a server error, so nothing was run.
         ///
-        /// A download server or network can cause this on purpose. An app may ask the person whether to install
-        /// without it, and if they agree, run the install again with ``InstallConfiguration/requireReleaseProof`` off,
-        /// which runs the script with nothing to prove who made it.
+        /// A download server or network can cause this on purpose. For ``LocalMarfa``, an app may ask the person whether
+        /// to install without it, and if they agree, run the install again with
+        /// ``InstallConfiguration/requireReleaseProof`` off, which runs the script with nothing to prove who made it.
+        /// ``LocalConnectorHost`` has no way past it: check again later.
         case proofUnavailable
         /// The program was ended by a signal from elsewhere.
         case killed

@@ -1,0 +1,122 @@
+{
+  "format": 1,
+  "name": "apple-voice-memos",
+  "title": "Apple Voice Memos",
+  "description": "Recordings and folders from Apple Voice Memos on a Mac, with each recording's transcript as its body, read through the Apple bridge.",
+  "mark": "simple-icons:apple",
+  "maker": "WithMarfa",
+  "marfa": "0.0.123",
+  "version": "0.0.43",
+  "types": [
+    {
+      "id": "apple.voice_memos.folder",
+      "label": "Apple Voice Memos Folder",
+      "description": "A folder in Apple Voice Memos on a Mac, read through the Apple bridge. Its recordings join it with in-collection.",
+      "parent": "core.collection",
+      "link_field": "folder_id",
+      "fields": {
+        "folder_id": {
+          "type": "string",
+          "description": "Voice Memos' own identifier for the folder, an uppercase UUID."
+        }
+      },
+      "display_hints": {
+        "title_field": "title"
+      },
+      "guidance": "**Use for:** a folder in Apple Voice Memos on the owner's Mac. It is read only: Marfa never changes a folder in Voice Memos. Its recordings join it with `in-collection`. Recently Deleted and Captured on Watch are not folders here.\n\n**Fields:** `title` is the folder's name, and `folder_id` is Voice Memos' identifier for it.\n\n**Gone:** a folder deleted in Voice Memos is archived, and comes back active if Voice Memos holds it again."
+    },
+    {
+      "id": "apple.voice_memos.recording",
+      "label": "Apple Voice Memos Recording",
+      "description": "A recording in Apple Voice Memos on a Mac, read through the Apple bridge: its title is the recording's name and its body is Apple's transcript, when Voice Memos has made one.",
+      "parent": "core.note",
+      "link_field": "recording_id",
+      "fields": {
+        "recording_id": {
+          "type": "string",
+          "description": "Voice Memos' own identifier for the recording, an uppercase UUID that is the same on every device."
+        },
+        "recorded_at": {
+          "type": "datetime",
+          "description": "When the recording was made."
+        },
+        "duration_seconds": {
+          "type": "number",
+          "description": "The length of the recording, in seconds."
+        },
+        "folder_id": {
+          "type": "string",
+          "description": "Voice Memos' identifier for the folder that holds the recording."
+        },
+        "folder": {
+          "type": "string",
+          "description": "The name of that folder."
+        },
+        "transcript_state": {
+          "type": "string",
+          "description": "Whether Marfa has the transcript: present, none (the audio holds no transcript), unknown (the audio is not on this Mac or not settled, so Marfa keeps the body it holds) or unreadable (the transcript could not be decoded, so Marfa keeps the body it holds)."
+        },
+        "transcript_language": {
+          "type": "string",
+          "description": "The locale of the transcript, such as en-GB."
+        }
+      },
+      "display_hints": {
+        "title_field": "title"
+      },
+      "guidance": "**Use for:** a recording in Apple Voice Memos on the owner's Mac. It is read only: Marfa never changes Voice Memos, so an edit to a field is put back at the next run. Its folder joins it with `in-collection`. A favorite recording carries the `favorite` tag, and unfavoriting it removes the tag. A `favorite` tag you add stays; one you remove comes back while it is a favorite.\n\n**Fields:** `title` is the recording's name, and `body` is Apple's transcript. `transcript_state` says whether Marfa has the transcript: `present`; `none`, the audio holds none; `unknown`, the audio is not on this Mac or not settled; or `unreadable`. For `unknown` and `unreadable` the body Marfa holds stays. A transcript made later fills the body at the next run. `recorded_at`, `duration_seconds` (seconds), `folder` and `transcript_language` come from Voice Memos.\n\n**Gone:** a recording deleted in Voice Memos, which moves to Recently Deleted, is archived and comes back active if Voice Memos serves it again."
+    }
+  ],
+  "edge_types": [],
+  "connector": {
+    "source": "apple-voice-memos",
+    "source_name": "Apple Voice Memos",
+    "source_mark": "simple-icons:apple",
+    "kinds": [
+      {
+        "name": "recording",
+        "type": "apple.voice_memos.recording",
+        "direction": "in",
+        "favorite": true
+      },
+      {
+        "name": "folder",
+        "type": "apple.voice_memos.folder",
+        "direction": "in"
+      }
+    ],
+    "edge_types": [
+      "in-collection"
+    ],
+    "settings": [
+      {
+        "name": "apple_bridge_key",
+        "label": "Apple bridge key",
+        "kind": "text",
+        "secret": true,
+        "required": true
+      },
+      {
+        "name": "apple_bridge_port",
+        "label": "Apple bridge port",
+        "kind": "number",
+        "default": 47219,
+        "required": false
+      },
+      {
+        "name": "apple_voice_memos_confirm_archives",
+        "label": "Confirm a large batch of archives",
+        "kind": "text",
+        "required": false
+      }
+    ],
+    "runs": {
+      "on": "host"
+    },
+    "code": {
+      "url": "https://github.com/withmarfa/plugins/releases/download/v0.0.43/apple-voice-memos-0.0.43.connector.mjs",
+      "sha256": "fb3a006469ded6e7a0a4447e37e74641fd61def8d824b0de4550add7a4690fb4",
+      "size": 2118569
+    }
+  }
+}

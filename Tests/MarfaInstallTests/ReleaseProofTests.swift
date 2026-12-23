@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Testing
 
 @testable import MarfaInstall
@@ -31,13 +32,16 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
         do throws(InstallFailure) {
             switch self {
             case .marfa:
-                try await LocalMarfa(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
-                    .installPrograms { if case .warning(let text) = $0 { warnings.add(text) } }
-            case .connectorHost:
-                try await LocalConnectorHost(
-                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker
+                try await LocalMarfa(
+                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
+                    proofDownload: .withoutWaiting
                 )
-                .install(link: URL(filePath: "/")) { if case .warning(let text) = $0 { warnings.add(text) } }
+                .installPrograms { if case .warning(let text) = $0 { warnings.add(text) } }
+            case .connectorHost:
+                let host = LocalConnectorHost(
+                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
+                    proofDownload: .withoutWaiting)
+                try await host.checkAndInstall()
             }
             return nil
         } catch {
@@ -102,9 +106,10 @@ struct ReleaseProofTests {
             release.answers[install.repository.proof(release.version)] = .failure(failure)
             let runner = FakeRunner()
             let checker = FakeChecker()
-            let failed = try #require(
-                await install.run(settings, runner: runner, fetcher: FakeFetcher(release), checker: checker))
+            let fetcher = FakeFetcher(release)
+            let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: checker))
             #expect(failed.kind == .proofFailed && failed.stage == .downloading, "required: \(required)")
+            #expect(fetcher.tries(of: install.repository.proof(release.version)) == 1)
             #expect(
                 failed.reason
                     == "\(install.named) 0.0.137 has no proof of who made it that can be checked, so nothing was "
@@ -113,52 +118,65 @@ struct ReleaseProofTests {
         }
     }
 
-    @Test(arguments: Install.allCases, unfetchedProofs)
-    func aProofThatCannotBeFetchedStopsTheInstallWhenRequired(_ install: Install, failure: FetchFailure)
-        async throws
-    {
+    @Test(arguments: [(Install.marfa, true), (.connectorHost, true), (.connectorHost, false)], unfetchedProofs)
+    func aProofThatCannotBeFetchedStopsMarfasInstallWhenRequiredAndTheConnectorHostsAlways(
+        _ run: (install: Install, required: Bool), failure: FetchFailure
+    ) async throws {
+        let install = run.install
+        var settings = settings
+        settings.requireReleaseProof = run.required
         var release = FakeRelease()
         release.answers[install.repository.proof(release.version)] = .failure(failure)
         let runner = FakeRunner()
         let checker = FakeChecker()
-        let failed = try #require(
-            await install.run(settings, runner: runner, fetcher: FakeFetcher(release), checker: checker))
+        let fetcher = FakeFetcher(release)
+        let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: checker))
         #expect(failed.kind == .proofUnavailable && failed.stage == .downloading)
+        #expect(fetcher.tries(of: install.repository.proof(release.version)) == 3)
         #expect(failed.reason.hasPrefix("The proof of who made "))
         #expect(failed.reason.hasSuffix(" could not be fetched, so nothing was installed. \(failure.reason)"))
         #expect(runner.runs.isEmpty && checker.checks.isEmpty)
     }
 
-    @Test(arguments: Install.allCases, unfetchedProofs)
-    func aProofThatCannotBeFetchedRunsTheScriptUnprovenWithAWarningWhenNotRequired(
-        _ install: Install, failure: FetchFailure
-    ) async throws {
+    @Test(arguments: unfetchedProofs)
+    func aProofThatCannotBeFetchedRunsMarfasScriptUnprovenWithAWarningWhenNotRequired(failure: FetchFailure)
+        async throws
+    {
         var settings = settings
         settings.requireReleaseProof = false
         var release = FakeRelease()
-        release.answers[install.repository.proof(release.version)] = .failure(failure)
+        release.answers[ReleaseRepository.marfa.proof(release.version)] = .failure(failure)
         let runner = FakeRunner()
-        let fetcher = FakeFetcher(release)
+        let warnings = Recorded<String>()
+        let failed = await Install.marfa.run(
+            settings, runner: runner, fetcher: FakeFetcher(release), checker: FakeChecker(), warnings: warnings)
+        #expect(failed == nil)
+        let environment = try #require(runner.runs.first).environment
+        #expect(environment["MARFA_VERSION"] == "0.0.137" && environment["MARFA_CHECKSUMS_SHA256"] == nil)
+        #expect(
+            warnings.all == [
+                "The proof of who made Marfa release 0.0.137 could not be fetched, so its install script runs checked "
+                    + "only against the release's own checksum file. \(failure.reason)"
+            ])
+    }
+
+    @Test(arguments: Install.allCases)
+    func aProofFetchedOnTheSecondTryInstallsAsProved(_ install: Install) async throws {
+        let release = FakeRelease()
+        let proof = install.repository.proof(release.version)
+        let busy = Recorded<URL>()
+        let fetcher = FakeFetcher { address in
+            guard address.lastPathComponent == proof, busy.all.isEmpty else { return release.answer(address) }
+            busy.add(address)
+            return .failure(.status(503, address))
+        }
+        let runner = FakeRunner()
         let warnings = Recorded<String>()
         let failed = await install.run(
             settings, runner: runner, fetcher: fetcher, checker: FakeChecker(), warnings: warnings)
-        #expect(failed == nil)
-        let environment = try #require(runner.runs.first).environment
-        #expect(environment[install.versionVariable] == "0.0.137")
-        #expect(environment[install.digestVariable] == nil)
-        let unproven =
-            switch install {
-            case .marfa:
-                "The proof of who made Marfa release 0.0.137 could not be fetched, so its install script runs checked "
-                    + "only against the release's own checksum file."
-            case .connectorHost:
-                "The proof of who made connector host release 0.0.137 could not be fetched, so its install script "
-                    + "runs unchecked."
-            }
-        #expect(warnings.all == ["\(unproven) \(failure.reason)"])
-        if install == .connectorHost {
-            #expect(!fetcher.downloaded.map(\.lastPathComponent).contains("checksums.txt"))
-        }
+        #expect(failed == nil && warnings.all.isEmpty)
+        #expect(fetcher.tries(of: proof) == 2)
+        #expect(runner.runs.first?.environment[install.digestVariable] != nil)
     }
 
     @Test(arguments: Install.allCases, [true, false])

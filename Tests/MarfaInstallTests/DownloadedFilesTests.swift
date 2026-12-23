@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Synchronization
 import Testing
 
@@ -7,7 +8,7 @@ import Testing
 
 private enum Answer: Sendable {
     case file(Data, length: Bool)
-    case status(Int)
+    case status(Int, [String: String] = [:])
     case redirect(URL)
     case fails
 }
@@ -34,8 +35,8 @@ private final class StubbedNetwork: URLProtocol {
             client.urlProtocol(self, didReceive: respond(200, headers), cacheStoragePolicy: .notAllowed)
             client.urlProtocol(self, didLoad: data)
             client.urlProtocolDidFinishLoading(self)
-        case .status(let status):
-            client.urlProtocol(self, didReceive: respond(status), cacheStoragePolicy: .notAllowed)
+        case .status(let status, let headers):
+            client.urlProtocol(self, didReceive: respond(status, headers), cacheStoragePolicy: .notAllowed)
             client.urlProtocolDidFinishLoading(self)
         case .redirect(let target):
             var redirected = request
@@ -80,6 +81,15 @@ struct DownloadedFilesTests {
         let (fetcher, address) = stubbed { _ in .status(404) }
         let failure = await fetcher.fetch(address, limit: 1024, timeLimit: .seconds(10)).failure
         #expect(failure == FetchFailure(cause: .status(404), reason: "\(address.absoluteString) answered 404."))
+    }
+
+    @Test func aBusyServersRetryAfterIsKeptAsSecondsOrFromADate() async throws {
+        for (retryAfter, seconds) in [("7", 7), ("Wed, 23 Dec 2026 10:00:09 GMT", 9)] {
+            let headers = ["Retry-After": retryAfter, "Date": "Wed, 23 Dec 2026 10:00:00 GMT"]
+            let (fetcher, address) = stubbed { _ in .status(429, headers) }
+            let failure = await fetcher.fetch(address, limit: 1024, timeLimit: .seconds(10)).failure
+            #expect(failure?.retryAfter == .seconds(seconds), "\(retryAfter)")
+        }
     }
 
     @Test func aNetworkThatFailsIsUnreachable() async throws {
