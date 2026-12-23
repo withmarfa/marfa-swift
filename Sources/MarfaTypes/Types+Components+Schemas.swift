@@ -3649,20 +3649,22 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/status`.
                 public var status: Components.Schemas.Health.BackupsPayload.StatusPayload
-                /// Why backups are `off` or `failing`: `no_backup_destination` when no destination is set, `destination_unusable` when the one set can't be used, or `turned_off` when `backup_interval_seconds` is 0. `destination_unusable` wins if both apply.
+                /// Why backups are `off` or `failing`: `no_backup_destination` when none is set, `destination_opening` while Marfa opens a new one, `destination_unusable` when it can't be used, or `turned_off` when only a `backup_interval_seconds` of 0 stops them.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/reason`.
                 @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
                     case noBackupDestination
                     case turnedOff
+                    case destinationOpening
                     case destinationUnusable
                     /// A value this build does not know, as the server names it.
                     case other(Swift.String)
-                    public static var allCases: [Self] { [.noBackupDestination, .turnedOff, .destinationUnusable] }
+                    public static var allCases: [Self] { [.noBackupDestination, .turnedOff, .destinationOpening, .destinationUnusable] }
                     public init(rawValue: Swift.String) {
                         switch rawValue {
                         case "no_backup_destination": self = .noBackupDestination
                         case "turned_off": self = .turnedOff
+                        case "destination_opening": self = .destinationOpening
                         case "destination_unusable": self = .destinationUnusable
                         default: self = .other(rawValue)
                         }
@@ -3671,12 +3673,13 @@ extension Components {
                         switch self {
                         case .noBackupDestination: "no_backup_destination"
                         case .turnedOff: "turned_off"
+                        case .destinationOpening: "destination_opening"
                         case .destinationUnusable: "destination_unusable"
                         case .other(let word): word
                         }
                     }
                 }
-                /// Why backups are `off` or `failing`: `no_backup_destination` when no destination is set, `destination_unusable` when the one set can't be used, or `turned_off` when `backup_interval_seconds` is 0. `destination_unusable` wins if both apply.
+                /// Why backups are `off` or `failing`: `no_backup_destination` when none is set, `destination_opening` while Marfa opens a new one, `destination_unusable` when it can't be used, or `turned_off` when only a `backup_interval_seconds` of 0 stops them.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/reason`.
                 public var reason: Components.Schemas.Health.BackupsPayload.ReasonPayload?
@@ -3740,6 +3743,10 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/store_error`.
                 public var storeError: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
+                /// Whether macOS keeps the backup folder from Marfa: `asking` when it may be asking, as the folder hasn't opened yet, `refused`, or `null`. `store_error` says what to do. Present only for a folder, to a caller that holds `instance.read`.
+                ///
+                /// - Remark: Generated from `#/components/schemas/Health/backups/folder_access`.
+                public var folderAccess: Components.Schemas.MarfaNullableMarfaInlinec59171f6300d9dac?
                 /// How many parts a check found altered or, in a backup folder, unreadable, and not since stored again or found whole, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/damaged_parts`.
@@ -3756,7 +3763,7 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - status: `ok`: on schedule, with the last backup whole. `incomplete`: files it names have no recorded copy. `failing`: a run failed or lost files, a store refuses copies, or a part is damaged, so overall `status` is at least `degraded`. `off`: none scheduled.
-                ///   - reason: Why backups are `off` or `failing`: `no_backup_destination` when no destination is set, `destination_unusable` when the one set can't be used, or `turned_off` when `backup_interval_seconds` is 0. `destination_unusable` wins if both apply.
+                ///   - reason: Why backups are `off` or `failing`: `no_backup_destination` when none is set, `destination_opening` while Marfa opens a new one, `destination_unusable` when it can't be used, or `turned_off` when only a `backup_interval_seconds` of 0 stops them.
                 ///   - destination: Where Marfa puts backups: `folder` for the backup folder `backup_path` names, `bucket` for the object store `object_store_bucket` names. Present only for a caller that holds `instance.read`, and only when the settings name one.
                 ///   - lastBackup: The name of the last backup Marfa put. Present only for a caller that holds `instance.read`.
                 ///   - lastBackupAt: When Marfa took the last backup it put. Present only for a caller that holds `instance.read`.
@@ -3766,6 +3773,7 @@ extension Components {
                 ///   - copiesWaiting: How many files waited for their copy in the object store or backup folder when `blob-replicate` last ran. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - lastBackupFilesWaiting: How many files the last backup names with no recorded copy in the destination, or `null` when unknown. `blob-integrity` keeps the record true. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - storeError: Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there and a destination that can't be used. Present only for a caller that holds `instance.read`.
+                ///   - folderAccess: Whether macOS keeps the backup folder from Marfa: `asking` when it may be asking, as the folder hasn't opened yet, `refused`, or `null`. `store_error` says what to do. Present only for a folder, to a caller that holds `instance.read`.
                 ///   - damagedParts: How many parts a check found altered or, in a backup folder, unreadable, and not since stored again or found whole, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - archivedFiles: How many file copies the last check found the object store keeping archived, which no read answers until they are restored, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - archivedBackups: The name of each backup whose manifest the last clean-up of parts found archived, or `null` when unknown. No part is deleted while one is listed. Present only for a caller that holds `instance.read`, and only when a destination is set.
@@ -3781,6 +3789,7 @@ extension Components {
                     copiesWaiting: Swift.Int? = nil,
                     lastBackupFilesWaiting: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
                     storeError: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
+                    folderAccess: Components.Schemas.MarfaNullableMarfaInlinec59171f6300d9dac? = nil,
                     damagedParts: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
                     archivedFiles: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011? = nil,
                     archivedBackups: Components.Schemas.MarfaNullableMarfaInline681004346c78d5f3? = nil
@@ -3796,6 +3805,7 @@ extension Components {
                     self.copiesWaiting = copiesWaiting
                     self.lastBackupFilesWaiting = lastBackupFilesWaiting
                     self.storeError = storeError
+                    self.folderAccess = folderAccess
                     self.damagedParts = damagedParts
                     self.archivedFiles = archivedFiles
                     self.archivedBackups = archivedBackups
@@ -3812,6 +3822,7 @@ extension Components {
                     case copiesWaiting = "copies_waiting"
                     case lastBackupFilesWaiting = "last_backup_files_waiting"
                     case storeError = "store_error"
+                    case folderAccess = "folder_access"
                     case damagedParts = "damaged_parts"
                     case archivedFiles = "archived_files"
                     case archivedBackups = "archived_backups"
@@ -14791,7 +14802,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/HousekeepingJob/last_finished_at`.
             public var lastFinishedAt: Swift.String?
-            /// How the last run ended, or `null` if none has finished.
+            /// How the last run ended, or `null` if none has finished. For `backup`, a failure is also `null` once the server takes another backup folder or object store.
             ///
             /// - Remark: Generated from `#/components/schemas/HousekeepingJob/last_outcome`.
             public var lastOutcome: Components.Schemas.MarfaNullableHousekeepingOutcome
@@ -14812,7 +14823,7 @@ extension Components {
             ///   - runningSince: When the current run started, in UTC, or `null` if the job isn't running.
             ///   - lastStartedAt: When the latest run started, in UTC, or `null` if the job has never run.
             ///   - lastFinishedAt: When the last run finished, in UTC, or `null` if none has finished.
-            ///   - lastOutcome: How the last run ended, or `null` if none has finished.
+            ///   - lastOutcome: How the last run ended, or `null` if none has finished. For `backup`, a failure is also `null` once the server takes another backup folder or object store.
             ///   - lastError: The error the last run hit, or `null` if it had none.
             ///   - lastResult: What the last run reported, or `null` if it reported nothing. A `release-check` run that does not succeed leaves the previous value in place.
             public init(
@@ -41226,6 +41237,28 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/MarfaInline0d3ac1e9e006c011`.
         public typealias MarfaInline0d3ac1e9e006c011 = Swift.Int
+        /// - Remark: Generated from `#/components/schemas/MarfaInlinec59171f6300d9dac`.
+        @frozen public enum MarfaInlinec59171f6300d9dac: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case asking
+            case refused
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.asking, .refused] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "asking": self = .asking
+                case "refused": self = .refused
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .asking: "asking"
+                case .refused: "refused"
+                case .other(let word): word
+                }
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MarfaInline010b1dec865519f0`.
         public typealias MarfaInline010b1dec865519f0 = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline8cd078ecde4bb386`.
@@ -41514,6 +41547,8 @@ extension Components {
         public typealias MarfaNullableMarfaInlinefdf0831745ef621f = MarfaNullable<Components.Schemas.MarfaInlinefdf0831745ef621f>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline0d3ac1e9e006c011`.
         public typealias MarfaNullableMarfaInline0d3ac1e9e006c011 = MarfaNullable<Components.Schemas.MarfaInline0d3ac1e9e006c011>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInlinec59171f6300d9dac`.
+        public typealias MarfaNullableMarfaInlinec59171f6300d9dac = MarfaNullable<Components.Schemas.MarfaInlinec59171f6300d9dac>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline010b1dec865519f0`.
         public typealias MarfaNullableMarfaInline010b1dec865519f0 = MarfaNullable<Components.Schemas.MarfaInline010b1dec865519f0>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableTypeDefinition`.
