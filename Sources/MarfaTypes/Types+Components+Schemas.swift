@@ -899,6 +899,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/trashed_with`.
             public var trashedWith: Swift.String?
+            /// `true` if Marfa has no record of who trashed the item, as when feed expiry did. `false` if it records a sign-in, a key or an app. Absent on an item outside the trash. If it's missing on an item in the trash, who trashed it isn't known.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Item/trashed_by_server`.
+            public var trashedByServer: Swift.Bool?
             /// The item's outbound edges you can read, by edge type, each the first page that `GET /items/{id}/edges` continues. Empty if `source_filter` leaves the item out. Absent where an operation doesn't return edges, such as a listing without `include=edges`.
             ///
             /// - Remark: Generated from `#/components/schemas/Item/edges`.
@@ -1000,6 +1004,7 @@ extension Components {
             ///   - restoredAt: When the item was last brought back from the trash, in UTC, or `null` if it never was. Once set, feed expiry leaves the item alone, whatever its `tier`.
             ///   - trashedByCascade: Always `true` where present: the item went to the trash with another item, through a cascading edge such as `parent-of`. Present while it stays in the trash. Absent on an item trashed on its own.
             ///   - trashedWith: The ID of the item whose trash took this one into the trash, beside `trashed_by_cascade`, whatever became of that item since. Present only if you can read that item's type.
+            ///   - trashedByServer: `true` if Marfa has no record of who trashed the item, as when feed expiry did. `false` if it records a sign-in, a key or an app. Absent on an item outside the trash. If it's missing on an item in the trash, who trashed it isn't known.
             ///   - edges: The item's outbound edges you can read, by edge type, each the first page that `GET /items/{id}/edges` continues. Empty if `source_filter` leaves the item out. Absent where an operation doesn't return edges, such as a listing without `include=edges`.
             ///   - extensions: The item's extension namespaces that you can read, each mapped to its data. Present only where `include` names `extensions`.
             ///   - writer: The sign-in that wrote the item's current version, named as it was then, even after it ends. `null` if no sign-in wrote it, such as when Marfa reads a file's text. Present only where `include` names `writer`.
@@ -1029,6 +1034,7 @@ extension Components {
                 restoredAt: Swift.String? = nil,
                 trashedByCascade: Swift.Bool? = nil,
                 trashedWith: Swift.String? = nil,
+                trashedByServer: Swift.Bool? = nil,
                 edges: Components.Schemas.Item.EdgesPayload? = nil,
                 extensions: Components.Schemas.Item.ExtensionsPayload? = nil,
                 writer: Components.Schemas.MarfaNullableWriter? = nil,
@@ -1058,6 +1064,7 @@ extension Components {
                 self.restoredAt = restoredAt
                 self.trashedByCascade = trashedByCascade
                 self.trashedWith = trashedWith
+                self.trashedByServer = trashedByServer
                 self.edges = edges
                 self.extensions = extensions
                 self.writer = writer
@@ -1088,6 +1095,7 @@ extension Components {
                 case restoredAt = "restored_at"
                 case trashedByCascade = "trashed_by_cascade"
                 case trashedWith = "trashed_with"
+                case trashedByServer = "trashed_by_server"
                 case edges
                 case extensions
                 case writer
@@ -20923,7 +20931,7 @@ extension Components {
                 case error
             }
         }
-        /// An item event: a change to an item, or, as `metadata.changed`, to its tags or extensions. Except on a copy stream, you receive it only if your source filter shows the item.
+        /// An item event: a change to an item, or, as `metadata.changed`, to its tags or extensions. Except on a copy stream, you receive it only if your source filter shows the item. If you send deletes on to another service, skip an item with `trashed_by_cascade` or `trashed_by_server` set to `true`: nobody chose to delete that item itself. An item in the trash without `trashed_by_server` is from an event Marfa recorded before it had that field, so who trashed the item isn't known.
         ///
         /// - Remark: Generated from `#/components/schemas/ItemEventFrame`.
         public struct ItemEventFrame: Codable, Hashable, Sendable {
@@ -20943,7 +20951,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ItemEventFrame/event_type`.
             public var eventType: Components.Schemas.ItemEventFrame.EventTypePayload
-            /// The item after the change. On `item.trashed` and `item.purged` of an item a cascade trashed, it carries `trashed_by_cascade`, and `trashed_with` if you can read that item's type.
+            /// The item after the change. While it's in the trash, and on `item.purged`, it carries `trashed_by_server`, and if a cascade trashed it, `trashed_by_cascade`, with `trashed_with` if you can read that item's type.
             ///
             /// - Remark: Generated from `#/components/schemas/ItemEventFrame/item`.
             public var item: Components.Schemas.Item
@@ -20967,7 +20975,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - eventType: The event, which is also the frame's `event:`.
-            ///   - item: The item after the change. On `item.trashed` and `item.purged` of an item a cascade trashed, it carries `trashed_by_cascade`, and `trashed_with` if you can read that item's type.
+            ///   - item: The item after the change. While it's in the trash, and on `item.purged`, it carries `trashed_by_server`, and if a cascade trashed it, `trashed_by_cascade`, with `trashed_with` if you can read that item's type.
             ///   - metadata: The item's tags and extensions after the change, or before it on `item.purged`, with only the namespaces you can read. A webhook sends `null`.
             ///   - restoredWith: On `item.restored` of an item another item's restore brought back: the ID of that item, if you can read its type.
             ///   - listed: Only on a copy stream: `true` if the item is in the set you can list, `false` if you can read it only by ID.
