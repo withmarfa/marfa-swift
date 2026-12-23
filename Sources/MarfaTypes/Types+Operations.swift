@@ -37,10 +37,29 @@ public enum Operations {
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/tier`.
-                @frozen public enum TierPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case library = "library"
-                    case feed = "feed"
-                    case all = "all"
+                @frozen public enum TierPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case library
+                    case feed
+                    case all
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.library, .feed, .all] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "library": self = .library
+                        case "feed": self = .feed
+                        case "all": self = .all
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .library: "library"
+                        case .feed: "feed"
+                        case .all: "all"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
@@ -65,9 +84,26 @@ public enum Operations {
                 /// Sort direction. Defaults to `desc`.
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/direction`.
-                @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case asc = "asc"
-                    case desc = "desc"
+                @frozen public enum DirectionPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case asc
+                    case desc
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.asc, .desc] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "asc": self = .asc
+                        case "desc": self = .desc
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .asc: "asc"
+                        case .desc: "desc"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Sort direction. Defaults to `desc`.
                 ///
@@ -1219,9 +1255,26 @@ public enum Operations {
                     /// `upsert` (the default) updates the item `source_id` matches. `create_only` writes nothing when an item already holds the `source_id` under the source, or the `id`, in any state, and answers `item_exists` (409) with `details.existing_id`.
                     ///
                     /// - Remark: Generated from `#/paths/items/POST/requestBody/json/mode`.
-                    @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case upsert = "upsert"
-                        case createOnly = "create_only"
+                    @frozen public enum ModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case upsert
+                        case createOnly
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.upsert, .createOnly] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "upsert": self = .upsert
+                            case "create_only": self = .createOnly
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .upsert: "upsert"
+                            case .createOnly: "create_only"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `upsert` (the default) updates the item `source_id` matches. `create_only` writes nothing when an item already holds the `source_id` under the source, or the `id`, in any state, and answers `item_exists` (409) with `details.existing_id`.
                     ///
@@ -1513,8 +1566,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -1608,8 +1676,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/201/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -1704,8 +1787,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -1986,8 +2084,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2175,8 +2288,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2535,8 +2663,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2640,8 +2783,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2742,8 +2900,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2841,8 +3014,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -2947,8 +3135,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -4281,9 +4484,26 @@ public enum Operations {
                     /// How `properties` applies. `merge` (the default) lays them over the item's properties. `replace` takes them as the whole set, so a property you leave out is cleared.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/properties_mode`.
-                    @frozen public enum PropertiesModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case merge = "merge"
-                        case replace = "replace"
+                    @frozen public enum PropertiesModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case merge
+                        case replace
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.merge, .replace] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "merge": self = .merge
+                            case "replace": self = .replace
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .merge: "merge"
+                            case .replace: "replace"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// How `properties` applies. `merge` (the default) lays them over the item's properties. `replace` takes them as the whole set, so a property you leave out is cleared.
                     ///
@@ -4304,8 +4524,23 @@ public enum Operations {
                     /// `exact` requires the item to still hold `version`, even if the fields changed do not collide. If omitted, a stale write can merge over changes to other fields.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/requestBody/json/version_match`.
-                    @frozen public enum VersionMatchPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case exact = "exact"
+                    @frozen public enum VersionMatchPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case exact
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.exact] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "exact": self = .exact
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .exact: "exact"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `exact` requires the item to still hold `version`, even if the fields changed do not collide. If omitted, a stale write can merge over changes to other fields.
                     ///
@@ -4551,8 +4786,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -4742,8 +4992,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5024,8 +5289,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5214,8 +5494,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5599,8 +5894,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5704,8 +6014,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5806,8 +6131,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -5905,8 +6245,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -6011,8 +6366,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/PATCH/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -6230,8 +6600,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -6371,8 +6756,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -6649,8 +7049,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -6749,8 +7164,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -7082,8 +7512,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -7187,8 +7632,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -7289,8 +7749,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -7388,8 +7863,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -7494,8 +7984,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/DELETE/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -8981,8 +9486,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -9077,8 +9597,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -9355,8 +9890,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -9542,8 +10092,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -9874,8 +10439,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -9979,8 +10559,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10081,8 +10676,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10180,8 +10790,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10286,8 +10911,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10460,9 +11100,26 @@ public enum Operations {
                         /// The state you read the item in. If the item is in another state now, nothing is trashed and Marfa returns `409 state_conflict`. Leave it out to trash the item from whichever state it is in.
                         ///
                         /// - Remark: Generated from `#/paths/items/trash-named/POST/requestBody/json/ItemsPayload/from`.
-                        @frozen public enum FromPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case active = "active"
-                            case archived = "archived"
+                        @frozen public enum FromPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case active
+                            case archived
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.active, .archived] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "active": self = .active
+                                case "archived": self = .archived
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .active: "active"
+                                case .archived: "archived"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The state you read the item in. If the item is in another state now, nothing is trashed and Marfa returns `409 state_conflict`. Leave it out to trash the item from whichever state it is in.
                         ///
@@ -10577,8 +11234,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10673,8 +11345,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -10951,8 +11638,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11138,8 +11840,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11484,8 +12201,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11589,8 +12321,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11691,8 +12438,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11790,8 +12552,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -11896,8 +12673,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/trash-named/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -12115,8 +12907,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -12256,8 +13063,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -12534,8 +13356,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -12633,8 +13470,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -12966,8 +13818,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13071,8 +13938,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13173,8 +14055,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13272,8 +14169,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13378,8 +14290,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/restore/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13597,8 +14524,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -13738,8 +14680,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14017,8 +14974,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14116,8 +15088,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14449,8 +15436,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14554,8 +15556,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14656,8 +15673,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14755,8 +15787,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -14861,8 +15908,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/purge/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -15058,10 +16120,29 @@ public enum Operations {
                     /// The state to move the item to.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/requestBody/json/state`.
-                    @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case active = "active"
-                        case archived = "archived"
-                        case trashed = "trashed"
+                    @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case active
+                        case archived
+                        case trashed
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.active, .archived, .trashed] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "active": self = .active
+                            case "archived": self = .archived
+                            case "trashed": self = .trashed
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .active: "active"
+                            case .archived: "archived"
+                            case .trashed: "trashed"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The state to move the item to.
                     ///
@@ -15070,10 +16151,29 @@ public enum Operations {
                     /// The state you read the item in. If the item is in another state now, nothing moves and Marfa returns `409 state_conflict`. Leave it out to move the item from whichever state it is in.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/requestBody/json/from`.
-                    @frozen public enum FromPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case active = "active"
-                        case archived = "archived"
-                        case trashed = "trashed"
+                    @frozen public enum FromPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case active
+                        case archived
+                        case trashed
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.active, .archived, .trashed] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "active": self = .active
+                            case "archived": self = .archived
+                            case "trashed": self = .trashed
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .active: "active"
+                            case .archived: "archived"
+                            case .trashed: "trashed"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The state you read the item in. If the item is in another state now, nothing moves and Marfa returns `409 state_conflict`. Leave it out to move the item from whichever state it is in.
                     ///
@@ -15147,8 +16247,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -15243,8 +16358,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -15522,8 +16652,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -15710,8 +16855,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -16055,8 +17215,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -16160,8 +17335,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -16262,8 +17452,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -16361,8 +17566,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -16467,8 +17687,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/transition/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -17632,8 +18867,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/lookup/POST/requestBody/json/ids`.
                     public var ids: [Swift.String]?
                     /// - Remark: Generated from `#/paths/items/lookup/POST/requestBody/json/IncludePayload`.
-                    @frozen public enum IncludePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case edges = "edges"
+                    @frozen public enum IncludePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case edges
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.edges] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "edges": self = .edges
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .edges: "edges"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `edges` adds each item's outbound edges, as `GET /items?include=edges` does.
                     ///
@@ -21339,11 +22589,32 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/addresses/POST/requestBody/json/addresses`.
                     public var addresses: [Swift.String]
                     /// - Remark: Generated from `#/paths/items/addresses/POST/requestBody/json/StatePayload`.
-                    @frozen public enum StatePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case active = "active"
-                        case archived = "archived"
-                        case trashed = "trashed"
-                        case revoked = "revoked"
+                    @frozen public enum StatePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case active
+                        case archived
+                        case trashed
+                        case revoked
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.active, .archived, .trashed, .revoked] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "active": self = .active
+                            case "archived": self = .archived
+                            case "trashed": self = .trashed
+                            case "revoked": self = .revoked
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .active: "active"
+                            case .archived: "archived"
+                            case .trashed: "trashed"
+                            case .revoked: "revoked"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Only return items in these lifecycle states. Add `trashed` to find items in the bin.
                     ///
@@ -21362,8 +22633,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/addresses/POST/requestBody/json/type`.
                     public var _type: [Swift.String]?
                     /// - Remark: Generated from `#/paths/items/addresses/POST/requestBody/json/IncludePayload`.
-                    @frozen public enum IncludePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case hidden = "hidden"
+                    @frozen public enum IncludePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case hidden
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.hidden] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "hidden": self = .hidden
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .hidden: "hidden"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `hidden` also returns `system.*` and `app.*` items, which are left out by default.
                     ///
@@ -22657,12 +23943,35 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-get/POST/requestBody/json/ids`.
                     public var ids: [Swift.String]
                     /// - Remark: Generated from `#/paths/items/bulk-get/POST/requestBody/json/IncludePayload`.
-                    @frozen public enum IncludePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case edges = "edges"
-                        case metadata = "metadata"
-                        case extensions = "extensions"
-                        case writer = "writer"
-                        case hidden = "hidden"
+                    @frozen public enum IncludePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case edges
+                        case metadata
+                        case extensions
+                        case writer
+                        case hidden
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.edges, .metadata, .extensions, .writer, .hidden] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "edges": self = .edges
+                            case "metadata": self = .metadata
+                            case "extensions": self = .extensions
+                            case "writer": self = .writer
+                            case "hidden": self = .hidden
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .edges: "edges"
+                            case .metadata: "metadata"
+                            case .extensions: "extensions"
+                            case .writer: "writer"
+                            case .hidden: "hidden"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `edges`, `metadata` and `extensions` add that data to each item. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items, which are left out by default.
                     ///
@@ -25363,9 +26672,26 @@ public enum Operations {
                         /// How `properties` applies to an existing item, as in `PATCH /items/{id}`. `merge` (the default) lays them over its properties. `replace` takes them as the whole set. A new item takes them whole either way.
                         ///
                         /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/ItemsPayload/properties_mode`.
-                        @frozen public enum PropertiesModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case merge = "merge"
-                            case replace = "replace"
+                        @frozen public enum PropertiesModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case merge
+                            case replace
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.merge, .replace] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "merge": self = .merge
+                                case "replace": self = .replace
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .merge: "merge"
+                                case .replace: "replace"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// How `properties` applies to an existing item, as in `PATCH /items/{id}`. `merge` (the default) lays them over its properties. `replace` takes them as the whole set. A new item takes them whole either way.
                         ///
@@ -25537,9 +26863,26 @@ public enum Operations {
                     /// `upsert` (the default) updates the item an entry matches. `create_only` skips it, reporting `skipped` with reason `duplicate_source`, or `duplicate_id` if it matched by `id`.
                     ///
                     /// - Remark: Generated from `#/paths/items/bulk/POST/requestBody/json/mode`.
-                    @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case upsert = "upsert"
-                        case createOnly = "create_only"
+                    @frozen public enum ModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case upsert
+                        case createOnly
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.upsert, .createOnly] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "upsert": self = .upsert
+                            case "create_only": self = .createOnly
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .upsert: "upsert"
+                            case .createOnly: "create_only"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `upsert` (the default) updates the item an entry matches. `create_only` skips it, reporting `skipped` with reason `duplicate_source`, or `duplicate_id` if it matched by `id`.
                     ///
@@ -25646,8 +26989,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -25742,8 +27100,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26022,8 +27395,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26209,8 +27597,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26542,8 +27945,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26647,8 +28065,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26749,8 +28182,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26852,8 +28300,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/503/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -26954,8 +28417,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -27082,10 +28560,29 @@ public enum Operations {
                 /// Grouping axis: `state`, `type` or `source`. Defaults to `state`.
                 ///
                 /// - Remark: Generated from `#/paths/items/stats/GET/query/by`.
-                @frozen public enum ByPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case state = "state"
-                    case _type = "type"
-                    case source = "source"
+                @frozen public enum ByPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case state
+                    case _type
+                    case source
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.state, ._type, .source] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "state": self = .state
+                        case "type": self = ._type
+                        case "source": self = .source
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .state: "state"
+                        case ._type: "type"
+                        case .source: "source"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Grouping axis: `state`, `type` or `source`. Defaults to `state`.
                 ///
@@ -27106,10 +28603,29 @@ public enum Operations {
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
                 /// - Remark: Generated from `#/paths/items/stats/GET/query/tier`.
-                @frozen public enum TierPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case library = "library"
-                    case feed = "feed"
-                    case all = "all"
+                @frozen public enum TierPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case library
+                    case feed
+                    case all
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.library, .feed, .all] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "library": self = .library
+                        case "feed": self = .feed
+                        case "all": self = .all
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .library: "library"
+                        case .feed: "feed"
+                        case .all: "all"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
@@ -27146,8 +28662,23 @@ public enum Operations {
                 /// `hidden` counts `system.*` and `app.*` items too, which are left out by default. A `type` filter naming one opts in on its own.
                 ///
                 /// - Remark: Generated from `#/paths/items/stats/GET/query/include`.
-                @frozen public enum IncludePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case hidden = "hidden"
+                @frozen public enum IncludePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case hidden
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.hidden] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "hidden": self = .hidden
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .hidden: "hidden"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `hidden` counts `system.*` and `app.*` items too, which are left out by default. A `type` filter naming one opts in on its own.
                 ///
@@ -32137,8 +33668,23 @@ public enum Operations {
                                 /// The purge may have committed. Refresh before retrying.
                                 ///
                                 /// - Remark: Generated from `#/paths/trash/empty/POST/responses/200/content/json/FailuresPayload/details/write_outcome`.
-                                @frozen public enum WriteOutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case unknown = "unknown"
+                                @frozen public enum WriteOutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                                    case unknown
+                                    /// A value this build does not know, as the server names it.
+                                    case other(Swift.String)
+                                    public static var allCases: [Self] { [.unknown] }
+                                    public init(rawValue: Swift.String) {
+                                        switch rawValue {
+                                        case "unknown": self = .unknown
+                                        default: self = .other(rawValue)
+                                        }
+                                    }
+                                    public var rawValue: Swift.String {
+                                        switch self {
+                                        case .unknown: "unknown"
+                                        case .other(let word): word
+                                        }
+                                    }
                                 }
                                 /// The purge may have committed. Refresh before retrying.
                                 ///
@@ -33259,10 +34805,29 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case1/action`.
                         public var action: Operations.ApplyBulkAction.Input.Body.JsonPayload.Case1Payload.ActionPayload
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case1/state`.
-                        @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case active = "active"
-                            case archived = "archived"
-                            case trashed = "trashed"
+                        @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case active
+                            case archived
+                            case trashed
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.active, .archived, .trashed] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "active": self = .active
+                                case "archived": self = .archived
+                                case "trashed": self = .trashed
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .active: "active"
+                                case .archived: "archived"
+                                case .trashed: "trashed"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case1/state`.
                         public var state: Operations.ApplyBulkAction.Input.Body.JsonPayload.Case1Payload.StatePayload
@@ -33355,8 +34920,23 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case2/action`.
                         public var action: Operations.ApplyBulkAction.Input.Body.JsonPayload.Case2Payload.ActionPayload
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case2/confirm`.
-                        @frozen public enum ConfirmPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case purge = "PURGE"
+                        @frozen public enum ConfirmPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case purge
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.purge] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "PURGE": self = .purge
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .purge: "PURGE"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// - Remark: Generated from `#/paths/items/bulk-actions/POST/requestBody/json/case2/confirm`.
                         public var confirm: Operations.ApplyBulkAction.Input.Body.JsonPayload.Case2Payload.ConfirmPayload?
@@ -33927,8 +35507,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -34019,8 +35614,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/202/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -34115,8 +35725,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -34484,8 +36109,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -34804,8 +36444,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -34909,8 +36564,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -35011,8 +36681,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -35110,8 +36795,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -35216,8 +36916,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/bulk-actions/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -38292,8 +40007,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/202/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -38388,8 +40118,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -38666,8 +40411,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -38855,8 +40615,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -39201,8 +40976,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -39306,8 +41096,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -39408,8 +41213,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -39507,8 +41327,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -39613,8 +41448,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/transfers/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -43961,8 +45811,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -44057,8 +45922,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -44334,8 +46214,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -44521,8 +46416,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -44853,8 +46763,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -44958,8 +46883,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45060,8 +47000,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45159,8 +47114,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45265,8 +47235,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45508,8 +47493,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45604,8 +47604,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -45880,8 +47895,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46067,8 +48097,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46400,8 +48445,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46505,8 +48565,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46607,8 +48682,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46706,8 +48796,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -46812,8 +48917,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/PUT/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47040,8 +49160,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47136,8 +49271,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47412,8 +49562,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47511,8 +49676,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47843,8 +50023,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -47948,8 +50143,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -48050,8 +50260,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -48149,8 +50374,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -48255,8 +50495,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tags/{tag}/DELETE/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -50342,8 +52597,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -50438,8 +52708,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -50716,8 +53001,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -50903,8 +53203,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51236,8 +53551,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51341,8 +53671,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51443,8 +53788,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51542,8 +53902,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51648,8 +54023,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/PUT/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51867,8 +54257,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -51963,8 +54368,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52240,8 +54660,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52339,8 +54774,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52672,8 +55122,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52777,8 +55242,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52879,8 +55359,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -52978,8 +55473,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -53084,8 +55594,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/extensions/{namespace}/DELETE/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -54221,9 +56746,26 @@ public enum Operations {
                 /// The order of the sort: `asc` or `desc`.
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/GET/query/direction`.
-                @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case asc = "asc"
-                    case desc = "desc"
+                @frozen public enum DirectionPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case asc
+                    case desc
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.asc, .desc] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "asc": self = .asc
+                        case "desc": self = .desc
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .asc: "asc"
+                        case .desc: "desc"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The order of the sort: `asc` or `desc`.
                 ///
@@ -55444,8 +57986,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -55540,8 +58097,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -55817,8 +58389,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56006,8 +58593,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56339,8 +58941,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56444,8 +59061,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56546,8 +59178,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56645,8 +59292,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -56751,8 +59413,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -60016,11 +62693,32 @@ public enum Operations {
                         /// For a `date` or `datetime` column, groups by the first day of the value's day, week, month or year instead of the value. Weeks start on Monday.
                         ///
                         /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/groups/POST/requestBody/json/GroupPayload/bucket`.
-                        @frozen public enum BucketPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case day = "day"
-                            case week = "week"
-                            case month = "month"
-                            case year = "year"
+                        @frozen public enum BucketPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case day
+                            case week
+                            case month
+                            case year
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.day, .week, .month, .year] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "day": self = .day
+                                case "week": self = .week
+                                case "month": self = .month
+                                case "year": self = .year
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .day: "day"
+                                case .week: "week"
+                                case .month: "month"
+                                case .year: "year"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// For a `date` or `datetime` column, groups by the first day of the value's day, week, month or year instead of the value. Weeks start on Monday.
                         ///
@@ -62413,8 +65111,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -62509,8 +65222,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -62786,8 +65514,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -62887,8 +65630,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -63132,8 +65890,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -63237,8 +66010,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -63339,8 +66127,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -63438,8 +66241,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -63544,8 +66362,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -64876,8 +67709,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -64997,8 +67845,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/201/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -65093,8 +67956,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -65372,8 +68250,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -65560,8 +68453,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -65905,8 +68813,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -66010,8 +68933,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -66112,8 +69050,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -66211,8 +69164,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -66317,8 +69285,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -67705,8 +70688,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -67801,8 +70799,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68080,8 +71093,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68269,8 +71297,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68601,8 +71644,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68706,8 +71764,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68808,8 +71881,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -68907,8 +71995,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -69013,8 +72116,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/PATCH/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -69246,8 +72364,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -69342,8 +72475,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -69618,8 +72766,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -69717,8 +72880,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70061,8 +73239,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70166,8 +73359,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70268,8 +73476,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70367,8 +73590,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70473,8 +73711,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/edges/{id}/DELETE/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -70721,9 +73974,26 @@ public enum Operations {
                     /// `upsert` (the default) merges an entry's properties into the edge it matches. `create_only` skips it, reporting `skipped` with reason `duplicate_edge`.
                     ///
                     /// - Remark: Generated from `#/paths/edges/bulk/POST/requestBody/json/mode`.
-                    @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case upsert = "upsert"
-                        case createOnly = "create_only"
+                    @frozen public enum ModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case upsert
+                        case createOnly
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.upsert, .createOnly] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "upsert": self = .upsert
+                            case "create_only": self = .createOnly
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .upsert: "upsert"
+                            case .createOnly: "create_only"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `upsert` (the default) merges an entry's properties into the edge it matches. `create_only` skips it, reporting `skipped` with reason `duplicate_edge`.
                     ///
@@ -74190,10 +77460,29 @@ public enum Operations {
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/tier`.
-                @frozen public enum TierPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case library = "library"
-                    case feed = "feed"
-                    case all = "all"
+                @frozen public enum TierPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case library
+                    case feed
+                    case all
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.library, .feed, .all] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "library": self = .library
+                        case "feed": self = .feed
+                        case "all": self = .all
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .library: "library"
+                        case .feed: "feed"
+                        case .all: "all"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Only return items in this tier. Omit it or send `all` for both tiers.
                 ///
@@ -74226,9 +77515,26 @@ public enum Operations {
                 /// Sort direction. Defaults to `desc`: best match first under `relevance`, newest or largest first otherwise. Under `relevance`, `asc` puts the worst match first.
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/direction`.
-                @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case asc = "asc"
-                    case desc = "desc"
+                @frozen public enum DirectionPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case asc
+                    case desc
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.asc, .desc] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "asc": self = .asc
+                        case "desc": self = .desc
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .asc: "asc"
+                        case .desc: "desc"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Sort direction. Defaults to `desc`: best match first under `relevance`, newest or largest first otherwise. Under `relevance`, `asc` puts the worst match first.
                 ///
@@ -96336,10 +99642,29 @@ public enum Operations {
             /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/query`.
             public struct Query: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/query/status`.
-                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case pending = "pending"
-                    case ready = "ready"
-                    case failed = "failed"
+                @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case pending
+                    case ready
+                    case failed
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.pending, .ready, .failed] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "pending": self = .pending
+                        case "ready": self = .ready
+                        case "failed": self = .failed
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .pending: "pending"
+                        case .ready: "ready"
+                        case .failed: "failed"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Only return previews with this status.
                 ///
@@ -109710,9 +113035,26 @@ public enum Operations {
                     /// Whether the host started this connector with its operating-system sandbox.
                     ///
                     /// - Remark: Generated from `#/paths/connector-hosts/self/connectors/{plugin}/sandbox/PUT/requestBody/json/mode`.
-                    @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case on = "on"
-                        case off = "off"
+                    @frozen public enum ModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case on
+                        case off
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.on, .off] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "on": self = .on
+                            case "off": self = .off
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .on: "on"
+                            case .off: "off"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Whether the host started this connector with its operating-system sandbox.
                     ///
@@ -133192,9 +136534,26 @@ public enum Operations {
                 /// Set to `none` to leave out edge events. You receive an edge event only if you could read the edge with `GET /edges/{id}`.
                 ///
                 /// - Remark: Generated from `#/paths/events/GET/query/edges`.
-                @frozen public enum EdgesPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case all = "all"
-                    case none = "none"
+                @frozen public enum EdgesPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case all
+                    case none
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.all, .none] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "all": self = .all
+                        case "none": self = .none
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .all: "all"
+                        case .none: "none"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Set to `none` to leave out edge events. You receive an edge event only if you could read the edge with `GET /edges/{id}`.
                 ///
@@ -135096,19 +138455,56 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/webhooks/POST/requestBody/json/url`.
                     public var url: Swift.String
                     /// - Remark: Generated from `#/paths/webhooks/POST/requestBody/json/EventsPayload`.
-                    @frozen public enum EventsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case item_created = "item.created"
-                        case item_updated = "item.updated"
-                        case item_trashed = "item.trashed"
-                        case item_restored = "item.restored"
-                        case item_purged = "item.purged"
-                        case item_stateChanged = "item.state_changed"
-                        case metadata_changed = "metadata.changed"
-                        case rows_changed = "rows.changed"
-                        case edge_created = "edge.created"
-                        case edge_updated = "edge.updated"
-                        case edge_deleted = "edge.deleted"
-                        case attention_raised = "attention.raised"
+                    @frozen public enum EventsPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case item_created
+                        case item_updated
+                        case item_trashed
+                        case item_restored
+                        case item_purged
+                        case item_stateChanged
+                        case metadata_changed
+                        case rows_changed
+                        case edge_created
+                        case edge_updated
+                        case edge_deleted
+                        case attention_raised
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.item_created, .item_updated, .item_trashed, .item_restored, .item_purged, .item_stateChanged, .metadata_changed, .rows_changed, .edge_created, .edge_updated, .edge_deleted, .attention_raised] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "item.created": self = .item_created
+                            case "item.updated": self = .item_updated
+                            case "item.trashed": self = .item_trashed
+                            case "item.restored": self = .item_restored
+                            case "item.purged": self = .item_purged
+                            case "item.state_changed": self = .item_stateChanged
+                            case "metadata.changed": self = .metadata_changed
+                            case "rows.changed": self = .rows_changed
+                            case "edge.created": self = .edge_created
+                            case "edge.updated": self = .edge_updated
+                            case "edge.deleted": self = .edge_deleted
+                            case "attention.raised": self = .attention_raised
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .item_created: "item.created"
+                            case .item_updated: "item.updated"
+                            case .item_trashed: "item.trashed"
+                            case .item_restored: "item.restored"
+                            case .item_purged: "item.purged"
+                            case .item_stateChanged: "item.state_changed"
+                            case .metadata_changed: "metadata.changed"
+                            case .rows_changed: "rows.changed"
+                            case .edge_created: "edge.created"
+                            case .edge_updated: "edge.updated"
+                            case .edge_deleted: "edge.deleted"
+                            case .attention_raised: "attention.raised"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The events to send. Name each one: there's no wildcard.
                     ///
@@ -137357,19 +140753,56 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/webhooks/{id}/PATCH/requestBody/json/url`.
                     public var url: Swift.String?
                     /// - Remark: Generated from `#/paths/webhooks/{id}/PATCH/requestBody/json/EventsPayload`.
-                    @frozen public enum EventsPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case item_created = "item.created"
-                        case item_updated = "item.updated"
-                        case item_trashed = "item.trashed"
-                        case item_restored = "item.restored"
-                        case item_purged = "item.purged"
-                        case item_stateChanged = "item.state_changed"
-                        case metadata_changed = "metadata.changed"
-                        case rows_changed = "rows.changed"
-                        case edge_created = "edge.created"
-                        case edge_updated = "edge.updated"
-                        case edge_deleted = "edge.deleted"
-                        case attention_raised = "attention.raised"
+                    @frozen public enum EventsPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case item_created
+                        case item_updated
+                        case item_trashed
+                        case item_restored
+                        case item_purged
+                        case item_stateChanged
+                        case metadata_changed
+                        case rows_changed
+                        case edge_created
+                        case edge_updated
+                        case edge_deleted
+                        case attention_raised
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.item_created, .item_updated, .item_trashed, .item_restored, .item_purged, .item_stateChanged, .metadata_changed, .rows_changed, .edge_created, .edge_updated, .edge_deleted, .attention_raised] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "item.created": self = .item_created
+                            case "item.updated": self = .item_updated
+                            case "item.trashed": self = .item_trashed
+                            case "item.restored": self = .item_restored
+                            case "item.purged": self = .item_purged
+                            case "item.state_changed": self = .item_stateChanged
+                            case "metadata.changed": self = .metadata_changed
+                            case "rows.changed": self = .rows_changed
+                            case "edge.created": self = .edge_created
+                            case "edge.updated": self = .edge_updated
+                            case "edge.deleted": self = .edge_deleted
+                            case "attention.raised": self = .attention_raised
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .item_created: "item.created"
+                            case .item_updated: "item.updated"
+                            case .item_trashed: "item.trashed"
+                            case .item_restored: "item.restored"
+                            case .item_purged: "item.purged"
+                            case .item_stateChanged: "item.state_changed"
+                            case .metadata_changed: "metadata.changed"
+                            case .rows_changed: "rows.changed"
+                            case .edge_created: "edge.created"
+                            case .edge_updated: "edge.updated"
+                            case .edge_deleted: "edge.deleted"
+                            case .attention_raised: "attention.raised"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The events to send. Name each one: there's no wildcard.
                     ///
@@ -144374,9 +147807,26 @@ public enum Operations {
                     /// What a machine does with a new file whose item the query would not hold. `send` makes it an item and keeps it in the folder, flagged unmatched. `hold` leaves it on the disk, not sent and with no item, until it matches the query or the setting is `send`. A file that already has an item is never affected. Absent means `send`.
                     ///
                     /// - Remark: Generated from `#/paths/folders/POST/requestBody/json/outside_query`.
-                    @frozen public enum OutsideQueryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case send = "send"
-                        case hold = "hold"
+                    @frozen public enum OutsideQueryPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case send
+                        case hold
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.send, .hold] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "send": self = .send
+                            case "hold": self = .hold
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .send: "send"
+                            case .hold: "hold"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// What a machine does with a new file whose item the query would not hold. `send` makes it an item and keeps it in the folder, flagged unmatched. `hold` leaves it on the disk, not sent and with no item, until it matches the query or the setting is `send`. A file that already has an item is never affected. Absent means `send`.
                     ///
@@ -144516,8 +147966,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/201/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -144612,8 +148077,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -144978,8 +148458,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145298,8 +148793,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145403,8 +148913,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145505,8 +149030,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145604,8 +149144,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145710,8 +149265,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -145939,9 +149509,26 @@ public enum Operations {
                     /// What a machine does with a new file whose item the query would not hold. `send` makes it an item and keeps it in the folder, flagged unmatched. `hold` leaves it on the disk, not sent and with no item, until it matches the query or the setting is `send`. A file that already has an item is never affected. Absent means `send`.
                     ///
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/requestBody/json/outside_query`.
-                    @frozen public enum OutsideQueryPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case send = "send"
-                        case hold = "hold"
+                    @frozen public enum OutsideQueryPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case send
+                        case hold
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.send, .hold] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "send": self = .send
+                            case "hold": self = .hold
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .send: "send"
+                            case .hold: "hold"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// What a machine does with a new file whose item the query would not hold. `send` makes it an item and keeps it in the folder, flagged unmatched. `hold` leaves it on the disk, not sent and with no item, until it matches the query or the setting is `send`. A file that already has an item is never affected. Absent means `send`.
                     ///
@@ -146102,8 +149689,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -146198,8 +149800,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -146478,8 +150095,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -146665,8 +150297,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147010,8 +150657,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147115,8 +150777,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147217,8 +150894,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147316,8 +151008,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147422,8 +151129,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/PATCH/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147614,8 +151336,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147710,8 +151447,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -147987,8 +151739,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148086,8 +151853,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148406,8 +152188,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148511,8 +152308,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148613,8 +152425,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148712,8 +152539,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -148818,8 +152660,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/folders/{id}/revoke/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -153354,8 +157211,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/201/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -153450,8 +157322,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -153815,8 +157702,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -154135,8 +158037,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -154240,8 +158157,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -154342,8 +158274,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -154441,8 +158388,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -154547,8 +158509,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -156829,8 +160806,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -156925,8 +160917,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -157204,8 +161211,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -157391,8 +161413,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -157736,8 +161773,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -157841,8 +161893,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -157943,8 +162010,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158042,8 +162124,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158148,8 +162245,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/PATCH/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158340,8 +162452,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158436,8 +162563,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158712,8 +162854,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -158811,8 +162968,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -159131,8 +163303,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/422/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -159236,8 +163423,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -159338,8 +163540,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -159437,8 +163654,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/503/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -159543,8 +163775,23 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/views/{id}/DELETE/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
                     /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-                    @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _true = "true"
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     ///
@@ -165873,9 +170120,26 @@ public enum Operations {
                     /// How the run ended: `succeeded` or `failed`.
                     ///
                     /// - Remark: Generated from `#/paths/connectors/{id}/runs/POST/requestBody/json/outcome`.
-                    @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case succeeded = "succeeded"
-                        case failed = "failed"
+                    @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case succeeded
+                        case failed
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.succeeded, .failed] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "succeeded": self = .succeeded
+                            case "failed": self = .failed
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .succeeded: "succeeded"
+                            case .failed: "failed"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// How the run ended: `succeeded` or `failed`.
                     ///
@@ -182563,10 +186827,29 @@ public enum Operations {
                 /// Which deliveries to return: `pending` (not yet handled and not held), `handled` or `any`, which includes held ones.
                 ///
                 /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/GET/query/state`.
-                @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case pending = "pending"
-                    case handled = "handled"
-                    case any = "any"
+                @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case pending
+                    case handled
+                    case any
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.pending, .handled, .any] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "pending": self = .pending
+                        case "handled": self = .handled
+                        case "any": self = .any
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .pending: "pending"
+                        case .handled: "handled"
+                        case .any: "any"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Which deliveries to return: `pending` (not yet handled and not held), `handled` or `any`, which includes held ones.
                 ///
@@ -184679,10 +188962,29 @@ public enum Operations {
                     /// How the connector handled them: `processed`, `duplicate` or `rejected`. Marfa records it and acts on nothing.
                     ///
                     /// - Remark: Generated from `#/paths/connectors/{id}/deliveries/handled/POST/requestBody/json/outcome`.
-                    @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case processed = "processed"
-                        case duplicate = "duplicate"
-                        case rejected = "rejected"
+                    @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case processed
+                        case duplicate
+                        case rejected
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.processed, .duplicate, .rejected] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "processed": self = .processed
+                            case "duplicate": self = .duplicate
+                            case "rejected": self = .rejected
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .processed: "processed"
+                            case .duplicate: "duplicate"
+                            case .rejected: "rejected"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// How the connector handled them: `processed`, `duplicate` or `rejected`. Marfa records it and acts on nothing.
                     ///
@@ -194930,8 +199232,23 @@ public enum Operations {
                         /// How the client proves itself at the token endpoint: `none`, for a public client.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/register/POST/responses/201/content/json/token_endpoint_auth_method`.
-                        @frozen public enum TokenEndpointAuthMethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case none = "none"
+                        @frozen public enum TokenEndpointAuthMethodPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case none
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.none] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "none": self = .none
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .none: "none"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// How the client proves itself at the token endpoint: `none`, for a public client.
                         ///
@@ -194942,8 +199259,23 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/oauth/register/POST/responses/201/content/json/grant_types`.
                         public var grantTypes: [Swift.String]?
                         /// - Remark: Generated from `#/paths/oauth/register/POST/responses/201/content/json/ResponseTypesPayload`.
-                        @frozen public enum ResponseTypesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case code = "code"
+                        @frozen public enum ResponseTypesPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case code
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.code] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "code": self = .code
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .code: "code"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The response types, as registered.
                         ///
@@ -194956,9 +199288,26 @@ public enum Operations {
                         /// `web` or `native`.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/register/POST/responses/201/content/json/application_type`.
-                        @frozen public enum ApplicationTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case web = "web"
-                            case native = "native"
+                        @frozen public enum ApplicationTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case web
+                            case native
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.web, .native] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "web": self = .web
+                                case "native": self = .native
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .web: "web"
+                                case .native: "native"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// `web` or `native`.
                         ///
@@ -195150,11 +199499,32 @@ public enum Operations {
                             /// The OAuth error code.
                             ///
                             /// - Remark: Generated from `#/paths/oauth/register/POST/responses/400/content/json/value2/error`.
-                            @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case invalidClientMetadata = "invalid_client_metadata"
-                                case invalidRedirectUri = "invalid_redirect_uri"
-                                case invalidScope = "invalid_scope"
-                                case invalidTarget = "invalid_target"
+                            @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                                case invalidClientMetadata
+                                case invalidRedirectUri
+                                case invalidScope
+                                case invalidTarget
+                                /// A value this build does not know, as the server names it.
+                                case other(Swift.String)
+                                public static var allCases: [Self] { [.invalidClientMetadata, .invalidRedirectUri, .invalidScope, .invalidTarget] }
+                                public init(rawValue: Swift.String) {
+                                    switch rawValue {
+                                    case "invalid_client_metadata": self = .invalidClientMetadata
+                                    case "invalid_redirect_uri": self = .invalidRedirectUri
+                                    case "invalid_scope": self = .invalidScope
+                                    case "invalid_target": self = .invalidTarget
+                                    default: self = .other(rawValue)
+                                    }
+                                }
+                                public var rawValue: Swift.String {
+                                    switch self {
+                                    case .invalidClientMetadata: "invalid_client_metadata"
+                                    case .invalidRedirectUri: "invalid_redirect_uri"
+                                    case .invalidScope: "invalid_scope"
+                                    case .invalidTarget: "invalid_target"
+                                    case .other(let word): word
+                                    }
+                                }
                             }
                             /// The OAuth error code.
                             ///
@@ -195313,8 +199683,23 @@ public enum Operations {
                         /// The OAuth error code.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/register/POST/responses/401/content/json/error`.
-                        @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case invalidToken = "invalid_token"
+                        @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case invalidToken
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.invalidToken] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "invalid_token": self = .invalidToken
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .invalidToken: "invalid_token"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The OAuth error code.
                         ///
@@ -203629,8 +208014,23 @@ public enum Operations {
             /// - Remark: Generated from `#/paths/oauth/authorize/GET/query`.
             public struct Query: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/response_type`.
-                @frozen public enum ResponseTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case code = "code"
+                @frozen public enum ResponseTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case code
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.code] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "code": self = .code
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .code: "code"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The response type. Only `code`.
                 ///
@@ -203649,8 +208049,23 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/code_challenge`.
                 public var codeChallenge: Swift.String
                 /// - Remark: Generated from `#/paths/oauth/authorize/GET/query/code_challenge_method`.
-                @frozen public enum CodeChallengeMethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case s256 = "S256"
+                @frozen public enum CodeChallengeMethodPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case s256
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.s256] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "S256": self = .s256
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .s256: "S256"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The PKCE method. Only `S256`.
                 ///
@@ -203848,12 +208263,35 @@ public enum Operations {
                             /// The OAuth error code.
                             ///
                             /// - Remark: Generated from `#/paths/oauth/authorize/GET/responses/400/content/json/value2/error`.
-                            @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case invalidRequest = "invalid_request"
-                                case invalidClient = "invalid_client"
-                                case invalidClientMetadata = "invalid_client_metadata"
-                                case invalidScope = "invalid_scope"
-                                case invalidTarget = "invalid_target"
+                            @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                                case invalidRequest
+                                case invalidClient
+                                case invalidClientMetadata
+                                case invalidScope
+                                case invalidTarget
+                                /// A value this build does not know, as the server names it.
+                                case other(Swift.String)
+                                public static var allCases: [Self] { [.invalidRequest, .invalidClient, .invalidClientMetadata, .invalidScope, .invalidTarget] }
+                                public init(rawValue: Swift.String) {
+                                    switch rawValue {
+                                    case "invalid_request": self = .invalidRequest
+                                    case "invalid_client": self = .invalidClient
+                                    case "invalid_client_metadata": self = .invalidClientMetadata
+                                    case "invalid_scope": self = .invalidScope
+                                    case "invalid_target": self = .invalidTarget
+                                    default: self = .other(rawValue)
+                                    }
+                                }
+                                public var rawValue: Swift.String {
+                                    switch self {
+                                    case .invalidRequest: "invalid_request"
+                                    case .invalidClient: "invalid_client"
+                                    case .invalidClientMetadata: "invalid_client_metadata"
+                                    case .invalidScope: "invalid_scope"
+                                    case .invalidTarget: "invalid_target"
+                                    case .other(let word): word
+                                    }
+                                }
                             }
                             /// The OAuth error code.
                             ///
@@ -204713,12 +209151,35 @@ public enum Operations {
                         /// The OAuth error code.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/device-authorization/POST/responses/400/content/json/error`.
-                        @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case invalidRequest = "invalid_request"
-                            case invalidClient = "invalid_client"
-                            case invalidScope = "invalid_scope"
-                            case unauthorizedClient = "unauthorized_client"
-                            case temporarilyUnavailable = "temporarily_unavailable"
+                        @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case invalidRequest
+                            case invalidClient
+                            case invalidScope
+                            case unauthorizedClient
+                            case temporarilyUnavailable
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.invalidRequest, .invalidClient, .invalidScope, .unauthorizedClient, .temporarilyUnavailable] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "invalid_request": self = .invalidRequest
+                                case "invalid_client": self = .invalidClient
+                                case "invalid_scope": self = .invalidScope
+                                case "unauthorized_client": self = .unauthorizedClient
+                                case "temporarily_unavailable": self = .temporarilyUnavailable
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .invalidRequest: "invalid_request"
+                                case .invalidClient: "invalid_client"
+                                case .invalidScope: "invalid_scope"
+                                case .unauthorizedClient: "unauthorized_client"
+                                case .temporarilyUnavailable: "temporarily_unavailable"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The OAuth error code.
                         ///
@@ -205486,10 +209947,29 @@ public enum Operations {
                     /// `authorization_code`, `refresh_token`, or `urn:ietf:params:oauth:grant-type:device_code`.
                     ///
                     /// - Remark: Generated from `#/paths/oauth/token/POST/requestBody/urlEncodedForm/grant_type`.
-                    @frozen public enum GrantTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case authorizationCode = "authorization_code"
-                        case refreshToken = "refresh_token"
-                        case urn_colon_ietf_colon_params_colon_oauth_colon_grantType_colon_deviceCode = "urn:ietf:params:oauth:grant-type:device_code"
+                    @frozen public enum GrantTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case authorizationCode
+                        case refreshToken
+                        case urn_colon_ietf_colon_params_colon_oauth_colon_grantType_colon_deviceCode
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.authorizationCode, .refreshToken, .urn_colon_ietf_colon_params_colon_oauth_colon_grantType_colon_deviceCode] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "authorization_code": self = .authorizationCode
+                            case "refresh_token": self = .refreshToken
+                            case "urn:ietf:params:oauth:grant-type:device_code": self = .urn_colon_ietf_colon_params_colon_oauth_colon_grantType_colon_deviceCode
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .authorizationCode: "authorization_code"
+                            case .refreshToken: "refresh_token"
+                            case .urn_colon_ietf_colon_params_colon_oauth_colon_grantType_colon_deviceCode: "urn:ietf:params:oauth:grant-type:device_code"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `authorization_code`, `refresh_token`, or `urn:ietf:params:oauth:grant-type:device_code`.
                     ///
@@ -205627,8 +210107,23 @@ public enum Operations {
                         /// Always `Bearer`.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/token/POST/responses/200/content/json/token_type`.
-                        @frozen public enum TokenTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case bearer = "Bearer"
+                        @frozen public enum TokenTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case bearer
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.bearer] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "Bearer": self = .bearer
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .bearer: "Bearer"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// Always `Bearer`.
                         ///
@@ -205761,17 +210256,50 @@ public enum Operations {
                         /// The OAuth error code.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/token/POST/responses/400/content/json/error`.
-                        @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case invalidRequest = "invalid_request"
-                            case invalidGrant = "invalid_grant"
-                            case unsupportedGrantType = "unsupported_grant_type"
-                            case unauthorizedClient = "unauthorized_client"
-                            case invalidScope = "invalid_scope"
-                            case invalidTarget = "invalid_target"
-                            case authorizationPending = "authorization_pending"
-                            case slowDown = "slow_down"
-                            case accessDenied = "access_denied"
-                            case expiredToken = "expired_token"
+                        @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case invalidRequest
+                            case invalidGrant
+                            case unsupportedGrantType
+                            case unauthorizedClient
+                            case invalidScope
+                            case invalidTarget
+                            case authorizationPending
+                            case slowDown
+                            case accessDenied
+                            case expiredToken
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.invalidRequest, .invalidGrant, .unsupportedGrantType, .unauthorizedClient, .invalidScope, .invalidTarget, .authorizationPending, .slowDown, .accessDenied, .expiredToken] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "invalid_request": self = .invalidRequest
+                                case "invalid_grant": self = .invalidGrant
+                                case "unsupported_grant_type": self = .unsupportedGrantType
+                                case "unauthorized_client": self = .unauthorizedClient
+                                case "invalid_scope": self = .invalidScope
+                                case "invalid_target": self = .invalidTarget
+                                case "authorization_pending": self = .authorizationPending
+                                case "slow_down": self = .slowDown
+                                case "access_denied": self = .accessDenied
+                                case "expired_token": self = .expiredToken
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .invalidRequest: "invalid_request"
+                                case .invalidGrant: "invalid_grant"
+                                case .unsupportedGrantType: "unsupported_grant_type"
+                                case .unauthorizedClient: "unauthorized_client"
+                                case .invalidScope: "invalid_scope"
+                                case .invalidTarget: "invalid_target"
+                                case .authorizationPending: "authorization_pending"
+                                case .slowDown: "slow_down"
+                                case .accessDenied: "access_denied"
+                                case .expiredToken: "expired_token"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The OAuth error code.
                         ///
@@ -206543,9 +211071,26 @@ public enum Operations {
                     /// Which kind of token `token` is. Marfa reads the token either way.
                     ///
                     /// - Remark: Generated from `#/paths/oauth/revoke/POST/requestBody/urlEncodedForm/token_type_hint`.
-                    @frozen public enum TokenTypeHintPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case accessToken = "access_token"
-                        case refreshToken = "refresh_token"
+                    @frozen public enum TokenTypeHintPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case accessToken
+                        case refreshToken
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.accessToken, .refreshToken] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "access_token": self = .accessToken
+                            case "refresh_token": self = .refreshToken
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .accessToken: "access_token"
+                            case .refreshToken: "refresh_token"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Which kind of token `token` is. Marfa reads the token either way.
                     ///
@@ -206716,8 +211261,23 @@ public enum Operations {
                         /// The OAuth error code.
                         ///
                         /// - Remark: Generated from `#/paths/oauth/revoke/POST/responses/400/content/json/error`.
-                        @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case invalidRequest = "invalid_request"
+                        @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case invalidRequest
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.invalidRequest] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "invalid_request": self = .invalidRequest
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .invalidRequest: "invalid_request"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The OAuth error code.
                         ///
@@ -235864,11 +240424,32 @@ public enum Operations {
                 /// Only return entries of this kind: `access` is sign-ins, keys, folders and the profile, `data` is items, edges, types, files and restores, `settings` is configuration, webhooks and connectors, and `housekeeping` is what Marfa does on its own.
                 ///
                 /// - Remark: Generated from `#/paths/audit/GET/query/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case access = "access"
-                    case data = "data"
-                    case settings = "settings"
-                    case housekeeping = "housekeeping"
+                @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case access
+                    case data
+                    case settings
+                    case housekeeping
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.access, .data, .settings, .housekeeping] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "access": self = .access
+                        case "data": self = .data
+                        case "settings": self = .settings
+                        case "housekeeping": self = .housekeeping
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .access: "access"
+                        case .data: "data"
+                        case .settings: "settings"
+                        case .housekeeping: "housekeeping"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Only return entries of this kind: `access` is sign-ins, keys, folders and the profile, `data` is items, edges, types, files and restores, `settings` is configuration, webhooks and connectors, and `housekeeping` is what Marfa does on its own.
                 ///
@@ -241789,9 +246370,26 @@ public enum Operations {
                 /// `ndjson` for lines of JSON, or `archive` for a tar file that `POST /restore` reads. Defaults to `ndjson`. An archive's `files.ndjson.gz` marks each file it doesn't carry `not_carried`, including one your credential can't read.
                 ///
                 /// - Remark: Generated from `#/paths/export/GET/query/format`.
-                @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case ndjson = "ndjson"
-                    case archive = "archive"
+                @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case ndjson
+                    case archive
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.ndjson, .archive] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "ndjson": self = .ndjson
+                        case "archive": self = .archive
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .ndjson: "ndjson"
+                        case .archive: "archive"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `ndjson` for lines of JSON, or `archive` for a tar file that `POST /restore` reads. Defaults to `ndjson`. An archive's `files.ndjson.gz` marks each file it doesn't carry `not_carried`, including one your credential can't read.
                 ///
@@ -243054,10 +247652,29 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_without_receiver`.
                         public var settingsWithoutReceiver: [Swift.String]
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/EnforcementAddedPayload`.
-                        @frozen public enum EnforcementAddedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case strictMode = "strict_mode"
-                            case sourceAllowlist = "source_allowlist"
-                            case sourceFilter = "source_filter"
+                        @frozen public enum EnforcementAddedPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case strictMode
+                            case sourceAllowlist
+                            case sourceFilter
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.strictMode, .sourceAllowlist, .sourceFilter] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "strict_mode": self = .strictMode
+                                case "source_allowlist": self = .sourceAllowlist
+                                case "source_filter": self = .sourceFilter
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .strictMode: "strict_mode"
+                                case .sourceAllowlist: "source_allowlist"
+                                case .sourceFilter: "source_filter"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The archive's enforcement settings Marfa stored, each one the instance didn't store.
                         ///
@@ -243068,10 +247685,29 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/enforcement_added`.
                         public var enforcementAdded: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EnforcementAddedPayload
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/EnforcementSkippedPayload`.
-                        @frozen public enum EnforcementSkippedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case strictMode = "strict_mode"
-                            case sourceAllowlist = "source_allowlist"
-                            case sourceFilter = "source_filter"
+                        @frozen public enum EnforcementSkippedPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case strictMode
+                            case sourceAllowlist
+                            case sourceFilter
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.strictMode, .sourceAllowlist, .sourceFilter] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "strict_mode": self = .strictMode
+                                case "source_allowlist": self = .sourceAllowlist
+                                case "source_filter": self = .sourceFilter
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .strictMode: "strict_mode"
+                                case .sourceAllowlist: "source_allowlist"
+                                case .sourceFilter: "source_filter"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
                         ///
@@ -245484,8 +250120,23 @@ public enum Operations {
                         /// Always `put`.
                         ///
                         /// - Remark: Generated from `#/paths/backups/POST/responses/200/content/json/outcome`.
-                        @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case put = "put"
+                        @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case put
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.put] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "put": self = .put
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .put: "put"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// Always `put`.
                         ///
@@ -247840,10 +252491,29 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_without_receiver`.
                         public var settingsWithoutReceiver: [Swift.String]
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/EnforcementAddedPayload`.
-                        @frozen public enum EnforcementAddedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case strictMode = "strict_mode"
-                            case sourceAllowlist = "source_allowlist"
-                            case sourceFilter = "source_filter"
+                        @frozen public enum EnforcementAddedPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case strictMode
+                            case sourceAllowlist
+                            case sourceFilter
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.strictMode, .sourceAllowlist, .sourceFilter] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "strict_mode": self = .strictMode
+                                case "source_allowlist": self = .sourceAllowlist
+                                case "source_filter": self = .sourceFilter
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .strictMode: "strict_mode"
+                                case .sourceAllowlist: "source_allowlist"
+                                case .sourceFilter: "source_filter"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The archive's enforcement settings Marfa stored, each one the instance didn't store.
                         ///
@@ -247854,10 +252524,29 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/enforcement_added`.
                         public var enforcementAdded: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EnforcementAddedPayload
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/EnforcementSkippedPayload`.
-                        @frozen public enum EnforcementSkippedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case strictMode = "strict_mode"
-                            case sourceAllowlist = "source_allowlist"
-                            case sourceFilter = "source_filter"
+                        @frozen public enum EnforcementSkippedPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case strictMode
+                            case sourceAllowlist
+                            case sourceFilter
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.strictMode, .sourceAllowlist, .sourceFilter] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "strict_mode": self = .strictMode
+                                case "source_allowlist": self = .sourceAllowlist
+                                case "source_filter": self = .sourceFilter
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .strictMode: "strict_mode"
+                                case .sourceAllowlist: "source_allowlist"
+                                case .sourceFilter: "source_filter"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
                         ///

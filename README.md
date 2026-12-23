@@ -47,7 +47,7 @@ A proof that doesn't hold always stops the install with `InstallFailure.Kind.pro
 
 A proof that can't be fetched, because there's no connection, the request timed out, or GitHub answered with a rate limit or a server error, stops the install with `proofUnavailable` while `requireReleaseProof` is on, which is the default. Your app can ask the person whether to go on, and run the install again with it off. That install runs a script nothing proves, as GitHub's download servers served it: the package checks Marfa's install script only against the release's own checksum file, from the same servers, and the connector host's not at all. Each install reports a `Progress.warning` that says so. The script's own check with the GitHub CLI or `cosign` adds nothing, because the unchecked script runs it, but the connector host's script still installs nothing on a Mac with neither.
 
-The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it.
+The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it. A word that a server newer than your build adds to a list in `MarfaTypes` arrives as the list's `.other` case, which holds the word.
 
 The core is built for Apple silicon only. Set **Excluded Architectures** to `x86_64` in your app target, for **Any iOS Simulator SDK** in an iOS target and for every SDK in a Mac or multiplatform target, as the sample app does, or some builds fail to link.
 

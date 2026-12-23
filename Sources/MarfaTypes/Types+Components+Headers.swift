@@ -35,8 +35,23 @@ extension Components {
         /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
         ///
         /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
-        @frozen public enum IdempotencyReplayed: String, Codable, Hashable, Sendable, CaseIterable {
-            case _true = "true"
+        @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case _true
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [._true] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "true": self = ._true
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case ._true: "true"
+                case .other(let word): word
+                }
+            }
         }
         /// The step-up challenge of RFC 9470, sent with `insufficient_user_authentication`: `Bearer error="insufficient_user_authentication", max_age="900"`, where `max_age` is how many seconds old the owner's sign-in may be.
         ///

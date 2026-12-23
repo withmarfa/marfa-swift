@@ -865,6 +865,23 @@ struct ServerTransferTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
+    @Test func aPhaseAddedSinceIsFollowedUntilTheTransferFinishes() async throws {
+        let script = TransferScript(
+            kind: "export",
+            override: { read, script in
+                guard read == 3 else { return script.reply(phase: "resting") }
+                let ended = script.body(phase: "failed")
+                return answered(200, ended.replacing(#""phase":"failed""#, with: #""phase":"superseded""#))
+            })
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+
+        let error = await failure { try await exporting(script, to: destination) }
+
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.kind == .unexpected && thrown.transfer?.phase == .other("superseded"))
+        #expect(script.reads == 3)
+    }
+
     @Test func anExportToAnUnsupportedFormatOrAMissingFolderIsRefusedBeforeTheServer() async throws {
         let script = TransferScript(kind: "export")
         let server = try script.server()

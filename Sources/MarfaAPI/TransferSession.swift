@@ -64,7 +64,6 @@ struct TransferSession: Sendable {
     static let retryFor = Duration.seconds(120)
     // The server holds a cancel's answer for up to 15 seconds while the transfer stops.
     static let cancelTimeout = Duration.seconds(20)
-    static let ended: Set<Components.Schemas.TransferPhase> = [.completed, .failed, .canceled, .expired]
 
     let client: Client
     let cancelClient: Client
@@ -87,6 +86,14 @@ struct TransferSession: Sendable {
 
     func with(onUpdate: TransferUpdate?) -> TransferSession {
         TransferSession(client: client, cancelClient: cancelClient, clock: clock, onUpdate: onUpdate)
+    }
+
+    static func hasEnded(_ transfer: Transfer) -> Bool {
+        switch transfer.phase {
+        case .completed, .failed, .canceled, .expired: true
+        case .queued, .reading, .previewed, .writing: false
+        case .other: transfer.finishedAt != nil
+        }
     }
 
     // MARK: Requests
@@ -188,7 +195,7 @@ struct TransferSession: Sendable {
         var wait = Self.firstWait
         while true {
             let transfer = try await look(id, progress)
-            if Self.ended.contains(transfer.phase) || reached(transfer) { return transfer }
+            if Self.hasEnded(transfer) || reached(transfer) { return transfer }
             try await clock.sleep(for: wait)
             wait = min(wait * 2, Self.longestWait)
         }
@@ -207,7 +214,7 @@ struct TransferSession: Sendable {
         var wait = Self.firstWait
         while true {
             let transfer = try await look(id, progress)
-            if Self.ended.contains(transfer.phase) || clock.now - since > Self.retryFor { return transfer }
+            if Self.hasEnded(transfer) || clock.now - since > Self.retryFor { return transfer }
             try await clock.sleep(for: wait)
             wait = min(wait * 2, Self.longestWait)
         }
@@ -227,7 +234,7 @@ struct TransferSession: Sendable {
             case .completed: return reading
             case .failed, .expired, .canceled: throw TransferFailure(ending: reading)
             case .queued, .reading, .writing: break
-            case .previewed: throw TransferFailure(request: cause, id: id, transfer: reading)
+            case .previewed, .other: throw TransferFailure(request: cause, id: id, transfer: reading)
             }
         }
         return try await finish(id, progress)
@@ -242,7 +249,7 @@ struct TransferSession: Sendable {
     ) async throws -> T {
         do {
             let result = try await body()
-            guard Task.isCancelled, !(progress.last.map { Self.ended.contains($0.phase) } ?? false) else {
+            guard Task.isCancelled, !(progress.last.map(Self.hasEnded) ?? false) else {
                 return result
             }
         } catch {
@@ -283,7 +290,7 @@ struct TransferSession: Sendable {
             progress.saw(replayed)
         }
         guard let id = progress.id else { return .nothing }
-        if let last = progress.last, Self.ended.contains(last.phase) { return .ended(last) }
+        if let last = progress.last, Self.hasEnded(last) { return .ended(last) }
         let answered: Transfer
         do {
             switch try await cancel(id) {
@@ -291,7 +298,7 @@ struct TransferSession: Sendable {
             case .status(let status): return .elsewhere(status)
             }
         } catch let cause as MarfaError {
-            if Patience.refuses(cause), let reading = try? await read(id), Self.ended.contains(reading.phase) {
+            if Patience.refuses(cause), let reading = try? await read(id), Self.hasEnded(reading) {
                 progress.saw(reading)
                 return .ended(reading)
             }
@@ -301,8 +308,8 @@ struct TransferSession: Sendable {
         }
         progress.saw(answered)
         do {
-            let settled = Self.ended.contains(answered.phase) ? answered : try await untilEnded(id, progress)
-            return Self.ended.contains(settled.phase)
+            let settled = Self.hasEnded(answered) ? answered : try await untilEnded(id, progress)
+            return Self.hasEnded(settled)
                 ? .ended(settled) : .failed(TransferFailure(unfinished: settled, cause: nil))
         } catch let cause as MarfaError {
             return .failed(TransferFailure(unfinished: progress.last ?? answered, cause: cause))

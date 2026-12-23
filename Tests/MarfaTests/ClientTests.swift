@@ -73,6 +73,55 @@ struct ClientTests {
         }
     }
 
+    @Test func anAnswerHoldingAWordAddedSinceIsRead() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            .json(
+                200,
+                [
+                    "data": ["backup", "battery"].map {
+                        ["kind": $0, "reference": "r", "title": "t", "description": "d"]
+                    }
+                ], headers: contract)
+        }
+        let page = try await client(scripted).listAttention().ok.body.json
+        #expect(page.data.map(\.kind) == [.backup, .other("battery")])
+    }
+
+    @Test func aWordTheBuildDoesNotKnowCrossesAQueryAndAHeader() async throws {
+        let audit = ScriptedAuthServer { _ in
+            .json(200, ["data": [any Sendable](), "next_cursor": NSNull()], headers: contract)
+        }
+        _ = try await client(audit).listAuditLog(query: .init(kind: .other("billing"))).ok
+        #expect(audit.requests.map(\.query) == ["kind=billing"])
+
+        let transfers = ScriptedAuthServer { _ in
+            answered(
+                202, TransferScript(kind: "export").body(phase: "queued"), ["Idempotency-Replayed": "partly"])
+        }
+        let started = try await client(transfers).createTransfer(
+            headers: .init(idempotencyKey: "k"), body: .json(.case2(.init(export: .init(format: .csv, _type: "note"))))
+        ).accepted
+        #expect(started.headers.idempotencyReplayed == .other("partly"))
+    }
+
+    @Test func aMoveJobInAStatusAddedSinceIsFollowedUntilItFinishes() async throws {
+        let job: @Sendable (String, String?) -> ScriptedAuthServer.Reply = { status, finishedAt in
+            var body: [String: any Sendable] = [
+                "id": "j1", "action": "type_move", "status": status, "matched": 1, "processed": 1, "succeeded": 1,
+                "errored": 0,
+            ]
+            body["finished_at"] = finishedAt
+            return .json(200, body, headers: contract)
+        }
+        let scripted = ScriptedAuthServer()
+        scripted.answer { [unowned scripted] _ in
+            scripted.requests.count < 3 ? job("resting", nil) : job("superseded", "2026-12-08T10:00:01.000Z")
+        }
+        let ended = try await client(scripted).follow(moveJob: "j1", every: .milliseconds(1))
+        #expect(ended.status == .other("superseded"))
+        #expect(scripted.requests.count == 3)
+    }
+
     @Test func aSignInTheServerEndedThrowsSignedOut() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let scripted = ScriptedAuthServer { request in

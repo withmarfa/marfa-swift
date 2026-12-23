@@ -198,7 +198,7 @@ extension LiveWorkingCopies {
             let result = await task.result
 
             let present = try await Self.present(server, type: type)
-            #expect(TransferSession.ended.contains(try await server.transfer(prepared.id).phase))
+            #expect(TransferSession.hasEnded(try await server.transfer(prepared.id)))
             switch result {
             case .success(let report):
                 #expect(try counted(report.created) + counted(report.updated) == present)
