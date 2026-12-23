@@ -549,6 +549,40 @@ struct LocalMarfaRemoveTests {
                     keptFor: ["so.marfa.server.linked", "so.marfa.server.work"]))
     }
 
+    @Test func aLaunchAgentThatStartsByTheLauncherKeepsTheProgramsItRunsAndTheLauncher() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        let launcher = root.appending(path: "home/Library/Application Support/Marfa/marfa")
+        try FileManager.default.createDirectory(
+            at: launcher.deletingLastPathComponent(), withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: launcher.path, contents: Data("x".utf8))
+        try launchAgent(
+            name: "work", marfa: root.appending(path: "bin/marfa").path, launcher: launcher.path, dir: "/srv/work",
+            in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["cloudflared", "marfa", "marfa-server"])
+        #expect(removed.keptFor == ["so.marfa.server.work"])
+        #expect(FileManager.default.fileExists(atPath: launcher.path))
+    }
+
+    @Test func aLaunchAgentThatStartsByTheLauncherOnOtherProgramsKeepsNothing() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        try launchAgent(
+            name: "elsewhere", marfa: "/opt/other/bin/marfa",
+            launcher: root.appending(path: "home/Library/Application Support/Marfa/marfa").path, dir: "/srv/elsewhere",
+            in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove()
+        #expect(try left(root) == ["marfa"])
+        #expect(removed.keptFor.isEmpty)
+    }
+
     @Test func anotherInstallsBinaryLaunchAgentKeepsThePrograms() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

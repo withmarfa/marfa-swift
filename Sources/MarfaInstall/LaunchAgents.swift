@@ -3,7 +3,8 @@ import Darwin
 import Foundation
 
 // Reads the LaunchAgents `marfa server install` writes the way the command line reads them back (`registered.rs`):
-// the strings of `ProgramArguments`, which are `<marfa> server … --dir <folder>`.
+// the strings of `ProgramArguments`, which are `<marfa> server … --dir <folder>`, or the same after the launcher at
+// `Library/Application Support/Marfa/marfa` (`launcher.rs`). An install made before the launcher keeps the first form.
 struct ServerAgent: Hashable {
     let label: String
     let marfa: String
@@ -44,11 +45,19 @@ struct ServerAgent: Hashable {
     static func read(_ data: Data, label: String) -> ServerAgent? {
         guard
             let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-            let strings = plist["ProgramArguments"] as? [String],
+            let written = plist["ProgramArguments"] as? [String]
+        else { return nil }
+        let strings = startedByLauncher(written) ? Array(written.dropFirst()) : written
+        guard
             let marfa = strings.first, strings.contains("server"), let dir = strings.firstIndex(of: "--dir"),
             dir + 1 < strings.count, strings[dir + 1].hasPrefix("/")
         else { return nil }
         return ServerAgent(label: label, marfa: marfa, folder: strings[dir + 1])
+    }
+
+    private static func startedByLauncher(_ strings: [String]) -> Bool {
+        guard let first = strings.first else { return false }
+        return (first as NSString).pathComponents.suffix(4) == ["Library", "Application Support", "Marfa", "marfa"]
     }
 
     // `marfa server run` starts the `marfa-server` beside the real path of the `marfa` it runs as (`native.rs`).

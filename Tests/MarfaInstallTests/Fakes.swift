@@ -217,11 +217,12 @@ func configuration(_ root: URL) -> InstallConfiguration {
 }
 
 // A LaunchAgent as `launchd.rs`'s `Agent::plist` writes it for a native server.
-func launchAgent(name: String, marfa: String, dir: String, in folder: URL) throws {
+func launchAgent(name: String, marfa: String, launcher: String? = nil, dir: String, in folder: URL) throws {
     func xml(_ text: String) -> String {
         text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
     }
-    let arguments = [marfa, "server", "run", "--dir", dir].map { "\t\t<string>\(xml($0))</string>\n" }.joined()
+    let arguments = (Array(launcher.map { [$0] } ?? []) + [marfa, "server", "run", "--dir", dir])
+        .map { "\t\t<string>\(xml($0))</string>\n" }.joined()
     let plist = """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
