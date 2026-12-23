@@ -56,21 +56,30 @@ private func listing(_ entries: String...) -> ScriptedAuthServer.Reply {
     ok(#"{"data":[\#(entries.joined(separator: ","))],"next_cursor":null}"#)
 }
 
+private let stored = """
+    {"id":"app.readinglist.entry","label":"Entry","plural":"Entries","version":1,"fields":{},"revision":"r2",
+     "creatable":true,"provenance":{"origin":"registered"}}
+    """
+
+private let id = "app.readinglist.entry"
+
 @Suite(.timeLimit(.minutes(1)))
 struct TypeDefinitionTests {
     @Test func theDefinitionHoldsTheRolesTheTypeDeclaresAndTheRevisionAndNothingWorkedOut() async throws {
         let scripted = ScriptedAuthServer { _ in
             listing(
-                entry(extra: #","conflicts":[]"#, ownRoles: #"["archivable"]"#, roles: #"["archivable","dated"]"#),
+                entry(
+                    extra: #","conflicts":[{"declared":18446744073709551615}],"ancestor_guidance":[]"#,
+                    ownRoles: #"["archivable"]"#, roles: #"["archivable","dated"]"#),
                 entry(id: "app.readinglist.other", revision: "r2"))
         }
         try await withServer(scripted) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.roles == ["archivable"])
-            #expect(definition.revision == "r1")
-            #expect(definition.id == "app.readinglist.entry")
-            #expect(definition.parent == "core.note")
-            #expect(definition.provenance == nil && definition.creatable == nil)
+            let definition = try await server.definition(ofItemType: id)
+            #expect(
+                try definition.json()
+                    == #"{"id":"app.readinglist.entry","version":1,"parent":"core.note","label":"Entry","#
+                    + #""description":"A reading entry.","fields":{"title":{"type":"string","label":"Title"}},"#
+                    + #""roles":["archivable"],"revision":"r1"}"#)
             #expect(scripted.requests.map(\.path) == ["/types"])
         }
     }
@@ -78,56 +87,93 @@ struct TypeDefinitionTests {
     @Test func aTypeThatDeclaresNoRolesHasNone() async throws {
         let scripted = ScriptedAuthServer { _ in listing(entry(roles: #"["dated"]"#)) }
         try await withServer(scripted) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.roles == nil)
+            let definition = try await server.definition(ofItemType: id)
+            #expect(definition["roles"] == nil)
         }
     }
 
-    private static func stage(_ word: String = "") -> String {
-        #","stage":{"type":"status","status_values":[{"value":"todo","group":"not_started"\#(word)}]}"#
-    }
-
-    @Test func aMemberThisBuildDoesNotHoldRefusesTheRead() async throws {
-        let witness = ScriptedAuthServer { _ in listing(entry(more: Self.stage())) }
-        try await withServer(witness) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.fields.additionalProperties["stage"]?.statusValues?.count == 1)
+    @Test func membersThisBuildDoesNotKnowOrderAndTextAreSentBackAsTheyWereListed() async throws {
+        let guidance = String(repeating: "Ünïcode 📚 \\\"e\u{301}\\\" \\\\ \\n 𝄞 ", count: 20_000)
+        let scripted = ScriptedAuthServer { request in
+            let known = entry(
+                extra: #","added_later":{"z":[1,null],"a":123456789012345680000}"#,
+                field: #","added_later":true"#,
+                more: #","guide":{"type":"string","description":"\#(guidance)"},"area":{"type":"string"}"#)
+            return request.method == "PUT" ? ok(stored) : listing(known)
         }
-        let unknowns = [
-            entry(extra: #","added_later":{"a":1}"#, more: Self.stage()),
-            entry(more: Self.stage(#","added_later":"x""#)),
-        ]
-        for unknown in unknowns {
-            let scripted = ScriptedAuthServer { _ in listing(unknown) }
-            try await withServer(scripted) { server in
-                let error = await failure { try await server.definition(ofItemType: "app.readinglist.entry") }
-                guard case .decoding(let message)? = error else {
-                    Issue.record("\(String(describing: error))")
-                    return
-                }
-                #expect(message.contains("app.readinglist.entry") && message.contains("not safe to change"))
-            }
-        }
-    }
-
-    @Test func aMemberAFieldHoldsIsSentBackWithTheReplacement() async throws {
-        let scripted = ScriptedAuthServer { _ in listing(entry(field: #","added_later":true"#)) }
         try await withServer(scripted) { server in
-            let error = await failure { try await server.definition(ofItemType: "app.readinglist.entry") }
-            if error != nil { return }
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            let sent = String(decoding: try JSONEncoder().encode(definition), as: UTF8.self)
-            #expect(sent.contains(#""added_later":true"#), "\(sent)")
+            var definition = try await server.definition(ofItemType: id)
+            var fields = try #require(definition["fields"]?.object)
+            var area = try #require(fields["area"]?.object)
+            area["label"] = "Area"
+            fields["area"] = .object(area)
+            definition["fields"] = .object(fields)
+
+            _ = try await server.replace(itemType: id, with: definition)
+
+            let sent = try #require(scripted.requests.last)
+            #expect(sent.method == "PUT" && sent.path == "/types/\(id)")
+            let expected =
+                #"{"id":"app.readinglist.entry","version":1,"parent":"core.note","label":"Entry","#
+                + #""description":"A reading entry.","fields":{"title":{"type":"string","label":"Title","#
+                + #""added_later":true},"guide":{"type":"string","description":"\#(guidance)"},"#
+                + #""area":{"type":"string","label":"Area"}},"#
+                + #""revision":"r1","added_later":{"z":[1,null],"a":1.2345678901234568e+20}}"#
+            #expect(sent.body == Data(expected.utf8))
         }
     }
 
-    @Test func aNullRetentionWindowReadsAndStaysNull() async throws {
+    @Test func aNumberThatWouldBeWrittenBackRoundedRefusesTheReadOfThatTypeAlone() async throws {
+        let large = #","pages":{"type":"integer","maximum":18446744073709551615}"#
         let scripted = ScriptedAuthServer { _ in
-            listing(entry(extra: #","retention_policy":{"feed_days":null}"#))
+            listing(entry(more: large), entry(id: "app.readinglist.other", revision: "r2"))
         }
         try await withServer(scripted) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.retentionPolicy?.feedDays == .null)
+            let error = await failure { try await server.definition(ofItemType: id) }
+            guard case .decoding(let message)? = error else {
+                Issue.record("\(String(describing: error))")
+                return
+            }
+            #expect(message.contains(id) && message.hasSuffix("at fields.pages.maximum"))
+            let other = try await server.definition(ofItemType: "app.readinglist.other")
+            #expect(other["revision"] == "r2")
+        }
+    }
+
+    @Test func aReplaceSendsForceAndTheExpectedInstanceOnlyWhenAsked() async throws {
+        let instance = Live.uuidV7()
+        let scripted = ScriptedAuthServer { _ in ok(stored) }
+        try await withServer(scripted) { server in
+            _ = try await server.replace(itemType: id, with: ["fields": [:]])
+            let answer = try await server.replace(
+                itemType: id, with: ["fields": [:]], force: true, expecting: instance)
+            #expect(answer.value2.revision == "r2")
+            let sent = scripted.requests
+            #expect(sent.map { $0.query ?? "" } == ["", "force=true"])
+            #expect(sent.map { $0.headers["X-Marfa-Instance-Id"] } == [nil, instance])
+        }
+    }
+
+    @Test func aStaleReplaceIsAVersionConflictThatNamesTheCurrentRevision() async throws {
+        let scripted = ScriptedAuthServer { _ in
+            .json(
+                409,
+                [
+                    "error": [
+                        "code": "version_conflict", "message": "changed since you read it",
+                        "details": ["revision": "r9"] as [String: String],
+                    ] as [String: any Sendable]
+                ], headers: contract)
+        }
+        try await withServer(scripted) { server in
+            let error = await failure {
+                try await server.replace(itemType: id, with: ["fields": [:], "revision": "r1"])
+            }
+            guard case .versionConflict? = error else {
+                Issue.record("\(String(describing: error))")
+                return
+            }
+            #expect(error?.currentRevision == "r9" && error?.currentVersion == nil)
         }
     }
 
@@ -136,8 +182,8 @@ struct TypeDefinitionTests {
             listing(#"{"id":"app.odd.thing","fields":7,"added_later":[1]}"#, entry())
         }
         try await withServer(scripted) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.revision == "r1")
+            let definition = try await server.definition(ofItemType: id)
+            #expect(definition["revision"] == "r1")
         }
     }
 
@@ -161,7 +207,7 @@ struct TypeDefinitionTests {
             request.path == "/types" ? listing(entry(revision: nil)) : refused(409, "type_chain_unresolvable")
         }
         try await withServer(scripted) { server in
-            let error = await failure { try await server.definition(ofItemType: "app.readinglist.entry") }
+            let error = await failure { try await server.definition(ofItemType: id) }
             #expect(error?.server?.status == 409 && error?.server?.code == "type_chain_unresolvable")
         }
     }
@@ -173,27 +219,21 @@ struct TypeDefinitionTests {
             return listings.add(1, ordering: .sequentiallyConsistent).newValue == 1 ? listing() : listing(entry())
         }
         try await withServer(scripted) { server in
-            let definition = try await server.definition(ofItemType: "app.readinglist.entry")
-            #expect(definition.revision == "r1")
-            #expect(scripted.requests.map(\.path) == ["/types", "/types/app.readinglist.entry", "/types"])
+            let definition = try await server.definition(ofItemType: id)
+            #expect(definition["revision"] == "r1")
+            #expect(scripted.requests.map(\.path) == ["/types", "/types/\(id)", "/types"])
         }
     }
 
     @Test func aTypeTheServerReadsButNeverListsWithARevisionIsReportedAsThat() async throws {
         let scripted = ScriptedAuthServer { request in request.path == "/types" ? listing() : ok(entry()) }
         try await withServer(scripted) { server in
-            let error = await failure { try await server.definition(ofItemType: "app.readinglist.entry") }
+            let error = await failure { try await server.definition(ofItemType: id) }
             guard case .decoding(let message)? = error else {
                 Issue.record("\(String(describing: error))")
                 return
             }
             #expect(message.contains("lists no revision"))
         }
-    }
-
-    @Test func anIntegerAndTheSameNumberWrittenAsADecimalHoldTheSame() {
-        #expect(JSONValue.integer(1).holds(.number(1.0)) && JSONValue.number(1.0).holds(.integer(1)))
-        #expect(!JSONValue.integer(1).holds(.number(1.5)))
-        #expect(!JSONValue.null.holds(.object([:])))
     }
 }

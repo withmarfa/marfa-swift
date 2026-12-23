@@ -48,15 +48,15 @@ extension LiveWorkingCopies {
         }
 
         @Test func aStaleTypeRevisionIsRefusedAndTheCurrentOneIsAccepted() async throws {
-            let api = Client(try #require(Live.server))
+            let server = try #require(Live.server)
+            let api = Client(server)
             let id = "app.swift\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")).entry"
             let title = Components.Schemas.FieldDefinition(_type: .string, required: true)
-            let notes = Components.Schemas.FieldDefinition(_type: .string)
             let registered = try await api.register(
                 itemType: .init(fields: .init(additionalProperties: ["title": title]), id: id))
             let first = registered.value2.revision
             do {
-                try await staleRevisionsAreRefused(api, id, first, title, notes)
+                try await staleRevisionsAreRefused(server, api, id, first)
             } catch {
                 let current = try? await api.getType(path: .init(id: id)).ok.body.json.value2.revision
                 _ = try? await api.delete(itemType: id, force: true, revision: current)
@@ -65,7 +65,8 @@ extension LiveWorkingCopies {
         }
 
         @Test func aTypesRevisionFromTheCatalogReplacesItWithoutAnotherRead() async throws {
-            let api = Client(try #require(Live.server))
+            let server = try #require(Live.server)
+            let api = Client(server)
             let id = "app.swift\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")).entry"
             let title = Components.Schemas.FieldDefinition(_type: .string)
             let registered = try await api.register(
@@ -76,27 +77,29 @@ extension LiveWorkingCopies {
             await copy.close()
             #expect(held.revision == registered.value2.revision)
 
-            let notes = Components.Schemas.FieldDefinition(_type: .string)
-            let replaced = try await api.replace(
+            let replaced = try await server.replace(
                 itemType: id,
-                with: .init(
-                    fields: .init(additionalProperties: ["title": title, "notes": notes]), revision: held.revision))
+                with: [
+                    "fields": ["title": ["type": "string"], "notes": ["type": "string"]],
+                    "revision": .string(try #require(held.revision)),
+                ])
             #expect(replaced.value1.fields.additionalProperties.keys.sorted() == ["notes", "title"])
             try await api.delete(itemType: id, revision: replaced.value2.revision)
         }
 
         private func staleRevisionsAreRefused(
-            _ api: Client, _ id: String, _ first: String,
-            _ title: Components.Schemas.FieldDefinition, _ notes: Components.Schemas.FieldDefinition
+            _ server: Server, _ api: Client, _ id: String, _ first: String
         ) async throws {
-            let replaced = try await api.replace(
-                itemType: id,
-                with: .init(fields: .init(additionalProperties: ["title": title, "notes": notes]), revision: first))
+            var definition: JSONObject = [
+                "fields": ["title": ["type": "string", "required": true], "notes": ["type": "string"]],
+                "revision": .string(first),
+            ]
+            let replaced = try await server.replace(itemType: id, with: definition)
             let second = replaced.value2.revision
             #expect(second != first)
 
             let staleReplace = await #expect(throws: MarfaError.self) {
-                try await api.replace(itemType: id, with: .init(fields: .init(), revision: first))
+                try await server.replace(itemType: id, with: ["fields": [:], "revision": .string(first)])
             }
             guard case .versionConflict? = staleReplace else { throw NotAConflict(answer: staleReplace) }
             #expect(staleReplace?.currentRevision == second)
@@ -106,11 +109,8 @@ extension LiveWorkingCopies {
             }
             #expect(staleDelete?.currentRevision == second)
 
-            let held = try await api.replace(
-                itemType: id,
-                with: .init(
-                    fields: .init(additionalProperties: ["title": title, "notes": notes]),
-                    revision: staleReplace?.currentRevision))
+            definition["revision"] = .string(try #require(staleReplace?.currentRevision))
+            let held = try await server.replace(itemType: id, with: definition)
             #expect(held.value1.fields.additionalProperties.keys.sorted() == ["notes", "title"], "the type survived")
 
             try await api.delete(itemType: id, revision: held.value2.revision)

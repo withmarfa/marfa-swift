@@ -182,6 +182,19 @@ struct JSONObjectTests {
             }
         }
 
+        @Test func onlyANumberWhoseDigitsWouldChangeIsReportedAsRounded() throws {
+            let kept =
+                #"[9223372036854775807,-9223372036854775808,1.0,1e2,0.1,-1.5,0.10,1e300,1e+21,5e-324,1.5e-7,0.000001,"#
+                + #"123456789012345680000,1.2345678901234568e+20,-0.0]"#
+            #expect(try JSONValue.reading([UInt8](kept.utf8)).rounded.isEmpty)
+
+            let rounded =
+                #"{"a":18446744073709551615,"b":[1,{"c":9223372036854775808}],"d":0.12345678901234567891,"e":1e-400,"#
+                + #""f":-9223372036854775809,"g":"18446744073709551615"}"#
+            #expect(
+                try JSONValue.reading([UInt8](rounded.utf8)).rounded == [["a"], ["b", "1", "c"], ["d"], ["e"], ["f"]])
+        }
+
         static let badNumbers = [
             "1e400", "-1e400", "1e99999999999999999999", "01", "-01", "00", ".5", "5.", "-", "+1", "1e", "1e+",
             "1.e5", "0x10", "NaN", "Infinity", "-Infinity", "1_000", "--1",
@@ -273,14 +286,14 @@ struct JSONObjectTests {
         @Test(arguments: badBytes)
         func invalidUTF8IsRefused(bytes: [UInt8]) {
             #expect {
-                try JSONReader.value(bytes: bytes)
+                try JSONValue.reading(bytes)
             } throws: { error in
                 if case MarfaError.decoding = error { true } else { false }
             }
         }
 
         @Test func validUTF8BytesRead() throws {
-            #expect(try JSONReader.value(bytes: [0x22, 0xC3, 0xA9, 0x22]) == "é")
+            #expect(try JSONValue.reading([0x22, 0xC3, 0xA9, 0x22]).value == "é")
         }
 
         @Test(arguments: ["[1]", "1", #""x""#, "null", "", "  [", "true"])
