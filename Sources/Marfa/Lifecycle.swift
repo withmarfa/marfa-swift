@@ -247,6 +247,10 @@ final class Lifecycle: Sendable {
         var fills = 0
         var signals: [AsyncStream<Void>.Continuation] = []
         var canceled: [Task<Void, Never>] = []
+
+        var keyRefused: Bool {
+            if case .keyRefused = connection { true } else { false }
+        }
     }
 
     private let holder: CoreHolder
@@ -312,7 +316,8 @@ final class Lifecycle: Sendable {
             state.mustPull = false
             state.needsHydration = false
             state.needed = nil
-            state.connection = follows ? .connecting : .local
+            // A refused key outlives the sequences: only a new key lifts it.
+            if !state.keyRefused { state.connection = follows ? .connecting : .local }
             if state.fills > 0 { startProgress(&state) }
             return (state.run, state.epoch, claimStream(&state))
         }
@@ -563,7 +568,8 @@ final class Lifecycle: Sendable {
     }
 
     private func begin(_ epoch: Int) async {
-        let seen = locked { $0.pulls }
+        let (seen, refused) = locked { ($0.pulls, $0.keyRefused) }
+        if refused { return }
         let hydration = try? await holder.run { core in Hydration(try core.status().hydration) }
         switch hydration {
         case .never?, .inProgress?, .expired?:
@@ -635,11 +641,9 @@ final class Lifecycle: Sendable {
                 scheduleRetake(&state, after: backoff(&state, retryAfter: Self.retryAfter(error)))
                 return
             }
-            if epoch == nil {
-                if Self.causedByCaller(error) { return }
-                // A refused key stands until a new one, whatever else a call found.
-                if case .keyRefused = state.connection { return }
-            }
+            if epoch == nil, Self.causedByCaller(error) { return }
+            // The core's stream, finding the copy the refusal expired, fails for that instead.
+            if state.keyRefused { return }
             switch Self.failure(error) {
             case .ignored:
                 return
@@ -764,7 +768,6 @@ final class Lifecycle: Sendable {
     // A change told before a key change that has since begun still names rows to read again, but its word on the
     // connection is dropped (`suspensions` is `Feed.suspensionCount` when the core told it).
     private func heard(_ change: Change, run: Int? = nil, claim: UUID? = nil, suspensions: Int? = nil) {
-        let stale = suspensions.map { $0 != feed.suspensionCount } ?? false
         var pulled = false
         var failure: MarfaError?
         var drain: Result<DrainReport, MarfaError>?
@@ -772,6 +775,8 @@ final class Lifecycle: Sendable {
             guard run == nil || state.run == run, claim == nil || state.streamClaim == claim, state.active else {
                 return nil
             }
+            // Asked under the lock, so no key change lands between the answer and what is done with it.
+            let stale = suspensions.map { state.keyChanging || $0 != feed.suspensionCount } ?? false
             switch change.origin {
             case .local, .answered:
                 mark(&state) {
@@ -907,7 +912,7 @@ final class Lifecycle: Sendable {
         #endif
         locked { state in
             guard state.active, !state.closed, !state.keyChanging, state.connection != .local,
-                epoch == nil || epoch == state.epoch, keyEpoch == nil || keyEpoch == state.keyEpoch
+                epoch == nil || epoch == state.epoch, keyEpoch == nil || keyEpoch == state.keyEpoch, !state.keyRefused
             else { return }
             if error.isKeyRefusal {
                 cancelDrain(&state)
@@ -965,10 +970,17 @@ final class Lifecycle: Sendable {
         locked { $0.keyEpoch += 1 }
     }
 
-    func keyChanged() {
+    // `replaced` is false when the change failed, so the old key is still the copy's, refused or not.
+    func keyChanged(replaced: Bool) {
         let epoch = locked { state -> Int? in
             state.keyChanging = false
-            guard state.active, !state.closed else { return nil }
+            if state.keyRefused, !replaced { return nil }
+            guard !state.closed else { return nil }
+            guard state.active else {
+                // The next sequence starts from this, and the new key is not the refused one.
+                if state.keyRefused { state.connection = .connecting }
+                return nil
+            }
             guard follows else {
                 set(&state, .local)
                 return nil

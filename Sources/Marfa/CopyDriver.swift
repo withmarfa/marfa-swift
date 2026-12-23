@@ -501,13 +501,14 @@ public final class CopyDriver: Sendable {
             return state.hydrating.retry
         }
         retry?.cancel()
+        let key = copy.lifecycle.keyEpoch
         do {
             _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
         } catch {
-            await filled(.failure(error), adopting: hydration)
+            await filled(.failure(error), adopting: hydration, key: key)
             throw error
         }
-        await filled(.success(()), adopting: hydration)
+        await filled(.success(()), adopting: hydration, key: key)
     }
 
     private func hydrateIfNeeded(retryingNow: Bool = false) {
@@ -516,6 +517,8 @@ public final class CopyDriver: Sendable {
             case run(CopyHydration)
             case wait(until: Duration)
         }
+        // A fill begun during a key change is refused `keyChanging` and waited out; the change's end asks again.
+        guard copy.lifecycle.keyEpoch >= 0 else { return }
         let next = state.withLock { state -> Next in
             guard !state.closed, state.holds == 0, !state.hydrating.running, !state.hydrating.held else {
                 return .nothing
@@ -550,15 +553,18 @@ public final class CopyDriver: Sendable {
     }
 
     private func fill(_ hydration: CopyHydration) async {
+        let key = copy.lifecycle.keyEpoch
         do {
             _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
-            await filled(.success(()), adopting: nil)
+            await filled(.success(()), adopting: nil, key: key)
         } catch {
-            await filled(.failure(error), adopting: nil)
+            await filled(.failure(error), adopting: nil, key: key)
         }
     }
 
-    private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?) async {
+    // `key` is the copy's key epoch as the fill began: a refusal of a key since replaced holds nothing back.
+    private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?, key: Int) async {
+        let replaced = copy.lifecycle.keyEpoch != key
         var refusalMoved = false
         let waiters = state.withLock { state in
             let wasRefused = state.keyRefused
@@ -575,7 +581,7 @@ public final class CopyDriver: Sendable {
             case .failure(let error):
                 let refusal = error as? MarfaError
                 if refusal?.isKeyRefusal == true {
-                    state.hydrating.held = true
+                    if !replaced { state.hydrating.held = true }
                     return state.idleWaiters
                 }
                 if case .closed? = refusal { return state.idleWaiters }
@@ -742,7 +748,7 @@ public final class CopyDriver: Sendable {
         let may = state.withLock { state -> Bool in
             if state.closed { return false }
             if signingOut { return true }
-            if state.connectionRefused { return false }
+            if state.keyRefused { return false }
             return !state.signingOut && state.holds == 0
         }
         guard may, let report = try? await copy.queue.drain() else { return false }

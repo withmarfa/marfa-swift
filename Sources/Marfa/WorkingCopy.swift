@@ -342,7 +342,7 @@ public final class WorkingCopy: Sendable {
         } catch {
             holder.endKeyChange()
             feed.rejoin(readsOnly: holder.handle == .reader)
-            lifecycle.keyChanged()
+            lifecycle.keyChanged(replaced: false)
             throw error
         }
         do {
@@ -354,14 +354,14 @@ public final class WorkingCopy: Sendable {
                 await feed.close()
             }
             feed.resume(readsOnly: false)
-            lifecycle.keyChanged()
+            lifecycle.keyChanged(replaced: false)
             throw error
         }
         lifecycle.keyReplaced()
         // The feed takes its places in the new core through the holder, which refuses calls until the key change ends.
         holder.endKeyChange()
         feed.resume(readsOnly: holder.handle == .reader)
-        lifecycle.keyChanged()
+        lifecycle.keyChanged(replaced: true)
     }
 }
 
