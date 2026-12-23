@@ -92,6 +92,11 @@ extension JSONValue {
         self = try JSONReader.value(json)
     }
 
+    // `rounded` holds the path of each number whose value `json()` would change.
+    package static func reading(_ bytes: [UInt8]) throws -> (value: JSONValue, rounded: [[String]]) {
+        try JSONReader.valueAndRounded(bytes)
+    }
+
     /// Compact JSON text with each object's keys in order.
     ///
     /// Throws `MarfaError.invalid` for a number that is not finite.

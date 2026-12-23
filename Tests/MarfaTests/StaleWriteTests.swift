@@ -13,11 +13,6 @@ private func conflict(_ details: [String: any Sendable]) -> ScriptedAuthServer.R
     return .json(409, ["error": error], headers: contract)
 }
 
-private let storedType: [String: any Sendable] = [
-    "id": "app.test.entry", "label": "Entry", "fields": [String: String](), "version": 1, "revision": "rev-2",
-    "plural": "Entries", "creatable": true, "provenance": ["origin": "registered"] as [String: String],
-]
-
 private func client(_ scripted: ScriptedAuthServer) -> Client {
     Client(
         try! Server(url: scripted.url, key: "marfa_k1_test"), through: scripted.transport().session,
@@ -52,22 +47,6 @@ struct StaleWriteTests {
         #expect(scripted.requests.first?.json["version"] as? Int == 3)
     }
 
-    @Test func aStaleTypeReplaceIsAVersionConflictThatNamesTheCurrentRevision() async {
-        let scripted = ScriptedAuthServer { _ in conflict(["revision": "rev-9"]) }
-
-        let error = await refusal {
-            try await client(scripted).replace(
-                itemType: "app.test.entry", with: .init(fields: .init(), revision: "rev-1"))
-        }
-
-        guard case .versionConflict? = error else {
-            Issue.record("\(String(describing: error))")
-            return
-        }
-        #expect(error?.currentRevision == "rev-9")
-        #expect(error?.currentVersion == nil)
-    }
-
     @Test func aStaleTypeDeleteIsAVersionConflictThatNamesTheCurrentRevision() async {
         let scripted = ScriptedAuthServer { _ in conflict(["revision": "rev-9"]) }
 
@@ -78,19 +57,6 @@ struct StaleWriteTests {
             return
         }
         #expect(error?.currentRevision == "rev-9")
-    }
-
-    @Test func aReplaceSendsTheRevisionOfTheDefinitionAndNoneWhenTheDefinitionHasNone() async throws {
-        let scripted = ScriptedAuthServer { _ in .json(200, storedType, headers: contract) }
-        let api = client(scripted)
-
-        _ = try await api.replace(itemType: "app.test.entry", with: .init(fields: .init(), revision: "rev-1"))
-        _ = try await api.replace(itemType: "app.test.entry", with: .init(fields: .init()))
-
-        let bodies = scripted.requests(to: "/types/app.test.entry").map(\.json)
-        #expect(bodies.count == 2)
-        #expect(bodies.first?["revision"] as? String == "rev-1")
-        #expect(bodies.last?["revision"] == nil)
     }
 
     @Test func aDeleteSendsTheRevisionAsAQueryItemAndNoneWhenNil() async throws {

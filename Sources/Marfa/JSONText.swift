@@ -4,31 +4,36 @@ struct JSONReader {
     private let bytes: UnsafeBufferPointer<UInt8>
     private var offset = 0
     private var scratch: [UInt8] = []
+    private let findingRounded: Bool
+    private var rounded: [[String]] = []
 
-    private init(_ bytes: UnsafeBufferPointer<UInt8>) {
+    private init(_ bytes: UnsafeBufferPointer<UInt8>, findingRounded: Bool) {
         self.bytes = bytes
+        self.findingRounded = findingRounded
     }
 
     static func value(_ text: String) throws -> JSONValue {
         var text = text
-        return try text.withUTF8 { try read($0, object: false) }
+        return try text.withUTF8 { try read($0, object: false).value }
     }
 
     static func object(_ text: String) throws -> JSONObject {
         var text = text
-        let value = try text.withUTF8 { try read($0, object: true) }
+        let value = try text.withUTF8 { try read($0, object: true).value }
         guard case .object(let object) = value else {
             throw MarfaError.decoding(message: "invalid JSON: expected an object at byte offset 0")
         }
         return object
     }
 
-    static func value(bytes: [UInt8]) throws -> JSONValue {
-        try bytes.withUnsafeBufferPointer { try read($0, object: false) }
+    static func valueAndRounded(_ bytes: [UInt8]) throws -> (value: JSONValue, rounded: [[String]]) {
+        try bytes.withUnsafeBufferPointer { try read($0, object: false, findingRounded: true) }
     }
 
-    private static func read(_ bytes: UnsafeBufferPointer<UInt8>, object: Bool) throws -> JSONValue {
-        var reader = JSONReader(bytes)
+    private static func read(_ bytes: UnsafeBufferPointer<UInt8>, object: Bool, findingRounded: Bool = false) throws
+        -> (value: JSONValue, rounded: [[String]])
+    {
+        var reader = JSONReader(bytes, findingRounded: findingRounded)
         reader.skipWhitespace()
         if object, reader.byte != UInt8(ascii: "{") {
             throw reader.failure(reader.atEnd ? "unexpected end of input" : "expected an object")
@@ -36,7 +41,7 @@ struct JSONReader {
         let value = try reader.document()
         reader.skipWhitespace()
         guard reader.atEnd else { throw reader.failure("unexpected text after the value") }
-        return value
+        return (value, reader.rounded)
     }
 
     private struct Frame {
@@ -86,7 +91,13 @@ struct JSONReader {
             case UInt8(ascii: "\""):
                 value = .string(try string())
             case UInt8(ascii: "-"), UInt8(ascii: "0")...UInt8(ascii: "9"):
+                let start = offset
                 value = try number()
+                if findingRounded, case .number(let nearest) = value,
+                    Self.decimal(bytes[start..<offset]) != Self.decimal(nearest.description.utf8)
+                {
+                    rounded.append(frames.map { $0.isObject ? $0.key : String($0.elements.count) })
+                }
             case UInt8(ascii: "t"):
                 try literal("true")
                 value = .bool(true)
@@ -307,6 +318,25 @@ struct JSONReader {
             throw failure("number too large for a Double", at: start)
         }
         return .number(value)
+    }
+
+    // The size of a number as its digits, with no zero at either end, and the power of ten of the last digit.
+    private static func decimal(_ literal: some Collection<UInt8>) -> Decimal {
+        let parts = literal.split { $0 == UInt8(ascii: "e") || $0 == UInt8(ascii: "E") }
+        let halves = parts[0].drop { $0 == UInt8(ascii: "-") }.split(separator: UInt8(ascii: "."))
+        var digits = Array(halves.joined().drop { $0 == UInt8(ascii: "0") })
+        var scale = parts.count > 1 ? Int(String(decoding: parts[1], as: UTF8.self)) ?? 0 : 0
+        if halves.count > 1 { scale -= halves[1].count }
+        while digits.last == UInt8(ascii: "0") {
+            digits.removeLast()
+            scale += 1
+        }
+        return Decimal(digits: digits, scale: scale)
+    }
+
+    private struct Decimal: Equatable {
+        let digits: [UInt8]
+        let scale: Int
     }
 
     /// Accumulates downward, so `Int64.min` fits.

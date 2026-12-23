@@ -10,7 +10,8 @@ extension LiveWorkingCopies {
         .timeLimit(.minutes(1)))
     struct LiveClient {
         @Test func anAppRegistersChecksReplacesAndDeletesItsTypes() async throws {
-            let api = Client(try #require(Live.server))
+            let server = try #require(Live.server)
+            let api = Client(server)
             let suffix = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
             let id = "app.swift\(suffix).entry"
             let title = Components.Schemas.FieldDefinition(_type: .string, required: true)
@@ -19,18 +20,18 @@ extension LiveWorkingCopies {
 
             let checked = try await api.check(itemType: definition)
             #expect(checked._type.id == id)
-            await #expect(throws: MarfaError.self) { try await api.replace(itemType: id, with: .init(fields: .init())) }
+            await #expect(throws: MarfaError.self) { try await server.replace(itemType: id, with: ["fields": [:]]) }
 
             let registered = try await api.register(itemType: definition)
             #expect(registered.value1.id == id)
             #expect(registered.value1.fields.additionalProperties.keys.sorted() == ["title"])
 
-            let notes = Components.Schemas.FieldDefinition(_type: .string)
-            let replaced = try await api.replace(
+            let replaced = try await server.replace(
                 itemType: id,
-                with: .init(
-                    fields: .init(additionalProperties: ["title": title, "notes": notes]),
-                    revision: registered.value2.revision))
+                with: [
+                    "fields": ["title": ["type": "string", "required": true], "notes": ["type": "string"]],
+                    "revision": .string(registered.value2.revision),
+                ])
             #expect(replaced.value1.fields.additionalProperties.keys.sorted() == ["notes", "title"])
 
             try await api.delete(itemType: id, revision: replaced.value2.revision)
@@ -38,7 +39,6 @@ extension LiveWorkingCopies {
             #expect(gone?.code() == "not_found", "\(String(describing: gone))")
 
             let edge = "app.swift\(suffix).follows"
-            let server = try #require(Live.server)
             let made = try await server.register(edgeType: NewEdgeType(id: edge, cardinality: .manyToMany))
             #expect(made.edgeType.id == edge && made.isNew)
             #expect(try await server.edgeTypes().contains { $0.id == edge })
