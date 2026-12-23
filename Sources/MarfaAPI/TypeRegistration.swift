@@ -1,3 +1,4 @@
+import Foundation
 import Marfa
 import MarfaTypes
 
@@ -14,10 +15,10 @@ extension Client {
 
     /// Replaces the definition of the item type `id`, and answers it as the server stored it.
     ///
-    /// Set the definition's `revision` to the one the app read, such as ``Marfa/ItemType/revision`` from the working
-    /// copy's catalog. A type changed since is refused with ``MarfaError/versionConflict(message:server:)`` and
-    /// nothing is written. A definition with no `revision` is refused with the code `missing_required_field`, except
-    /// for a type that does not read, which has none.
+    /// Set the definition's `revision` to the one ``Server/definition(ofItemType:timeout:)`` read. A type changed
+    /// since is refused with ``MarfaError/versionConflict(message:server:)`` and nothing is written. A definition
+    /// with no `revision` is refused with the code `missing_required_field`, except for a type that does not read,
+    /// which has none.
     public func replace(itemType id: String, with definition: Components.Schemas.TypeDefinitionUpdate) async throws
         -> Components.Schemas.RegisteredType
     {
@@ -48,6 +49,89 @@ extension Client {
         -> Components.Schemas.NormalizedType
     {
         try await answer("normalizeType") { try await normalizeType(body: .json(definition)).ok.body.json }
+    }
+}
+
+extension Server {
+    /// Reads the definition the item type `id` declares, with its `revision`, as ``Client/replace(itemType:with:)``
+    /// takes it.
+    ///
+    /// Nothing the type inherits is in the answer. A type this build cannot hold whole, such as one with a member a
+    /// newer server added, throws ``MarfaError/decoding(message:)``, because replacing it would delete that member. A
+    /// type that does not exist is refused with `type_not_found`, and one whose parent chain does not resolve with
+    /// `type_chain_unresolvable`.
+    public func definition(ofItemType id: String, timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
+        -> Components.Schemas.TypeDefinitionUpdate
+    {
+        if let listed = try await listedDefinition(of: id, timeout: timeout) {
+            return try replacement(from: listed, of: id)
+        }
+        _ = try await send("GET", "/types/\(Server.segment(id))", timeout: timeout)
+        guard let listed = try await listedDefinition(of: id, timeout: timeout) else {
+            throw .decoding(
+                message: "\(origin) reads the type \(id) but lists no revision for it, so it cannot be replaced")
+        }
+        return try replacement(from: listed, of: id)
+    }
+
+    private func listedDefinition(of id: String, timeout: Duration) async throws(MarfaError) -> JSONObject? {
+        let data = try await send("GET", "/types", timeout: timeout)
+        let page: JSONValue
+        do {
+            page = try JSONValue(json: String(decoding: data, as: UTF8.self))
+        } catch {
+            throw .decoding(message: "\(origin) answered the list of types in a form this build cannot read")
+        }
+        let entry = page.object?["data"]?.array?.lazy.compactMap(\.object).first { $0["id"]?.string == id }
+        return entry?["revision"]?.string == nil ? nil : entry
+    }
+
+    private func replacement(from listed: JSONObject, of id: String) throws(MarfaError)
+        -> Components.Schemas.TypeDefinitionUpdate
+    {
+        var declared = listed
+        for derived in ["own_roles", "conflicts", "creatable", "provenance", "ancestor_guidance"] {
+            declared[derived] = nil
+        }
+        let roles = listed["own_roles"]
+        guard roles?.array?.allSatisfy({ $0.string != nil }) == true else {
+            throw .decoding(message: "\(origin) listed the type \(id) without the roles it declares")
+        }
+        declared["roles"] = roles?.array?.isEmpty == false ? roles : nil
+        let held = JSONValue.object(declared)
+        let refusal = MarfaError.decoding(
+            message:
+                "this build cannot hold all of the type \(id) that \(origin) lists, so it is not safe to change here")
+        let update: Components.Schemas.TypeDefinitionUpdate
+        let kept: JSONValue
+        do {
+            update = try JSONDecoder().decode(
+                Components.Schemas.TypeDefinitionUpdate.self, from: Data(held.json().utf8))
+            kept = try JSONValue(json: String(decoding: JSONEncoder().encode(update), as: UTF8.self))
+        } catch {
+            throw refusal
+        }
+        guard held.holds(kept) else { throw refusal }
+        return update
+    }
+}
+
+extension JSONValue {
+    func holds(_ other: JSONValue) -> Bool {
+        switch (self, other) {
+        case (.null, .null): true
+        case (.bool(let left), .bool(let right)): left == right
+        case (.string(let left), .string(let right)): left == right
+        case (.integer(let left), .integer(let right)): left == right
+        case (.number(let left), .number(let right)): left == right
+        case (.integer(let whole), .number(let fraction)), (.number(let fraction), .integer(let whole)):
+            Double(whole) == fraction
+        case (.array(let left), .array(let right)):
+            left.count == right.count && zip(left, right).allSatisfy { $0.holds($1) }
+        case (.object(let left), .object(let right)):
+            left.count == right.count && left.allSatisfy { right[$0.key]?.holds($0.value) == true }
+        default: false
+        }
     }
 }
 
