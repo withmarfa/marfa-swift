@@ -68,6 +68,9 @@ public struct CopyHydration: Sendable, Hashable {
 /// so the copy follows its server.
 public final class CopyDriver: Sendable {
     /// Who clears the writes the server accepted, merged or conflicted from the queue.
+    ///
+    /// The driver clears an answer whichever drain got it, including a drain the copy ran by itself, whose report
+    /// `afterDrain` does not get.
     public enum AnsweredWrites: Sendable, Hashable {
         /// The driver clears each one whenever it reads the queue, unless the app keeps it by name.
         case clearedByDriver
@@ -179,6 +182,10 @@ public final class CopyDriver: Sendable {
     /// and reads the counts, so what it changes in the queue shows in the same counts. It may write through the driver,
     /// which drains again, but must not wait for a drain: ``sendNow()`` from it only asks for another drain, and
     /// ``close()`` from it returns before the copy is closed.
+    ///
+    /// The copy also drains by itself, such as when its server comes back, and `afterDrain` gets no report of that.
+    /// ``WorkingCopy/changes()`` tells the answers of such a drain that finishes. To find every answer in the queue,
+    /// use ``writeKeepingAnswer(_:)`` or ``AnsweredWrites/clearedByApp``.
     ///
     /// Once the driver is closing or signing out, only a write made through the driver since the last drain began, or a
     /// released write on a spent key, runs another drain.
