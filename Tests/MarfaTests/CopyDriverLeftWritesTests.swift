@@ -7,15 +7,17 @@ import Testing
 @testable import Marfa
 
 extension ACopyDriverHydrating {
-    static func flap(_ rig: Rig) async throws {
-        for _ in 0..<3 {
+    static func flap(_ rig: Rig, drainsEach: Int = 0) async throws {
+        let before = rig.drains
+        for round in 1...3 {
             await rig.core.change(0, .serverUnreachable(reason: offline, cursor: "1"))
+            // The driver's own hearing, since a drop and a return it hears as one are no return to it.
             try await eventually("offline") {
-                if case .offline = rig.copy.lifecycle.connection { true } else { false }
+                if case .offline = rig.driver.heard { true } else { false }
             }
-            try await Task.sleep(for: .milliseconds(50))
             await rig.core.change(0, .serverReachable(cursor: "1"))
-            try await eventually("following again") { rig.copy.lifecycle.connection == .following }
+            try await eventually("following again") { rig.driver.heard == .following }
+            try await eventually("drained") { rig.drains >= before + round * drainsEach }
             try await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -28,7 +30,7 @@ extension ACopyDriverHydrating {
         try await eventually("drained") { rig.drains == 1 }
         #expect(rig.clock.waiting == 0, "the drain waited")
         // Still unanswered, so each return of the stream sends it once more, and no more than once.
-        try await Self.flap(rig)
+        try await Self.flap(rig, drainsEach: 1)
         #expect(rig.drains == 4)
         await rig.driver.close()
     }

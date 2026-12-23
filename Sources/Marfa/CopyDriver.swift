@@ -92,11 +92,18 @@ public final class CopyDriver: Sendable {
 
     private struct Hydrating {
         var running = false
-        var held = false
+        // The copy's key epoch as the server refused a fill of the driver's own.
+        var refusedKey: Int?
         var attempts = 0
         var notBefore: Duration?
         var retry: Task<Void, Never>?
         var retryAt: Duration?
+
+        mutating func startAgain() {
+            refusedKey = nil
+            attempts = 0
+            notBefore = nil
+        }
     }
 
     private struct Draining {
@@ -124,7 +131,7 @@ public final class CopyDriver: Sendable {
         var hydrating = Hydrating()
         // Nothing is sent or filled until the app gives the copy another key: its connection says so, or a fill of the
         // driver's own was refused while the copy reads as needing one.
-        var keyRefused: Bool { connectionRefused || hydrating.held }
+        var keyRefused: Bool { connectionRefused || hydrating.refusedKey != nil }
         var draining = Draining()
         // Claimed in the same step that checks `neverReleased`, before the release is asked of the copy.
         var released: Set<String> = []
@@ -450,19 +457,21 @@ public final class CopyDriver: Sendable {
 
     // MARK: Updates
 
+    #if DEBUG
+    var heard: CopyConnection { state.withLock { $0.connection } }
+    #endif
+
     private func hear(_ update: CopyUpdate) async {
         let (refusalMoved, arrived) = state.withLock { state -> (Bool, Bool) in
             let before = (state.keyRefused, state.connectionRefused)
-            let arrived = update.connection == .following && state.connection != .following
+            let wasFollowing = state.connection == .following
             state.connection = update.connection
-            if state.connectionRefused {
-                state.hydrating.held = true
-            } else if before.1 {
-                state.hydrating.held = false
-                state.hydrating.attempts = 0
-                state.hydrating.notBefore = nil
-            }
-            return (state.keyRefused != before.0, arrived)
+            // The app can give the copy another key while the driver is held and hears nothing of it.
+            let key = copy.lifecycle.keyEpoch
+            let replaced = state.hydrating.refusedKey.map { key >= 0 && $0 != key } ?? false
+            if !state.connectionRefused, before.1 || replaced { state.hydrating.startAgain() }
+            let refusalMoved = state.keyRefused != before.0
+            return (refusalMoved, state.connection == .following && (!wasFollowing || refusalMoved))
         }
         if case .needsHydration = update.connection { hydrateIfNeeded() }
         let touchesQueue =
@@ -470,14 +479,14 @@ public final class CopyDriver: Sendable {
             case .everything: true
             case .parts(let parts): parts.queue
             }
-        if touchesQueue || refusalMoved { await readCounts(duringDrain: false) }
-        // The core drains by itself only after its server was lost or a drain left a write undelivered.
-        let owed =
-            arrived
-            && state.withLock { state in
-                state.standings.values.contains { $0 == .willSend || $0 == .willRelease }
-            }
-        if owed { scheduleDrain(after: .zero) }
+        guard touchesQueue || refusalMoved || arrived else { return }
+        let writes = await readCounts(duringDrain: false)
+        // The core drains by itself only after its server was lost or a drain left a write undelivered. Judged on the
+        // writes just read: `standings` is older while a drain runs, one that found the key refused included.
+        guard arrived, let writes else { return }
+        if standings(of: writes).values.contains(where: { $0 == .willSend || $0 == .willRelease }) {
+            scheduleDrain(after: .zero)
+        }
     }
 
     // MARK: Hydrating
@@ -536,7 +545,7 @@ public final class CopyDriver: Sendable {
         // A fill begun during a key change is refused `keyChanging` and waited out; the change's end asks again.
         guard copy.lifecycle.keyEpoch >= 0 else { return }
         let next = state.withLock { state -> Next in
-            guard !state.closed, state.holds == 0, !state.hydrating.running, !state.hydrating.held else {
+            guard !state.closed, state.holds == 0, !state.hydrating.running, !state.keyRefused else {
                 return .nothing
             }
             if !retryingNow {
@@ -580,7 +589,6 @@ public final class CopyDriver: Sendable {
 
     // `key` is the copy's key epoch as the fill began: a refusal of a key since replaced holds nothing back.
     private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?, key: Int) async {
-        let replaced = copy.lifecycle.keyEpoch != key
         var refusalMoved = false
         let waiters = state.withLock { state in
             let wasRefused = state.keyRefused
@@ -597,7 +605,7 @@ public final class CopyDriver: Sendable {
             case .failure(let error):
                 let refusal = error as? MarfaError
                 if refusal?.isKeyRefusal == true {
-                    if !replaced { state.hydrating.held = true }
+                    if copy.lifecycle.keyEpoch == key { state.hydrating.refusedKey = key }
                     return state.idleWaiters
                 }
                 if case .closed? = refusal { return state.idleWaiters }
@@ -624,9 +632,7 @@ public final class CopyDriver: Sendable {
         try await copy.use(server)
         let refusalMoved = state.withLock { state -> Bool in
             let wasRefused = state.keyRefused
-            state.hydrating.held = false
-            state.hydrating.attempts = 0
-            state.hydrating.notBefore = nil
+            state.hydrating.startAgain()
             return state.keyRefused != wasRefused
         }
         hydrateIfNeeded()

@@ -1047,26 +1047,26 @@ func caughtUp(
 func drainQueue(_ holder: CoreHolder, _ feed: Feed, reporting lifecycle: Lifecycle, epoch: Int? = nil) async throws
     -> DrainReport
 {
-    let leasedKey = Mutex<Int?>(nil)
+    let leased = Mutex<(keyEpoch: Int, pulls: Int)?>(nil)
     let outcome: Result<DrainReport, any Error>
     do {
         outcome = .success(
             DrainReport(
                 try await holder.runUntilCanceled { core, stop in
-                    leasedKey.withLock { $0 = lifecycle.leasedKeyEpoch }
+                    leased.withLock { $0 = lifecycle.leased }
                     return try core.drain(stop: stop)
                 }))
     } catch {
         outcome = .failure(error)
     }
-    let key = leasedKey.withLock { $0 }
+    let (key, pulls) = leased.withLock { ($0?.keyEpoch, $0?.pulls) }
     switch outcome {
     case .success(let report):
         for change in report.changes() { feed.announce(change) }
         lifecycle.drained(report, epoch: epoch, keyEpoch: key)
         return report
     case .failure(let error):
-        if key != nil || epoch != nil { lifecycle.drainFailed(error, epoch: epoch, keyEpoch: key) }
+        if key != nil || epoch != nil { lifecycle.drainFailed(error, epoch: epoch, keyEpoch: key, pulls: pulls) }
         throw error
     }
 }

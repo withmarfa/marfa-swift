@@ -229,7 +229,7 @@ final class Lifecycle: Sendable {
         var needsHydration = false
         // Why the copy last needed a hydration, so the end of an `.offline` wait can say it again.
         var needed: MarfaError?
-        // Lets a first status read tell that a pull completed while it was being taken, which makes it stale.
+        // Lets a first status read and a refused drain tell that a pull completed since they began, so they are stale.
         var pulls = 0
         // The stream held or being taken, so no second one is taken beside it.
         var streamClaim: UUID?
@@ -334,12 +334,12 @@ final class Lifecycle: Sendable {
     var keyEpoch: Int { state.withLock { $0.keyChanging ? -1 : $0.keyEpoch } }
 
     // Read under a lease: `keyReplaced()` runs after the old core's leases end and before any lease on the new core
-    // begins, so this is the key epoch of the core the call runs on, however late it is read.
-    var leasedKeyEpoch: Int {
+    // begins, so this holds the key epoch of the core the call runs on, however late it is read.
+    var leased: (keyEpoch: Int, pulls: Int) {
         #if DEBUG
         leasing.withLock { $0 }?()
         #endif
-        return state.withLock { $0.keyEpoch }
+        return state.withLock { ($0.keyEpoch, $0.pulls) }
     }
 
     var connection: CopyConnection { state.withLock { $0.connection } }
@@ -905,7 +905,7 @@ final class Lifecycle: Sendable {
         }
     }
 
-    func drainFailed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil) {
+    func drainFailed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, pulls: Int? = nil) {
         guard let error = error as? MarfaError else { return }
         #if DEBUG
         reporting.withLock { $0 }?()
@@ -919,6 +919,7 @@ final class Lifecycle: Sendable {
                 cancelRetry(&state)
                 set(&state, .keyRefused(error))
             } else if error.isHydrationNeeded {
+                guard pulls == nil || pulls == state.pulls else { return }
                 state.mustPull = true
                 cancelDrain(&state)
                 cancelRetry(&state)
