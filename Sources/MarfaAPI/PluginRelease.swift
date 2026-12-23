@@ -163,7 +163,7 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
     case proofMissing(address: String)
     /// The release's proof does not show that the plugins repository's release workflow made the file read.
     case proofFailed(address: String, reason: String)
-    /// The release's proof could not be downloaded after three tries, so trying again later can work.
+    /// The release's proof could not be downloaded in up to three tries, so trying again later can work.
     case proofUnavailable(address: String, reason: String)
     /// The bundle's SHA-256 is not the one the index lists.
     case digestMismatch(file: String, found: String, listed: String)

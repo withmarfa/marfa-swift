@@ -260,7 +260,7 @@ struct PluginReleaseProofTests {
     @Test func aProofThatNeverArrivesEndsWithItsTrysTimeLimit() async throws {
         let server = try server()
         server.answer(proof, with: .silence)
-        // All but 50 ms of the budget is spent as the first try starts, so it is also the last.
+        // The clock stands still 50 ms before the deadline, so each try gets a 50 ms time limit.
         let start = ContinuousClock.now
         let asked = Mutex(false)
         let download = ProofDownload(

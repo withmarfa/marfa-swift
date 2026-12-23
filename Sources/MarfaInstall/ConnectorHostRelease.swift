@@ -4,7 +4,7 @@ import Foundation
 /// A connector host release that ``LocalConnectorHost/checkRelease(progress:)`` checked, to give to
 /// ``LocalConnectorHost/install(_:link:arguments:progress:)``.
 ///
-/// It holds the install script that was checked, so what runs is what was checked, whatever the server serves later.
+/// It holds the install script the check downloaded, so that script is what runs, whatever the server serves later.
 public struct ConnectorHostRelease: Sendable, Hashable {
     /// The release's version, such as `0.0.43`.
     public let version: String
