@@ -97,7 +97,6 @@ package struct ProofDownload: Sendable {
             if Task.isCancelled { return .failure(.canceled) }
             guard failure.isUnavailable, let wait = waits.popFirst() else { return fetched }
             let pause = max(wait, min(failure.retryAfter ?? .zero, Self.longestWait))
-            guard now() + pause < deadline else { return fetched }
             do { try await sleep(pause) } catch { return .failure(.canceled) }
             // The Mac can sleep through the wait.
             guard now() < deadline else { return fetched }
