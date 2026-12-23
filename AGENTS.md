@@ -40,7 +40,7 @@ scripts/lint.sh                               # before every push
 - **`MarfaInstall`** is macOS only: every source sits inside `#if os(macOS)`, so the product builds to nothing for iOS.
   - It runs the install scripts that marfa and withmarfa/plugins publish, and their command lines. It never reimplements them.
   - Before a script runs, the package checks the release's Sigstore proof, the checksum file and the script. Every download goes through `FileFetcher`, which caps its size.
-  - `LocalConnectorHost.install` runs only a `ConnectorHostRelease`, which only `checkRelease` makes outside a Debug build, so no app makes a one-time link before the check.
+  - `LocalConnectorHost.install` runs only a `ConnectorHostRelease`, which only `checkRelease` makes outside a Debug build, so nothing unchecked can reach it and an app can check before it makes the one-time link.
   - Every path, the install name and the port come from `InstallConfiguration`.
   - A cancel or a time limit signals the process group the package started, never a process by name.
 - **`MarfaError.fixedText`** is what an app may send to its own reporting tool. Its type and sentence never include a value the error carries, and a server code passes only through `FixedErrorText.isCode`. The package itself sends nothing and carries no reporting code.
