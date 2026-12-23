@@ -201,7 +201,7 @@ public struct Refusal: Sendable, Hashable {
     /// The code in the server's envelope, where the server refused it.
     public var code: String?
     public var message: String?
-    /// Each property the server would not take, and why.
+    /// Each fault the server named in `details.errors`, by its JSON pointer, and why.
     public var fields: [FieldRefusal]
     /// The row the write named is in the bin, and can be restored.
     public var trashed: Bool
@@ -270,6 +270,7 @@ public struct RequestLimit: Sendable, Hashable {
 }
 
 public struct FieldRefusal: Sendable, Hashable {
+    /// The JSON pointer to the fault in what the write sent, such as `/properties/title` or `/tags/1`.
     public var field: String
     public var message: String
 

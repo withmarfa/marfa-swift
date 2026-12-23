@@ -118,21 +118,21 @@ struct OwnerClaimTests {
     @Test func eachRefusedFieldIsNamedWithItsMessage() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let details =
-                #"{"errors":[{"path":"username","message":"Use letters."},{"path":"email","message":"Bad."},{"path":"color","message":"Odd."}]}"#
+                #"{"errors":[{"path":"/username","message":"Use letters."},{"path":"/email","message":"Bad."},{"path":"/color","message":"Odd."}]}"#
             let scripted = ScriptedAuthServer { _ in refusal(400, "validation_error", details: details) }
             let error = await claimError(try signedIn(scripted, keychain))
             #expect(
                 error?.ownerClaimRefusal
                     == .invalidDetails([
                         .init(field: .username, message: "Use letters."), .init(field: .email, message: "Bad."),
-                        .init(field: .other("color"), message: "Odd."),
+                        .init(field: .other("/color"), message: "Odd."),
                     ]))
         }
     }
 
     @Test func aPasswordTheServerRefusesIsTypedWithoutRepeatingIt() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
-            let details = #"{"errors":[{"path":"password","message":"Password must be at least 8 characters."}]}"#
+            let details = #"{"errors":[{"path":"/password","message":"Password must be at least 8 characters."}]}"#
             let scripted = ScriptedAuthServer { _ in refusal(400, "validation_error", details: details) }
             let error = await claimError(try signedIn(scripted, keychain), password: "short")
             #expect(
