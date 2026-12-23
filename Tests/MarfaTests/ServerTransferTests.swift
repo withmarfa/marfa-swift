@@ -569,6 +569,23 @@ struct ServerTransferTests {
         #expect(report.created == 2 && script.confirms.count == 1)
     }
 
+    @Test func aRefusedConfirmOfATransferInAPhaseAddedSinceIsFollowed() async throws {
+        let script = TransferScript(
+            confirmOverride: { _ in transferRefusal(409, "transfer_not_previewed") },
+            override: { reads, script in
+                switch reads {
+                case 1: nil
+                case 2: script.reply(phase: "verifying")
+                default: script.reply(phase: "completed")
+                }
+            })
+        let prepared = try await prepare(script, file: try sheetFile())
+
+        let report = try await prepared.confirm()
+
+        #expect(report.created == 2 && script.confirms.count == 1)
+    }
+
     @Test func aStartThatIsAnsweredInFlightIsSentAgainUnderTheSameKey() async throws {
         let script = TransferScript(startOverride: { starts in
             switch starts {
@@ -863,6 +880,23 @@ struct ServerTransferTests {
 
         #expect((error as? TransferFailure)?.kind == .failed)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    @Test func aPhaseAddedSinceIsFollowedUntilTheTransferFinishes() async throws {
+        let script = TransferScript(
+            kind: "export",
+            override: { read, script in
+                guard read == 3 else { return script.reply(phase: "resting") }
+                let ended = script.body(phase: "failed")
+                return answered(200, ended.replacing(#""phase":"failed""#, with: #""phase":"superseded""#))
+            })
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+
+        let error = await failure { try await exporting(script, to: destination) }
+
+        let thrown = try #require(error as? TransferFailure, "\(String(describing: error))")
+        #expect(thrown.kind == .unexpected && thrown.transfer?.phase == .other("superseded"))
+        #expect(script.reads == 3)
     }
 
     @Test func anExportToAnUnsupportedFormatOrAMissingFolderIsRefusedBeforeTheServer() async throws {

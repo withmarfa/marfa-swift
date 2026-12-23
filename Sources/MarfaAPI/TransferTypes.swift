@@ -181,7 +181,7 @@ public struct TransferFailure: Error, Sendable, Hashable, LocalizedError {
 
     public let id: String
     public let kind: Kind
-    /// The server's error code for a `failed` transfer, and a code of the package's own otherwise.
+    /// The server's error code for a `failed` transfer, its word for a phase added since, or a code of the package's own.
     ///
     /// The package's own are `expired` for a preview nobody confirmed, `canceled` for a transfer that ended canceled,
     /// `request_failed`, `cancel_failed` for a cancel refused, not answered or answered with the status of another

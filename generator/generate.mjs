@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { markLists, openLists } from "./lists.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const nullName = "MarfaNull";
@@ -504,7 +505,11 @@ export function generate(binary, source, destination, clientDestination) {
         )
         .join("");
     const base = readFileSync(join(here, "openapi-generator-config.yaml"), "utf8") + overrides;
-    const output = run(binary, scratch, "types", preparedDocument.document, base);
+    const output = run(binary, scratch, "types", markLists(preparedDocument.document), base);
+    for (const name of readdirSync(output)) {
+      const file = join(output, name);
+      writeFileSync(file, openLists(readFileSync(file, "utf8"), name));
+    }
     copyFileSync(
       join(here, "MarfaNullValue.swift"),
       join(output, "MarfaNullValue.swift"),

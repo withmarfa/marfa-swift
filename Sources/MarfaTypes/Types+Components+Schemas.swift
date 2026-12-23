@@ -35,11 +35,32 @@ extension Components {
             /// How many edges of the type an item can hold. `one-to-one`: each item at either end holds one. `one-to-many`: each item at the to end holds one. `many-to-one`: each item at the from end holds one. `many-to-many`: no limit.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeType/cardinality`.
-            @frozen public enum CardinalityPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case oneToOne = "one-to-one"
-                case oneToMany = "one-to-many"
-                case manyToOne = "many-to-one"
-                case manyToMany = "many-to-many"
+            @frozen public enum CardinalityPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case oneToOne
+                case oneToMany
+                case manyToOne
+                case manyToMany
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.oneToOne, .oneToMany, .manyToOne, .manyToMany] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "one-to-one": self = .oneToOne
+                    case "one-to-many": self = .oneToMany
+                    case "many-to-one": self = .manyToOne
+                    case "many-to-many": self = .manyToMany
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .oneToOne: "one-to-one"
+                    case .oneToMany: "one-to-many"
+                    case .manyToOne: "many-to-one"
+                    case .manyToMany: "many-to-many"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How many edges of the type an item can hold. `one-to-one`: each item at either end holds one. `one-to-many`: each item at the to end holds one. `many-to-one`: each item at the from end holds one. `many-to-many`: no limit.
             ///
@@ -56,11 +77,32 @@ extension Components {
             /// What deleting an edge's end does. `cascade`: deleting the from item trashes the to item. `orphan`: the other stays. `block`: the delete fails. `with-hosts`: the from item is trashed with its last to item, restored with any.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeType/cascade_on_delete`.
-            @frozen public enum CascadeOnDeletePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case cascade = "cascade"
-                case orphan = "orphan"
-                case block = "block"
-                case withHosts = "with-hosts"
+            @frozen public enum CascadeOnDeletePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case cascade
+                case orphan
+                case block
+                case withHosts
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.cascade, .orphan, .block, .withHosts] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "cascade": self = .cascade
+                    case "orphan": self = .orphan
+                    case "block": self = .block
+                    case "with-hosts": self = .withHosts
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .cascade: "cascade"
+                    case .orphan: "orphan"
+                    case .block: "block"
+                    case .withHosts: "with-hosts"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What deleting an edge's end does. `cascade`: deleting the from item trashes the to item. `orphan`: the other stays. `block`: the delete fails. `with-hosts`: the from item is trashed with its last to item, restored with any.
             ///
@@ -97,10 +139,29 @@ extension Components {
             /// The end of an edge whose file writes it in a folder: `from`, or `to` under the reverse name. `none` means no file writes it, so a folder never renders it.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeType/written_from`.
-            @frozen public enum WrittenFromPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case from = "from"
-                case to = "to"
-                case none = "none"
+            @frozen public enum WrittenFromPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case from
+                case to
+                case none
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.from, .to, .none] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "from": self = .from
+                    case "to": self = .to
+                    case "none": self = .none
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .from: "from"
+                    case .to: "to"
+                    case .none: "none"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The end of an edge whose file writes it in a folder: `from`, or `to` under the reverse name. `none` means no file writes it, so a folder never renders it.
             ///
@@ -417,9 +478,26 @@ extension Components {
             /// Access to every profile field, except that `write` doesn't change the username. Changing the username takes `username` at `write`.
             ///
             /// - Remark: Generated from `#/components/schemas/ProfilePermissions/*`.
-            @frozen public enum _ast_Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                case read = "read"
-                case write = "write"
+            @frozen public enum _ast_Payload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case read
+                case write
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.read, .write] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "read": self = .read
+                    case "write": self = .write
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .read: "read"
+                    case .write: "write"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Access to every profile field, except that `write` doesn't change the username. Changing the username takes `username` at `write`.
             ///
@@ -428,9 +506,26 @@ extension Components {
             /// Access to the owner's name.
             ///
             /// - Remark: Generated from `#/components/schemas/ProfilePermissions/name`.
-            @frozen public enum NamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case read = "read"
-                case write = "write"
+            @frozen public enum NamePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case read
+                case write
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.read, .write] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "read": self = .read
+                    case "write": self = .write
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .read: "read"
+                    case .write: "write"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Access to the owner's name.
             ///
@@ -439,9 +534,26 @@ extension Components {
             /// Access to the owner's username, which password sign-in matches. Only this entry at `write` lets a credential change it.
             ///
             /// - Remark: Generated from `#/components/schemas/ProfilePermissions/username`.
-            @frozen public enum UsernamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case read = "read"
-                case write = "write"
+            @frozen public enum UsernamePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case read
+                case write
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.read, .write] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "read": self = .read
+                    case "write": self = .write
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .read: "read"
+                    case .write: "write"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Access to the owner's username, which password sign-in matches. Only this entry at `write` lets a credential change it.
             ///
@@ -450,9 +562,26 @@ extension Components {
             /// Access to the owner's email address, which plays no part in signing in.
             ///
             /// - Remark: Generated from `#/components/schemas/ProfilePermissions/email`.
-            @frozen public enum EmailPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case read = "read"
-                case write = "write"
+            @frozen public enum EmailPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case read
+                case write
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.read, .write] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "read": self = .read
+                    case "write": self = .write
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .read: "read"
+                    case .write: "write"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Access to the owner's email address, which plays no part in signing in.
             ///
@@ -461,9 +590,26 @@ extension Components {
             /// Access to the owner's profile avatar.
             ///
             /// - Remark: Generated from `#/components/schemas/ProfilePermissions/avatar`.
-            @frozen public enum AvatarPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case read = "read"
-                case write = "write"
+            @frozen public enum AvatarPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case read
+                case write
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.read, .write] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "read": self = .read
+                    case "write": self = .write
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .read: "read"
+                    case .write: "write"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Access to the owner's profile avatar.
             ///
@@ -551,25 +697,80 @@ extension Components {
         /// What a key may do with an entry: `read` it, or `write` it (which includes reading). A name no entry covers is denied.
         ///
         /// - Remark: Generated from `#/components/schemas/PermissionLevel`.
-        @frozen public enum PermissionLevel: String, Codable, Hashable, Sendable, CaseIterable {
-            case read = "read"
-            case write = "write"
+        @frozen public enum PermissionLevel: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case read
+            case write
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.read, .write] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "read": self = .read
+                case "write": self = .write
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .read: "read"
+                case .write: "write"
+                case .other(let word): word
+                }
+            }
         }
         /// An item's lifecycle state. `active`: in use, and what a listing returns by default. `archived`: kept and readable by ID, but left out of a default listing. `trashed`: in the trash until restored or purged. `revoked`: retired for good, on `system.*` items only.
         ///
         /// - Remark: Generated from `#/components/schemas/ItemState`.
-        @frozen public enum ItemState: String, Codable, Hashable, Sendable, CaseIterable {
-            case active = "active"
-            case archived = "archived"
-            case trashed = "trashed"
-            case revoked = "revoked"
+        @frozen public enum ItemState: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case active
+            case archived
+            case trashed
+            case revoked
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.active, .archived, .trashed, .revoked] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "active": self = .active
+                case "archived": self = .archived
+                case "trashed": self = .trashed
+                case "revoked": self = .revoked
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .active: "active"
+                case .archived: "archived"
+                case .trashed: "trashed"
+                case .revoked: "revoked"
+                case .other(let word): word
+                }
+            }
         }
         /// Which layer an item sits in. `library`: what a person chose to keep. `feed`: what arrives in volume from connectors and capture, as it came.
         ///
         /// - Remark: Generated from `#/components/schemas/Tier`.
-        @frozen public enum Tier: String, Codable, Hashable, Sendable, CaseIterable {
-            case library = "library"
-            case feed = "feed"
+        @frozen public enum Tier: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case library
+            case feed
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.library, .feed] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "library": self = .library
+                case "feed": self = .feed
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .library: "library"
+                case .feed: "feed"
+                case .other(let word): word
+                }
+            }
         }
         /// An edge is a typed, directed relationship from one item to another: `from_id` names the item it points from and `to_id` the item it points to.
         ///
@@ -740,11 +941,32 @@ extension Components {
             /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
             ///
             /// - Remark: Generated from `#/components/schemas/Writer/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case browser = "browser"
-                case app = "app"
-                case key = "key"
-                case local = "local"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case browser
+                case app
+                case key
+                case local
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.browser, .app, .key, .local] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "browser": self = .browser
+                    case "app": self = .app
+                    case "key": self = .key
+                    case "local": self = .local
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .browser: "browser"
+                    case .app: "app"
+                    case .key: "key"
+                    case .local: "local"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
             ///
@@ -1290,9 +1512,26 @@ extension Components {
         /// How Marfa resolves a conflict on one field. `last_writer_wins` takes the later write. `keep_both_copies` keeps the losing value in a new item tagged `conflicted-copy`, with a `derived-from` edge to the original.
         ///
         /// - Remark: Generated from `#/components/schemas/MergeStrategy`.
-        @frozen public enum MergeStrategy: String, Codable, Hashable, Sendable, CaseIterable {
-            case lastWriterWins = "last_writer_wins"
-            case keepBothCopies = "keep_both_copies"
+        @frozen public enum MergeStrategy: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case lastWriterWins
+            case keepBothCopies
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.lastWriterWins, .keepBothCopies] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "last_writer_wins": self = .lastWriterWins
+                case "keep_both_copies": self = .keepBothCopies
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .lastWriterWins: "last_writer_wins"
+                case .keepBothCopies: "keep_both_copies"
+                case .other(let word): word
+                }
+            }
         }
         /// The error block of the `version_conflict` refusal.
         ///
@@ -1562,11 +1801,32 @@ extension Components {
         /// What happened to one entry of a bulk write. `created`: it made a new item or edge. `updated`: it changed an existing one. `skipped`: it wrote nothing, for the reason in `reason`. `errored`: it was refused, and `error` says why.
         ///
         /// - Remark: Generated from `#/components/schemas/BulkResultOutcome`.
-        @frozen public enum BulkResultOutcome: String, Codable, Hashable, Sendable, CaseIterable {
-            case created = "created"
-            case updated = "updated"
-            case skipped = "skipped"
-            case errored = "errored"
+        @frozen public enum BulkResultOutcome: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case created
+            case updated
+            case skipped
+            case errored
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.created, .updated, .skipped, .errored] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "created": self = .created
+                case "updated": self = .updated
+                case "skipped": self = .skipped
+                case "errored": self = .errored
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .created: "created"
+                case .updated: "updated"
+                case .skipped: "skipped"
+                case .errored: "errored"
+                case .other(let word): word
+                }
+            }
         }
         /// Why one entry of a bulk write is `errored`: the error a single write would return.
         ///
@@ -1963,11 +2223,32 @@ extension Components {
             /// Where the type came from: shipped by Marfa, registered through `POST /types` or a restore, installed by a plugin, or unknown.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeProvenance/origin`.
-            @frozen public enum OriginPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case platform = "platform"
-                case registered = "registered"
-                case plugin = "plugin"
-                case unknown = "unknown"
+            @frozen public enum OriginPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case platform
+                case registered
+                case plugin
+                case unknown
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.platform, .registered, .plugin, .unknown] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "platform": self = .platform
+                    case "registered": self = .registered
+                    case "plugin": self = .plugin
+                    case "unknown": self = .unknown
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .platform: "platform"
+                    case .registered: "registered"
+                    case .plugin: "plugin"
+                    case .unknown: "unknown"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where the type came from: shipped by Marfa, registered through `POST /types` or a restore, installed by a plugin, or unknown.
             ///
@@ -2028,11 +2309,32 @@ extension Components {
                 /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TypeProvenance/created_by/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case browser = "browser"
-                    case app = "app"
-                    case key = "key"
-                    case local = "local"
+                @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case browser
+                    case app
+                    case key
+                    case local
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.browser, .app, .key, .local] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "browser": self = .browser
+                        case "app": self = .app
+                        case "key": self = .key
+                        case "local": self = .local
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .browser: "browser"
+                        case .app: "app"
+                        case .key: "key"
+                        case .local: "local"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                 ///
@@ -2115,12 +2417,35 @@ extension Components {
         /// Where a bulk-action job is. `queued`: waiting to run. `in_progress`: running. `completed`: it reached every matched item. `failed`: it stopped early, and `error` says why. `canceled`: it was canceled before it finished.
         ///
         /// - Remark: Generated from `#/components/schemas/BulkActionJobStatus`.
-        @frozen public enum BulkActionJobStatus: String, Codable, Hashable, Sendable, CaseIterable {
-            case queued = "queued"
-            case inProgress = "in_progress"
-            case completed = "completed"
-            case failed = "failed"
-            case canceled = "canceled"
+        @frozen public enum BulkActionJobStatus: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case queued
+            case inProgress
+            case completed
+            case failed
+            case canceled
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.queued, .inProgress, .completed, .failed, .canceled] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "queued": self = .queued
+                case "in_progress": self = .inProgress
+                case "completed": self = .completed
+                case "failed": self = .failed
+                case "canceled": self = .canceled
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .queued: "queued"
+                case .inProgress: "in_progress"
+                case .completed: "completed"
+                case .failed: "failed"
+                case .canceled: "canceled"
+                case .other(let word): word
+                }
+            }
         }
         /// What a bulk action did, or for a dry run, what it matched.
         ///
@@ -2376,10 +2701,29 @@ extension Components {
             /// What holds the setting.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeSetting/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case folder = "folder"
-                case view = "view"
-                case webhook = "webhook"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case folder
+                case view
+                case webhook
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.folder, .view, .webhook] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "folder": self = .folder
+                    case "view": self = .view
+                    case "webhook": self = .webhook
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .folder: "folder"
+                    case .view: "view"
+                    case .webhook: "webhook"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What holds the setting.
             ///
@@ -2396,11 +2740,32 @@ extension Components {
             /// Why a move can't rewrite the setting: `not_permitted`, you can't change it; `filter_term`, its filter can't be rewritten safely; `placement_conflict`, it places the types apart; `subtypes`, a webhook can't name both.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeSetting/reason`.
-            @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case notPermitted = "not_permitted"
-                case filterTerm = "filter_term"
-                case placementConflict = "placement_conflict"
-                case subtypes = "subtypes"
+            @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case notPermitted
+                case filterTerm
+                case placementConflict
+                case subtypes
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.notPermitted, .filterTerm, .placementConflict, .subtypes] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "not_permitted": self = .notPermitted
+                    case "filter_term": self = .filterTerm
+                    case "placement_conflict": self = .placementConflict
+                    case "subtypes": self = .subtypes
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .notPermitted: "not_permitted"
+                    case .filterTerm: "filter_term"
+                    case .placementConflict: "placement_conflict"
+                    case .subtypes: "subtypes"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Why a move can't rewrite the setting: `not_permitted`, you can't change it; `filter_term`, its filter can't be rewritten safely; `placement_conflict`, it places the types apart; `subtypes`, a webhook can't name both.
             ///
@@ -2511,10 +2876,29 @@ extension Components {
         /// A tier: `library`, `feed`, or `all` for both.
         ///
         /// - Remark: Generated from `#/components/schemas/ViewTier`.
-        @frozen public enum ViewTier: String, Codable, Hashable, Sendable, CaseIterable {
-            case library = "library"
-            case feed = "feed"
-            case all = "all"
+        @frozen public enum ViewTier: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case library
+            case feed
+            case all
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.library, .feed, .all] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "library": self = .library
+                case "feed": self = .feed
+                case "all": self = .all
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .library: "library"
+                case .feed: "feed"
+                case .all: "all"
+                case .other(let word): word
+                }
+            }
         }
         /// One key a view sorts by.
         ///
@@ -2527,9 +2911,26 @@ extension Components {
             /// `asc` sorts smallest first, `desc` largest first.
             ///
             /// - Remark: Generated from `#/components/schemas/ViewSort/direction`.
-            @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case asc = "asc"
-                case desc = "desc"
+            @frozen public enum DirectionPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case asc
+                case desc
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.asc, .desc] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "asc": self = .asc
+                    case "desc": self = .desc
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .asc: "asc"
+                    case .desc: "desc"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `asc` sorts smallest first, `desc` largest first.
             ///
@@ -2578,12 +2979,35 @@ extension Components {
             /// For a date field, the span each group covers. For `tags`, a property or an edge type, `presence` groups by whether the item has a value, with the keys `false` and `true`. Absent groups by the value.
             ///
             /// - Remark: Generated from `#/components/schemas/ViewGroup/bucket`.
-            @frozen public enum BucketPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case day = "day"
-                case week = "week"
-                case month = "month"
-                case year = "year"
-                case presence = "presence"
+            @frozen public enum BucketPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case day
+                case week
+                case month
+                case year
+                case presence
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.day, .week, .month, .year, .presence] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "day": self = .day
+                    case "week": self = .week
+                    case "month": self = .month
+                    case "year": self = .year
+                    case "presence": self = .presence
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .day: "day"
+                    case .week: "week"
+                    case .month: "month"
+                    case .year: "year"
+                    case .presence: "presence"
+                    case .other(let word): word
+                    }
+                }
             }
             /// For a date field, the span each group covers. For `tags`, a property or an edge type, `presence` groups by whether the item has a value, with the keys `false` and `true`. Absent groups by the value.
             ///
@@ -2805,10 +3229,29 @@ extension Components {
             /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
             ///
             /// - Remark: Generated from `#/components/schemas/Health/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case ok = "ok"
-                case degraded = "degraded"
-                case down = "down"
+            @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case ok
+                case degraded
+                case down
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.ok, .degraded, .down] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "ok": self = .ok
+                    case "degraded": self = .degraded
+                    case "down": self = .down
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .ok: "ok"
+                    case .degraded: "degraded"
+                    case .down: "down"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
             ///
@@ -2829,10 +3272,29 @@ extension Components {
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
                     /// - Remark: Generated from `#/components/schemas/Health/components/database/status`.
-                    @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case ok = "ok"
-                        case degraded = "degraded"
-                        case down = "down"
+                    @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case ok
+                        case degraded
+                        case down
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.ok, .degraded, .down] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "ok": self = .ok
+                            case "degraded": self = .degraded
+                            case "down": self = .down
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .ok: "ok"
+                            case .degraded: "degraded"
+                            case .down: "down"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
@@ -2878,10 +3340,29 @@ extension Components {
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
                     /// - Remark: Generated from `#/components/schemas/Health/components/database_write/status`.
-                    @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case ok = "ok"
-                        case degraded = "degraded"
-                        case down = "down"
+                    @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case ok
+                        case degraded
+                        case down
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.ok, .degraded, .down] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "ok": self = .ok
+                            case "degraded": self = .degraded
+                            case "down": self = .down
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .ok: "ok"
+                            case .degraded: "degraded"
+                            case .down: "down"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
@@ -2927,10 +3408,29 @@ extension Components {
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
                     /// - Remark: Generated from `#/components/schemas/Health/components/disk/status`.
-                    @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case ok = "ok"
-                        case degraded = "degraded"
-                        case down = "down"
+                    @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case ok
+                        case degraded
+                        case down
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.ok, .degraded, .down] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "ok": self = .ok
+                            case "degraded": self = .degraded
+                            case "down": self = .down
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .ok: "ok"
+                            case .degraded: "degraded"
+                            case .down: "down"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
@@ -2976,10 +3476,29 @@ extension Components {
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
                     /// - Remark: Generated from `#/components/schemas/Health/components/blob_storage/status`.
-                    @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case ok = "ok"
-                        case degraded = "degraded"
-                        case down = "down"
+                    @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case ok
+                        case degraded
+                        case down
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.ok, .degraded, .down] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "ok": self = .ok
+                            case "degraded": self = .degraded
+                            case "down": self = .down
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .ok: "ok"
+                            case .degraded: "degraded"
+                            case .down: "down"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// `ok`: serving normally. `degraded`: serving, but something is slow, low or unknown. `down`: something refused.
                     ///
@@ -3099,11 +3618,32 @@ extension Components {
                 /// `ok`: on schedule, with the last backup whole. `incomplete`: files it names have no recorded copy. `failing`: a run failed or lost files, a store refuses copies, or a part is damaged, so overall `status` is at least `degraded`. `off`: none scheduled.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/status`.
-                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case ok = "ok"
-                    case incomplete = "incomplete"
-                    case failing = "failing"
-                    case off = "off"
+                @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case ok
+                    case incomplete
+                    case failing
+                    case off
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.ok, .incomplete, .failing, .off] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "ok": self = .ok
+                        case "incomplete": self = .incomplete
+                        case "failing": self = .failing
+                        case "off": self = .off
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .ok: "ok"
+                        case .incomplete: "incomplete"
+                        case .failing: "failing"
+                        case .off: "off"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `ok`: on schedule, with the last backup whole. `incomplete`: files it names have no recorded copy. `failing`: a run failed or lost files, a store refuses copies, or a part is damaged, so overall `status` is at least `degraded`. `off`: none scheduled.
                 ///
@@ -3112,11 +3652,32 @@ extension Components {
                 /// Why backups are `off` or `failing`: `no_backup_destination` when none is set, `destination_opening` while Marfa opens a new one, `destination_unusable` when it can't be used, or `turned_off` when only a `backup_interval_seconds` of 0 stops them.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/reason`.
-                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case noBackupDestination = "no_backup_destination"
-                    case turnedOff = "turned_off"
-                    case destinationOpening = "destination_opening"
-                    case destinationUnusable = "destination_unusable"
+                @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case noBackupDestination
+                    case turnedOff
+                    case destinationOpening
+                    case destinationUnusable
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.noBackupDestination, .turnedOff, .destinationOpening, .destinationUnusable] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "no_backup_destination": self = .noBackupDestination
+                        case "turned_off": self = .turnedOff
+                        case "destination_opening": self = .destinationOpening
+                        case "destination_unusable": self = .destinationUnusable
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .noBackupDestination: "no_backup_destination"
+                        case .turnedOff: "turned_off"
+                        case .destinationOpening: "destination_opening"
+                        case .destinationUnusable: "destination_unusable"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Why backups are `off` or `failing`: `no_backup_destination` when none is set, `destination_opening` while Marfa opens a new one, `destination_unusable` when it can't be used, or `turned_off` when only a `backup_interval_seconds` of 0 stops them.
                 ///
@@ -3125,9 +3686,26 @@ extension Components {
                 /// Where Marfa puts backups: `folder` for the backup folder `backup_path` names, `bucket` for the object store `object_store_bucket` names. Present only for a caller that holds `instance.read`, and only when the settings name one.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/destination`.
-                @frozen public enum DestinationPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case folder = "folder"
-                    case bucket = "bucket"
+                @frozen public enum DestinationPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case folder
+                    case bucket
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.folder, .bucket] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "folder": self = .folder
+                        case "bucket": self = .bucket
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .folder: "folder"
+                        case .bucket: "bucket"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Where Marfa puts backups: `folder` for the backup folder `backup_path` names, `bucket` for the object store `object_store_bucket` names. Present only for a caller that holds `instance.read`, and only when the settings name one.
                 ///
@@ -3314,8 +3892,23 @@ extension Components {
                     /// Why the jobs that delete are held. `clock_ahead`: the server's clock is more than 7 days later than the trusted time.
                     ///
                     /// - Remark: Generated from `#/components/schemas/Health/housekeeping/held/reason`.
-                    @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case clockAhead = "clock_ahead"
+                    @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case clockAhead
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.clockAhead] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "clock_ahead": self = .clockAhead
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .clockAhead: "clock_ahead"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Why the jobs that delete are held. `clock_ahead`: the server's clock is more than 7 days later than the trusted time.
                     ///
@@ -3493,11 +4086,32 @@ extension Components {
                     /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                     ///
                     /// - Remark: Generated from `#/components/schemas/TrashSummary/value2/trashed_by/kind`.
-                    @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case browser = "browser"
-                        case app = "app"
-                        case key = "key"
-                        case local = "local"
+                    @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case browser
+                        case app
+                        case key
+                        case local
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.browser, .app, .key, .local] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "browser": self = .browser
+                            case "app": self = .app
+                            case "key": self = .key
+                            case "local": self = .local
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .browser: "browser"
+                            case .app: "app"
+                            case .key: "key"
+                            case .local: "local"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                     ///
@@ -5093,11 +5707,32 @@ extension Components {
             /// `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case waiting = "waiting"
-                case read = "read"
-                case filled = "filled"
-                case notRead = "not_read"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case waiting
+                case read
+                case filled
+                case notRead
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.waiting, .read, .filled, .notRead] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "waiting": self = .waiting
+                    case "read": self = .read
+                    case "filled": self = .filled
+                    case "not_read": self = .notRead
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .waiting: "waiting"
+                    case .read: "read"
+                    case .filled: "filled"
+                    case .notRead: "not_read"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
             ///
@@ -5106,15 +5741,44 @@ extension Components {
             /// With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/reason`.
-            @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case unsupported = "unsupported"
-                case encrypted = "encrypted"
-                case overLimit = "over_limit"
-                case ocr = "ocr"
-                case missing = "missing"
-                case failed = "failed"
-                case disabled = "disabled"
-                case notLent = "not_lent"
+            @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case unsupported
+                case encrypted
+                case overLimit
+                case ocr
+                case missing
+                case failed
+                case disabled
+                case notLent
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.unsupported, .encrypted, .overLimit, .ocr, .missing, .failed, .disabled, .notLent] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "unsupported": self = .unsupported
+                    case "encrypted": self = .encrypted
+                    case "over_limit": self = .overLimit
+                    case "ocr": self = .ocr
+                    case "missing": self = .missing
+                    case "failed": self = .failed
+                    case "disabled": self = .disabled
+                    case "not_lent": self = .notLent
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .unsupported: "unsupported"
+                    case .encrypted: "encrypted"
+                    case .overLimit: "over_limit"
+                    case .ocr: "ocr"
+                    case .missing: "missing"
+                    case .failed: "failed"
+                    case .disabled: "disabled"
+                    case .notLent: "not_lent"
+                    case .other(let word): word
+                    }
+                }
             }
             /// With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
             ///
@@ -5123,11 +5787,32 @@ extension Components {
             /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/limit`.
-            @frozen public enum LimitPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case blob = "blob"
-                case inflated = "inflated"
-                case memory = "memory"
-                case fixed = "fixed"
+            @frozen public enum LimitPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case blob
+                case inflated
+                case memory
+                case fixed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.blob, .inflated, .memory, .fixed] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "blob": self = .blob
+                    case "inflated": self = .inflated
+                    case "memory": self = .memory
+                    case "fixed": self = .fixed
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .blob: "blob"
+                    case .inflated: "inflated"
+                    case .memory: "memory"
+                    case .fixed: "fixed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
             ///
@@ -5625,8 +6310,23 @@ extension Components {
         /// Who resolves a version conflict. `auto` has Marfa resolve it by the type's merge policy. Leave it out and Marfa returns the conflict for you to resolve.
         ///
         /// - Remark: Generated from `#/components/schemas/ConflictMode`.
-        @frozen public enum ConflictMode: String, Codable, Hashable, Sendable, CaseIterable {
-            case auto = "auto"
+        @frozen public enum ConflictMode: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case auto
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.auto] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "auto": self = .auto
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .auto: "auto"
+                case .other(let word): word
+                }
+            }
         }
         /// Confirms that the request succeeded.
         ///
@@ -6755,12 +7455,35 @@ extension Components {
             /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and type. Under `upsert`: `trashed` (one with a mover recorded) or `unchanged`.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkResultEntry/reason`.
-            @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case duplicateEdge = "duplicate_edge"
-                case duplicateId = "duplicate_id"
-                case duplicateSource = "duplicate_source"
-                case trashed = "trashed"
-                case unchanged = "unchanged"
+            @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case duplicateEdge
+                case duplicateId
+                case duplicateSource
+                case trashed
+                case unchanged
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.duplicateEdge, .duplicateId, .duplicateSource, .trashed, .unchanged] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "duplicate_edge": self = .duplicateEdge
+                    case "duplicate_id": self = .duplicateId
+                    case "duplicate_source": self = .duplicateSource
+                    case "trashed": self = .trashed
+                    case "unchanged": self = .unchanged
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .duplicateEdge: "duplicate_edge"
+                    case .duplicateId: "duplicate_id"
+                    case .duplicateSource: "duplicate_source"
+                    case .trashed: "trashed"
+                    case .unchanged: "unchanged"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Why a `skipped` entry wrote nothing. Under `create_only`, a match exists: `duplicate_source` by natural key, `duplicate_id` by `id`, `duplicate_edge` by its ends and type. Under `upsert`: `trashed` (one with a mover recorded) or `unchanged`.
             ///
@@ -7664,11 +8387,32 @@ extension Components {
             /// The item's lifecycle state. `trashed` means the item is in the bin.
             ///
             /// - Remark: Generated from `#/components/schemas/AddressedItem/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case active = "active"
-                case archived = "archived"
-                case trashed = "trashed"
-                case revoked = "revoked"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case active
+                case archived
+                case trashed
+                case revoked
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.active, .archived, .trashed, .revoked] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "active": self = .active
+                    case "archived": self = .archived
+                    case "trashed": self = .trashed
+                    case "revoked": self = .revoked
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .active: "active"
+                    case .archived: "archived"
+                    case .trashed: "trashed"
+                    case .revoked: "revoked"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The item's lifecycle state. `trashed` means the item is in the bin.
             ///
@@ -8885,11 +9629,32 @@ extension Components {
             /// How many edges of the type an item can hold. `one-to-one`: each item at either end holds one. `one-to-many`: each item at the to end holds one. `many-to-one`: each item at the from end holds one. `many-to-many`: no limit.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeTypeRegistrationRequest/cardinality`.
-            @frozen public enum CardinalityPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case oneToOne = "one-to-one"
-                case oneToMany = "one-to-many"
-                case manyToOne = "many-to-one"
-                case manyToMany = "many-to-many"
+            @frozen public enum CardinalityPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case oneToOne
+                case oneToMany
+                case manyToOne
+                case manyToMany
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.oneToOne, .oneToMany, .manyToOne, .manyToMany] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "one-to-one": self = .oneToOne
+                    case "one-to-many": self = .oneToMany
+                    case "many-to-one": self = .manyToOne
+                    case "many-to-many": self = .manyToMany
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .oneToOne: "one-to-one"
+                    case .oneToMany: "one-to-many"
+                    case .manyToOne: "many-to-one"
+                    case .manyToMany: "many-to-many"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How many edges of the type an item can hold. `one-to-one`: each item at either end holds one. `one-to-many`: each item at the to end holds one. `many-to-one`: each item at the from end holds one. `many-to-many`: no limit.
             ///
@@ -8906,11 +9671,32 @@ extension Components {
             /// What deleting an edge's end does. `cascade`: deleting the from item trashes the to item. `orphan`: the other stays. `block`: the delete fails. `with-hosts`: the from item is trashed with its last to item, restored with any. Leave it out for `orphan`.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeTypeRegistrationRequest/cascade_on_delete`.
-            @frozen public enum CascadeOnDeletePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case cascade = "cascade"
-                case orphan = "orphan"
-                case block = "block"
-                case withHosts = "with-hosts"
+            @frozen public enum CascadeOnDeletePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case cascade
+                case orphan
+                case block
+                case withHosts
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.cascade, .orphan, .block, .withHosts] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "cascade": self = .cascade
+                    case "orphan": self = .orphan
+                    case "block": self = .block
+                    case "with-hosts": self = .withHosts
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .cascade: "cascade"
+                    case .orphan: "orphan"
+                    case .block: "block"
+                    case .withHosts: "with-hosts"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What deleting an edge's end does. `cascade`: deleting the from item trashes the to item. `orphan`: the other stays. `block`: the delete fails. `with-hosts`: the from item is trashed with its last to item, restored with any. Leave it out for `orphan`.
             ///
@@ -8947,10 +9733,29 @@ extension Components {
             /// The end of an edge whose file writes it in a folder: `from`, or `to` under the reverse name. `none` means no file writes it, so a folder never renders it. `to` needs a `reverse_name`. Leave it out for `from`.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeTypeRegistrationRequest/written_from`.
-            @frozen public enum WrittenFromPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case from = "from"
-                case to = "to"
-                case none = "none"
+            @frozen public enum WrittenFromPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case from
+                case to
+                case none
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.from, .to, .none] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "from": self = .from
+                    case "to": self = .to
+                    case "none": self = .none
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .from: "from"
+                    case .to: "to"
+                    case .none: "none"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The end of an edge whose file writes it in a folder: `from`, or `to` under the reverse name. `none` means no file writes it, so a folder never renders it. `to` needs a `reverse_name`. Leave it out for `from`.
             ///
@@ -9305,8 +10110,23 @@ extension Components {
         /// A structural role a type plays. `container`: the type can be the item an `in-collection` edge points to.
         ///
         /// - Remark: Generated from `#/components/schemas/TypeRole`.
-        @frozen public enum TypeRole: String, Codable, Hashable, Sendable, CaseIterable {
-            case container = "container"
+        @frozen public enum TypeRole: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case container
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.container] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "container": self = .container
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .container: "container"
+                case .other(let word): word
+                }
+            }
         }
         /// One field of a type: its type, and how items may fill it.
         ///
@@ -9315,20 +10135,59 @@ extension Components {
             /// The field's type. A `thumbnail` is a base64 `data:` URI of a PNG, JPEG or WebP image up to 16 KiB, never `title`, `body`, `description` or `name`; a `status` is a word from `status_values`. A type has at most one of each, never as `items_type`.
             ///
             /// - Remark: Generated from `#/components/schemas/FieldDefinition/type`.
-            @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case string = "string"
-                case number = "number"
-                case integer = "integer"
-                case boolean = "boolean"
-                case url = "url"
-                case email = "email"
-                case datetime = "datetime"
-                case date = "date"
-                case _enum = "enum"
-                case array = "array"
-                case object = "object"
-                case thumbnail = "thumbnail"
-                case status = "status"
+            @frozen public enum _TypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case string
+                case number
+                case integer
+                case boolean
+                case url
+                case email
+                case datetime
+                case date
+                case _enum
+                case array
+                case object
+                case thumbnail
+                case status
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.string, .number, .integer, .boolean, .url, .email, .datetime, .date, ._enum, .array, .object, .thumbnail, .status] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "string": self = .string
+                    case "number": self = .number
+                    case "integer": self = .integer
+                    case "boolean": self = .boolean
+                    case "url": self = .url
+                    case "email": self = .email
+                    case "datetime": self = .datetime
+                    case "date": self = .date
+                    case "enum": self = ._enum
+                    case "array": self = .array
+                    case "object": self = .object
+                    case "thumbnail": self = .thumbnail
+                    case "status": self = .status
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .string: "string"
+                    case .number: "number"
+                    case .integer: "integer"
+                    case .boolean: "boolean"
+                    case .url: "url"
+                    case .email: "email"
+                    case .datetime: "datetime"
+                    case .date: "date"
+                    case ._enum: "enum"
+                    case .array: "array"
+                    case .object: "object"
+                    case .thumbnail: "thumbnail"
+                    case .status: "status"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The field's type. A `thumbnail` is a base64 `data:` URI of a PNG, JPEG or WebP image up to 16 KiB, never `title`, `body`, `description` or `name`; a `status` is a word from `status_values`. A type has at most one of each, never as `items_type`.
             ///
@@ -9385,15 +10244,44 @@ extension Components {
             /// Refines a `string` field or an array of strings. `url`, `email`, `date` and `thumbnail` become the `type` or `items_type`. `bcp47`, `iso3166`, `currency` and `phone` stay as `format`; a `currency` is three capital letters, such as `GBP`.
             ///
             /// - Remark: Generated from `#/components/schemas/FieldDefinition/format`.
-            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case url = "url"
-                case email = "email"
-                case date = "date"
-                case thumbnail = "thumbnail"
-                case bcp47 = "bcp47"
-                case iso3166 = "iso3166"
-                case currency = "currency"
-                case phone = "phone"
+            @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case url
+                case email
+                case date
+                case thumbnail
+                case bcp47
+                case iso3166
+                case currency
+                case phone
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.url, .email, .date, .thumbnail, .bcp47, .iso3166, .currency, .phone] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "url": self = .url
+                    case "email": self = .email
+                    case "date": self = .date
+                    case "thumbnail": self = .thumbnail
+                    case "bcp47": self = .bcp47
+                    case "iso3166": self = .iso3166
+                    case "currency": self = .currency
+                    case "phone": self = .phone
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .url: "url"
+                    case .email: "email"
+                    case .date: "date"
+                    case .thumbnail: "thumbnail"
+                    case .bcp47: "bcp47"
+                    case .iso3166: "iso3166"
+                    case .currency: "currency"
+                    case .phone: "phone"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Refines a `string` field or an array of strings. `url`, `email`, `date` and `thumbnail` become the `type` or `items_type`. `bcp47`, `iso3166`, `currency` and `phone` stay as `format`; a `currency` is three capital letters, such as `GBP`.
             ///
@@ -9635,11 +10523,32 @@ extension Components {
             /// The group the word belongs to.
             ///
             /// - Remark: Generated from `#/components/schemas/StatusValue/group`.
-            @frozen public enum GroupPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case notStarted = "not_started"
-                case inProgress = "in_progress"
-                case completed = "completed"
-                case canceled = "canceled"
+            @frozen public enum GroupPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case notStarted
+                case inProgress
+                case completed
+                case canceled
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.notStarted, .inProgress, .completed, .canceled] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "not_started": self = .notStarted
+                    case "in_progress": self = .inProgress
+                    case "completed": self = .completed
+                    case "canceled": self = .canceled
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .notStarted: "not_started"
+                    case .inProgress: "in_progress"
+                    case .completed: "completed"
+                    case .canceled: "canceled"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The group the word belongs to.
             ///
@@ -9677,20 +10586,59 @@ extension Components {
             /// The member's type: `string`, `email`, `url`, `enum`, `boolean`, `integer`, `number`, `date` or `datetime`.
             ///
             /// - Remark: Generated from `#/components/schemas/EntryMember/type`.
-            @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case string = "string"
-                case number = "number"
-                case integer = "integer"
-                case boolean = "boolean"
-                case url = "url"
-                case email = "email"
-                case datetime = "datetime"
-                case date = "date"
-                case _enum = "enum"
-                case array = "array"
-                case object = "object"
-                case thumbnail = "thumbnail"
-                case status = "status"
+            @frozen public enum _TypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case string
+                case number
+                case integer
+                case boolean
+                case url
+                case email
+                case datetime
+                case date
+                case _enum
+                case array
+                case object
+                case thumbnail
+                case status
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.string, .number, .integer, .boolean, .url, .email, .datetime, .date, ._enum, .array, .object, .thumbnail, .status] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "string": self = .string
+                    case "number": self = .number
+                    case "integer": self = .integer
+                    case "boolean": self = .boolean
+                    case "url": self = .url
+                    case "email": self = .email
+                    case "datetime": self = .datetime
+                    case "date": self = .date
+                    case "enum": self = ._enum
+                    case "array": self = .array
+                    case "object": self = .object
+                    case "thumbnail": self = .thumbnail
+                    case "status": self = .status
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .string: "string"
+                    case .number: "number"
+                    case .integer: "integer"
+                    case .boolean: "boolean"
+                    case .url: "url"
+                    case .email: "email"
+                    case .datetime: "datetime"
+                    case .date: "date"
+                    case ._enum: "enum"
+                    case .array: "array"
+                    case .object: "object"
+                    case .thumbnail: "thumbnail"
+                    case .status: "status"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The member's type: `string`, `email`, `url`, `enum`, `boolean`, `integer`, `number`, `date` or `datetime`.
             ///
@@ -9715,15 +10663,44 @@ extension Components {
             /// A refinement of a `string` member, as a field's `format`.
             ///
             /// - Remark: Generated from `#/components/schemas/EntryMember/format`.
-            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case url = "url"
-                case email = "email"
-                case date = "date"
-                case thumbnail = "thumbnail"
-                case bcp47 = "bcp47"
-                case iso3166 = "iso3166"
-                case currency = "currency"
-                case phone = "phone"
+            @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case url
+                case email
+                case date
+                case thumbnail
+                case bcp47
+                case iso3166
+                case currency
+                case phone
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.url, .email, .date, .thumbnail, .bcp47, .iso3166, .currency, .phone] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "url": self = .url
+                    case "email": self = .email
+                    case "date": self = .date
+                    case "thumbnail": self = .thumbnail
+                    case "bcp47": self = .bcp47
+                    case "iso3166": self = .iso3166
+                    case "currency": self = .currency
+                    case "phone": self = .phone
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .url: "url"
+                    case .email: "email"
+                    case .date: "date"
+                    case .thumbnail: "thumbnail"
+                    case .bcp47: "bcp47"
+                    case .iso3166: "iso3166"
+                    case .currency: "currency"
+                    case .phone: "phone"
+                    case .other(let word): word
+                    }
+                }
             }
             /// A refinement of a `string` member, as a field's `format`.
             ///
@@ -11628,9 +12605,26 @@ extension Components {
             /// `key` for an API key, `app` for an app someone signed in to.
             ///
             /// - Remark: Generated from `#/components/schemas/TypeGrant/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case key = "key"
-                case app = "app"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case key
+                case app
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.key, .app] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "key": self = .key
+                    case "app": self = .app
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .key: "key"
+                    case .app: "app"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `key` for an API key, `app` for an app someone signed in to.
             ///
@@ -12344,9 +13338,26 @@ extension Components {
                 /// `key` for an API key, `app` for a signed-in app's token.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Overview/credential/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case key = "key"
-                    case app = "app"
+                @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case key
+                    case app
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.key, .app] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "key": self = .key
+                        case "app": self = .app
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .key: "key"
+                        case .app: "app"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `key` for an API key, `app` for a signed-in app's token.
                 ///
@@ -12526,22 +13537,65 @@ extension Components {
         /// A permission a credential can hold, for an operation the type, edge, extension, metadata and profile maps don't cover. `schema.write` replaces and deletes types and edge types; `keys.mint` mints keys and lists, changes and revokes those within the caller's reach; `keys.manage` lists and revokes every key, changes one without widening it, and grants any source a key may claim; `items.purge` lists and empties the trash and purges trashed items; `webhooks.manage` manages webhooks; `config.manage` reads and replaces `/config`, which holds the stored settings; secret settings are never read back; `audit.read` reads the audit log; `grants.manage` lists, narrows and revokes other apps' access; `instance.read` reads health, what needs attention, metrics, housekeeping, blob storage reports and every bulk job's status; `instance.maintain` runs housekeeping, cancels bulk jobs, updates the server and confirms the clock; `connectors.manage` administers connector registrations and their endpoints, clears their retained state, and manages connector hosts and which host runs each plugin's connector; `connectors.host` is held only by a connector host's own key, which a redeemed link gives, and reaches only that host's doors; `blobs.manage` manages every blob; `backups.manage` lists, takes and adopts backups and restores a backup or an archive; and `sign_ins.manage` lists, renames and ends sign-ins, manages the owner's passkeys and changes the owner's password.
         ///
         /// - Remark: Generated from `#/components/schemas/Permission`.
-        @frozen public enum Permission: String, Codable, Hashable, Sendable, CaseIterable {
-            case webhooks_manage = "webhooks.manage"
-            case schema_write = "schema.write"
-            case config_manage = "config.manage"
-            case audit_read = "audit.read"
-            case items_purge = "items.purge"
-            case keys_mint = "keys.mint"
-            case grants_manage = "grants.manage"
-            case instance_read = "instance.read"
-            case instance_maintain = "instance.maintain"
-            case connectors_host = "connectors.host"
-            case connectors_manage = "connectors.manage"
-            case blobs_manage = "blobs.manage"
-            case backups_manage = "backups.manage"
-            case signIns_manage = "sign_ins.manage"
-            case keys_manage = "keys.manage"
+        @frozen public enum Permission: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case webhooks_manage
+            case schema_write
+            case config_manage
+            case audit_read
+            case items_purge
+            case keys_mint
+            case grants_manage
+            case instance_read
+            case instance_maintain
+            case connectors_host
+            case connectors_manage
+            case blobs_manage
+            case backups_manage
+            case signIns_manage
+            case keys_manage
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.webhooks_manage, .schema_write, .config_manage, .audit_read, .items_purge, .keys_mint, .grants_manage, .instance_read, .instance_maintain, .connectors_host, .connectors_manage, .blobs_manage, .backups_manage, .signIns_manage, .keys_manage] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "webhooks.manage": self = .webhooks_manage
+                case "schema.write": self = .schema_write
+                case "config.manage": self = .config_manage
+                case "audit.read": self = .audit_read
+                case "items.purge": self = .items_purge
+                case "keys.mint": self = .keys_mint
+                case "grants.manage": self = .grants_manage
+                case "instance.read": self = .instance_read
+                case "instance.maintain": self = .instance_maintain
+                case "connectors.host": self = .connectors_host
+                case "connectors.manage": self = .connectors_manage
+                case "blobs.manage": self = .blobs_manage
+                case "backups.manage": self = .backups_manage
+                case "sign_ins.manage": self = .signIns_manage
+                case "keys.manage": self = .keys_manage
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .webhooks_manage: "webhooks.manage"
+                case .schema_write: "schema.write"
+                case .config_manage: "config.manage"
+                case .audit_read: "audit.read"
+                case .items_purge: "items.purge"
+                case .keys_mint: "keys.mint"
+                case .grants_manage: "grants.manage"
+                case .instance_read: "instance.read"
+                case .instance_maintain: "instance.maintain"
+                case .connectors_host: "connectors.host"
+                case .connectors_manage: "connectors.manage"
+                case .blobs_manage: "blobs.manage"
+                case .backups_manage: "backups.manage"
+                case .signIns_manage: "sign_ins.manage"
+                case .keys_manage: "keys.manage"
+                case .other(let word): word
+                }
+            }
         }
         /// A type you can read, and how many active items it has.
         ///
@@ -13010,10 +14064,29 @@ extension Components {
             /// The kind of store: `disk` for the disk beside the server, `folder` for the files area of the backup folder, `s3` for an S3-compatible bucket.
             ///
             /// - Remark: Generated from `#/components/schemas/BlobStore/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case disk = "disk"
-                case folder = "folder"
-                case s3 = "s3"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case disk
+                case folder
+                case s3
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.disk, .folder, .s3] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "disk": self = .disk
+                    case "folder": self = .folder
+                    case "s3": self = .s3
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .disk: "disk"
+                    case .folder: "folder"
+                    case .s3: "s3"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The kind of store: `disk` for the disk beside the server, `folder` for the files area of the backup folder, `s3` for an S3-compatible bucket.
             ///
@@ -13356,10 +14429,29 @@ extension Components {
             /// The kind of store: `disk` for the disk beside the server, `folder` for the files area of the backup folder, `s3` for an S3-compatible bucket.
             ///
             /// - Remark: Generated from `#/components/schemas/BlobCopy/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case disk = "disk"
-                case folder = "folder"
-                case s3 = "s3"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case disk
+                case folder
+                case s3
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.disk, .folder, .s3] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "disk": self = .disk
+                    case "folder": self = .folder
+                    case "s3": self = .s3
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .disk: "disk"
+                    case .folder: "folder"
+                    case .s3: "s3"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The kind of store: `disk` for the disk beside the server, `folder` for the files area of the backup folder, `s3` for an S3-compatible bucket.
             ///
@@ -13770,10 +14862,29 @@ extension Components {
         /// How a run ended: `succeeded` if it finished, `failed` if it failed, `held` if it did nothing because the clock is far ahead or a restore holds writes.
         ///
         /// - Remark: Generated from `#/components/schemas/HousekeepingOutcome`.
-        @frozen public enum HousekeepingOutcome: String, Codable, Hashable, Sendable, CaseIterable {
-            case succeeded = "succeeded"
-            case failed = "failed"
-            case held = "held"
+        @frozen public enum HousekeepingOutcome: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case succeeded
+            case failed
+            case held
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.succeeded, .failed, .held] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "succeeded": self = .succeeded
+                case "failed": self = .failed
+                case "held": self = .held
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .succeeded: "succeeded"
+                case .failed: "failed"
+                case .held: "held"
+                case .other(let word): word
+                }
+            }
         }
         /// What a run reports, under names its job chooses, such as `deleted`, `copied` or, for `trash-purge`, `passed_over`: the items it could not purge and left for the next run.
         ///
@@ -14136,9 +15247,26 @@ extension Components {
             /// How the run ended: `succeeded` or `failed`.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorRun/outcome`.
-            @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case succeeded = "succeeded"
-                case failed = "failed"
+            @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case succeeded
+                case failed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.succeeded, .failed] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "succeeded": self = .succeeded
+                    case "failed": self = .failed
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .succeeded: "succeeded"
+                    case .failed: "failed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the run ended: `succeeded` or `failed`.
             ///
@@ -14606,11 +15734,32 @@ extension Components {
                 /// How the earlier delivery was handled; `null` if it is still pending.
                 ///
                 /// - Remark: Generated from `#/components/schemas/InboundDelivery/duplicate_of/outcome`.
-                @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case processed = "processed"
-                    case duplicate = "duplicate"
-                    case rejected = "rejected"
-                    case _empty_ = ""
+                @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case processed
+                    case duplicate
+                    case rejected
+                    case _empty_
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.processed, .duplicate, .rejected, ._empty_] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "processed": self = .processed
+                        case "duplicate": self = .duplicate
+                        case "rejected": self = .rejected
+                        case "": self = ._empty_
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .processed: "processed"
+                        case .duplicate: "duplicate"
+                        case .rejected: "rejected"
+                        case ._empty_: ""
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// How the earlier delivery was handled; `null` if it is still pending.
                 ///
@@ -14644,11 +15793,32 @@ extension Components {
             /// How the delivery was handled: `processed`, `duplicate` or `rejected`; `null` while pending or held.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/outcome`.
-            @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case processed = "processed"
-                case duplicate = "duplicate"
-                case rejected = "rejected"
-                case _empty_ = ""
+            @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case processed
+                case duplicate
+                case rejected
+                case _empty_
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.processed, .duplicate, .rejected, ._empty_] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "processed": self = .processed
+                    case "duplicate": self = .duplicate
+                    case "rejected": self = .rejected
+                    case "": self = ._empty_
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .processed: "processed"
+                    case .duplicate: "duplicate"
+                    case .rejected: "rejected"
+                    case ._empty_: ""
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the delivery was handled: `processed`, `duplicate` or `rejected`; `null` while pending or held.
             ///
@@ -14657,10 +15827,29 @@ extension Components {
             /// `held`: the connector's signing secret didn't read when it arrived, so Marfa holds it unchecked and out of the pending list. `failed`: Marfa checked a held delivery, it didn't verify, and Marfa marked it `rejected`. Otherwise `null`.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundDelivery/signature`.
-            @frozen public enum SignaturePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case held = "held"
-                case failed = "failed"
-                case _empty_ = ""
+            @frozen public enum SignaturePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case held
+                case failed
+                case _empty_
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.held, .failed, ._empty_] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "held": self = .held
+                    case "failed": self = .failed
+                    case "": self = ._empty_
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .held: "held"
+                    case .failed: "failed"
+                    case ._empty_: ""
+                    case .other(let word): word
+                    }
+                }
             }
             /// `held`: the connector's signing secret didn't read when it arrived, so Marfa holds it unchecked and out of the pending list. `failed`: Marfa checked a held delivery, it didn't verify, and Marfa marked it `rejected`. Otherwise `null`.
             ///
@@ -15135,19 +16324,56 @@ extension Components {
             /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case health = "health"
-                case job = "job"
-                case connector = "connector"
-                case folder = "folder"
-                case key = "key"
-                case webhook = "webhook"
-                case backup = "backup"
-                case setting = "setting"
-                case clock = "clock"
-                case fault = "fault"
-                case file = "file"
-                case unavailable = "unavailable"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case health
+                case job
+                case connector
+                case folder
+                case key
+                case webhook
+                case backup
+                case setting
+                case clock
+                case fault
+                case file
+                case unavailable
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.health, .job, .connector, .folder, .key, .webhook, .backup, .setting, .clock, .fault, .file, .unavailable] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "health": self = .health
+                    case "job": self = .job
+                    case "connector": self = .connector
+                    case "folder": self = .folder
+                    case "key": self = .key
+                    case "webhook": self = .webhook
+                    case "backup": self = .backup
+                    case "setting": self = .setting
+                    case "clock": self = .clock
+                    case "fault": self = .fault
+                    case "file": self = .file
+                    case "unavailable": self = .unavailable
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .health: "health"
+                    case .job: "job"
+                    case .connector: "connector"
+                    case .folder: "folder"
+                    case .key: "key"
+                    case .webhook: "webhook"
+                    case .backup: "backup"
+                    case .setting: "setting"
+                    case .clock: "clock"
+                    case .fault: "fault"
+                    case .file: "file"
+                    case .unavailable: "unavailable"
+                    case .other(let word): word
+                    }
+                }
             }
             /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
@@ -15286,19 +16512,55 @@ extension Components {
             /// The tiers the folder holds: `library`, `feed`, or `all` for both. Absent means `library`.
             ///
             /// - Remark: Generated from `#/components/schemas/FolderQuery/tier`.
-            @frozen public enum TierPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case library = "library"
-                case feed = "feed"
-                case all = "all"
+            @frozen public enum TierPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case library
+                case feed
+                case all
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.library, .feed, .all] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "library": self = .library
+                    case "feed": self = .feed
+                    case "all": self = .all
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .library: "library"
+                    case .feed: "feed"
+                    case .all: "all"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The tiers the folder holds: `library`, `feed`, or `all` for both. Absent means `library`.
             ///
             /// - Remark: Generated from `#/components/schemas/FolderQuery/tier`.
             public var tier: Components.Schemas.FolderQuery.TierPayload?
             /// - Remark: Generated from `#/components/schemas/FolderQuery/StatePayload`.
-            @frozen public enum StatePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case active = "active"
-                case archived = "archived"
+            @frozen public enum StatePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case active
+                case archived
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.active, .archived] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "active": self = .active
+                    case "archived": self = .archived
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .active: "active"
+                    case .archived: "archived"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The states the folder holds. Absent means both.
             ///
@@ -15881,17 +17143,50 @@ extension Components {
             /// What is wrong: an unresolved `conflict`, a `refused` write, a `credential_refused`, an `unreadable` entry, a `held_file`, an `unavailable` sync, `root_gone`, `settings_invalid`, an `unwatched` part, or the sync is `paused`.
             ///
             /// - Remark: Generated from `#/components/schemas/FolderStatusProblem/code`.
-            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case conflict = "conflict"
-                case refused = "refused"
-                case credentialRefused = "credential_refused"
-                case unreadable = "unreadable"
-                case heldFile = "held_file"
-                case unavailable = "unavailable"
-                case rootGone = "root_gone"
-                case settingsInvalid = "settings_invalid"
-                case unwatched = "unwatched"
-                case paused = "paused"
+            @frozen public enum CodePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case conflict
+                case refused
+                case credentialRefused
+                case unreadable
+                case heldFile
+                case unavailable
+                case rootGone
+                case settingsInvalid
+                case unwatched
+                case paused
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.conflict, .refused, .credentialRefused, .unreadable, .heldFile, .unavailable, .rootGone, .settingsInvalid, .unwatched, .paused] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "conflict": self = .conflict
+                    case "refused": self = .refused
+                    case "credential_refused": self = .credentialRefused
+                    case "unreadable": self = .unreadable
+                    case "held_file": self = .heldFile
+                    case "unavailable": self = .unavailable
+                    case "root_gone": self = .rootGone
+                    case "settings_invalid": self = .settingsInvalid
+                    case "unwatched": self = .unwatched
+                    case "paused": self = .paused
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .conflict: "conflict"
+                    case .refused: "refused"
+                    case .credentialRefused: "credential_refused"
+                    case .unreadable: "unreadable"
+                    case .heldFile: "held_file"
+                    case .unavailable: "unavailable"
+                    case .rootGone: "root_gone"
+                    case .settingsInvalid: "settings_invalid"
+                    case .unwatched: "unwatched"
+                    case .paused: "paused"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What is wrong: an unresolved `conflict`, a `refused` write, a `credential_refused`, an `unreadable` entry, a `held_file`, an `unavailable` sync, `root_gone`, `settings_invalid`, an `unwatched` part, or the sync is `paused`.
             ///
@@ -16042,9 +17337,26 @@ extension Components {
                 /// app: signed-in app grant; key: API key.
                 ///
                 /// - Remark: Generated from `#/components/schemas/FolderStatusGroup/sign_in/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case app = "app"
-                    case key = "key"
+                @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case app
+                    case key
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.app, .key] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "app": self = .app
+                        case "key": self = .key
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .app: "app"
+                        case .key: "key"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// app: signed-in app grant; key: API key.
                 ///
@@ -16218,9 +17530,26 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/ViewQuery/tier`.
             public var tier: Components.Schemas.ViewTier?
             /// - Remark: Generated from `#/components/schemas/ViewQuery/StatePayload`.
-            @frozen public enum StatePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case active = "active"
-                case archived = "archived"
+            @frozen public enum StatePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case active
+                case archived
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.active, .archived] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "active": self = .active
+                    case "archived": self = .archived
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .active: "active"
+                    case .archived: "archived"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The states the view lists. Absent means both.
             ///
@@ -16692,10 +18021,29 @@ extension Components {
         /// What a key may do with a type: `read` it, `write` it (which includes reading), or `none`, which denies a type a wildcard entry would reach.
         ///
         /// - Remark: Generated from `#/components/schemas/TypePermissionLevel`.
-        @frozen public enum TypePermissionLevel: String, Codable, Hashable, Sendable, CaseIterable {
-            case read = "read"
-            case write = "write"
-            case none = "none"
+        @frozen public enum TypePermissionLevel: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case read
+            case write
+            case none
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.read, .write, .none] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "read": self = .read
+                case "write": self = .write
+                case "none": self = .none
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .read: "read"
+                case .write: "write"
+                case .none: "none"
+                case .other(let word): word
+                }
+            }
         }
         /// A page holding every key you can reach.
         ///
@@ -17073,11 +18421,32 @@ extension Components {
             /// Where `name` comes from: `set` on the source, the `app` signed in under it, the label of the `key` that holds it, or the `code` itself.
             ///
             /// - Remark: Generated from `#/components/schemas/Source/name_from`.
-            @frozen public enum NameFromPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case set = "set"
-                case app = "app"
-                case key = "key"
-                case code = "code"
+            @frozen public enum NameFromPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case set
+                case app
+                case key
+                case code
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.set, .app, .key, .code] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "set": self = .set
+                    case "app": self = .app
+                    case "key": self = .key
+                    case "code": self = .code
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .set: "set"
+                    case .app: "app"
+                    case .key: "key"
+                    case .code: "code"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where `name` comes from: `set` on the source, the `app` signed in under it, the label of the `key` that holds it, or the `code` itself.
             ///
@@ -18230,10 +19599,29 @@ extension Components {
             /// What signed in. `browser`: a browser signed in with the owner's password. `app`: an app the owner approved, for every device it signs in on with that approval. `key`: an API key.
             ///
             /// - Remark: Generated from `#/components/schemas/SignIn/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case browser = "browser"
-                case app = "app"
-                case key = "key"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case browser
+                case app
+                case key
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.browser, .app, .key] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "browser": self = .browser
+                    case "app": self = .app
+                    case "key": self = .key
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .browser: "browser"
+                    case .app: "app"
+                    case .key: "key"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What signed in. `browser`: a browser signed in with the owner's password. `app`: an app the owner approved, for every device it signs in on with that approval. `key`: an API key.
             ///
@@ -19107,10 +20495,29 @@ extension Components {
             /// `cli` registered with the `marfa` command line's `software_id`; otherwise `web` has approved web origins, and `app` is any other app.
             ///
             /// - Remark: Generated from `#/components/schemas/AppGrant/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case app = "app"
-                case web = "web"
-                case cli = "cli"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case app
+                case web
+                case cli
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.app, .web, .cli] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "app": self = .app
+                    case "web": self = .web
+                    case "cli": self = .cli
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .app: "app"
+                    case .web: "web"
+                    case .cli: "cli"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `cli` registered with the `marfa` command line's `software_id`; otherwise `web` has approved web origins, and `app` is any other app.
             ///
@@ -19355,8 +20762,23 @@ extension Components {
             /// `none`: the client is public and proves itself with PKCE. Any other method is refused with `invalid_client_metadata`.
             ///
             /// - Remark: Generated from `#/components/schemas/OAuthClientRegistration/token_endpoint_auth_method`.
-            @frozen public enum TokenEndpointAuthMethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case none = "none"
+            @frozen public enum TokenEndpointAuthMethodPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case none
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.none] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "none": self = .none
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .none: "none"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `none`: the client is public and proves itself with PKCE. Any other method is refused with `invalid_client_metadata`.
             ///
@@ -19367,8 +20789,23 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/OAuthClientRegistration/grant_types`.
             public var grantTypes: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/OAuthClientRegistration/ResponseTypesPayload`.
-            @frozen public enum ResponseTypesPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case code = "code"
+            @frozen public enum ResponseTypesPayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case code
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.code] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "code": self = .code
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .code: "code"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The response types the client uses. Defaults to `code` when `grant_types` includes `authorization_code`.
             ///
@@ -19381,9 +20818,26 @@ extension Components {
             /// `web` or `native`, which decides the redirect URIs the client may use. Defaults to `web`.
             ///
             /// - Remark: Generated from `#/components/schemas/OAuthClientRegistration/application_type`.
-            @frozen public enum ApplicationTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case web = "web"
-                case native = "native"
+            @frozen public enum ApplicationTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case web
+                case native
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.web, .native] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "web": self = .web
+                    case "native": self = .native
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .web: "web"
+                    case .native: "native"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `web` or `native`, which decides the redirect URIs the client may use. Defaults to `web`.
             ///
@@ -19674,9 +21128,26 @@ extension Components {
                     /// Whether a key or an app registered the webhook.
                     ///
                     /// - Remark: Generated from `#/components/schemas/WebhookRead/value2/maker/kind`.
-                    @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case key = "key"
-                        case app = "app"
+                    @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case key
+                        case app
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.key, .app] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "key": self = .key
+                            case "app": self = .app
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .key: "key"
+                            case .app: "app"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Whether a key or an app registered the webhook.
                     ///
@@ -19952,11 +21423,32 @@ extension Components {
             /// `pending`: waiting to be sent or retried. `succeeded`: the receiver answered with a `2xx` status. `failed`: Marfa gave up, and you can redeliver it. `canceled`: Marfa settled it unsent, and `error` says why.
             ///
             /// - Remark: Generated from `#/components/schemas/WebhookDelivery/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case pending = "pending"
-                case succeeded = "succeeded"
-                case failed = "failed"
-                case canceled = "canceled"
+            @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case pending
+                case succeeded
+                case failed
+                case canceled
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.pending, .succeeded, .failed, .canceled] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "pending": self = .pending
+                    case "succeeded": self = .succeeded
+                    case "failed": self = .failed
+                    case "canceled": self = .canceled
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .pending: "pending"
+                    case .succeeded: "succeeded"
+                    case .failed: "failed"
+                    case .canceled: "canceled"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `pending`: waiting to be sent or retried. `succeeded`: the receiver answered with a `2xx` status. `failed`: Marfa gave up, and you can redeliver it. `canceled`: Marfa settled it unsent, and `error` says why.
             ///
@@ -20250,8 +21742,23 @@ extension Components {
                     /// Why Marfa turned the write away without a wait. `restore_running` means a restore is running.
                     ///
                     /// - Remark: Generated from `#/components/schemas/WriteContentionRefusal/error/details/reason`.
-                    @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case restoreRunning = "restore_running"
+                    @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case restoreRunning
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.restoreRunning] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "restore_running": self = .restoreRunning
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .restoreRunning: "restore_running"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// Why Marfa turned the write away without a wait. `restore_running` means a restore is running.
                     ///
@@ -20947,14 +22454,42 @@ extension Components {
             /// The event, which is also the frame's `event:`.
             ///
             /// - Remark: Generated from `#/components/schemas/ItemEventFrame/event_type`.
-            @frozen public enum EventTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case item_created = "item.created"
-                case item_updated = "item.updated"
-                case item_trashed = "item.trashed"
-                case item_restored = "item.restored"
-                case item_purged = "item.purged"
-                case item_stateChanged = "item.state_changed"
-                case metadata_changed = "metadata.changed"
+            @frozen public enum EventTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case item_created
+                case item_updated
+                case item_trashed
+                case item_restored
+                case item_purged
+                case item_stateChanged
+                case metadata_changed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.item_created, .item_updated, .item_trashed, .item_restored, .item_purged, .item_stateChanged, .metadata_changed] }
+                public init?(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "item.created": self = .item_created
+                    case "item.updated": self = .item_updated
+                    case "item.trashed": self = .item_trashed
+                    case "item.restored": self = .item_restored
+                    case "item.purged": self = .item_purged
+                    case "item.state_changed": self = .item_stateChanged
+                    case "metadata.changed": self = .metadata_changed
+                    case "attention.raised", "catchup_too_old", "cloud_link.changed", "cursor_ahead", "edge.created", "edge.deleted", "edge.updated", "reach_changed", "rows.changed", "stream_cursor", "stream_incomplete", "stream_live": return nil
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .item_created: "item.created"
+                    case .item_updated: "item.updated"
+                    case .item_trashed: "item.trashed"
+                    case .item_restored: "item.restored"
+                    case .item_purged: "item.purged"
+                    case .item_stateChanged: "item.state_changed"
+                    case .metadata_changed: "metadata.changed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The event, which is also the frame's `event:`.
             ///
@@ -21020,10 +22555,30 @@ extension Components {
             /// The event, which is also the frame's `event:`.
             ///
             /// - Remark: Generated from `#/components/schemas/EdgeEventFrame/event_type`.
-            @frozen public enum EventTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case edge_created = "edge.created"
-                case edge_updated = "edge.updated"
-                case edge_deleted = "edge.deleted"
+            @frozen public enum EventTypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case edge_created
+                case edge_updated
+                case edge_deleted
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.edge_created, .edge_updated, .edge_deleted] }
+                public init?(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "edge.created": self = .edge_created
+                    case "edge.updated": self = .edge_updated
+                    case "edge.deleted": self = .edge_deleted
+                    case "attention.raised", "catchup_too_old", "cloud_link.changed", "cursor_ahead", "item.created", "item.purged", "item.restored", "item.state_changed", "item.trashed", "item.updated", "metadata.changed", "reach_changed", "rows.changed", "stream_cursor", "stream_incomplete", "stream_live": return nil
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .edge_created: "edge.created"
+                    case .edge_updated: "edge.updated"
+                    case .edge_deleted: "edge.deleted"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The event, which is also the frame's `event:`.
             ///
@@ -21217,10 +22772,29 @@ extension Components {
             /// `credential_ended`: your credential ended. `read_failed`: Marfa couldn't read the log or your credential. `server_stopping`: Marfa is stopping.
             ///
             /// - Remark: Generated from `#/components/schemas/StreamIncompleteFrame/reason`.
-            @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case credentialEnded = "credential_ended"
-                case readFailed = "read_failed"
-                case serverStopping = "server_stopping"
+            @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case credentialEnded
+                case readFailed
+                case serverStopping
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.credentialEnded, .readFailed, .serverStopping] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "credential_ended": self = .credentialEnded
+                    case "read_failed": self = .readFailed
+                    case "server_stopping": self = .serverStopping
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .credentialEnded: "credential_ended"
+                    case .readFailed: "read_failed"
+                    case .serverStopping: "server_stopping"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `credential_ended`: your credential ended. `read_failed`: Marfa couldn't read the log or your credential. `server_stopping`: Marfa is stopping.
             ///
@@ -22198,11 +23772,32 @@ extension Components {
             /// What happens: `browser_sessions_end`, `passkeys_unusable` or `apps_sign_in_again` when the sign-in address moves, `address_removed` for each address that is dropped.
             ///
             /// - Remark: Generated from `#/components/schemas/AddressConsequence/code`.
-            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case browserSessionsEnd = "browser_sessions_end"
-                case passkeysUnusable = "passkeys_unusable"
-                case appsSignInAgain = "apps_sign_in_again"
-                case addressRemoved = "address_removed"
+            @frozen public enum CodePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case browserSessionsEnd
+                case passkeysUnusable
+                case appsSignInAgain
+                case addressRemoved
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.browserSessionsEnd, .passkeysUnusable, .appsSignInAgain, .addressRemoved] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "browser_sessions_end": self = .browserSessionsEnd
+                    case "passkeys_unusable": self = .passkeysUnusable
+                    case "apps_sign_in_again": self = .appsSignInAgain
+                    case "address_removed": self = .addressRemoved
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .browserSessionsEnd: "browser_sessions_end"
+                    case .passkeysUnusable: "passkeys_unusable"
+                    case .appsSignInAgain: "apps_sign_in_again"
+                    case .addressRemoved: "address_removed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What happens: `browser_sessions_end`, `passkeys_unusable` or `apps_sign_in_again` when the sign-in address moves, `address_removed` for each address that is dropped.
             ///
@@ -22272,11 +23867,32 @@ extension Components {
                 /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, the address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
                 ///
                 /// - Remark: Generated from `#/components/schemas/AddressCheck/sign_in_address_check/reason`.
-                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case unreachable = "unreachable"
-                    case timedOut = "timed_out"
-                    case notThisInstance = "not_this_instance"
-                    case needsRecentSignIn = "needs_recent_sign_in"
+                @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case unreachable
+                    case timedOut
+                    case notThisInstance
+                    case needsRecentSignIn
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.unreachable, .timedOut, .notThisInstance, .needsRecentSignIn] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "unreachable": self = .unreachable
+                        case "timed_out": self = .timedOut
+                        case "not_this_instance": self = .notThisInstance
+                        case "needs_recent_sign_in": self = .needsRecentSignIn
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .unreachable: "unreachable"
+                        case .timedOut: "timed_out"
+                        case .notThisInstance: "not_this_instance"
+                        case .needsRecentSignIn: "needs_recent_sign_in"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, the address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
                 ///
@@ -22599,17 +24215,50 @@ extension Components {
             /// The column's type. `item` holds the ID of an item, and `type_constraints` may name the types it accepts. The others are as a field of that type.
             ///
             /// - Remark: Generated from `#/components/schemas/ColumnDefinition/type`.
-            @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case string = "string"
-                case email = "email"
-                case url = "url"
-                case _enum = "enum"
-                case boolean = "boolean"
-                case integer = "integer"
-                case number = "number"
-                case date = "date"
-                case datetime = "datetime"
-                case item = "item"
+            @frozen public enum _TypePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case string
+                case email
+                case url
+                case _enum
+                case boolean
+                case integer
+                case number
+                case date
+                case datetime
+                case item
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.string, .email, .url, ._enum, .boolean, .integer, .number, .date, .datetime, .item] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "string": self = .string
+                    case "email": self = .email
+                    case "url": self = .url
+                    case "enum": self = ._enum
+                    case "boolean": self = .boolean
+                    case "integer": self = .integer
+                    case "number": self = .number
+                    case "date": self = .date
+                    case "datetime": self = .datetime
+                    case "item": self = .item
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .string: "string"
+                    case .email: "email"
+                    case .url: "url"
+                    case ._enum: "enum"
+                    case .boolean: "boolean"
+                    case .integer: "integer"
+                    case .number: "number"
+                    case .date: "date"
+                    case .datetime: "datetime"
+                    case .item: "item"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The column's type. `item` holds the ID of an item, and `type_constraints` may name the types it accepts. The others are as a field of that type.
             ///
@@ -22634,14 +24283,41 @@ extension Components {
             /// A refinement of a `string` column, as a field's `format`. Not for an `item` column.
             ///
             /// - Remark: Generated from `#/components/schemas/ColumnDefinition/format`.
-            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case url = "url"
-                case email = "email"
-                case date = "date"
-                case bcp47 = "bcp47"
-                case iso3166 = "iso3166"
-                case currency = "currency"
-                case phone = "phone"
+            @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case url
+                case email
+                case date
+                case bcp47
+                case iso3166
+                case currency
+                case phone
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.url, .email, .date, .bcp47, .iso3166, .currency, .phone] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "url": self = .url
+                    case "email": self = .email
+                    case "date": self = .date
+                    case "bcp47": self = .bcp47
+                    case "iso3166": self = .iso3166
+                    case "currency": self = .currency
+                    case "phone": self = .phone
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .url: "url"
+                    case .email: "email"
+                    case .date: "date"
+                    case .bcp47: "bcp47"
+                    case .iso3166: "iso3166"
+                    case .currency: "currency"
+                    case .phone: "phone"
+                    case .other(let word): word
+                    }
+                }
             }
             /// A refinement of a `string` column, as a field's `format`. Not for an `item` column.
             ///
@@ -22666,12 +24342,35 @@ extension Components {
             /// How the column totals: `sum` and `average` for a `number` or `integer` column, `min` and `max` also for a `date` or `datetime` column, and `count` of the rows that hold a value for any column. Leave it out for no total.
             ///
             /// - Remark: Generated from `#/components/schemas/ColumnDefinition/adds_up`.
-            @frozen public enum AddsUpPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case sum = "sum"
-                case average = "average"
-                case min = "min"
-                case max = "max"
-                case count = "count"
+            @frozen public enum AddsUpPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case sum
+                case average
+                case min
+                case max
+                case count
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.sum, .average, .min, .max, .count] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "sum": self = .sum
+                    case "average": self = .average
+                    case "min": self = .min
+                    case "max": self = .max
+                    case "count": self = .count
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .sum: "sum"
+                    case .average: "average"
+                    case .min: "min"
+                    case .max: "max"
+                    case .count: "count"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the column totals: `sum` and `average` for a `number` or `integer` column, `min` and `max` also for a `date` or `datetime` column, and `count` of the rows that hold a value for any column. Leave it out for no total.
             ///
@@ -23182,10 +24881,29 @@ extension Components {
             /// `put` writes the whole row, `patch` sets only the columns in `values`, and `delete` removes the row.
             ///
             /// - Remark: Generated from `#/components/schemas/RowOperation/op`.
-            @frozen public enum OpPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case put = "put"
-                case patch = "patch"
-                case delete = "delete"
+            @frozen public enum OpPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case put
+                case patch
+                case delete
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.put, .patch, .delete] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "put": self = .put
+                    case "patch": self = .patch
+                    case "delete": self = .delete
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .put: "put"
+                    case .patch: "patch"
+                    case .delete: "delete"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `put` writes the whole row, `patch` sets only the columns in `values`, and `delete` removes the row.
             ///
@@ -23342,13 +25060,38 @@ extension Components {
                 /// `created`, `replaced`, `patched` or `deleted` for a change, `unchanged` when the row already held the values, `absent` for a delete of a row that wasn't there.
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowBatchResult/ResultsPayload/outcome`.
-                @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case created = "created"
-                    case replaced = "replaced"
-                    case patched = "patched"
-                    case unchanged = "unchanged"
-                    case deleted = "deleted"
-                    case absent = "absent"
+                @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case created
+                    case replaced
+                    case patched
+                    case unchanged
+                    case deleted
+                    case absent
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.created, .replaced, .patched, .unchanged, .deleted, .absent] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "created": self = .created
+                        case "replaced": self = .replaced
+                        case "patched": self = .patched
+                        case "unchanged": self = .unchanged
+                        case "deleted": self = .deleted
+                        case "absent": self = .absent
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .created: "created"
+                        case .replaced: "replaced"
+                        case .patched: "patched"
+                        case .unchanged: "unchanged"
+                        case .deleted: "deleted"
+                        case .absent: "absent"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `created`, `replaced`, `patched` or `deleted` for a change, `unchanged` when the row already held the values, `absent` for a delete of a row that wasn't there.
                 ///
@@ -24545,10 +26288,29 @@ extension Components {
                     /// The state `from` named.
                     ///
                     /// - Remark: Generated from `#/components/schemas/StateConflictRefusal/error/details/expected`.
-                    @frozen public enum ExpectedPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case active = "active"
-                        case archived = "archived"
-                        case trashed = "trashed"
+                    @frozen public enum ExpectedPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case active
+                        case archived
+                        case trashed
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.active, .archived, .trashed] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "active": self = .active
+                            case "archived": self = .archived
+                            case "trashed": self = .trashed
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .active: "active"
+                            case .archived: "archived"
+                            case .trashed: "trashed"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The state `from` named.
                     ///
@@ -24557,11 +26319,32 @@ extension Components {
                     /// The state the item is in now.
                     ///
                     /// - Remark: Generated from `#/components/schemas/StateConflictRefusal/error/details/actual`.
-                    @frozen public enum ActualPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case active = "active"
-                        case archived = "archived"
-                        case trashed = "trashed"
-                        case revoked = "revoked"
+                    @frozen public enum ActualPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case active
+                        case archived
+                        case trashed
+                        case revoked
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [.active, .archived, .trashed, .revoked] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "active": self = .active
+                            case "archived": self = .archived
+                            case "trashed": self = .trashed
+                            case "revoked": self = .revoked
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case .active: "active"
+                            case .archived: "archived"
+                            case .trashed: "trashed"
+                            case .revoked: "revoked"
+                            case .other(let word): word
+                            }
+                        }
                     }
                     /// The state the item is in now.
                     ///
@@ -24757,11 +26540,32 @@ extension Components {
                 /// `created` when the undo put back a row the batch deleted, `replaced` when it put back values the batch changed, `deleted` when it removed a row the batch created, and `unchanged` when the row already stood as it was before the batch.
                 ///
                 /// - Remark: Generated from `#/components/schemas/RowUndoResult/ResultsPayload/outcome`.
-                @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case created = "created"
-                    case replaced = "replaced"
-                    case deleted = "deleted"
-                    case unchanged = "unchanged"
+                @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case created
+                    case replaced
+                    case deleted
+                    case unchanged
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.created, .replaced, .deleted, .unchanged] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "created": self = .created
+                        case "replaced": self = .replaced
+                        case "deleted": self = .deleted
+                        case "unchanged": self = .unchanged
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .created: "created"
+                        case .replaced: "replaced"
+                        case .deleted: "deleted"
+                        case .unchanged: "unchanged"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `created` when the undo put back a row the batch deleted, `replaced` when it put back values the batch changed, `deleted` when it removed a row the batch created, and `unchanged` when the row already stood as it was before the batch.
                 ///
@@ -24848,18 +26652,53 @@ extension Components {
             /// What the archive doesn't hold. `enforcement` appears only when the archive's instance couldn't read its enforcement settings, and `telemetry` only when `secrets_to_set` names a telemetry setting.
             ///
             /// - Remark: Generated from `#/components/schemas/NotRestored/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case signIn = "sign_in"
-                case keys = "keys"
-                case apps = "apps"
-                case webhooks = "webhooks"
-                case inboundEndpoints = "inbound_endpoints"
-                case connectorKeys = "connector_keys"
-                case addresses = "addresses"
-                case name = "name"
-                case logs = "logs"
-                case enforcement = "enforcement"
-                case telemetry = "telemetry"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case signIn
+                case keys
+                case apps
+                case webhooks
+                case inboundEndpoints
+                case connectorKeys
+                case addresses
+                case name
+                case logs
+                case enforcement
+                case telemetry
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.signIn, .keys, .apps, .webhooks, .inboundEndpoints, .connectorKeys, .addresses, .name, .logs, .enforcement, .telemetry] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "sign_in": self = .signIn
+                    case "keys": self = .keys
+                    case "apps": self = .apps
+                    case "webhooks": self = .webhooks
+                    case "inbound_endpoints": self = .inboundEndpoints
+                    case "connector_keys": self = .connectorKeys
+                    case "addresses": self = .addresses
+                    case "name": self = .name
+                    case "logs": self = .logs
+                    case "enforcement": self = .enforcement
+                    case "telemetry": self = .telemetry
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .signIn: "sign_in"
+                    case .keys: "keys"
+                    case .apps: "apps"
+                    case .webhooks: "webhooks"
+                    case .inboundEndpoints: "inbound_endpoints"
+                    case .connectorKeys: "connector_keys"
+                    case .addresses: "addresses"
+                    case .name: "name"
+                    case .logs: "logs"
+                    case .enforcement: "enforcement"
+                    case .telemetry: "telemetry"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the archive doesn't hold. `enforcement` appears only when the archive's instance couldn't read its enforcement settings, and `telemetry` only when `secrets_to_set` names a telemetry setting.
             ///
@@ -24897,10 +26736,29 @@ extension Components {
             /// Where this instance takes its backups: `folder` for a backup folder, `bucket` for an object store, or `null` when it has no backup destination.
             ///
             /// - Remark: Generated from `#/components/schemas/PreviousInstance/destination`.
-            @frozen public enum DestinationPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case folder = "folder"
-                case bucket = "bucket"
-                case _empty_ = ""
+            @frozen public enum DestinationPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case folder
+                case bucket
+                case _empty_
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.folder, .bucket, ._empty_] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "folder": self = .folder
+                    case "bucket": self = .bucket
+                    case "": self = ._empty_
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .folder: "folder"
+                    case .bucket: "bucket"
+                    case ._empty_: ""
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where this instance takes its backups: `folder` for a backup folder, `bucket` for an object store, or `null` when it has no backup destination.
             ///
@@ -24946,8 +26804,23 @@ extension Components {
             /// The OAuth error code.
             ///
             /// - Remark: Generated from `#/components/schemas/InvalidClientError/error`.
-            @frozen public enum _ErrorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case invalidClient = "invalid_client"
+            @frozen public enum _ErrorPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case invalidClient
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.invalidClient] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "invalid_client": self = .invalidClient
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .invalidClient: "invalid_client"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The OAuth error code.
             ///
@@ -25101,19 +26974,56 @@ extension Components {
             /// The entry's `kind`, as `GET /attention` lists it.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionEventEntry/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case health = "health"
-                case job = "job"
-                case connector = "connector"
-                case folder = "folder"
-                case key = "key"
-                case webhook = "webhook"
-                case backup = "backup"
-                case setting = "setting"
-                case clock = "clock"
-                case fault = "fault"
-                case file = "file"
-                case unavailable = "unavailable"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case health
+                case job
+                case connector
+                case folder
+                case key
+                case webhook
+                case backup
+                case setting
+                case clock
+                case fault
+                case file
+                case unavailable
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.health, .job, .connector, .folder, .key, .webhook, .backup, .setting, .clock, .fault, .file, .unavailable] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "health": self = .health
+                    case "job": self = .job
+                    case "connector": self = .connector
+                    case "folder": self = .folder
+                    case "key": self = .key
+                    case "webhook": self = .webhook
+                    case "backup": self = .backup
+                    case "setting": self = .setting
+                    case "clock": self = .clock
+                    case "fault": self = .fault
+                    case "file": self = .file
+                    case "unavailable": self = .unavailable
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .health: "health"
+                    case .job: "job"
+                    case .connector: "connector"
+                    case .folder: "folder"
+                    case .key: "key"
+                    case .webhook: "webhook"
+                    case .backup: "backup"
+                    case .setting: "setting"
+                    case .clock: "clock"
+                    case .fault: "fault"
+                    case .file: "file"
+                    case .unavailable: "unavailable"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The entry's `kind`, as `GET /attention` lists it.
             ///
@@ -25297,13 +27207,38 @@ extension Components {
             /// Where the update is. `idle`: none under way. `fetching`: downloading. `checking`: checking the download. `swapping`: putting the new programs in place. `restarting`: the server is ending to start it. `settling`: the release is up, not yet settled.
             ///
             /// - Remark: Generated from `#/components/schemas/UpdateProgress/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case idle = "idle"
-                case fetching = "fetching"
-                case checking = "checking"
-                case swapping = "swapping"
-                case restarting = "restarting"
-                case settling = "settling"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case idle
+                case fetching
+                case checking
+                case swapping
+                case restarting
+                case settling
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.idle, .fetching, .checking, .swapping, .restarting, .settling] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "idle": self = .idle
+                    case "fetching": self = .fetching
+                    case "checking": self = .checking
+                    case "swapping": self = .swapping
+                    case "restarting": self = .restarting
+                    case "settling": self = .settling
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .idle: "idle"
+                    case .fetching: "fetching"
+                    case .checking: "checking"
+                    case .swapping: "swapping"
+                    case .restarting: "restarting"
+                    case .settling: "settling"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where the update is. `idle`: none under way. `fetching`: downloading. `checking`: checking the download. `swapping`: putting the new programs in place. `restarting`: the server is ending to start it. `settling`: the release is up, not yet settled.
             ///
@@ -25337,10 +27272,29 @@ extension Components {
             /// How the update ended. `succeeded`: the new release stayed up with both its programs in place. `failed`: Marfa did not change the running release, or could not put the old one back. `rolled_back`: Marfa put the old release back.
             ///
             /// - Remark: Generated from `#/components/schemas/UpdateLast/outcome`.
-            @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case succeeded = "succeeded"
-                case failed = "failed"
-                case rolledBack = "rolled_back"
+            @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case succeeded
+                case failed
+                case rolledBack
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.succeeded, .failed, .rolledBack] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "succeeded": self = .succeeded
+                    case "failed": self = .failed
+                    case "rolled_back": self = .rolledBack
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .succeeded: "succeeded"
+                    case .failed: "failed"
+                    case .rolledBack: "rolled_back"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the update ended. `succeeded`: the new release stayed up with both its programs in place. `failed`: Marfa did not change the running release, or could not put the old one back. `rolled_back`: Marfa put the old release back.
             ///
@@ -25414,9 +27368,26 @@ extension Components {
             /// How this server moves to a newer release. `server`: it can update itself when you start an update. `manual`: someone takes the step in `step` on its host.
             ///
             /// - Remark: Generated from `#/components/schemas/Update/method`.
-            @frozen public enum MethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case server = "server"
-                case manual = "manual"
+            @frozen public enum MethodPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case server
+                case manual
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.server, .manual] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "server": self = .server
+                    case "manual": self = .manual
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .server: "server"
+                    case .manual: "manual"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How this server moves to a newer release. `server`: it can update itself when you start an update. `manual`: someone takes the step in `step` on its host.
             ///
@@ -25820,9 +27791,26 @@ extension Components {
             /// What the owner does: `sign_in` signs in again at the new address, and `add_passkey` adds a passkey there.
             ///
             /// - Remark: Generated from `#/components/schemas/AddressNextStep/code`.
-            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case signIn = "sign_in"
-                case addPasskey = "add_passkey"
+            @frozen public enum CodePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case signIn
+                case addPasskey
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.signIn, .addPasskey] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "sign_in": self = .signIn
+                    case "add_passkey": self = .addPasskey
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .signIn: "sign_in"
+                    case .addPasskey: "add_passkey"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the owner does: `sign_in` signs in again at the new address, and `add_passkey` adds a passkey there.
             ///
@@ -26097,9 +28085,26 @@ extension Components {
             /// `move` makes the Marfa Cloud address the sign-in address once linked, which signs everyone out. `keep` leaves the sign-in address as it is.
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLinkStart/sign_in_address`.
-            @frozen public enum SignInAddressPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case move = "move"
-                case keep = "keep"
+            @frozen public enum SignInAddressPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case move
+                case keep
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.move, .keep] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "move": self = .move
+                    case "keep": self = .keep
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .move: "move"
+                    case .keep: "keep"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `move` makes the Marfa Cloud address the sign-in address once linked, which signs everyone out. `keep` leaves the sign-in address as it is.
             ///
@@ -26148,11 +28153,32 @@ extension Components {
             /// `not_linked`: no link, or Marfa Cloud ended it (see `ended`). `linking`: awaiting approval. `linked`: approved, with a name and address. `failed`: the link failed or its stored data is unreadable (see `failure`).
             ///
             /// - Remark: Generated from `#/components/schemas/CloudLink/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case notLinked = "not_linked"
-                case linking = "linking"
-                case linked = "linked"
-                case failed = "failed"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case notLinked
+                case linking
+                case linked
+                case failed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.notLinked, .linking, .linked, .failed] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "not_linked": self = .notLinked
+                    case "linking": self = .linking
+                    case "linked": self = .linked
+                    case "failed": self = .failed
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .notLinked: "not_linked"
+                    case .linking: "linking"
+                    case .linked: "linked"
+                    case .failed: "failed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `not_linked`: no link, or Marfa Cloud ended it (see `ended`). `linking`: awaiting approval. `linked`: approved, with a name and address. `failed`: the link failed or its stored data is unreadable (see `failure`).
             ///
@@ -26169,8 +28195,23 @@ extension Components {
                 /// `unlinked_by_service`: the link was ended on Marfa Cloud. Marfa put back the sign-in address if the link had moved it, unless `sign_in_address` says it could not.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/ended/reason`.
-                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case unlinkedByService = "unlinked_by_service"
+                @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case unlinkedByService
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.unlinkedByService] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "unlinked_by_service": self = .unlinkedByService
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .unlinkedByService: "unlinked_by_service"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `unlinked_by_service`: the link was ended on Marfa Cloud. Marfa put back the sign-in address if the link had moved it, unless `sign_in_address` says it could not.
                 ///
@@ -26309,12 +28350,35 @@ extension Components {
                 /// A connected connector is ready to carry traffic. A reconnecting connector has lost a previous connection. When the connector fails, the server reports a reason and retries.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/state`.
-                @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case stopped = "stopped"
-                    case starting = "starting"
-                    case connected = "connected"
-                    case reconnecting = "reconnecting"
-                    case failed = "failed"
+                @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case stopped
+                    case starting
+                    case connected
+                    case reconnecting
+                    case failed
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.stopped, .starting, .connected, .reconnecting, .failed] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "stopped": self = .stopped
+                        case "starting": self = .starting
+                        case "connected": self = .connected
+                        case "reconnecting": self = .reconnecting
+                        case "failed": self = .failed
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .stopped: "stopped"
+                        case .starting: "starting"
+                        case .connected: "connected"
+                        case .reconnecting: "reconnecting"
+                        case .failed: "failed"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// A connected connector is ready to carry traffic. A reconnecting connector has lost a previous connection. When the connector fails, the server reports a reason and retries.
                 ///
@@ -26323,13 +28387,38 @@ extension Components {
                 /// Why the connector failed. `never_connected` means at least three exits before readiness for this link since startup. Other reasons identify an unusable executable, an unconfirmed or unavailable socket, or a refused or unavailable token.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/connector/reason`.
-                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case missing = "missing"
-                    case neverConnected = "never_connected"
-                    case originUnconfirmed = "origin_unconfirmed"
-                    case refused = "refused"
-                    case socketUnavailable = "socket_unavailable"
-                    case token = "token"
+                @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case missing
+                    case neverConnected
+                    case originUnconfirmed
+                    case refused
+                    case socketUnavailable
+                    case token
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.missing, .neverConnected, .originUnconfirmed, .refused, .socketUnavailable, .token] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "missing": self = .missing
+                        case "never_connected": self = .neverConnected
+                        case "origin_unconfirmed": self = .originUnconfirmed
+                        case "refused": self = .refused
+                        case "socket_unavailable": self = .socketUnavailable
+                        case "token": self = .token
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .missing: "missing"
+                        case .neverConnected: "never_connected"
+                        case .originUnconfirmed: "origin_unconfirmed"
+                        case .refused: "refused"
+                        case .socketUnavailable: "socket_unavailable"
+                        case .token: "token"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// Why the connector failed. `never_connected` means at least three exits before readiness for this link since startup. Other reasons identify an unusable executable, an unconfirmed or unavailable socket, or a refused or unavailable token.
                 ///
@@ -26391,12 +28480,35 @@ extension Components {
                 /// `moved`: it is the Marfa Cloud address. `kept`: it stays as it is. `pending`: Marfa moves it once linked. `waiting`: it moves when you take `next_step`. `not_put_back`: the link ended, and Marfa couldn't move it back from the Marfa Cloud address.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/sign_in_address/state`.
-                @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case moved = "moved"
-                    case kept = "kept"
-                    case pending = "pending"
-                    case waiting = "waiting"
-                    case notPutBack = "not_put_back"
+                @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case moved
+                    case kept
+                    case pending
+                    case waiting
+                    case notPutBack
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.moved, .kept, .pending, .waiting, .notPutBack] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "moved": self = .moved
+                        case "kept": self = .kept
+                        case "pending": self = .pending
+                        case "waiting": self = .waiting
+                        case "not_put_back": self = .notPutBack
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .moved: "moved"
+                        case .kept: "kept"
+                        case .pending: "pending"
+                        case .waiting: "waiting"
+                        case .notPutBack: "not_put_back"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `moved`: it is the Marfa Cloud address. `kept`: it stays as it is. `pending`: Marfa moves it once linked. `waiting`: it moves when you take `next_step`. `not_put_back`: the link ended, and Marfa couldn't move it back from the Marfa Cloud address.
                 ///
@@ -26450,8 +28562,23 @@ extension Components {
                         /// The request's method.
                         ///
                         /// - Remark: Generated from `#/components/schemas/CloudLink/sign_in_address/next_step/request/method`.
-                        @frozen public enum MethodPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case patch = "PATCH"
+                        @frozen public enum MethodPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case patch
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [.patch] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "PATCH": self = .patch
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case .patch: "PATCH"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The request's method.
                         ///
@@ -26460,8 +28587,23 @@ extension Components {
                         /// The request's path.
                         ///
                         /// - Remark: Generated from `#/components/schemas/CloudLink/sign_in_address/next_step/request/path`.
-                        @frozen public enum PathPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case _sol_config = "/config"
+                        @frozen public enum PathPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                            case _sol_config
+                            /// A value this build does not know, as the server names it.
+                            case other(Swift.String)
+                            public static var allCases: [Self] { [._sol_config] }
+                            public init(rawValue: Swift.String) {
+                                switch rawValue {
+                                case "/config": self = ._sol_config
+                                default: self = .other(rawValue)
+                                }
+                            }
+                            public var rawValue: Swift.String {
+                                switch self {
+                                case ._sol_config: "/config"
+                                case .other(let word): word
+                                }
+                            }
                         }
                         /// The request's path.
                         ///
@@ -26661,12 +28803,35 @@ extension Components {
                 /// `denied`: approval was declined. `expired`: approval timed out. `refused`: Marfa Cloud refused it (see `message`). `unlinked`: Marfa Cloud ended it. `unreadable`: a secret can't be opened or a required name, address or reason is missing.
                 ///
                 /// - Remark: Generated from `#/components/schemas/CloudLink/failure/reason`.
-                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case denied = "denied"
-                    case expired = "expired"
-                    case refused = "refused"
-                    case unlinked = "unlinked"
-                    case unreadable = "unreadable"
+                @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case denied
+                    case expired
+                    case refused
+                    case unlinked
+                    case unreadable
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.denied, .expired, .refused, .unlinked, .unreadable] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "denied": self = .denied
+                        case "expired": self = .expired
+                        case "refused": self = .refused
+                        case "unlinked": self = .unlinked
+                        case "unreadable": self = .unreadable
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .denied: "denied"
+                        case .expired: "expired"
+                        case .refused: "refused"
+                        case .unlinked: "unlinked"
+                        case .unreadable: "unreadable"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// `denied`: approval was declined. `expired`: approval timed out. `refused`: Marfa Cloud refused it (see `message`). `unlinked`: Marfa Cloud ended it. `unreadable`: a secret can't be opened or a required name, address or reason is missing.
                 ///
@@ -26823,8 +28988,23 @@ extension Components {
             /// Always `not_linked`.
             ///
             /// - Remark: Generated from `#/components/schemas/CloudUnlinked/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case notLinked = "not_linked"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case notLinked
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.notLinked] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "not_linked": self = .notLinked
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .notLinked: "not_linked"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Always `not_linked`.
             ///
@@ -27420,10 +29600,29 @@ extension Components {
             /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed with the same bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginInstalled/outcome`.
-            @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case installed = "installed"
-                case updated = "updated"
-                case unchanged = "unchanged"
+            @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case installed
+                case updated
+                case unchanged
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.installed, .updated, .unchanged] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "installed": self = .installed
+                    case "updated": self = .updated
+                    case "unchanged": self = .unchanged
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .installed: "installed"
+                    case .updated: "updated"
+                    case .unchanged: "unchanged"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `installed` for a new plugin, `updated` for a newer version, or `unchanged` when this version is already installed with the same bytes.
             ///
@@ -28388,10 +30587,29 @@ extension Components {
             /// Which way the kind moves: `in` from the service into Marfa, `out` from Marfa to the service, or `both`.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorKind/direction`.
-            @frozen public enum DirectionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case _in = "in"
-                case out = "out"
-                case both = "both"
+            @frozen public enum DirectionPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case _in
+                case out
+                case both
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [._in, .out, .both] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "in": self = ._in
+                    case "out": self = .out
+                    case "both": self = .both
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case ._in: "in"
+                    case .out: "out"
+                    case .both: "both"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Which way the kind moves: `in` from the service into Marfa, `out` from Marfa to the service, or `both`.
             ///
@@ -28512,11 +30730,32 @@ extension Components {
             /// What the setting holds: `text`, a `number`, `true` or `false` for `boolean`, or one of its `choices` for `choice`.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSetting/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case text = "text"
-                case number = "number"
-                case boolean = "boolean"
-                case choice = "choice"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case text
+                case number
+                case boolean
+                case choice
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.text, .number, .boolean, .choice] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "text": self = .text
+                    case "number": self = .number
+                    case "boolean": self = .boolean
+                    case "choice": self = .choice
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .text: "text"
+                    case .number: "number"
+                    case .boolean: "boolean"
+                    case .choice: "choice"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the setting holds: `text`, a `number`, `true` or `false` for `boolean`, or one of its `choices` for `choice`.
             ///
@@ -28635,8 +30874,23 @@ extension Components {
             /// How the connector signs in to its service: `oauth2`.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case oauth2 = "oauth2"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case oauth2
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.oauth2] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "oauth2": self = .oauth2
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .oauth2: "oauth2"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the connector signs in to its service: `oauth2`.
             ///
@@ -28645,8 +30899,23 @@ extension Components {
             /// The service the connector signs in to.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/provider`.
-            @frozen public enum ProviderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case google = "google"
+            @frozen public enum ProviderPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case google
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.google] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "google": self = .google
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .google: "google"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The service the connector signs in to.
             ///
@@ -28743,8 +31012,23 @@ extension Components {
             /// Where the connector runs: `host`, a connector host the owner links.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorRuns/on`.
-            @frozen public enum OnPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case host = "host"
+            @frozen public enum OnPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case host
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.host] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "host": self = .host
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .host: "host"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where the connector runs: `host`, a connector host the owner links.
             ///
@@ -28854,10 +31138,29 @@ extension Components {
             /// The HMAC algorithm.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/algorithm`.
-            @frozen public enum AlgorithmPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case sha256 = "sha256"
-                case sha1 = "sha1"
-                case sha512 = "sha512"
+            @frozen public enum AlgorithmPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case sha256
+                case sha1
+                case sha512
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.sha256, .sha1, .sha512] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "sha256": self = .sha256
+                    case "sha1": self = .sha1
+                    case "sha512": self = .sha512
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .sha256: "sha256"
+                    case .sha1: "sha1"
+                    case .sha512: "sha512"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The HMAC algorithm.
             ///
@@ -28866,9 +31169,26 @@ extension Components {
             /// How the digest is written.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorInboundSignature/encoding`.
-            @frozen public enum EncodingPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case hex = "hex"
-                case base64 = "base64"
+            @frozen public enum EncodingPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case hex
+                case base64
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.hex, .base64] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "hex": self = .hex
+                    case "base64": self = .base64
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .hex: "hex"
+                    case .base64: "base64"
+                    case .other(let word): word
+                    }
+                }
             }
             /// How the digest is written.
             ///
@@ -29959,9 +32279,26 @@ extension Components {
             /// Whether the host started this connector with its operating-system sandbox.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorHostSandbox/mode`.
-            @frozen public enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case on = "on"
-                case off = "off"
+            @frozen public enum ModePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case on
+                case off
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.on, .off] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "on": self = .on
+                    case "off": self = .off
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .on: "on"
+                    case .off: "off"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Whether the host started this connector with its operating-system sandbox.
             ///
@@ -30853,12 +33190,35 @@ extension Components {
             /// Where the latest sign-in stands: `none` if none started or no refresh token can be read, `pending` while it waits for the owner's browser, `signed_in` while that token is readable, `failed` if it ended otherwise, and `expired` after ten minutes.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case none = "none"
-                case pending = "pending"
-                case signedIn = "signed_in"
-                case failed = "failed"
-                case expired = "expired"
+            @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case none
+                case pending
+                case signedIn
+                case failed
+                case expired
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.none, .pending, .signedIn, .failed, .expired] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "none": self = .none
+                    case "pending": self = .pending
+                    case "signed_in": self = .signedIn
+                    case "failed": self = .failed
+                    case "expired": self = .expired
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .none: "none"
+                    case .pending: "pending"
+                    case .signedIn: "signed_in"
+                    case .failed: "failed"
+                    case .expired: "expired"
+                    case .other(let word): word
+                    }
+                }
             }
             /// Where the latest sign-in stands: `none` if none started or no refresh token can be read, `pending` while it waits for the owner's browser, `signed_in` while that token is readable, `failed` if it ended otherwise, and `expired` after ten minutes.
             ///
@@ -31055,11 +33415,32 @@ extension Components {
             /// What the setting holds.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorOwnSetting/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case text = "text"
-                case number = "number"
-                case boolean = "boolean"
-                case choice = "choice"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case text
+                case number
+                case boolean
+                case choice
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.text, .number, .boolean, .choice] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "text": self = .text
+                    case "number": self = .number
+                    case "boolean": self = .boolean
+                    case "choice": self = .choice
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .text: "text"
+                    case .number: "number"
+                    case .boolean: "boolean"
+                    case .choice: "choice"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the setting holds.
             ///
@@ -31247,11 +33628,32 @@ extension Components {
             /// What the setting holds: text, a number, `true` or `false`, or one of its `choices`.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSettingValue/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case text = "text"
-                case number = "number"
-                case boolean = "boolean"
-                case choice = "choice"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case text
+                case number
+                case boolean
+                case choice
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.text, .number, .boolean, .choice] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "text": self = .text
+                    case "number": self = .number
+                    case "boolean": self = .boolean
+                    case "choice": self = .choice
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .text: "text"
+                    case .number: "number"
+                    case .boolean: "boolean"
+                    case .choice: "choice"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the setting holds: text, a number, `true` or `false`, or one of its `choices`.
             ///
@@ -31711,9 +34113,26 @@ extension Components {
             /// The tier a new item of the kind takes.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tier`.
-            @frozen public enum TierPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case feed = "feed"
-                case library = "library"
+            @frozen public enum TierPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case feed
+                case library
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.feed, .library] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "feed": self = .feed
+                    case "library": self = .library
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .feed: "feed"
+                    case .library: "library"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The tier a new item of the kind takes.
             ///
@@ -31772,9 +34191,26 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags`.
             @frozen public enum TagsPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case1`.
-                @frozen public enum Case1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case marfa = "marfa"
-                    case none = "none"
+                @frozen public enum Case1Payload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case marfa
+                    case none
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.marfa, .none] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "marfa": self = .marfa
+                        case "none": self = .none
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .marfa: "marfa"
+                        case .none: "none"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind/tags/case1`.
                 case case1(Components.Schemas.ConnectorMappingKind.TagsPayload.Case1Payload)
@@ -32968,10 +35404,29 @@ extension Components {
             /// `pending` until the connector answers, then `ready` with `result` or `failed` with `error`.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorPreview/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case pending = "pending"
-                case ready = "ready"
-                case failed = "failed"
+            @frozen public enum StatusPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case pending
+                case ready
+                case failed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.pending, .ready, .failed] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "pending": self = .pending
+                    case "ready": self = .ready
+                    case "failed": self = .failed
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .pending: "pending"
+                    case .ready: "ready"
+                    case .failed: "failed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `pending` until the connector answers, then `ready` with `result` or `failed` with `error`.
             ///
@@ -33653,10 +36108,29 @@ extension Components {
             /// The item's state: `active`, `archived`, or `trashed` while it is in the trash.
             ///
             /// - Remark: Generated from `#/components/schemas/AppVendorDataItem/state`.
-            @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case active = "active"
-                case archived = "archived"
-                case trashed = "trashed"
+            @frozen public enum StatePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case active
+                case archived
+                case trashed
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.active, .archived, .trashed] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "active": self = .active
+                    case "archived": self = .archived
+                    case "trashed": self = .trashed
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .active: "active"
+                    case .archived: "archived"
+                    case .trashed: "trashed"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The item's state: `active`, `archived`, or `trashed` while it is in the trash.
             ///
@@ -34519,10 +36993,29 @@ extension Components {
             /// What the ID names.
             ///
             /// - Remark: Generated from `#/components/schemas/EndingPreview/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case browser = "browser"
-                case app = "app"
-                case key = "key"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case browser
+                case app
+                case key
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.browser, .app, .key] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "browser": self = .browser
+                    case "app": self = .app
+                    case "key": self = .key
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .browser: "browser"
+                    case .app: "app"
+                    case .key: "key"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the ID names.
             ///
@@ -35092,15 +37585,44 @@ extension Components {
         /// Where the transfer is: `queued` waits its turn, `reading` reads the file, `previewed` holds a preview for you to confirm, `writing` saves the records, `completed` ended with a report, `failed` ended early with a report, `canceled` was canceled, and `expired` was a preview nobody confirmed.
         ///
         /// - Remark: Generated from `#/components/schemas/TransferPhase`.
-        @frozen public enum TransferPhase: String, Codable, Hashable, Sendable, CaseIterable {
-            case queued = "queued"
-            case reading = "reading"
-            case previewed = "previewed"
-            case writing = "writing"
-            case completed = "completed"
-            case failed = "failed"
-            case canceled = "canceled"
-            case expired = "expired"
+        @frozen public enum TransferPhase: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case queued
+            case reading
+            case previewed
+            case writing
+            case completed
+            case failed
+            case canceled
+            case expired
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.queued, .reading, .previewed, .writing, .completed, .failed, .canceled, .expired] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "queued": self = .queued
+                case "reading": self = .reading
+                case "previewed": self = .previewed
+                case "writing": self = .writing
+                case "completed": self = .completed
+                case "failed": self = .failed
+                case "canceled": self = .canceled
+                case "expired": self = .expired
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .queued: "queued"
+                case .reading: "reading"
+                case .previewed: "previewed"
+                case .writing: "writing"
+                case .completed: "completed"
+                case .failed: "failed"
+                case .canceled: "canceled"
+                case .expired: "expired"
+                case .other(let word): word
+                }
+            }
         }
         /// Where the file's records are written.
         ///
@@ -35109,10 +37631,29 @@ extension Components {
             /// What the transfer writes: items of one type, the rows of a table, or the rows of a table Marfa makes from the file.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferTarget/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case items = "items"
-                case rows = "rows"
-                case newTable = "new_table"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case items
+                case rows
+                case newTable
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.items, .rows, .newTable] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "items": self = .items
+                    case "rows": self = .rows
+                    case "new_table": self = .newTable
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .items: "items"
+                    case .rows: "rows"
+                    case .newTable: "new_table"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What the transfer writes: items of one type, the rows of a table, or the rows of a table Marfa makes from the file.
             ///
@@ -35759,11 +38300,32 @@ extension Components {
                 /// What would happen to the record.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/outcome`.
-                @frozen public enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case new = "new"
-                    case changed = "changed"
-                    case unchanged = "unchanged"
-                    case refused = "refused"
+                @frozen public enum OutcomePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case new
+                    case changed
+                    case unchanged
+                    case refused
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.new, .changed, .unchanged, .refused] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "new": self = .new
+                        case "changed": self = .changed
+                        case "unchanged": self = .unchanged
+                        case "refused": self = .refused
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .new: "new"
+                        case .changed: "changed"
+                        case .unchanged: "unchanged"
+                        case .refused: "refused"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// What would happen to the record.
                 ///
@@ -36749,9 +39311,26 @@ extension Components {
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
             /// - Remark: Generated from `#/components/schemas/Transfer/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case _import = "import"
-                case export = "export"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case _import
+                case export
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [._import, .export] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "import": self = ._import
+                    case "export": self = .export
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case ._import: "import"
+                    case .export: "export"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
@@ -37016,9 +39595,26 @@ extension Components {
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferSummary/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case _import = "import"
-                case export = "export"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case _import
+                case export
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [._import, .export] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "import": self = ._import
+                    case "export": self = .export
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case ._import: "import"
+                    case .export: "export"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
@@ -37031,9 +39627,26 @@ extension Components {
             /// `key` if an API key started the transfer, `app` if an app's access token did.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferSummary/holder`.
-            @frozen public enum HolderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case key = "key"
-                case app = "app"
+            @frozen public enum HolderPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case key
+                case app
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.key, .app] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "key": self = .key
+                    case "app": self = .app
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .key: "key"
+                    case .app: "app"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `key` if an API key started the transfer, `app` if an app's access token did.
             ///
@@ -37139,9 +39752,26 @@ extension Components {
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferStatus/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case _import = "import"
-                case export = "export"
+            @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case _import
+                case export
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [._import, .export] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "import": self = ._import
+                    case "export": self = .export
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case ._import: "import"
+                    case .export: "export"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `import` if the transfer reads a file and writes records, `export` if it reads records and writes a file.
             ///
@@ -37154,9 +39784,26 @@ extension Components {
             /// `key` if an API key started the transfer, `app` if an app's access token did.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferStatus/holder`.
-            @frozen public enum HolderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case key = "key"
-                case app = "app"
+            @frozen public enum HolderPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case key
+                case app
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.key, .app] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "key": self = .key
+                    case "app": self = .app
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .key: "key"
+                    case .app: "app"
+                    case .other(let word): word
+                    }
+                }
             }
             /// `key` if an API key started the transfer, `app` if an app's access token did.
             ///
@@ -37340,12 +39987,35 @@ extension Components {
             /// The file's format.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/format`.
-            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case csv = "csv"
-                case tsv = "tsv"
-                case json = "json"
-                case jsonl = "jsonl"
-                case xlsx = "xlsx"
+            @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case csv
+                case tsv
+                case json
+                case jsonl
+                case xlsx
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.csv, .tsv, .json, .jsonl, .xlsx] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "csv": self = .csv
+                    case "tsv": self = .tsv
+                    case "json": self = .json
+                    case "jsonl": self = .jsonl
+                    case "xlsx": self = .xlsx
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .csv: "csv"
+                    case .tsv: "tsv"
+                    case .json: "json"
+                    case .jsonl: "jsonl"
+                    case .xlsx: "xlsx"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The file's format.
             ///
@@ -37442,9 +40112,26 @@ extension Components {
             /// What a blank cell does: `keep` leaves the value Marfa holds, `clear` removes it.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferImport/blanks`.
-            @frozen public enum BlanksPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case keep = "keep"
-                case clear = "clear"
+            @frozen public enum BlanksPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case keep
+                case clear
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.keep, .clear] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "keep": self = .keep
+                    case "clear": self = .clear
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .keep: "keep"
+                    case .clear: "clear"
+                    case .other(let word): word
+                    }
+                }
             }
             /// What a blank cell does: `keep` leaves the value Marfa holds, `clear` removes it.
             ///
@@ -37778,11 +40465,32 @@ extension Components {
             /// The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferExport/format`.
-            @frozen public enum FormatPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case csv = "csv"
-                case tsv = "tsv"
-                case json = "json"
-                case jsonl = "jsonl"
+            @frozen public enum FormatPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                case csv
+                case tsv
+                case json
+                case jsonl
+                /// A value this build does not know, as the server names it.
+                case other(Swift.String)
+                public static var allCases: [Self] { [.csv, .tsv, .json, .jsonl] }
+                public init(rawValue: Swift.String) {
+                    switch rawValue {
+                    case "csv": self = .csv
+                    case "tsv": self = .tsv
+                    case "json": self = .json
+                    case "jsonl": self = .jsonl
+                    default: self = .other(rawValue)
+                    }
+                }
+                public var rawValue: Swift.String {
+                    switch self {
+                    case .csv: "csv"
+                    case .tsv: "tsv"
+                    case .json: "json"
+                    case .jsonl: "jsonl"
+                    case .other(let word): word
+                    }
+                }
             }
             /// The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
             ///
@@ -38530,9 +41238,26 @@ extension Components {
         /// - Remark: Generated from `#/components/schemas/MarfaInline0d3ac1e9e006c011`.
         public typealias MarfaInline0d3ac1e9e006c011 = Swift.Int
         /// - Remark: Generated from `#/components/schemas/MarfaInlinec59171f6300d9dac`.
-        @frozen public enum MarfaInlinec59171f6300d9dac: String, Codable, Hashable, Sendable, CaseIterable {
-            case asking = "asking"
-            case refused = "refused"
+        @frozen public enum MarfaInlinec59171f6300d9dac: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case asking
+            case refused
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.asking, .refused] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "asking": self = .asking
+                case "refused": self = .refused
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .asking: "asking"
+                case .refused: "refused"
+                case .other(let word): word
+                }
+            }
         }
         /// - Remark: Generated from `#/components/schemas/MarfaInline010b1dec865519f0`.
         public typealias MarfaInline010b1dec865519f0 = Swift.String
@@ -38545,11 +41270,33 @@ extension Components {
                 /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                 ///
                 /// - Remark: Generated from `#/components/schemas/MarfaInlinef5e21acab2df7137/value1/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case browser = "browser"
-                    case app = "app"
-                    case key = "key"
-                    case local = "local"
+                @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case browser
+                    case app
+                    case key
+                    case local
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.browser, .app, .key, .local] }
+                    public init?(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "browser": self = .browser
+                        case "app": self = .app
+                        case "key": self = .key
+                        case "local": self = .local
+                        case "server": return nil
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .browser: "browser"
+                        case .app: "app"
+                        case .key: "key"
+                        case .local: "local"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The recorded sign-in kind. `browser`: the owner's browser. `app`: an app the owner approved. `key`: an API key. `local`: the local command on the server's machine.
                 ///
@@ -38601,8 +41348,23 @@ extension Components {
                 /// The server actor identifier.
                 ///
                 /// - Remark: Generated from `#/components/schemas/MarfaInlinef5e21acab2df7137/value2/id`.
-                @frozen public enum IdPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case server = "server"
+                @frozen public enum IdPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case server
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.server] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "server": self = .server
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .server: "server"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The server actor identifier.
                 ///
@@ -38611,8 +41373,23 @@ extension Components {
                 /// The server actor name.
                 ///
                 /// - Remark: Generated from `#/components/schemas/MarfaInlinef5e21acab2df7137/value2/name`.
-                @frozen public enum NamePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case marfa = "Marfa"
+                @frozen public enum NamePayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                    case marfa
+                    /// A value this build does not know, as the server names it.
+                    case other(Swift.String)
+                    public static var allCases: [Self] { [.marfa] }
+                    public init(rawValue: Swift.String) {
+                        switch rawValue {
+                        case "Marfa": self = .marfa
+                        default: self = .other(rawValue)
+                        }
+                    }
+                    public var rawValue: Swift.String {
+                        switch self {
+                        case .marfa: "Marfa"
+                        case .other(let word): word
+                        }
+                    }
                 }
                 /// The server actor name.
                 ///

@@ -47,6 +47,7 @@ extension Client {
             switch job.status {
             case .queued, .inProgress: break
             case .completed, .failed, .canceled: return job
+            case .other: if job.finishedAt != nil { return job }
             }
             do {
                 try await Task.sleep(for: interval)

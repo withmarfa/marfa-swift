@@ -25,6 +25,7 @@ scripts/lint.sh                               # before every push
 ## Generated sources and the pin
 
 - **Never edit generated sources by hand:** `Sources/MarfaCore`, `Sources/MarfaTypes`, `Sources/MarfaAPI/Generated`, and the icon lists and catalogs in `MarfaIcons` and `MarfaBrandIcons`. CI fails when the first three differ from what the pin generates.
+- **A list of words in the generated types is open:** a word the server adds decodes as `.other`. `generator/lists.mjs` leaves two kinds closed: a refusal's `error.code`, and a list of one word that tells the members of a union apart. A longer list that tells them apart refuses its siblings' words.
 - **`core.pin` names the commit of a published marfa release,** never a commit between releases, and stays a full commit SHA because the scripts and workflows read it as one.
 - A workflow moves the pin after each marfa release and releases the package when that merges. To move it by hand, or when a bump fails, use the `move-the-core-pin` skill.
 - After a change to `LucideSymbols.swift`, run `scripts/icons.mjs`.

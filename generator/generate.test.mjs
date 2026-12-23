@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { clientOperations, generate, prepare } from "./generate.mjs";
+import { markLists, openLists } from "./lists.mjs";
 
 const nullable = {
   anyOf: [
@@ -554,6 +555,105 @@ test("optional nullable type arrays keep presence, constraints, and annotations"
     collision.components.schemas[reserved] = { type: "string" };
     assert.throws(() => prepare(collision), /already defines/);
   }
+});
+
+const words = (...list) => ({ type: "string", enum: list });
+const member = (properties) => ({ type: "object", properties, required: Object.keys(properties) });
+const listed = (...cases) =>
+  [
+    "        @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {",
+    ...cases.map(([label, word]) => `            case ${label} = "${word}"`),
+    "        }",
+  ].join("\n");
+const swift = (schema) =>
+  openLists(listed(...schema.enum.map((word) => [word.replace(/\W/g, "_"), word])), "Fixture.swift");
+
+test("a list of words keeps a word it does not know", () => {
+  const { Fixture } = markLists(document(member({ kind: words("health", "job") }))).components.schemas;
+  assert.equal(
+    swift(Fixture.properties.kind),
+    `        @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+            case health
+            case job
+            /// A value this build does not know, as the server names it.
+            case other(Swift.String)
+            public static var allCases: [Self] { [.health, .job] }
+            public init(rawValue: Swift.String) {
+                switch rawValue {
+                case "health": self = .health
+                case "job": self = .job
+                default: self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case .health: "health"
+                case .job: "job"
+                case .other(let word): word
+                }
+            }
+        }`,
+  );
+});
+
+test("the codes of a refusal stay closed, and a word beside one does not", () => {
+  const input = document(
+    member({ error: { $ref: "#/components/schemas/Refusal" }, code: words("a", "b"), error_kind: words("c") }),
+  );
+  input.components.schemas.Refusal = member({ code: words("gone", "invalid"), reason: words("late") });
+  const { Fixture, Refusal } = markLists(input).components.schemas;
+  assert.equal(swift(Refusal.properties.code), listed(["gone", "gone"], ["invalid", "invalid"]));
+  for (const open of [Refusal.properties.reason, Fixture.properties.code, Fixture.properties.error_kind])
+    assert.match(swift(open), /case other\(Swift\.String\)/);
+});
+
+test("a list that tells the members of a union apart refuses their words, and one word stays closed", () => {
+  for (const key of ["oneOf", "anyOf"]) {
+    const input = document({
+      [key]: [
+        { allOf: [{ $ref: "#/components/schemas/ItemFrame" }, member({ sent: { type: "string" } })] },
+        { $ref: "#/components/schemas/RowsFrame" },
+        member({ event: { type: "string", const: "session.ended" }, reason: words("late") }),
+        { type: "null" },
+      ],
+    });
+    input.components.schemas.ItemFrame = member({ event: words("item.created", "item.updated"), reason: words("late", "early") });
+    input.components.schemas.RowsFrame = member({ event: words("rows.changed") });
+    const before = JSON.stringify(input);
+    const { Fixture, ItemFrame, RowsFrame } = markLists(input).components.schemas;
+    const items = swift(ItemFrame.properties.event);
+    assert.match(items, /case other\(Swift\.String\)/);
+    assert.match(items, /public init\?\(rawValue: Swift\.String\)/);
+    assert.match(items, /case "rows\.changed", "session\.ended": return nil\n +default: self = \.other\(rawValue\)/);
+    assert.equal(swift(RowsFrame.properties.event), listed(["rows_changed", "rows.changed"]));
+    assert.equal(swift(Fixture[key][2].properties.event), listed(["session_ended", "session.ended"]));
+    // The members share a reason, so it does not tell them apart.
+    assert.match(swift(ItemFrame.properties.reason), /public init\(rawValue: Swift\.String\)/);
+    assert.equal(JSON.stringify(input), before);
+  }
+});
+
+test("a list the rewrite cannot read fails", () => {
+  const header = "    @frozen public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {";
+  for (const [text, message] of [
+    ["    public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {\n    }", /a shape this generator does not know/],
+    ["    @frozen public enum Kind: Swift.String, Codable, Sendable {\n    }", /a shape this generator does not know/],
+    [`${header}\n        case health\n    }`, /holds a line this generator does not know: case health/],
+    [`${header}\n        case health = "health"`, /holds a line this generator does not know: undefined/],
+    [`${header}\n    }`, /lists no word/],
+    [listed(["health", "health"], ["other", "other"]), /whose case would be `other`/],
+    ['    let word = "marfa-closed"', /a mark on a list was not read/],
+  ])
+    assert.throws(() => openLists(text, "Fixture.swift"), message, text);
+  const apart = [
+    "    @frozen public enum Limit: Int, Codable, Hashable, Sendable, CaseIterable {",
+    "        case _1 = 1",
+    "    }",
+    "    public enum CodingKeys: String, CodingKey {",
+    "        case kind",
+    "    }",
+  ].join("\n");
+  assert.equal(openLists(apart, "Fixture.swift"), apart);
 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
