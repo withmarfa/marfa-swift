@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import MarfaTestSupport
 import Synchronization
 
@@ -96,6 +97,10 @@ struct FakeRelease: Sendable {
     }
 }
 
+extension ProofDownload {
+    static let withoutWaiting = ProofDownload(sleep: { _ in })
+}
+
 extension FetchFailure {
     static func status(_ status: Int, _ address: URL) -> FetchFailure {
         FetchFailure(cause: .status(status), reason: "\(address.absoluteString) answered \(status).")
@@ -129,6 +134,7 @@ final class FakeFetcher: FileFetcher {
 
     var requests: [Request] { seen.withLock { $0 } }
     var fetched: [URL] { requests.map(\.address) }
+    func tries(of file: String) -> Int { fetched.count { $0.lastPathComponent == file } }
     var downloaded: [URL] { requests.filter { $0.limit != nil }.map(\.address) }
 
     func fetch(_ address: URL, limit: Int, timeLimit: Duration) async -> Result<Data, FetchFailure> {
@@ -186,13 +192,17 @@ final class FakeChecker: ProofChecker {
 
 extension LocalMarfa {
     init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher) {
-        self.init(configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker())
+        self.init(
+            configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker(),
+            proofDownload: .withoutWaiting)
     }
 }
 
 extension LocalConnectorHost {
     init(configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher) {
-        self.init(configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker())
+        self.init(
+            configuration: configuration, runner: runner, fetcher: fetcher, checker: FakeChecker(),
+            proofDownload: .withoutWaiting)
     }
 }
 
@@ -200,6 +210,12 @@ final class Recorded<Value: Sendable>: Sendable {
     private let values = Mutex<[Value]>([])
     var all: [Value] { values.withLock { $0 } }
     func add(_ value: Value) { values.withLock { $0.append(value) } }
+}
+
+extension LocalConnectorHost {
+    func checkAndInstall(link: URL = URL(filePath: "/")) async throws(InstallFailure) {
+        try await install(checkRelease(), link: link)
+    }
 }
 
 func temporaryRoot() throws -> URL {

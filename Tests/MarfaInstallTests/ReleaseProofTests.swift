@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Testing
 
 @testable import MarfaInstall
@@ -31,13 +32,17 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
         do throws(InstallFailure) {
             switch self {
             case .marfa:
-                try await LocalMarfa(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
-                    .installPrograms { if case .warning(let text) = $0 { warnings.add(text) } }
-            case .connectorHost:
-                try await LocalConnectorHost(
-                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker
+                try await LocalMarfa(
+                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
+                    proofDownload: .withoutWaiting
                 )
-                .install(link: URL(filePath: "/")) { if case .warning(let text) = $0 { warnings.add(text) } }
+                .installPrograms { if case .warning(let text) = $0 { warnings.add(text) } }
+            case .connectorHost:
+                let host = LocalConnectorHost(
+                    configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
+                    proofDownload: .withoutWaiting)
+                let release = try await host.checkRelease { if case .warning(let text) = $0 { warnings.add(text) } }
+                try await host.install(release, link: URL(filePath: "/"))
             }
             return nil
         } catch {
@@ -102,9 +107,10 @@ struct ReleaseProofTests {
             release.answers[install.repository.proof(release.version)] = .failure(failure)
             let runner = FakeRunner()
             let checker = FakeChecker()
-            let failed = try #require(
-                await install.run(settings, runner: runner, fetcher: FakeFetcher(release), checker: checker))
+            let fetcher = FakeFetcher(release)
+            let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: checker))
             #expect(failed.kind == .proofFailed && failed.stage == .downloading, "required: \(required)")
+            #expect(fetcher.tries(of: install.repository.proof(release.version)) == 1)
             #expect(
                 failed.reason
                     == "\(install.named) 0.0.137 has no proof of who made it that can be checked, so nothing was "
@@ -121,9 +127,10 @@ struct ReleaseProofTests {
         release.answers[install.repository.proof(release.version)] = .failure(failure)
         let runner = FakeRunner()
         let checker = FakeChecker()
-        let failed = try #require(
-            await install.run(settings, runner: runner, fetcher: FakeFetcher(release), checker: checker))
+        let fetcher = FakeFetcher(release)
+        let failed = try #require(await install.run(settings, runner: runner, fetcher: fetcher, checker: checker))
         #expect(failed.kind == .proofUnavailable && failed.stage == .downloading)
+        #expect(fetcher.tries(of: install.repository.proof(release.version)) == 3)
         #expect(failed.reason.hasPrefix("The proof of who made "))
         #expect(failed.reason.hasSuffix(" could not be fetched, so nothing was installed. \(failure.reason)"))
         #expect(runner.runs.isEmpty && checker.checks.isEmpty)
@@ -159,6 +166,25 @@ struct ReleaseProofTests {
         if install == .connectorHost {
             #expect(!fetcher.downloaded.map(\.lastPathComponent).contains("checksums.txt"))
         }
+    }
+
+    @Test(arguments: Install.allCases)
+    func aProofFetchedOnTheSecondTryInstallsAsProved(_ install: Install) async throws {
+        let release = FakeRelease()
+        let proof = install.repository.proof(release.version)
+        let busy = Recorded<URL>()
+        let fetcher = FakeFetcher { address in
+            guard address.lastPathComponent == proof, busy.all.isEmpty else { return release.answer(address) }
+            busy.add(address)
+            return .failure(.status(503, address))
+        }
+        let runner = FakeRunner()
+        let warnings = Recorded<String>()
+        let failed = await install.run(
+            settings, runner: runner, fetcher: fetcher, checker: FakeChecker(), warnings: warnings)
+        #expect(failed == nil && warnings.all.isEmpty)
+        #expect(fetcher.tries(of: proof) == 2)
+        #expect(runner.runs.first?.environment[install.digestVariable] != nil)
     }
 
     @Test(arguments: Install.allCases, [true, false])

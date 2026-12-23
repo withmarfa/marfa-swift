@@ -1,21 +1,10 @@
 #if os(macOS)
 import Foundation
+import Marfa
 
 protocol FileFetcher: Sendable {
     func fetch(_ address: URL, limit: Int, timeLimit: Duration) async -> Result<Data, FetchFailure>
     func destination(of address: URL, timeLimit: Duration) async -> Result<URL, FetchFailure>
-}
-
-struct FetchFailure: Error, Sendable, Hashable {
-    enum Cause: Sendable, Hashable {
-        case canceled
-        case unreachable
-        case status(Int)
-        case tooLarge
-    }
-
-    let cause: Cause
-    let reason: String
 }
 
 struct DownloadedFiles: FileFetcher {
@@ -64,18 +53,17 @@ struct DownloadedFiles: FileFetcher {
     }
 
     private static func failure(_ response: URLResponse, _ address: URL) -> FetchFailure? {
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status != 200 else { return nil }
-        return FetchFailure(cause: .status(status), reason: "\(address.absoluteString) answered \(status).")
+        guard let response = response as? HTTPURLResponse else {
+            return FetchFailure(cause: .status(0), reason: "\(address.absoluteString) was not answered with http.")
+        }
+        guard response.statusCode != 200 else { return nil }
+        return FetchFailure(
+            answer: response, reason: "\(address.absoluteString) answered \(response.statusCode).")
     }
 
     private static func failure(_ error: any Error, _ address: URL) -> FetchFailure {
-        if error is CancellationError || (error as? URLError)?.code == .cancelled {
-            return FetchFailure(cause: .canceled, reason: "The download was canceled.")
-        }
-        return FetchFailure(
-            cause: .unreachable,
-            reason: "\(address.absoluteString) could not be downloaded: \(error.localizedDescription)")
+        FetchFailure(
+            error, reason: "\(address.absoluteString) could not be downloaded: \(error.localizedDescription)")
     }
 }
 

@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Synchronization
 
 /// Marfa on this Mac: installs it with Marfa's own install script and command line, and starts, stops, upgrades and
@@ -38,6 +39,7 @@ public struct LocalMarfa: Sendable {
     let runner: any ProgramRunner
     let fetcher: any FileFetcher
     let checker: any ProofChecker
+    let proofDownload: ProofDownload
     var limits = Limits()
 
     struct Limits: Sendable {
@@ -47,7 +49,6 @@ public struct LocalMarfa: Sendable {
         var command: Duration = .seconds(180)
         var checksumBytes = 64 << 10
         var scriptBytes = 1 << 20
-        var proofBytes = 4 << 20
     }
 
     public init(configuration: InstallConfiguration = InstallConfiguration()) {
@@ -58,12 +59,13 @@ public struct LocalMarfa: Sendable {
 
     init(
         configuration: InstallConfiguration, runner: any ProgramRunner, fetcher: any FileFetcher,
-        checker: any ProofChecker
+        checker: any ProofChecker, proofDownload: ProofDownload = ProofDownload()
     ) {
         self.configuration = configuration
         self.runner = runner
         self.fetcher = fetcher
         self.checker = checker
+        self.proofDownload = proofDownload
     }
 
     /// Installs the newest release, or ``InstallConfiguration/release``, and starts the server, which only this Mac
@@ -113,7 +115,7 @@ public struct LocalMarfa: Sendable {
             environment["MARFA_CHECKSUMS_SHA256"] = proven.sha256
         }
         let folder = try privateFolder(.downloading)
-        let file = try write(script, named: "install.sh", in: folder)
+        let file = try write(script, named: "install.sh", in: folder, .downloading)
         let watcher = ScriptProgress(progress, announced: release)
         let ran = try await run(
             ProgramRun(
@@ -370,12 +372,14 @@ public struct LocalMarfa: Sendable {
         }
     }
 
-    func write(_ script: Data, named name: String, in folder: PrivateFolder) throws(InstallFailure) -> URL {
+    func write(_ script: Data, named name: String, in folder: PrivateFolder, _ stage: InstallFailure.Stage)
+        throws(InstallFailure) -> URL
+    {
         do {
             return try folder.write(script, named: name)
         } catch {
             throw InstallFailure(
-                stage: .downloading, kind: .notStarted, reason: "The script could not be saved: \(error)")
+                stage: stage, kind: .notStarted, reason: "The script could not be saved: \(error)")
         }
     }
 }

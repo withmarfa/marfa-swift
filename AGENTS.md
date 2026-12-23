@@ -40,11 +40,13 @@ scripts/lint.sh                               # before every push
 - **`MarfaInstall`** is macOS only: every source sits inside `#if os(macOS)`, so the product builds to nothing for iOS.
   - It runs the install scripts that marfa and withmarfa/plugins publish, and their command lines. It never reimplements them.
   - Before a script runs, the package checks the release's Sigstore proof, the checksum file and the script. Every download goes through `FileFetcher`, which caps its size.
+  - `LocalConnectorHost.install` runs only a `ConnectorHostRelease`, which only `checkRelease` makes outside a Debug build, so no app makes a one-time link before the check.
   - Every path, the install name and the port come from `InstallConfiguration`.
   - A cancel or a time limit signals the process group the package started, never a process by name.
 - **`MarfaError.fixedText`** is what an app may send to its own reporting tool. Its type and sentence never include a value the error carries, and a server code passes only through `FixedErrorText.isCode`. The package itself sends nothing and carries no reporting code.
 - **`Server.install(pluginBundle:)` sends the bundle's bytes unchanged,** because the server records their SHA-256 as the plugin's `fingerprint`. The generated `installPlugin` encodes the bundle again, so do not use it for this.
-- **`PluginRelease` keeps the rules of `marfa plugins install`:** `cli/plugins-install-name`, `cli/plugins-address-credential`, `cli/plugins-address-unread` and `cli/plugins-install-digest` in marfa's `conformance/spec/cli.md`.
+- **`PluginRelease` keeps the rules of `marfa plugins install`:** `cli/plugins-install-name`, `cli/plugins-install-tag`, `cli/plugins-install-untagged`, `cli/plugins-install-proof`, `cli/plugins-install-proof-absent`, `cli/plugins-address-credential`, `cli/plugins-address-unread` and `cli/plugins-install-digest` in marfa's `conformance/spec/cli.md`.
+- **`ProofDownload` in `Marfa` is the one policy for downloading a release's proof,** for `MarfaInstall` and `PluginRelease` alike: its tries, waits and budget, and which failures are tried again.
 - Swift 6 language mode, except the generated glue, which is not Swift 6 clean.
 
 ## Rules for tests

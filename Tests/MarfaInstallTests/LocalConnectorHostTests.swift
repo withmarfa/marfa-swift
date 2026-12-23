@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Marfa
 import Testing
 
 @testable import MarfaInstall
@@ -35,8 +36,11 @@ struct LocalConnectorHostTests {
         let checker = FakeChecker(release)
         let progress = Recorded<LocalConnectorHost.Progress>()
         let link = try #require(URL(string: "https://mira.marfa.so/hosts/redeem#t=abc"))
-        try await LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
-            .install(link: link, arguments: ["--no-service"]) { progress.add($0) }
+        let host = LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher, checker: checker)
+        let checked = try await host.checkRelease { progress.add($0) }
+        #expect(checked.version == "0.0.137" && checked.isProved)
+        #expect(progress.all == [.downloading] && runner.runs.isEmpty)
+        try await host.install(checked, link: link, arguments: ["--no-service"]) { progress.add($0) }
         let files = "https://github.com/withmarfa/plugins/releases/download/v0.0.137/"
         #expect(
             fetcher.requests.map { "\($0.address.absoluteString) \($0.limit ?? 0)" } == [
@@ -62,6 +66,97 @@ struct LocalConnectorHostTests {
             ])
     }
 
+    // As an app does it: the one-time link is made only from a checked release.
+    private func install(_ host: LocalConnectorHost, makingLink: () -> URL) async throws(InstallFailure) {
+        let release = try await host.checkRelease()
+        try await host.install(release, link: makingLink())
+    }
+
+    @Test func aReleaseThatIsRefusedOrCannotBeProvedMakesNoLink() async throws {
+        let settings = configuration(URL(filePath: "/nowhere"))
+        let links = Recorded<URL>()
+        let runner = FakeRunner()
+        func makeLink() -> URL {
+            links.add(URL(filePath: "/link"))
+            return URL(filePath: "/link")
+        }
+        var unavailable = FakeRelease()
+        unavailable.answers["attestation.sigstore.json"] = .failure(.offline)
+        var altered = FakeRelease()
+        altered.answers["install-host.sh"] = .success(Data("#!/bin/sh\necho changed\n".utf8))
+        for (release, refusal, kind) in [
+            (FakeRelease(), "It does not hold.", InstallFailure.Kind.proofFailed),
+            (altered, nil, .proofFailed), (unavailable, nil, .proofUnavailable),
+        ] {
+            let host = LocalConnectorHost(
+                configuration: settings, runner: runner, fetcher: FakeFetcher(release),
+                checker: FakeChecker(refusing: refusal), proofDownload: .withoutWaiting)
+            let failed = await #expect(throws: InstallFailure.self) { try await install(host, makingLink: makeLink) }
+            #expect(failed?.kind == kind && failed?.stage == .downloading)
+        }
+        #expect(links.all.isEmpty && runner.runs.isEmpty)
+        // The witness: a release that holds makes the link, and it is spent.
+        try await install(
+            LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher()), makingLink: makeLink)
+        #expect(links.all.count == 1 && runner.runs.count == 1)
+    }
+
+    @Test func theScriptThatRunsIsTheOneCheckedThoughTheServerThenServesAnother() async throws {
+        let release = FakeRelease()
+        let later = Recorded<Data>()
+        let fetcher = FakeFetcher { address in
+            address.lastPathComponent == "install-host.sh"
+                ? .success(later.all.last ?? release.hostScript) : release.answer(address)
+        }
+        let ran = Recorded<Data>()
+        let runner = FakeRunner { run in
+            Scripted(during: { _ in ran.add((try? Data(contentsOf: URL(filePath: run.arguments[0]))) ?? Data()) })
+        }
+        let host = LocalConnectorHost(
+            configuration: configuration(URL(filePath: "/nowhere")), runner: runner, fetcher: fetcher)
+        let checked = try await host.checkRelease()
+        later.add(Data("#!/bin/sh\necho later\n".utf8))
+        let asked = fetcher.requests.count
+        try await host.install(checked, link: URL(filePath: "/"))
+        #expect(ran.all == [release.hostScript])
+        #expect(fetcher.requests.count == asked)
+        // The witness: the server does serve the other script now, which a new check refuses.
+        await #expect(throws: InstallFailure.self) { _ = try await host.checkRelease() }
+    }
+
+    @Test func aReleaseCheckedWithoutItsProofInstallsOnlyWhileNoneIsRequired() async throws {
+        var settings = configuration(URL(filePath: "/nowhere"))
+        settings.requireReleaseProof = false
+        var release = FakeRelease()
+        release.answers["attestation.sigstore.json"] = .failure(.offline)
+        let runner = FakeRunner()
+        let warnings = Recorded<LocalConnectorHost.Progress>()
+        let lax = LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher(release))
+        let checked = try await lax.checkRelease { warnings.add($0) }
+        #expect(!checked.isProved && warnings.all.count == 2)
+        settings.requireReleaseProof = true
+        let strict = LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher(release))
+        let failed = await #expect(throws: InstallFailure.self) {
+            try await strict.install(checked, link: URL(filePath: "/"))
+        }
+        #expect(failed?.kind == .proofUnavailable && runner.runs.isEmpty)
+        try await lax.install(checked, link: URL(filePath: "/"))
+        #expect(runner.runs.count == 1)
+    }
+
+    @Test func aStandInReleaseInstallsNothing() async throws {
+        let release = ConnectorHostRelease.unchecked(version: "0.0.99", isProved: true)
+        #expect(release.version == "0.0.99" && release.isProved)
+        #expect(!ConnectorHostRelease.unchecked(version: "0.0.99", isProved: false).isProved)
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let failed = await #expect(throws: InstallFailure.self) {
+            try await LocalConnectorHost(configuration: hostConfiguration(root)).install(
+                release, link: URL(filePath: "/"))
+        }
+        #expect(failed?.reason == "a stand-in release installs nothing.")
+    }
+
     @Test func aFailedInstallGivesTheHostsReason() async throws {
         let runner = FakeRunner { _ in
             Scripted(
@@ -72,7 +167,7 @@ struct LocalConnectorHostTests {
             try await LocalConnectorHost(
                 configuration: try hostConfiguration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
             )
-            .install(link: URL(string: "https://m.example/l")!)
+            .checkAndInstall(link: URL(string: "https://m.example/l")!)
         } throws: { error in
             let failed = error as? InstallFailure
             return failed?.stage == .installing

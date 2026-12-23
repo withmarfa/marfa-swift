@@ -45,8 +45,8 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// release's workflow made, whatever ``InstallConfiguration/requireReleaseProof`` says. Offer no way past it,
         /// and do not run the same install again.
         case proofFailed
-        /// The release's proof of origin could not be fetched, for no connection, a time-out, a rate limit or a server
-        /// error, so nothing was run.
+        /// The release's proof of origin could not be fetched in three tries over at most 90 seconds, for no connection,
+        /// a time-out, a rate limit or a server error, so nothing was run.
         ///
         /// A download server or network can cause this on purpose. An app may ask the person whether to install
         /// without it, and if they agree, run the install again with ``InstallConfiguration/requireReleaseProof`` off,
