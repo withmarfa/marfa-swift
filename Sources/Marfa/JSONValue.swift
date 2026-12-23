@@ -92,7 +92,7 @@ extension JSONValue {
         self = try JSONReader.value(json)
     }
 
-    // `rounded` holds the path of each number whose digits `json()` would not write back.
+    // `rounded` holds the path of each number whose value `json()` would change.
     package static func reading(_ bytes: [UInt8]) throws -> (value: JSONValue, rounded: [[String]]) {
         try JSONReader.valueAndRounded(bytes)
     }
