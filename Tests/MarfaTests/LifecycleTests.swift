@@ -165,6 +165,23 @@ struct ALifecycle {
         await copy.close()
     }
 
+    @Test func aFollowerThatJoinsWhileAnotherRestsIsToldTheSync() async throws {
+        let core = FakeCore.writer()
+        core.state.withLock { $0.pullsAt = Self.syncs[0] }
+        let clock = ManualClock()
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(clock))
+        let resting = Updates(copy.updates())
+        try await eventually("the first update") { resting.all.count == 1 }
+        try await eventually("the first pull ended") { copy.lifecycle.connection == .following }
+
+        let joined = Updates(copy.updates())
+        try await eventually("the joined follower was told") {
+            clock.advance(by: .milliseconds(100))
+            return joined.isTold(Self.syncs[0])
+        }
+        await copy.close()
+    }
+
     @Test func aStatusReadThatFailsTellsTheLastSyncKnownAndIsNotKept() async throws {
         let (core, copy, followers) = try await Self.synced()
         let slow = copy.updates()

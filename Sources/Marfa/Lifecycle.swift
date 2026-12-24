@@ -311,7 +311,10 @@ final class Lifecycle: Sendable {
         continuation.onTermination = { [weak self] _ in self?.leave(id) }
         let follows = self.follows
         let starts = locked { state -> (run: Int, epoch: Int, claim: UUID?)? in
-            state.consumers[id] = Consumer(signal: continuation, pending: Pending(everything: true))
+            // The followers marked at the last sync may still rest, so its time may not be read yet.
+            let synced = state.syncsRead != state.syncs
+            state.consumers[id] = Consumer(
+                signal: continuation, pending: Pending(everything: true, synced: synced))
             state.signals.append(continuation)
             guard !state.closed, !state.active else { return nil }
             state.active = true
