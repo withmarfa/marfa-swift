@@ -127,6 +127,19 @@ final class InMemoryCore: CoreProtocol, Sendable {
         IdListing(ids: try selected(filters, sort).map(\.id), completeness: .complete)
     }
 
+    func listIdsAmong(ids: [String], filters: ListFilters, sort: Sort?) throws -> ListedAmong {
+        if ids.count > 1_000 { throw Refuse.validation("validation_error", "Maximum 1000 ids per call") }
+        let named = Set(ids)
+        let listed = try selected(filters, sort).map(\.id).filter(named.contains)
+        let namesAParent = state.withLock { state in
+            state.edges.values.contains { $0.edgeType == "parent-of" && named.contains($0.fromId) }
+        }
+        return ListedAmong(
+            ids: listed,
+            everything: filters.limit != nil || filters.offset != nil || filters.beneath != nil && namesAParent,
+            completeness: .complete)
+    }
+
     func listTags() throws -> TagListing {
         let counts = state.withLock { state in
             var counts: [String: UInt64] = [:]

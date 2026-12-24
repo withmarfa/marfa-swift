@@ -1,3 +1,5 @@
+internal import MarfaCore
+
 extension Items {
     /// The IDs ``list(_:sort:)`` answers for the same `filters` and `sort`, in its order, without reading any item's
     /// properties or body.
@@ -7,6 +9,18 @@ extension Items {
         try await holder.run { core in
             let listed = try core.listIds(filters: filters.core, sort: sort?.core)
             return Rows(listed.ids, completeness: Completeness(listed.completeness))
+        }
+    }
+
+    /// Which of `ids` ``listIDs(_:sort:)`` answers for the same `filters` and `sort`, in its order, so an app that keeps
+    /// a list can follow the items that changed without reading every ID.
+    ///
+    /// It refuses what `listIDs` refuses, and more than 1,000 IDs. An ID the copy doesn't hold is left out.
+    public func listIDs(among ids: [String], _ filters: ListFilters = ListFilters(), sort: Sort? = nil) async throws
+        -> ListedAmong
+    {
+        try await holder.run { core in
+            ListedAmong(try core.listIdsAmong(ids: ids, filters: filters.core, sort: sort?.core))
         }
     }
 
@@ -23,6 +37,30 @@ extension Items {
     /// An item the copy doesn't hold, holds in the bin, or whose stored properties it can't read is left out.
     public func links(in ids: [String]) async throws -> [String: BodyLinks] {
         try await holder.run { core in try core.bodyLinksOf(ids: ids).mapValues(BodyLinks.init) }
+    }
+}
+
+/// Which of the items named a list holds; ``Items/listIDs(among:_:sort:)`` answers it.
+public struct ListedAmong: Sendable, Hashable {
+    /// The items named that the list holds, in its order.
+    public var ids: [String]
+    /// Whether a change to an item named can change whether the list holds one that isn't: a list with a `limit` or an
+    /// `offset`, a parent named under `beneath`, or an item named that holds a part, where the filter names `part`.
+    ///
+    /// When it is `true`, read every ID again. Name only items that changed, because one that didn't can also make it
+    /// `true`.
+    public var everything: Bool
+    /// Whether the copy was whole when it answered.
+    public var completeness: Completeness
+
+    public init(ids: [String], everything: Bool = false, completeness: Completeness = .complete) {
+        self.ids = ids
+        self.everything = everything
+        self.completeness = completeness
+    }
+
+    init(_ core: MarfaCore.ListedAmong) {
+        self.init(ids: core.ids, everything: core.everything, completeness: Completeness(core.completeness))
     }
 }
 
