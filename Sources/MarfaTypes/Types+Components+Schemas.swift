@@ -1509,7 +1509,7 @@ extension Components {
                 try encoder.encodeAdditionalProperties(additionalProperties)
             }
         }
-        /// How Marfa resolves a conflict on one field. `last_writer_wins` takes the later write. `keep_both_copies` keeps the losing value in a new item tagged `conflicted-copy`, with a `derived-from` edge to the original.
+        /// How Marfa resolves a conflict on one field. `last_writer_wins` takes the later write. `keep_both_copies` keeps the losing value in a new item tagged `conflicted-copy`, with a `derived-from` edge to the original. A copy holds no link, so if this strategy applies to a conflict on the type's `link_field` with a different value, the write returns `version_conflict` instead.
         ///
         /// - Remark: Generated from `#/components/schemas/MergeStrategy`.
         @frozen public enum MergeStrategy: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
@@ -4025,14 +4025,14 @@ extension Components {
             public var value1: Components.Schemas.TrashSummaryPage
             /// - Remark: Generated from `#/components/schemas/TrashPage/value2`.
             public struct Value2Payload: Codable, Hashable, Sendable {
-                /// How many days after deletion an item becomes eligible for automatic expiry; zero disables expiry.
+                /// How many days an item stays in the trash before it becomes eligible for automatic expiry; zero disables expiry.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TrashPage/value2/retention_days`.
                 public var retentionDays: Swift.Int
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
-                ///   - retentionDays: How many days after deletion an item becomes eligible for automatic expiry; zero disables expiry.
+                ///   - retentionDays: How many days an item stays in the trash before it becomes eligible for automatic expiry; zero disables expiry.
                 public init(retentionDays: Swift.Int) {
                     self.retentionDays = retentionDays
                 }
@@ -4071,7 +4071,7 @@ extension Components {
             public var value1: Components.Schemas.ItemSummary
             /// - Remark: Generated from `#/components/schemas/TrashSummary/value2`.
             public struct Value2Payload: Codable, Hashable, Sendable {
-                /// When automatic deletion becomes eligible under the effective policy, or null when disabled or the date is unknown. The sweep may delete it later.
+                /// When automatic deletion becomes eligible: `retention_days` after `trashed_at`, or after the restore for an item an archive restored to the trash. `null` when `retention_days` is 0. The sweep may delete it later.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TrashSummary/value2/eligible_for_deletion_at`.
                 public var eligibleForDeletionAt: Swift.String?
@@ -4153,7 +4153,7 @@ extension Components {
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
-                ///   - eligibleForDeletionAt: When automatic deletion becomes eligible under the effective policy, or null when disabled or the date is unknown. The sweep may delete it later.
+                ///   - eligibleForDeletionAt: When automatic deletion becomes eligible: `retention_days` after `trashed_at`, or after the restore for an item an archive restored to the trash. `null` when `retention_days` is 0. The sweep may delete it later.
                 ///   - trashedAt: When the item entered the trash, or null if not recorded.
                 ///   - trashedBy: The sign-in that moved the item to the trash, captured at that time, or null if not recorded.
                 public init(
@@ -15159,7 +15159,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/last_run`.
             public var lastRun: Components.Schemas.MarfaNullableConnectorRun
-            /// The source's current problems, by opaque key; `{}` if there are none.
+            /// The source's current problems, by opaque key; `{}` if there are none. Marfa adds one, keyed `type_not_written:` and the type's ID, for each of the connector's own types that a kind lands on and its key can't write, saying how to give it.
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/problems`.
             public var problems: Components.Schemas.ConnectorProblems
@@ -15184,7 +15184,7 @@ extension Components {
             ///   - lastHeartbeatAt: When the connector last sent a heartbeat; `null` if never.
             ///   - readOnlyTypes: The types whose items the connector holds read only, putting back any edit made in Marfa. `[]` if it declared none.
             ///   - lastRun: The connector's most recently reported run; `null` if it has reported none.
-            ///   - problems: The source's current problems, by opaque key; `{}` if there are none.
+            ///   - problems: The source's current problems, by opaque key; `{}` if there are none. Marfa adds one, keyed `type_not_written:` and the type's ID, for each of the connector's own types that a kind lands on and its key can't write, saying how to give it.
             ///   - holdExpiresAt: When the hold on the connector lapses; `null` if no process holds it or its hold has lapsed.
             ///   - hostSandbox: The sandbox status reported by the assigned host for the current connector key, or `null` if there is no current report.
             public init(
@@ -19167,33 +19167,31 @@ extension Components {
         }
         /// An error response.
         ///
-        /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal`.
-        public struct InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal: Codable, Hashable, Sendable {
+        /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal`.
+        public struct InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error`.
+            /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error`.
             public struct _ErrorPayload: Codable, Hashable, Sendable {
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error/code`.
+                /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error/code`.
                 @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case inheritanceViolation = "inheritance_violation"
                     case invalidProperties = "invalid_properties"
                     case invalidSchema = "invalid_schema"
-                    case propertyShadowsField = "property_shadows_field"
                     case validationError = "validation_error"
                 }
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error/code`.
-                public var code: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload.CodePayload
+                /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error/code`.
+                public var code: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload.CodePayload
                 /// A description of the error for a person to read. It can change, so don't match on it.
                 ///
-                /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error/message`.
+                /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error/message`.
                 public var message: Swift.String
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error/details`.
+                /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error/details`.
                 public struct DetailsPayload: Codable, Hashable, Sendable {
                     /// A container of undocumented properties.
                     public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
@@ -19213,8 +19211,8 @@ extension Components {
                 }
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error/details`.
-                public var details: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload.DetailsPayload?
+                /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error/details`.
+                public var details: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload.DetailsPayload?
                 /// Creates a new `_ErrorPayload`.
                 ///
                 /// - Parameters:
@@ -19222,9 +19220,9 @@ extension Components {
                 ///   - message: A description of the error for a person to read. It can change, so don't match on it.
                 ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
                 public init(
-                    code: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload.CodePayload,
+                    code: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload.CodePayload,
                     message: Swift.String,
-                    details: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload.DetailsPayload? = nil
+                    details: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload.DetailsPayload? = nil
                 ) {
                     self.code = code
                     self.message = message
@@ -19238,13 +19236,13 @@ extension Components {
             }
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal/error`.
-            public var error: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload
-            /// Creates a new `InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal`.
+            /// - Remark: Generated from `#/components/schemas/InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal/error`.
+            public var error: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload
+            /// Creates a new `InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal`.
             ///
             /// - Parameters:
             ///   - error: What went wrong.
-            public init(error: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal._ErrorPayload) {
+            public init(error: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -27784,6 +27782,91 @@ extension Components {
                 case error
             }
         }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal`.
+        public struct AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case appSignInRequired = "app_sign_in_required"
+                    case edgeTypeNotPermitted = "edge_type_not_permitted"
+                    case forbidden = "forbidden"
+                    case typeNotPermitted = "type_not_permitted"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error/code`.
+                public var code: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error/details`.
+                public var details: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal/error`.
+            public var error: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload
+            /// Creates a new `AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
         /// One thing the owner does after the sign-in address moves.
         ///
         /// - Remark: Generated from `#/components/schemas/AddressNextStep`.
@@ -32909,6 +32992,35 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case error
+            }
+        }
+        /// An archived item that a restore left out, and the item that has its link.
+        ///
+        /// - Remark: Generated from `#/components/schemas/RestoredLinkTaken`.
+        public struct RestoredLinkTaken: Codable, Hashable, Sendable {
+            /// The ID of the item Marfa left out.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoredLinkTaken/item_id`.
+            public var itemId: Swift.String
+            /// The ID of the item that has the link.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoredLinkTaken/held_by`.
+            public var heldBy: Swift.String
+            /// Creates a new `RestoredLinkTaken`.
+            ///
+            /// - Parameters:
+            ///   - itemId: The ID of the item Marfa left out.
+            ///   - heldBy: The ID of the item that has the link.
+            public init(
+                itemId: Swift.String,
+                heldBy: Swift.String
+            ) {
+                self.itemId = itemId
+                self.heldBy = heldBy
+            }
+            public enum CodingKeys: String, CodingKey {
+                case itemId = "item_id"
+                case heldBy = "held_by"
             }
         }
         /// A secret setting of a plugin's connector to set again.

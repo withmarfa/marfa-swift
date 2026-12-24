@@ -11651,7 +11651,7 @@ public struct Client: ClientProtocol {
     }
     /// Restore from an archive
     ///
-    /// Restores an archive atomically, blocking other writes, and returns write and skip counts. Requires `backups.manage`, `config.manage` to add settings, `connectors.manage` to add a connector, and `schema.write` to register a type with guidance.
+    /// Restores an archive atomically, blocking other writes, and returns write and skip counts. Requires `backups.manage`, `config.manage` for settings, `connectors.manage` for a connector, its data or its items, and `schema.write` for type guidance.
     ///
     /// - Remark: HTTP `POST /restore`.
     /// - Remark: Generated from `#/paths//restore/post(restoreArchive)`.
@@ -11973,7 +11973,7 @@ public struct Client: ClientProtocol {
     }
     /// Restore a backup
     ///
-    /// Restores a backup from the backup folder or object store and returns write and skip counts. Requires `backups.manage`, `config.manage` to add settings, `connectors.manage` to add a connector, and `schema.write` to register a type with guidance.
+    /// Restores a backup from the backup folder or object store and returns write and skip counts. Requires `backups.manage`, `config.manage` for settings, `connectors.manage` for a connector, its data or its items, and `schema.write` for type guidance.
     ///
     /// - Remark: HTTP `POST /backups/{instance_id}/{name}/restore`.
     /// - Remark: Generated from `#/paths//backups/{instance_id}/{name}/restore/post(restoreBackup)`.
