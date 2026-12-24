@@ -1,6 +1,7 @@
 import Foundation
 import MarfaCore
 import MarfaTestSupport
+import Network
 import Synchronization
 import Testing
 
@@ -32,6 +33,7 @@ struct ACopyDriverHydrating {
             self.paths = paths
         }
 
+        var catchUps: Int { core.state.withLock { $0.catchUps } }
         var hydrations: Int { core.state.withLock { $0.hydrations.count } }
         var drains: Int { core.state.withLock { $0.drains } }
         var sent: Int { core.state.withLock { $0.drainsSent } }
@@ -54,6 +56,11 @@ struct ACopyDriverHydrating {
             copyClock.advance(by: wait)
         }
 
+        func settle() async throws {
+            try await eventually("the driver waited for the network to settle") { clock.waiting > 0 }
+            clock.advance(by: ACopyDriver.pace.routeSettle)
+        }
+
         func nextWait() async throws -> Duration {
             try await eventually("a wait was asked for") { clock.waiting > 0 }
             return try #require(clock.requested.last)
@@ -61,15 +68,23 @@ struct ACopyDriverHydrating {
     }
 
     final class Paths: PathWatching {
-        private let signal = Mutex<(@Sendable () -> Void)?>(nil)
+        private let hear = Mutex<(@Sendable (NetworkRoute?) -> Void)?>(nil)
 
-        func start(_ satisfied: @escaping @Sendable () -> Void) -> PlatformWatch {
-            signal.withLock { $0 = satisfied }
+        func start(_ report: @escaping @Sendable (NetworkRoute?) -> Void) -> PlatformWatch {
+            hear.withLock { $0 = report }
             return PlatformWatch {}
         }
 
-        func satisfy() { signal.withLock { $0 }?() }
+        func report(_ routes: NetworkRoute?...) { for route in routes { hear.withLock { $0 }?(route) } }
     }
+
+    static func route(_ interface: Int, through gateway: IPv4Address) -> NetworkRoute {
+        NetworkRoute(interface: interface, gateways: [.hostPort(host: .ipv4(gateway), port: .any)])
+    }
+
+    static let home = route(14, through: .loopback)
+    static let cable = route(9, through: .loopback)
+    static let otherWiFi = route(14, through: .broadcast)
 
     static func rig(
         _ core: FakeCore = .writer(), holder: CoreHolder? = nil, workspace: NotificationCenter? = nil
@@ -192,22 +207,112 @@ struct ACopyDriverHydrating {
         await rig.driver.close()
     }
 
-    @Test func aNetworkPathBecomingSatisfiedCatchesUpAtOnce() async throws {
+    // MARK: The network and wake
+
+    @Test func onlyANetworkThatComesBackOrLeavesAnotherWayIsAChange() {
+        var routes = RouteChanges()
+        let changes = [
+            Self.home, Self.home, nil, nil, Self.home, Self.home, Self.cable, Self.cable, Self.home, Self.otherWiFi,
+        ].map { routes.hear($0) }
+        #expect(changes == [false, false, false, false, true, false, true, false, true, true])
+
+        var absent = RouteChanges()
+        #expect([nil, Self.home].map { absent.hear($0) } == [false, true])
+    }
+
+    @Test func aReportOfTheSameNetworkStartsNothingAndANetworkThatComesBackCatchesUpOnce() async throws {
         let rig = Self.rig()
-        try await eventually("following") { rig.core.state.withLock { $0.catchUps } == 1 }
-        rig.paths.satisfy()
-        try await eventually("caught up") { rig.core.state.withLock { $0.catchUps } == 2 }
+        try await eventually("following") { rig.catchUps == 1 }
+        rig.paths.report(Self.home, Self.home, Self.home)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.clock.requested.isEmpty)
+        #expect(rig.catchUps == 1)
+
+        rig.paths.report(nil, Self.home)
+        try await rig.settle()
+        try await eventually("caught up") { rig.catchUps == 2 }
         await rig.driver.close()
+    }
+
+    @Test(arguments: [cable, otherWiFi])
+    func anotherInterfaceOrGatewayCatchesUp(_ route: NetworkRoute) async throws {
+        let rig = Self.rig()
+        try await eventually("following") { rig.catchUps == 1 }
+        rig.paths.report(Self.home, route)
+        try await rig.settle()
+        try await eventually("caught up") { rig.catchUps == 2 }
+        await rig.driver.close()
+    }
+
+    @Test func aBurstOfChangesCatchesUpOnceAndALaterChangeAgain() async throws {
+        let rig = Self.rig()
+        try await eventually("following") { rig.catchUps == 1 }
+        rig.paths.report(Self.home, nil, Self.home, Self.cable)
+        rig.clock.advance(by: .milliseconds(500))
+        rig.paths.report(Self.otherWiFi, nil, Self.home)
+        try await rig.settle()
+        try await eventually("caught up") { rig.catchUps == 2 }
+
+        rig.paths.report(Self.cable)
+        try await rig.settle()
+        try await eventually("caught up again") { rig.catchUps == 3 }
+        #expect(rig.clock.requested == [ACopyDriver.pace.routeSettle, ACopyDriver.pace.routeSettle])
+        await rig.driver.close()
+    }
+
+    @Test func aNetworkThatChangesDuringACatchUpIsCaughtUpOnAfterIt() async throws {
+        let rig = Self.rig()
+        try await eventually("following") { rig.catchUps == 1 }
+        let hold = DispatchSemaphore(value: 0)
+        defer { hold.signal() }
+        rig.core.state.withLock { $0.catchUpScript = [(hold, nil)] }
+        rig.paths.report(Self.home, Self.cable)
+        try await rig.settle()
+        try await eventually("a catch-up was held") { rig.core.state.withLock { $0.catchUpScript.isEmpty } }
+        rig.paths.report(Self.home)
+        try await rig.settle()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(rig.catchUps == 1, "the held catch-up ended")
+        hold.signal()
+        try await eventually("caught up on the new way out") { rig.catchUps == 3 }
+        await rig.driver.close()
+    }
+
+    @Test func aCloseEndsTheWaitForTheNetworkToSettle() async throws {
+        let rig = Self.rig()
+        try await eventually("following") { rig.catchUps == 1 }
+        rig.paths.report(Self.home, Self.cable)
+        try await eventually("the driver waited") { rig.clock.waiting == 1 }
+        await rig.driver.close()
+        try await eventually("the wait ended") { rig.clock.waiting == 0 }
     }
 
     @Test func aWakeCatchesUpAtOnce() async throws {
         let workspace = NotificationCenter()
         let rig = Self.rig(workspace: workspace)
-        try await eventually("following") { rig.core.state.withLock { $0.catchUps } == 1 }
+        try await eventually("following") { rig.catchUps == 1 }
         #if canImport(AppKit)
         workspace.post(name: NSNotification.Name("NSWorkspaceDidWakeNotification"), object: nil)
-        try await eventually("caught up") { rig.core.state.withLock { $0.catchUps } == 2 }
+        try await eventually("caught up") { rig.catchUps == 2 }
+        #expect(rig.clock.requested.isEmpty)
         #endif
+        await rig.driver.close()
+    }
+
+    @Test func aSignaledCatchUpReadsTheSyncTimeOnlyForTheFollowers() async throws {
+        let rig = Self.rig()
+        rig.core.state.withLock { $0.pullsAt = ALifecycle.syncs[0] }
+        let follower = Updates(rig.copy.updates())
+        try await eventually("told the first sync") { follower.isTold(ALifecycle.syncs[0]) }
+        let before = rig.core.state.withLock { $0.statuses }
+        rig.paths.report(Self.home)
+        for (route, sync) in zip([Self.cable, Self.home], ALifecycle.syncs.dropFirst()) {
+            rig.core.state.withLock { $0.pullsAt = sync }
+            rig.paths.report(route)
+            try await rig.settle()
+            try await eventually("told the new sync") { follower.isTold(sync) }
+        }
+        #expect(rig.core.state.withLock { $0.statuses } == before + 2)
         await rig.driver.close()
     }
 
