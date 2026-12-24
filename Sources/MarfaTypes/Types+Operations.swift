@@ -79793,8 +79793,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: a missing scope (`details.required_scope`), a type in a reserved namespace (`details.namespace`), or guidance from an app-made key.
-            /// - `type_not_permitted`: no write on a bundle type, or a parent outside it that isn't shipped or under `common`.
+            /// - `forbidden`: a missing `details.required_scope`, a reserved `details.namespace`, or guidance from an app-made key.
+            /// - `type_not_permitted`: no write on a bundle type, an outside parent not shipped or under `common`, or an item `details.edge_type` could trash.
             /// - `edge_type_not_permitted`: no write on a bundle edge type.
             /// - `app_sign_in_required`: a key changing a connector's `code` or `sign_in`.
             ///
@@ -126342,7 +126342,7 @@ public enum Operations {
             }
             /// - `forbidden`: you don't have `metadata.edge_types:write`.
             /// - `edge_type_not_permitted`: your edge map doesn't grant write on `id` or `reverse_name`. `details.edge_type` names it.
-            /// - `type_not_permitted`: the edge type cascades on delete and holds edges that point to items of a type you can't write. `details.grant` names the missing grant.
+            /// - `type_not_permitted`: through edges stored under this `id`, deleting an item could trash items of a type you can't write.
             ///
             /// - Remark: Generated from `#/paths//edge-types/post(registerEdgeType)/responses/403`.
             ///
@@ -247413,7 +247413,7 @@ public enum Operations {
     }
     /// Restore from an archive
     ///
-    /// Restores an archive atomically, blocking other writes, and returns write and skip counts. Requires `backups.manage`, `config.manage` to add settings, `connectors.manage` to add a connector, and `schema.write` to register a type with guidance.
+    /// Restores an archive atomically, blocking other writes, and returns write and skip counts. Requires `backups.manage`, `config.manage` for settings, `connectors.manage` for a connector, its data or its items, and `schema.write` for type guidance.
     ///
     /// - Remark: HTTP `POST /restore`.
     /// - Remark: Generated from `#/paths//restore/post(restoreArchive)`.
@@ -247495,10 +247495,14 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/imported`.
                         public var imported: Swift.Double
-                        /// How many items Marfa skipped because their ID, natural key or link is already taken.
+                        /// How many items Marfa skipped because their ID, natural key or link is already taken on this instance. `links_taken` names those whose link another item of the archive has, and they aren't counted here.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/duplicates`.
                         public var duplicates: Swift.Double
+                        /// The items Marfa left out because another item of the archive has their link on this instance. This can happen when a type gains a `link_field`, or an item's link changes, after the archive is made.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/links_taken`.
+                        public var linksTaken: [Components.Schemas.RestoredLinkTaken]
                         /// How many edges Marfa wrote.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edges_imported`.
@@ -247507,7 +247511,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edges_skipped`.
                         public var edgesSkipped: Swift.Double
-                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. An edge to or from an item this restore did not write needs the access `POST /edges` needs, and is counted under that operation's code when you lack it.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edges_skipped_reasons`.
                         public struct EdgesSkippedReasonsPayload: Codable, Hashable, Sendable {
@@ -247527,7 +247531,7 @@ public enum Operations {
                                 try encoder.encodeAdditionalProperties(additionalProperties)
                             }
                         }
-                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. An edge to or from an item this restore did not write needs the access `POST /edges` needs, and is counted under that operation's code when you lack it.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edges_skipped_reasons`.
                         public var edgesSkippedReasons: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EdgesSkippedReasonsPayload
@@ -247547,6 +247551,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/blobs_missing`.
                         public var blobsMissing: [Swift.String]
+                        /// How many blobs the restored items, edges and extensions list as lent and don't lend, because the archive doesn't carry them and you couldn't read them. Always `0` for a backup, or with `blobs.manage`.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/blobs_not_lent`.
+                        public var blobsNotLent: Swift.Double
                         /// How many types Marfa registered.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/types_registered`.
@@ -247555,14 +247563,46 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/types_skipped`.
                         public var typesSkipped: Swift.Double
+                        /// The types the archive defines differently from this instance. The instance keeps its own definition of each.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/types_kept`.
+                        public var typesKept: [Swift.String]
                         /// How many edge types Marfa registered.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edge_types_registered`.
                         public var edgeTypesRegistered: Swift.Double
-                        /// How many edge types Marfa skipped because the instance already registers them identically.
+                        /// How many edge types Marfa skipped.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edge_types_skipped`.
                         public var edgeTypesSkipped: Swift.Double
+                        /// How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edge_types_skipped_reasons`.
+                        public struct EdgeTypesSkippedReasonsPayload: Codable, Hashable, Sendable {
+                            /// A container of undocumented properties.
+                            public var additionalProperties: [String: Swift.Double]
+                            /// Creates a new `EdgeTypesSkippedReasonsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - additionalProperties: A container of undocumented properties.
+                            public init(additionalProperties: [String: Swift.Double] = .init()) {
+                                self.additionalProperties = additionalProperties
+                            }
+                            public init(from decoder: any Swift.Decoder) throws {
+                                additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                            }
+                            public func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeAdditionalProperties(additionalProperties)
+                            }
+                        }
+                        /// How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edge_types_skipped_reasons`.
+                        public var edgeTypesSkippedReasons: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EdgeTypesSkippedReasonsPayload
+                        /// The edge types Marfa left out because this instance has one with the same ID and another definition, or one that has either name.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/edge_types_kept`.
+                        public var edgeTypesKept: [Swift.String]
                         /// How many of the owner's type icons Marfa added, for types the instance had no owner icon for.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/type_icons_added`.
@@ -247635,14 +247675,22 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/plugins_skipped`.
                         public var pluginsSkipped: Swift.Int
-                        /// How many settings Marfa stored, for settings the instance had not stored.
+                        /// How many settings Marfa stored. `settings_stored` names them.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_added`.
                         public var settingsAdded: Swift.Double
-                        /// How many settings Marfa skipped because the instance already stores them.
+                        /// The settings Marfa stored from the archive.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_stored`.
+                        public var settingsStored: [Swift.String]
+                        /// How many of the archive's settings Marfa left as this instance has them. `settings_kept` names each one whose value differs.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_skipped`.
                         public var settingsSkipped: Swift.Double
+                        /// The archive's settings and enforcement settings that Marfa didn't store and that this instance has another value of. The instance already stores the setting, cleared it since the archive was made, holds items and keeps more by its own value, or can't use the archive's value with its other settings. Also names each secret the instance cleared since.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_kept`.
+                        public var settingsKept: [Swift.String]
                         /// The names of the settings the archive carried that this instance does not have. Marfa left them out and stored nothing for them.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/settings_dropped`.
@@ -247709,11 +247757,11 @@ public enum Operations {
                                 }
                             }
                         }
-                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/enforcement_skipped`.
                         public typealias EnforcementSkippedPayload = [Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EnforcementSkippedPayloadPayload]
-                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/enforcement_skipped`.
                         public var enforcementSkipped: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EnforcementSkippedPayload
@@ -247749,7 +247797,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/rows_imported`.
                         public var rowsImported: Swift.Double
-                        /// How many table rows Marfa skipped because their item was counted as a duplicate.
+                        /// How many table rows Marfa skipped because it wrote no item for them: the item is in `duplicates` or `links_taken`.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/rows_skipped`.
                         public var rowsSkipped: Swift.Double
@@ -247759,7 +247807,7 @@ public enum Operations {
                         public var notRestored: [Components.Schemas.NotRestored]
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/previous_instance`.
                         public var previousInstance: Components.Schemas.PreviousInstance?
-                        /// The secret settings the archive's instance had set that this instance holds no value it can read for. Set each again; the attention list names them until you do.
+                        /// The secret settings the archive's instance had set that this instance holds no value it can read for and didn't clear since the archive was made. Set each again; the attention list names them until you do.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/secrets_to_set`.
                         public var secretsToSet: [Swift.String]
@@ -247771,7 +247819,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/connector_mappings_added`.
                         public var connectorMappingsAdded: Swift.Int
-                        /// Connector mappings the archive held for a plugin that already had one saved, which were kept as they were.
+                        /// Connector mappings Marfa left out, because the plugin already had one saved here or its version here has no connector.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/connector_mappings_skipped`.
                         public var connectorMappingsSkipped: Swift.Int
@@ -247779,18 +247827,23 @@ public enum Operations {
                         ///
                         /// - Parameters:
                         ///   - imported: How many items Marfa wrote.
-                        ///   - duplicates: How many items Marfa skipped because their ID, natural key or link is already taken.
+                        ///   - duplicates: How many items Marfa skipped because their ID, natural key or link is already taken on this instance. `links_taken` names those whose link another item of the archive has, and they aren't counted here.
+                        ///   - linksTaken: The items Marfa left out because another item of the archive has their link on this instance. This can happen when a type gains a `link_field`, or an item's link changes, after the archive is made.
                         ///   - edgesImported: How many edges Marfa wrote.
                         ///   - edgesSkipped: How many edges Marfa skipped.
-                        ///   - edgesSkippedReasons: How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        ///   - edgesSkippedReasons: How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. An edge to or from an item this restore did not write needs the access `POST /edges` needs, and is counted under that operation's code when you lack it.
                         ///   - blobsImported: How many blobs the archive carried whose bytes match their hash, whether or not the instance already had them.
                         ///   - entriesSkipped: The name of each archive entry Marfa doesn't know and skipped, such as one a tar tool adds, in the order the archive holds them.
                         ///   - lineKindsSkipped: Each kind of `instance.ndjson.gz` line Marfa doesn't know and skipped, such as one a later build of the same archive version adds, named once in the order the archive first holds it.
                         ///   - blobsMissing: The hashes of the blobs the archive names but doesn't carry with matching bytes, and that Marfa holds no copy of. Upload their bytes again with `POST /blobs` to restore them.
+                        ///   - blobsNotLent: How many blobs the restored items, edges and extensions list as lent and don't lend, because the archive doesn't carry them and you couldn't read them. Always `0` for a backup, or with `blobs.manage`.
                         ///   - typesRegistered: How many types Marfa registered.
                         ///   - typesSkipped: How many types Marfa skipped because the instance already registers them identically.
+                        ///   - typesKept: The types the archive defines differently from this instance. The instance keeps its own definition of each.
                         ///   - edgeTypesRegistered: How many edge types Marfa registered.
-                        ///   - edgeTypesSkipped: How many edge types Marfa skipped because the instance already registers them identically.
+                        ///   - edgeTypesSkipped: How many edge types Marfa skipped.
+                        ///   - edgeTypesSkippedReasons: How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///   - edgeTypesKept: The edge types Marfa left out because this instance has one with the same ID and another definition, or one that has either name.
                         ///   - typeIconsAdded: How many of the owner's type icons Marfa added, for types the instance had no owner icon for.
                         ///   - typeIconsSkipped: How many of the owner's type icons Marfa skipped.
                         ///   - typeIconsSkippedReasons: How many of the owner's type icons Marfa skipped for each reason: `already_set` when the instance already has an owner icon for the type, `unknown_icon` when the icon isn't the ID of an icon in a set Marfa pins.
@@ -247799,12 +247852,14 @@ public enum Operations {
                         ///   - sourcesSkippedReasons: How many source names and marks Marfa skipped for each reason: `already_set` when the instance already has a name or mark for the source, `unknown_mark` when the mark isn't the ID of an icon in a set Marfa pins, `duplicate_code` when another line of the archive lands on the same code and the line already carrying it wins.
                         ///   - pluginsAdded: Plugin install records the restore added.
                         ///   - pluginsSkipped: Plugin install records the restore left as this instance holds them.
-                        ///   - settingsAdded: How many settings Marfa stored, for settings the instance had not stored.
-                        ///   - settingsSkipped: How many settings Marfa skipped because the instance already stores them.
+                        ///   - settingsAdded: How many settings Marfa stored. `settings_stored` names them.
+                        ///   - settingsStored: The settings Marfa stored from the archive.
+                        ///   - settingsSkipped: How many of the archive's settings Marfa left as this instance has them. `settings_kept` names each one whose value differs.
+                        ///   - settingsKept: The archive's settings and enforcement settings that Marfa didn't store and that this instance has another value of. The instance already stores the setting, cleared it since the archive was made, holds items and keeps more by its own value, or can't use the archive's value with its other settings. Also names each secret the instance cleared since.
                         ///   - settingsDropped: The names of the settings the archive carried that this instance does not have. Marfa left them out and stored nothing for them.
                         ///   - settingsWithoutReceiver: The reporting switches Marfa stored as on that send nothing, because no receiver is set: `heartbeat_enabled` and `error_reporting_enabled`.
                         ///   - enforcementAdded: The archive's enforcement settings Marfa stored, each one the instance didn't store.
-                        ///   - enforcementSkipped: The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        ///   - enforcementSkipped: The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///   - typesWithoutWriter: Types the `source_allowlist` the restore added names that no key or app may create items of under a listed source. Present only when the restore adds the list and it leaves such a type.
                         ///   - connectorStatesAdded: How many connector state documents Marfa stored, for sources the instance held none for.
                         ///   - connectorStatesSkipped: How many connector state documents Marfa skipped because the instance already holds one for the source.
@@ -247813,16 +247868,17 @@ public enum Operations {
                         ///   - appVendorsAdded: How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///   - appVendorsSkipped: How many vendor bindings Marfa skipped: the namespace was already held here, or an app's sign-in or a key an app made sent the restore.
                         ///   - rowsImported: How many table rows Marfa wrote.
-                        ///   - rowsSkipped: How many table rows Marfa skipped because their item was counted as a duplicate.
+                        ///   - rowsSkipped: How many table rows Marfa skipped because it wrote no item for them: the item is in `duplicates` or `links_taken`.
                         ///   - notRestored: Each kind of thing an archive never holds, so the owner sets it up again on this instance: the owner's sign-in, keys, apps, webhooks, inbound endpoints, connector keys, the instance's addresses and name, and the logs. Then `enforcement` when the instance that wrote the archive couldn't read its enforcement settings, so the archive doesn't hold them.
                         ///   - previousInstance:
-                        ///   - secretsToSet: The secret settings the archive's instance had set that this instance holds no value it can read for. Set each again; the attention list names them until you do.
+                        ///   - secretsToSet: The secret settings the archive's instance had set that this instance holds no value it can read for and didn't clear since the archive was made. Set each again; the attention list names them until you do.
                         ///   - connectorSecretsToSet: The secret settings of a restored plugin's connector that the archive's instance had set. An archive never holds a secret's value, so set each again with `PATCH /plugins/{name}/connector/settings`; the attention list names them until you do.
                         ///   - connectorMappingsAdded: Connector mappings the archive held for a plugin the instance had none saved for, now stored.
-                        ///   - connectorMappingsSkipped: Connector mappings the archive held for a plugin that already had one saved, which were kept as they were.
+                        ///   - connectorMappingsSkipped: Connector mappings Marfa left out, because the plugin already had one saved here or its version here has no connector.
                         public init(
                             imported: Swift.Double,
                             duplicates: Swift.Double,
+                            linksTaken: [Components.Schemas.RestoredLinkTaken],
                             edgesImported: Swift.Double,
                             edgesSkipped: Swift.Double,
                             edgesSkippedReasons: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EdgesSkippedReasonsPayload,
@@ -247830,10 +247886,14 @@ public enum Operations {
                             entriesSkipped: [Swift.String],
                             lineKindsSkipped: [Swift.String],
                             blobsMissing: [Swift.String],
+                            blobsNotLent: Swift.Double,
                             typesRegistered: Swift.Double,
                             typesSkipped: Swift.Double,
+                            typesKept: [Swift.String],
                             edgeTypesRegistered: Swift.Double,
                             edgeTypesSkipped: Swift.Double,
+                            edgeTypesSkippedReasons: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EdgeTypesSkippedReasonsPayload,
+                            edgeTypesKept: [Swift.String],
                             typeIconsAdded: Swift.Double,
                             typeIconsSkipped: Swift.Double,
                             typeIconsSkippedReasons: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.TypeIconsSkippedReasonsPayload,
@@ -247843,7 +247903,9 @@ public enum Operations {
                             pluginsAdded: Swift.Int,
                             pluginsSkipped: Swift.Int,
                             settingsAdded: Swift.Double,
+                            settingsStored: [Swift.String],
                             settingsSkipped: Swift.Double,
+                            settingsKept: [Swift.String],
                             settingsDropped: [Swift.String],
                             settingsWithoutReceiver: [Swift.String],
                             enforcementAdded: Operations.RestoreArchive.Output.Ok.Body.JsonPayload.EnforcementAddedPayload,
@@ -247866,6 +247928,7 @@ public enum Operations {
                         ) {
                             self.imported = imported
                             self.duplicates = duplicates
+                            self.linksTaken = linksTaken
                             self.edgesImported = edgesImported
                             self.edgesSkipped = edgesSkipped
                             self.edgesSkippedReasons = edgesSkippedReasons
@@ -247873,10 +247936,14 @@ public enum Operations {
                             self.entriesSkipped = entriesSkipped
                             self.lineKindsSkipped = lineKindsSkipped
                             self.blobsMissing = blobsMissing
+                            self.blobsNotLent = blobsNotLent
                             self.typesRegistered = typesRegistered
                             self.typesSkipped = typesSkipped
+                            self.typesKept = typesKept
                             self.edgeTypesRegistered = edgeTypesRegistered
                             self.edgeTypesSkipped = edgeTypesSkipped
+                            self.edgeTypesSkippedReasons = edgeTypesSkippedReasons
+                            self.edgeTypesKept = edgeTypesKept
                             self.typeIconsAdded = typeIconsAdded
                             self.typeIconsSkipped = typeIconsSkipped
                             self.typeIconsSkippedReasons = typeIconsSkippedReasons
@@ -247886,7 +247953,9 @@ public enum Operations {
                             self.pluginsAdded = pluginsAdded
                             self.pluginsSkipped = pluginsSkipped
                             self.settingsAdded = settingsAdded
+                            self.settingsStored = settingsStored
                             self.settingsSkipped = settingsSkipped
+                            self.settingsKept = settingsKept
                             self.settingsDropped = settingsDropped
                             self.settingsWithoutReceiver = settingsWithoutReceiver
                             self.enforcementAdded = enforcementAdded
@@ -247910,6 +247979,7 @@ public enum Operations {
                         public enum CodingKeys: String, CodingKey {
                             case imported
                             case duplicates
+                            case linksTaken = "links_taken"
                             case edgesImported = "edges_imported"
                             case edgesSkipped = "edges_skipped"
                             case edgesSkippedReasons = "edges_skipped_reasons"
@@ -247917,10 +247987,14 @@ public enum Operations {
                             case entriesSkipped = "entries_skipped"
                             case lineKindsSkipped = "line_kinds_skipped"
                             case blobsMissing = "blobs_missing"
+                            case blobsNotLent = "blobs_not_lent"
                             case typesRegistered = "types_registered"
                             case typesSkipped = "types_skipped"
+                            case typesKept = "types_kept"
                             case edgeTypesRegistered = "edge_types_registered"
                             case edgeTypesSkipped = "edge_types_skipped"
+                            case edgeTypesSkippedReasons = "edge_types_skipped_reasons"
+                            case edgeTypesKept = "edge_types_kept"
                             case typeIconsAdded = "type_icons_added"
                             case typeIconsSkipped = "type_icons_skipped"
                             case typeIconsSkippedReasons = "type_icons_skipped_reasons"
@@ -247930,7 +248004,9 @@ public enum Operations {
                             case pluginsAdded = "plugins_added"
                             case pluginsSkipped = "plugins_skipped"
                             case settingsAdded = "settings_added"
+                            case settingsStored = "settings_stored"
                             case settingsSkipped = "settings_skipped"
+                            case settingsKept = "settings_kept"
                             case settingsDropped = "settings_dropped"
                             case settingsWithoutReceiver = "settings_without_receiver"
                             case enforcementAdded = "enforcement_added"
@@ -247982,7 +248058,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the counts. Items and edges keep their IDs, versions, dates and history, even if their type now refuses them or is gone. An item whose ID, natural key or link is taken is left as it is, and a setting, icon, source name or connector state is set only where none is. An archive holds no sign-in, keys, apps, webhooks or tombstones.
+            /// Returns the counts. Items and edges keep their IDs, versions, dates and history, even if their type now refuses them or is gone. An item whose ID, natural key or link is taken is left as it is, and an icon, source name or connector state is set only where none is. `settings_kept` names the settings this instance keeps as it has them. An archive holds no sign-in, keys, apps, webhooks or tombstones.
             ///
             /// - Remark: Generated from `#/paths//restore/post(restoreArchive)/responses/200`.
             ///
@@ -248041,12 +248117,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/restore/POST/responses/400/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/restore/POST/responses/400/content/application\/json`.
-                    case json(Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal)
+                    case json(Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal {
+                    public var json: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -248072,7 +248148,7 @@ public enum Operations {
             }
             /// - `validation_error`: the body isn't an archive, lacks or repeats an entry, is from before 0.0.72 or a later version, or has an invalid line or one over 64 MiB.
             /// - `invalid_properties`: a `core` or `system` item breaks its type, or `strict_mode` refuses a property.
-            /// - `invalid_schema`, `inheritance_violation`, `property_shadows_field`: an archived type is refused as `POST /types` would refuse it.
+            /// - `invalid_schema`: an archived type or edge type has a part no client can read, or an `app.*` type has guidance.
             ///
             /// - Remark: Generated from `#/paths//restore/post(restoreArchive)/responses/400`.
             ///
@@ -248227,12 +248303,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/restore/POST/responses/403/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/restore/POST/responses/403/content/application\/json`.
-                    case json(Components.Schemas.AppSignInRequiredOrForbiddenRefusal)
+                    case json(Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.AppSignInRequiredOrForbiddenRefusal {
+                    public var json: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -248256,8 +248332,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: `details.required_scope` names the missing permission. `details.settings` lists settings for `config.manage`, `details.plugins`, `details.connector_settings` and `details.connector_mappings` for `connectors.manage`, and `details.changes` lists `guidance` for `schema.write`.
-            /// - `app_sign_in_required`: you are using an API key. Use an app you signed in to or the private local command.
+            /// - `forbidden`: `details.required_scope` names the missing permission, and the rest what needs it.
+            /// - `type_not_permitted`: you can't write a type `details.plugin` writes, or an item `details.edge_type` could trash.
+            /// - `edge_type_not_permitted`: you can't write an edge type of `details.plugin`.
+            /// - `app_sign_in_required`: you used an API key. Use an app you signed in to or the private local command.
             ///
             /// - Remark: Generated from `#/paths//restore/post(restoreArchive)/responses/403`.
             ///
@@ -248490,7 +248568,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `conflict`: the archive redefines a type this instance registers differently or registered while the restore ran, carries a core edge type, or carries a snapshot ID that already exists.
+            /// - `conflict`: the archive carries a snapshot ID that already exists.
             /// - `link_taken`: the archive registers a type naming a `link_field` in which two items a forced delete left share a value.
             /// - `connector_source_held`: a restored connector's source is held here.
             ///
@@ -252225,7 +252303,7 @@ public enum Operations {
     }
     /// Restore a backup
     ///
-    /// Restores a backup from the backup folder or object store and returns write and skip counts. Requires `backups.manage`, `config.manage` to add settings, `connectors.manage` to add a connector, and `schema.write` to register a type with guidance.
+    /// Restores a backup from the backup folder or object store and returns write and skip counts. Requires `backups.manage`, `config.manage` for settings, `connectors.manage` for a connector, its data or its items, and `schema.write` for type guidance.
     ///
     /// - Remark: HTTP `POST /backups/{instance_id}/{name}/restore`.
     /// - Remark: Generated from `#/paths//backups/{instance_id}/{name}/restore/post(restoreBackup)`.
@@ -252334,10 +252412,14 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/imported`.
                         public var imported: Swift.Double
-                        /// How many items Marfa skipped because their ID, natural key or link is already taken.
+                        /// How many items Marfa skipped because their ID, natural key or link is already taken on this instance. `links_taken` names those whose link another item of the archive has, and they aren't counted here.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/duplicates`.
                         public var duplicates: Swift.Double
+                        /// The items Marfa left out because another item of the archive has their link on this instance. This can happen when a type gains a `link_field`, or an item's link changes, after the archive is made.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/links_taken`.
+                        public var linksTaken: [Components.Schemas.RestoredLinkTaken]
                         /// How many edges Marfa wrote.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edges_imported`.
@@ -252346,7 +252428,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edges_skipped`.
                         public var edgesSkipped: Swift.Double
-                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. If only this instance's edge type lets a delete trash the edge's other end, the edge needs the access `POST /edges` needs.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edges_skipped_reasons`.
                         public struct EdgesSkippedReasonsPayload: Codable, Hashable, Sendable {
@@ -252366,7 +252448,7 @@ public enum Operations {
                                 try encoder.encodeAdditionalProperties(additionalProperties)
                             }
                         }
-                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        /// How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. If only this instance's edge type lets a delete trash the edge's other end, the edge needs the access `POST /edges` needs.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edges_skipped_reasons`.
                         public var edgesSkippedReasons: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EdgesSkippedReasonsPayload
@@ -252386,6 +252468,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/blobs_missing`.
                         public var blobsMissing: [Swift.String]
+                        /// How many blobs the restored items, edges and extensions list as lent and don't lend, because the archive doesn't carry them and you couldn't read them. Always `0` for a backup, or with `blobs.manage`.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/blobs_not_lent`.
+                        public var blobsNotLent: Swift.Double
                         /// How many types Marfa registered.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/types_registered`.
@@ -252394,14 +252480,46 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/types_skipped`.
                         public var typesSkipped: Swift.Double
+                        /// The types the archive defines differently from this instance. The instance keeps its own definition of each.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/types_kept`.
+                        public var typesKept: [Swift.String]
                         /// How many edge types Marfa registered.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edge_types_registered`.
                         public var edgeTypesRegistered: Swift.Double
-                        /// How many edge types Marfa skipped because the instance already registers them identically.
+                        /// How many edge types Marfa skipped.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edge_types_skipped`.
                         public var edgeTypesSkipped: Swift.Double
+                        /// How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edge_types_skipped_reasons`.
+                        public struct EdgeTypesSkippedReasonsPayload: Codable, Hashable, Sendable {
+                            /// A container of undocumented properties.
+                            public var additionalProperties: [String: Swift.Double]
+                            /// Creates a new `EdgeTypesSkippedReasonsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - additionalProperties: A container of undocumented properties.
+                            public init(additionalProperties: [String: Swift.Double] = .init()) {
+                                self.additionalProperties = additionalProperties
+                            }
+                            public init(from decoder: any Swift.Decoder) throws {
+                                additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                            }
+                            public func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeAdditionalProperties(additionalProperties)
+                            }
+                        }
+                        /// How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edge_types_skipped_reasons`.
+                        public var edgeTypesSkippedReasons: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EdgeTypesSkippedReasonsPayload
+                        /// The edge types Marfa left out because this instance has one with the same ID and another definition, or one that has either name.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/edge_types_kept`.
+                        public var edgeTypesKept: [Swift.String]
                         /// How many of the owner's type icons Marfa added, for types the instance had no owner icon for.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/type_icons_added`.
@@ -252474,14 +252592,22 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/plugins_skipped`.
                         public var pluginsSkipped: Swift.Int
-                        /// How many settings Marfa stored, for settings the instance had not stored.
+                        /// How many settings Marfa stored. `settings_stored` names them.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_added`.
                         public var settingsAdded: Swift.Double
-                        /// How many settings Marfa skipped because the instance already stores them.
+                        /// The settings Marfa stored from the archive.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_stored`.
+                        public var settingsStored: [Swift.String]
+                        /// How many of the archive's settings Marfa left as this instance has them. `settings_kept` names each one whose value differs.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_skipped`.
                         public var settingsSkipped: Swift.Double
+                        /// The archive's settings and enforcement settings that Marfa didn't store and that this instance has another value of. The instance already stores the setting, cleared it since the archive was made, holds items and keeps more by its own value, or can't use the archive's value with its other settings. Also names each secret the instance cleared since.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_kept`.
+                        public var settingsKept: [Swift.String]
                         /// The names of the settings the archive carried that this instance does not have. Marfa left them out and stored nothing for them.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/settings_dropped`.
@@ -252548,11 +252674,11 @@ public enum Operations {
                                 }
                             }
                         }
-                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/enforcement_skipped`.
                         public typealias EnforcementSkippedPayload = [Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EnforcementSkippedPayloadPayload]
-                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        /// The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/enforcement_skipped`.
                         public var enforcementSkipped: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EnforcementSkippedPayload
@@ -252588,7 +252714,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/rows_imported`.
                         public var rowsImported: Swift.Double
-                        /// How many table rows Marfa skipped because their item was counted as a duplicate.
+                        /// How many table rows Marfa skipped because it wrote no item for them: the item is in `duplicates` or `links_taken`.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/rows_skipped`.
                         public var rowsSkipped: Swift.Double
@@ -252631,7 +252757,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/backup`.
                         public var backup: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.BackupPayload
-                        /// The secret settings the archive's instance had set that this instance holds no value it can read for. Set each again; the attention list names them until you do.
+                        /// The secret settings the archive's instance had set that this instance holds no value it can read for and didn't clear since the archive was made. Set each again; the attention list names them until you do.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/secrets_to_set`.
                         public var secretsToSet: [Swift.String]
@@ -252643,7 +252769,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/connector_mappings_added`.
                         public var connectorMappingsAdded: Swift.Int
-                        /// Connector mappings the archive held for a plugin that already had one saved, which were kept as they were.
+                        /// Connector mappings Marfa left out, because the plugin already had one saved here or its version here has no connector.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/connector_mappings_skipped`.
                         public var connectorMappingsSkipped: Swift.Int
@@ -252651,18 +252777,23 @@ public enum Operations {
                         ///
                         /// - Parameters:
                         ///   - imported: How many items Marfa wrote.
-                        ///   - duplicates: How many items Marfa skipped because their ID, natural key or link is already taken.
+                        ///   - duplicates: How many items Marfa skipped because their ID, natural key or link is already taken on this instance. `links_taken` names those whose link another item of the archive has, and they aren't counted here.
+                        ///   - linksTaken: The items Marfa left out because another item of the archive has their link on this instance. This can happen when a type gains a `link_field`, or an item's link changes, after the archive is made.
                         ///   - edgesImported: How many edges Marfa wrote.
                         ///   - edgesSkipped: How many edges Marfa skipped.
-                        ///   - edgesSkippedReasons: How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`.
+                        ///   - edgesSkippedReasons: How many edges Marfa skipped for each reason, such as `endpoint_missing` or `already_present`. If only this instance's edge type lets a delete trash the edge's other end, the edge needs the access `POST /edges` needs.
                         ///   - blobsImported: How many blobs the archive carried whose bytes match their hash, whether or not the instance already had them.
                         ///   - entriesSkipped: The name of each archive entry Marfa doesn't know and skipped, such as one a tar tool adds, in the order the archive holds them.
                         ///   - lineKindsSkipped: Each kind of `instance.ndjson.gz` line Marfa doesn't know and skipped, such as one a later build of the same archive version adds, named once in the order the archive first holds it.
                         ///   - blobsMissing: The hashes of the blobs the archive names but doesn't carry with matching bytes, and that Marfa holds no copy of. Upload their bytes again with `POST /blobs` to restore them.
+                        ///   - blobsNotLent: How many blobs the restored items, edges and extensions list as lent and don't lend, because the archive doesn't carry them and you couldn't read them. Always `0` for a backup, or with `blobs.manage`.
                         ///   - typesRegistered: How many types Marfa registered.
                         ///   - typesSkipped: How many types Marfa skipped because the instance already registers them identically.
+                        ///   - typesKept: The types the archive defines differently from this instance. The instance keeps its own definition of each.
                         ///   - edgeTypesRegistered: How many edge types Marfa registered.
-                        ///   - edgeTypesSkipped: How many edge types Marfa skipped because the instance already registers them identically.
+                        ///   - edgeTypesSkipped: How many edge types Marfa skipped.
+                        ///   - edgeTypesSkippedReasons: How many edge types Marfa skipped for each reason: `already_registered` when the instance registers it identically, `type_not_permitted` when the edges stored under a backup's edge type could trash items you can't write.
+                        ///   - edgeTypesKept: The edge types Marfa left out because this instance has one with the same ID and another definition, or one that has either name.
                         ///   - typeIconsAdded: How many of the owner's type icons Marfa added, for types the instance had no owner icon for.
                         ///   - typeIconsSkipped: How many of the owner's type icons Marfa skipped.
                         ///   - typeIconsSkippedReasons: How many of the owner's type icons Marfa skipped for each reason: `already_set` when the instance already has an owner icon for the type, `unknown_icon` when the icon isn't the ID of an icon in a set Marfa pins.
@@ -252671,12 +252802,14 @@ public enum Operations {
                         ///   - sourcesSkippedReasons: How many source names and marks Marfa skipped for each reason: `already_set` when the instance already has a name or mark for the source, `unknown_mark` when the mark isn't the ID of an icon in a set Marfa pins, `duplicate_code` when another line of the archive lands on the same code and the line already carrying it wins.
                         ///   - pluginsAdded: Plugin install records the restore added.
                         ///   - pluginsSkipped: Plugin install records the restore left as this instance holds them.
-                        ///   - settingsAdded: How many settings Marfa stored, for settings the instance had not stored.
-                        ///   - settingsSkipped: How many settings Marfa skipped because the instance already stores them.
+                        ///   - settingsAdded: How many settings Marfa stored. `settings_stored` names them.
+                        ///   - settingsStored: The settings Marfa stored from the archive.
+                        ///   - settingsSkipped: How many of the archive's settings Marfa left as this instance has them. `settings_kept` names each one whose value differs.
+                        ///   - settingsKept: The archive's settings and enforcement settings that Marfa didn't store and that this instance has another value of. The instance already stores the setting, cleared it since the archive was made, holds items and keeps more by its own value, or can't use the archive's value with its other settings. Also names each secret the instance cleared since.
                         ///   - settingsDropped: The names of the settings the archive carried that this instance does not have. Marfa left them out and stored nothing for them.
                         ///   - settingsWithoutReceiver: The reporting switches Marfa stored as on that send nothing, because no receiver is set: `heartbeat_enabled` and `error_reporting_enabled`.
                         ///   - enforcementAdded: The archive's enforcement settings Marfa stored, each one the instance didn't store.
-                        ///   - enforcementSkipped: The archive's enforcement settings Marfa skipped, because the instance already stores each one or stores enforcement settings that don't read.
+                        ///   - enforcementSkipped: The archive's enforcement settings Marfa skipped, because the instance already stores each one, cleared it since the archive was made or stores enforcement settings that don't read.
                         ///   - typesWithoutWriter: Types the `source_allowlist` the restore added names that no key or app may create items of under a listed source. Present only when the restore adds the list and it leaves such a type.
                         ///   - connectorStatesAdded: How many connector state documents Marfa stored, for sources the instance held none for.
                         ///   - connectorStatesSkipped: How many connector state documents Marfa skipped because the instance already holds one for the source.
@@ -252685,17 +252818,18 @@ public enum Operations {
                         ///   - appVendorsAdded: How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///   - appVendorsSkipped: How many vendor bindings Marfa skipped: the namespace was already held here, or an app's sign-in or a key an app made sent the restore.
                         ///   - rowsImported: How many table rows Marfa wrote.
-                        ///   - rowsSkipped: How many table rows Marfa skipped because their item was counted as a duplicate.
+                        ///   - rowsSkipped: How many table rows Marfa skipped because it wrote no item for them: the item is in `duplicates` or `links_taken`.
                         ///   - notRestored: Each kind of thing an archive never holds, so the owner sets it up again on this instance: the owner's sign-in, keys, apps, webhooks, inbound endpoints, connector keys, the instance's addresses and name, and the logs. Then `enforcement` when the instance that wrote the archive couldn't read its enforcement settings, so the archive doesn't hold them.
                         ///   - previousInstance:
                         ///   - backup: The backup Marfa restored.
-                        ///   - secretsToSet: The secret settings the archive's instance had set that this instance holds no value it can read for. Set each again; the attention list names them until you do.
+                        ///   - secretsToSet: The secret settings the archive's instance had set that this instance holds no value it can read for and didn't clear since the archive was made. Set each again; the attention list names them until you do.
                         ///   - connectorSecretsToSet: The secret settings of a restored plugin's connector that the archive's instance had set. An archive never holds a secret's value, so set each again with `PATCH /plugins/{name}/connector/settings`; the attention list names them until you do.
                         ///   - connectorMappingsAdded: Connector mappings the archive held for a plugin the instance had none saved for, now stored.
-                        ///   - connectorMappingsSkipped: Connector mappings the archive held for a plugin that already had one saved, which were kept as they were.
+                        ///   - connectorMappingsSkipped: Connector mappings Marfa left out, because the plugin already had one saved here or its version here has no connector.
                         public init(
                             imported: Swift.Double,
                             duplicates: Swift.Double,
+                            linksTaken: [Components.Schemas.RestoredLinkTaken],
                             edgesImported: Swift.Double,
                             edgesSkipped: Swift.Double,
                             edgesSkippedReasons: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EdgesSkippedReasonsPayload,
@@ -252703,10 +252837,14 @@ public enum Operations {
                             entriesSkipped: [Swift.String],
                             lineKindsSkipped: [Swift.String],
                             blobsMissing: [Swift.String],
+                            blobsNotLent: Swift.Double,
                             typesRegistered: Swift.Double,
                             typesSkipped: Swift.Double,
+                            typesKept: [Swift.String],
                             edgeTypesRegistered: Swift.Double,
                             edgeTypesSkipped: Swift.Double,
+                            edgeTypesSkippedReasons: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EdgeTypesSkippedReasonsPayload,
+                            edgeTypesKept: [Swift.String],
                             typeIconsAdded: Swift.Double,
                             typeIconsSkipped: Swift.Double,
                             typeIconsSkippedReasons: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.TypeIconsSkippedReasonsPayload,
@@ -252716,7 +252854,9 @@ public enum Operations {
                             pluginsAdded: Swift.Int,
                             pluginsSkipped: Swift.Int,
                             settingsAdded: Swift.Double,
+                            settingsStored: [Swift.String],
                             settingsSkipped: Swift.Double,
+                            settingsKept: [Swift.String],
                             settingsDropped: [Swift.String],
                             settingsWithoutReceiver: [Swift.String],
                             enforcementAdded: Operations.RestoreBackup.Output.Ok.Body.JsonPayload.EnforcementAddedPayload,
@@ -252740,6 +252880,7 @@ public enum Operations {
                         ) {
                             self.imported = imported
                             self.duplicates = duplicates
+                            self.linksTaken = linksTaken
                             self.edgesImported = edgesImported
                             self.edgesSkipped = edgesSkipped
                             self.edgesSkippedReasons = edgesSkippedReasons
@@ -252747,10 +252888,14 @@ public enum Operations {
                             self.entriesSkipped = entriesSkipped
                             self.lineKindsSkipped = lineKindsSkipped
                             self.blobsMissing = blobsMissing
+                            self.blobsNotLent = blobsNotLent
                             self.typesRegistered = typesRegistered
                             self.typesSkipped = typesSkipped
+                            self.typesKept = typesKept
                             self.edgeTypesRegistered = edgeTypesRegistered
                             self.edgeTypesSkipped = edgeTypesSkipped
+                            self.edgeTypesSkippedReasons = edgeTypesSkippedReasons
+                            self.edgeTypesKept = edgeTypesKept
                             self.typeIconsAdded = typeIconsAdded
                             self.typeIconsSkipped = typeIconsSkipped
                             self.typeIconsSkippedReasons = typeIconsSkippedReasons
@@ -252760,7 +252905,9 @@ public enum Operations {
                             self.pluginsAdded = pluginsAdded
                             self.pluginsSkipped = pluginsSkipped
                             self.settingsAdded = settingsAdded
+                            self.settingsStored = settingsStored
                             self.settingsSkipped = settingsSkipped
+                            self.settingsKept = settingsKept
                             self.settingsDropped = settingsDropped
                             self.settingsWithoutReceiver = settingsWithoutReceiver
                             self.enforcementAdded = enforcementAdded
@@ -252785,6 +252932,7 @@ public enum Operations {
                         public enum CodingKeys: String, CodingKey {
                             case imported
                             case duplicates
+                            case linksTaken = "links_taken"
                             case edgesImported = "edges_imported"
                             case edgesSkipped = "edges_skipped"
                             case edgesSkippedReasons = "edges_skipped_reasons"
@@ -252792,10 +252940,14 @@ public enum Operations {
                             case entriesSkipped = "entries_skipped"
                             case lineKindsSkipped = "line_kinds_skipped"
                             case blobsMissing = "blobs_missing"
+                            case blobsNotLent = "blobs_not_lent"
                             case typesRegistered = "types_registered"
                             case typesSkipped = "types_skipped"
+                            case typesKept = "types_kept"
                             case edgeTypesRegistered = "edge_types_registered"
                             case edgeTypesSkipped = "edge_types_skipped"
+                            case edgeTypesSkippedReasons = "edge_types_skipped_reasons"
+                            case edgeTypesKept = "edge_types_kept"
                             case typeIconsAdded = "type_icons_added"
                             case typeIconsSkipped = "type_icons_skipped"
                             case typeIconsSkippedReasons = "type_icons_skipped_reasons"
@@ -252805,7 +252957,9 @@ public enum Operations {
                             case pluginsAdded = "plugins_added"
                             case pluginsSkipped = "plugins_skipped"
                             case settingsAdded = "settings_added"
+                            case settingsStored = "settings_stored"
                             case settingsSkipped = "settings_skipped"
+                            case settingsKept = "settings_kept"
                             case settingsDropped = "settings_dropped"
                             case settingsWithoutReceiver = "settings_without_receiver"
                             case enforcementAdded = "enforcement_added"
@@ -252858,7 +253012,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the counts. Items and edges keep their IDs, versions, dates and history, even if their type now refuses them or is gone. An item whose ID, natural key or link is taken is left as it is, and a setting, icon, source name or connector state is set only where none is. An archive holds no sign-in, keys, apps, webhooks or tombstones.
+            /// Returns the counts. Items and edges keep their IDs, versions, dates and history, even if their type now refuses them or is gone. An item whose ID, natural key or link is taken is left as it is, and an icon, source name or connector state is set only where none is. `settings_kept` names the settings this instance keeps as it has them. An archive holds no sign-in, keys, apps, webhooks or tombstones.
             ///
             /// - Remark: Generated from `#/paths//backups/{instance_id}/{name}/restore/post(restoreBackup)/responses/200`.
             ///
@@ -252917,12 +253071,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/400/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/400/content/application\/json`.
-                    case json(Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal)
+                    case json(Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InheritanceViolationOrInvalidPropertiesOrInvalidSchemaOrPropertyShadowsFieldOrValidationErrorRefusal {
+                    public var json: Components.Schemas.InvalidPropertiesOrInvalidSchemaOrValidationErrorRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -252947,8 +253101,8 @@ public enum Operations {
                 }
             }
             /// - `validation_error`: the backup doesn't read, lacks or repeats an entry, is from before 0.0.72 or a later version, or has an invalid line or one over 64 MiB.
-            /// - `invalid_properties`: a `core` or `system` item breaks its type, or `strict_mode` refuses a property.
-            /// - `invalid_schema`, `inheritance_violation`, `property_shadows_field`: an archived type is refused as `POST /types` would refuse it.
+            /// - `invalid_properties`: a `core` or `system` item breaks its type.
+            /// - `invalid_schema`: an archived type or edge type has a part no client can read, or an `app.*` type has guidance.
             ///
             /// - Remark: Generated from `#/paths//backups/{instance_id}/{name}/restore/post(restoreBackup)/responses/400`.
             ///
@@ -253103,12 +253257,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/403/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/403/content/application\/json`.
-                    case json(Components.Schemas.AppSignInRequiredOrForbiddenRefusal)
+                    case json(Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.AppSignInRequiredOrForbiddenRefusal {
+                    public var json: Components.Schemas.AppSignInRequiredOrEdgePermissionDeniedOrForbiddenOrTypeNotPermittedRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -253132,8 +253286,10 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: `details.required_scope` names the missing permission. `details.settings` lists settings for `config.manage`, `details.plugins`, `details.connector_settings` and `details.connector_mappings` for `connectors.manage`, and `details.changes` lists `guidance` for `schema.write`.
-            /// - `app_sign_in_required`: you are using an API key. Use an app you signed in to or the private local command.
+            /// - `forbidden`: `details.required_scope` names the missing permission, and the rest what needs it.
+            /// - `type_not_permitted`: you can't write a type that the connector of `details.plugin` writes.
+            /// - `edge_type_not_permitted`: you can't write an edge type of `details.plugin`.
+            /// - `app_sign_in_required`: you used an API key. Use an app you signed in to or the private local command.
             ///
             /// - Remark: Generated from `#/paths//backups/{instance_id}/{name}/restore/post(restoreBackup)/responses/403`.
             ///
@@ -253391,7 +253547,7 @@ public enum Operations {
                 }
             }
             /// - `backup_files_missing`, `backup_parts_missing`: files in `details.missing_blobs` or parts in `details.missing_parts` are absent, altered or archived.
-            /// - `conflict`: the archive redefines a type registered here, carries a core edge type, or reuses a snapshot ID.
+            /// - `conflict`: the backup reuses a snapshot ID.
             /// - `link_taken`: the archive's type names a `link_field` two items share.
             /// - `no_backup_destination`: there is nowhere to put backups.
             ///
