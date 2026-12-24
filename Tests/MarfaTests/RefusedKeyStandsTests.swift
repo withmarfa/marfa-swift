@@ -63,7 +63,7 @@ struct ARefusedKeyStands {
         core.state.withLock { $0.catchUpFails = Self.ended }
         let copy = WorkingCopy(
             holder: CoreHolder(core, reopen: { _ in try reopen() }), hasServer: true,
-            refillClock: .init(ManualClock()))
+            syncPace: .tellingAtOnce, refillClock: .init(ManualClock()))
         return (core, copy)
     }
 

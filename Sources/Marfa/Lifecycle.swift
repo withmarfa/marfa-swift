@@ -165,10 +165,11 @@ final class Lifecycle: Sendable {
         var slow: Duration
         var synced: Duration
         var progress: Duration
+        var betweenUpdates: Duration
 
         static let standard = Pace(
             first: .seconds(5), most: .seconds(300), settle: .seconds(300), slow: .seconds(300), synced: .seconds(30),
-            progress: .milliseconds(500))
+            progress: .milliseconds(500), betweenUpdates: .milliseconds(100))
     }
 
     static let rowLimit = 1_000
@@ -194,6 +195,8 @@ final class Lifecycle: Sendable {
         var pending: Pending
         var cursor: ChangeCursor?
         var told: CopyUpdate?
+        var restUntil = Duration.zero
+        var rest: Task<Void, Never>?
         var finished = false
         #if DEBUG
         var scripted: [CopyUpdate] = []
@@ -364,7 +367,7 @@ final class Lifecycle: Sendable {
 
     private func leave(_ id: UUID) {
         locked { state in
-            state.consumers[id] = nil
+            if let rest = state.consumers.removeValue(forKey: id)?.rest { state.canceled.append(rest) }
             guard state.consumers.isEmpty, state.active else { return }
             state.active = false
             state.run += 1
@@ -386,14 +389,13 @@ final class Lifecycle: Sendable {
     func take(_ id: UUID) async -> Take {
         enum Claim {
             case finished
+            case resting
             case closed(CopyUpdate)
             case scripted(CopyUpdate)
             case read(Pending, ChangeCursor?, CopyUpdate)
         }
         let claim = locked { state -> Claim in
             guard var consumer = state.consumers[id], !consumer.finished else { return .finished }
-            let pending = consumer.pending
-            consumer.pending = Pending()
             if state.closed {
                 consumer.finished = true
                 state.signals.append(consumer.signal)
@@ -405,12 +407,19 @@ final class Lifecycle: Sendable {
             if !consumer.scripted.isEmpty {
                 let update = consumer.scripted.removeFirst()
                 consumer.told = update
-                consumer.pending = pending
                 state.signals.append(consumer.signal)
                 state.consumers[id] = consumer
                 return .scripted(update)
             }
             #endif
+            let rest = consumer.restUntil - clock.now
+            if rest > .zero {
+                if consumer.rest == nil { consumer.rest = wake(id, after: rest) }
+                state.consumers[id] = consumer
+                return .resting
+            }
+            let pending = consumer.pending
+            consumer.pending = Pending()
             state.consumers[id] = consumer
             // Taken with the marks, so an update never tells a state ahead of the changes it names.
             let told = CopyUpdate(
@@ -420,6 +429,7 @@ final class Lifecycle: Sendable {
         let (pending, cursor, claimed): (Pending, ChangeCursor?, CopyUpdate)
         switch claim {
         case .finished: return .finished
+        case .resting: return .nothing
         case .closed(let update), .scripted(let update): return .update(update)
         case .read(let marks, let held, let state): (pending, cursor, claimed) = (marks, held, state)
         }
@@ -471,8 +481,22 @@ final class Lifecycle: Sendable {
                 return .nothing
             }
             consumer.told = update
+            consumer.restUntil = clock.now + pace.betweenUpdates
             state.consumers[id] = consumer
             return .update(update)
+        }
+    }
+
+    // The signal of a change that came during the rest is spent by then, so the consumer is signaled again.
+    private func wake(_ id: UUID, after rest: Duration) -> Task<Void, Never> {
+        Task { [weak self, clock] in
+            do { try await clock.sleep(for: rest) } catch { return }
+            self?.locked { state in
+                guard var consumer = state.consumers[id] else { return }
+                consumer.rest = nil
+                state.signals.append(consumer.signal)
+                state.consumers[id] = consumer
+            }
         }
     }
 

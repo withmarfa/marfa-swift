@@ -620,7 +620,9 @@ struct ARefill {
 
     static func copy(_ core: FakeCore, pace: Feed.RefillPace = pace, clock: ManualClock = ManualClock()) -> WorkingCopy
     {
-        WorkingCopy(holder: CoreHolder(core), hasServer: true, refillPace: pace, refillClock: .init(clock))
+        WorkingCopy(
+            holder: CoreHolder(core), hasServer: true, refillPace: pace, syncPace: .tellingAtOnce,
+            refillClock: .init(clock))
     }
 
     // A wait can end without the clock moving, so wait for a held wait or `done`, never for a count of waits.

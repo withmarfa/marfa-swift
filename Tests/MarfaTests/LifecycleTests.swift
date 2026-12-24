@@ -43,7 +43,7 @@ struct ALifecycle {
     static let offline = MarfaCore.MarfaError.Network(message: "offline")
 
     static func copy(_ core: FakeCore, _ clock: ManualClock) -> WorkingCopy {
-        WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(clock))
+        WorkingCopy(holder: CoreHolder(core), hasServer: true, syncPace: .tellingAtOnce, refillClock: .init(clock))
     }
 
     static func wait(_ clock: ManualClock, after count: Int) async throws -> Duration {
@@ -83,7 +83,8 @@ struct ALifecycle {
 
     @Test func aCopyWithoutAServerIsLocalAndAsksNothing() async throws {
         let core = FakeCore.writer()
-        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false, refillClock: .init(ManualClock()))
+        let copy = WorkingCopy(
+            holder: CoreHolder(core), hasServer: false, syncPace: .tellingAtOnce, refillClock: .init(ManualClock()))
         let updates = Updates(copy.updates())
         try await eventually("the first update") { !updates.all.isEmpty }
         #expect(updates.connection == .local)
@@ -219,7 +220,8 @@ struct ALifecycle {
         let new = FakeCore.writer()
         let clock = ManualClock()
         let copy = WorkingCopy(
-            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, refillClock: .init(clock))
+            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, syncPace: .tellingAtOnce,
+            refillClock: .init(clock))
         let updates = Updates(copy.updates())
         try await eventually("following") { updates.connection == .following }
 
@@ -245,7 +247,8 @@ struct ALifecycle {
         let new = FakeCore.writer()
         let clock = ManualClock()
         let copy = WorkingCopy(
-            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, refillClock: .init(clock))
+            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, syncPace: .tellingAtOnce,
+            refillClock: .init(clock))
         let updates = Updates(copy.updates())
         _ = try await Self.wait(clock, after: 0)
 
@@ -337,7 +340,8 @@ struct ALifecycle {
     @Test func aReaderWhoseStreamTheCoreEndedIsStoppedAndTakesItAgainAfterAWait() async throws {
         let core = FakeCore.reader()
         let clock = ManualClock()
-        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false, refillClock: .init(clock))
+        let copy = WorkingCopy(
+            holder: CoreHolder(core), hasServer: false, syncPace: .tellingAtOnce, refillClock: .init(clock))
         let updates = Updates(copy.updates())
         try await eventually("watching the writer's saves") { updates.connection == .local && core.places.count == 1 }
 
@@ -530,6 +534,67 @@ struct ALifecycle {
         for n in 0..<10_000 { await core.change(0, Self.applied("i\(n)", n)) }
         #expect(await updates.next()?.reread == .everything)
         await copy.close()
+    }
+
+    static func resting(_ clock: ManualClock) async throws -> (FakeCore, WorkingCopy, [Updates]) {
+        let core = FakeCore.writer()
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: false, refillClock: .init(clock))
+        let followers = [Updates(copy.updates()), Updates(copy.updates())]
+        try await eventually("the first updates") { followers.allSatisfy { $0.all.count == 1 } }
+        return (core, copy, followers)
+    }
+
+    static func change(_ item: String, _ core: FakeCore, _ copy: WorkingCopy) {
+        core.state.withLock { $0.changedItems.append(item) }
+        copy.announce(Marfa.Change(origin: .refreshed(.trashed), itemId: nil, edgeId: nil))
+    }
+
+    @Test func aRunOfChangesIsToldAsOneUpdateOnceEachFollowersOwnRestEnds() async throws {
+        let clock = ManualClock()
+        let (core, copy, early) = try await Self.resting(clock)
+        clock.advance(by: .milliseconds(60))
+        let late = Updates(copy.updates())
+        try await eventually("the late follower's first update") { late.all.count == 1 }
+
+        for n in 0..<300 { Self.change("i\(n)", core, copy) }
+        try await eventually("every follower rests") { clock.waiting == 3 }
+        clock.advance(by: .milliseconds(40))
+        try await eventually("the early followers heard the run") { early.allSatisfy { $0.all.count == 2 } }
+        #expect(late.all.count == 1)
+        clock.advance(by: .milliseconds(60))
+        try await eventually("the late follower heard the run") { late.all.count == 2 }
+
+        for follower in early + [late] {
+            #expect(follower.namedItems.count == 300)
+            #expect(Set(follower.namedItems) == Set((0..<300).map { "i\($0)" }))
+        }
+        await copy.close()
+    }
+
+    @Test func aChangeAfterAQuietSpellIsToldWithNoWait() async throws {
+        let clock = ManualClock()
+        let (core, copy, followers) = try await Self.resting(clock)
+        clock.advance(by: .milliseconds(100))
+
+        Self.change("a", core, copy)
+        try await eventually("the change was told") { followers.allSatisfy { $0.namedItems == ["a"] } }
+        #expect(clock.requested.isEmpty)
+        await copy.close()
+    }
+
+    @Test func aCancelAndACloseEndASequenceThatRests() async throws {
+        let clock = ManualClock()
+        let (core, copy, followers) = try await Self.resting(clock)
+        Self.change("a", core, copy)
+        try await eventually("both rest") { clock.waiting == 2 }
+
+        followers[0].cancel()
+        try await eventually("the canceled one ended") { followers[0].ended && clock.waiting == 1 }
+        #expect(!followers[1].ended)
+        await copy.close()
+        try await eventually("the other ended") { followers[1].ended }
+        #expect(followers.map { $0.all.map(\.connection) } == [[.local], [.local, .closed]])
+        try await eventually("no rest is left") { clock.waiting == 0 }
     }
 
     @Test func eachChangeAsksForThePartItChanged() async throws {

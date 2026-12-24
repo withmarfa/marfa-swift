@@ -453,7 +453,8 @@ struct LiveQueries {
     @Test func aCoreFaultShowsTheFollowStoppedUntilItsRetryTakesANewPlace() async throws {
         let core = FakeCore.writer()
         let clock = ManualClock()
-        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(clock))
+        let copy = WorkingCopy(
+            holder: CoreHolder(core), hasServer: true, syncPace: .tellingAtOnce, refillClock: .init(clock))
         let probe = Probe()
         let query = LiveQuery(copy, reading: probe.reading("A"))
         try await Self.settled(query)

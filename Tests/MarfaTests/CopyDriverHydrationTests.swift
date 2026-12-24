@@ -76,7 +76,9 @@ struct ACopyDriverHydrating {
     ) -> Rig {
         let copyClock = ManualClock()
         let clock = ManualClock()
-        let copy = WorkingCopy(holder: holder ?? CoreHolder(core), hasServer: true, refillClock: .init(copyClock))
+        let copy = WorkingCopy(
+            holder: holder ?? CoreHolder(core), hasServer: true, syncPace: .tellingAtOnce, refillClock: .init(copyClock)
+        )
         let paths = Paths()
         let driver = CopyDriver(
             copy: copy, hydrating: hydration, pace: ACopyDriver.pace, clock: .init(clock),

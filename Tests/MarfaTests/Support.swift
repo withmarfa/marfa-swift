@@ -7,6 +7,15 @@ import Testing
 
 @testable import Marfa
 
+extension Lifecycle.Pace {
+    // For a test that moves the copy's clock itself: no update waits for that clock.
+    static let tellingAtOnce = {
+        var pace = standard
+        pace.betweenUpdates = .zero
+        return pace
+    }()
+}
+
 func temporaryStore() -> URL {
     TestRun.folder.appending(path: "marfa-\(UUID()).sqlite")
 }
