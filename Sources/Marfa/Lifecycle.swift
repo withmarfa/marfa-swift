@@ -217,6 +217,10 @@ final class Lifecycle: Sendable {
         var fill: FillProgress?
         var lastSynced: Date?
         var syncedReadAt: Duration?
+        // `syncs` moves each time the sync time may have, and `syncsRead` is the value `lastSynced` was read for.
+        var syncs = 0
+        var syncsRead = 0
+        var syncRead: (syncs: Int, task: Task<Date??, Never>)?
         var closed = false
         // At least one consumer is held, so the lifecycle holds a stream of the feed.
         var active = false
@@ -459,16 +463,10 @@ final class Lifecycle: Sendable {
                 next = nil
             }
         }
-        var synced: Date??
-        if pending.synced {
-            if let status = try? await holder.run({ core in Status(try core.status()) }) {
-                synced = .some(status.lastSynced)
-            }
-        }
+        let synced = pending.synced ? await readLastSynced() : nil
 
         return locked { state -> Take in
             guard var consumer = state.consumers[id], !consumer.finished else { return .finished }
-            if let synced { state.lastSynced = synced }
             consumer.cursor = next
             let update = CopyUpdate(
                 reread: reread, connection: claimed.connection, fill: claimed.fill,
@@ -485,6 +483,29 @@ final class Lifecycle: Sendable {
             state.consumers[id] = consumer
             return .update(update)
         }
+    }
+
+    // The core counts every item to answer a status, so one read serves every consumer told of the same sync. A read
+    // that failed answers `nil` and is not kept.
+    private func readLastSynced() async -> Date?? {
+        let (known, reading) = locked { state -> (Date??, Task<Date??, Never>?) in
+            if state.syncsRead == state.syncs { return (.some(state.lastSynced), nil) }
+            let syncs = state.syncs
+            if let reading = state.syncRead, reading.syncs == syncs { return (nil, reading.task) }
+            let reading = Task { [self] in
+                let status = try? await holder.run { core in Status(try core.status()) }
+                return locked { state -> Date?? in
+                    if state.syncRead?.syncs == syncs { state.syncRead = nil }
+                    guard let status else { return nil }
+                    if syncs > state.syncsRead { (state.syncsRead, state.lastSynced) = (syncs, status.lastSynced) }
+                    return .some(status.lastSynced)
+                }
+            }
+            state.syncRead = (syncs, reading)
+            return (nil, reading)
+        }
+        guard let reading else { return known }
+        return await reading.value
     }
 
     // The signal of a change that came during the rest is spent by then, so the consumer is signaled again.
@@ -633,6 +654,7 @@ final class Lifecycle: Sendable {
     // `epoch` is `nil` for the app's own call, which gives `keyEpoch` read when the call began.
     func pulled(epoch: Int? = nil, keyEpoch: Int? = nil, began: Int? = nil) {
         let retake = locked { state -> (run: Int, claim: UUID)? in
+            state.syncs += 1
             guard state.active, !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
                 keyEpoch == nil || keyEpoch == state.keyEpoch, state.connection != .local
             else { return nil }
@@ -815,7 +837,10 @@ final class Lifecycle: Sendable {
             case .server:
                 let now = clock.now
                 let synced = state.syncedReadAt.map { now - $0 >= pace.synced } ?? true
-                if synced { state.syncedReadAt = now }
+                if synced {
+                    state.syncedReadAt = now
+                    state.syncs += 1
+                }
                 mark(&state) {
                     $0.rows = true
                     if synced { $0.synced = true }

@@ -35,6 +35,8 @@ final class Updates: Sendable {
         }
     }
 
+    func isTold(_ sync: String) -> Bool { !all.isEmpty && all.last?.lastSynced == ItemDate.utcTime(sync) }
+
     func cancel() { listening.cancel() }
 }
 
@@ -104,6 +106,93 @@ struct ALifecycle {
         #expect(Self.catchUps(core) == 0)
         _ = try await copy.hydrate(types: ["app.test.entry"], tier: .all)
         try await eventually("following") { updates.connection == .following }
+        await copy.close()
+    }
+
+    // MARK: The last sync
+
+    static let syncs = ["2026-10-31T09:15:02.123Z", "2026-10-31T09:17:02.123Z", "2026-10-31T09:19:02.123Z"]
+
+    static func statuses(_ core: FakeCore) -> Int { core.state.withLock { $0.statuses } }
+
+    static func synced(_ clock: ManualClock = ManualClock()) async throws -> (FakeCore, WorkingCopy, [Updates]) {
+        let core = FakeCore.writer()
+        core.state.withLock { $0.pullsAt = syncs[0] }
+        let copy = copy(core, clock)
+        let followers = (0..<4).map { _ in Updates(copy.updates()) }
+        try await eventually("the first sync was told") { followers.allSatisfy { $0.isTold(syncs[0]) } }
+        return (core, copy, followers)
+    }
+
+    @Test func eachPullReadsTheStatusOnceForEveryFollower() async throws {
+        let (core, copy, followers) = try await Self.synced()
+        let slow = copy.updates()
+        let before = Self.statuses(core)
+        for (pull, sync) in Self.syncs.dropFirst().enumerated() {
+            core.state.withLock {
+                $0.pullsAt = sync
+                $0.caughtUp.applied = 1
+                $0.changedItems.append("itm\(pull)")
+            }
+            _ = try await copy.catchUp()
+            try await eventually("every follower was told") { followers.allSatisfy { $0.isTold(sync) } }
+        }
+        #expect(Self.statuses(core) == before + 2)
+
+        let late = Updates(slow)
+        try await eventually("a slower follower was told") { late.isTold(Self.syncs[2]) }
+        #expect(Self.statuses(core) == before + 2)
+        await copy.close()
+    }
+
+    @Test func serverEventsReadTheStatusOnceForEveryFollowerEachTimeItIsDue() async throws {
+        let clock = ManualClock()
+        let (core, copy, followers) = try await Self.synced(clock)
+        let before = Self.statuses(core)
+        for (event, sync) in Self.syncs.enumerated() {
+            core.state.withLock { $0.syncedAt = sync }
+            await core.change(0, Self.applied("due\(event)"))
+            try await eventually("the sync was told") {
+                followers.allSatisfy { $0.isTold(sync) && $0.namedItems.contains("due\(event)") }
+            }
+            await core.change(0, Self.applied("early\(event)"))
+            try await eventually("the event was told") {
+                followers.allSatisfy { $0.namedItems.contains("early\(event)") }
+            }
+            clock.advance(by: .seconds(30))
+        }
+        #expect(Self.statuses(core) == before + 3)
+        await copy.close()
+    }
+
+    @Test func aStatusReadThatFailsTellsTheLastSyncKnownAndIsNotKept() async throws {
+        let (core, copy, followers) = try await Self.synced()
+        let slow = copy.updates()
+        core.state.withLock {
+            $0.pullsAt = Self.syncs[1]
+            $0.statusFails = .Store(message: "busy")
+            $0.caughtUp.applied = 1
+            $0.changedItems.append("itm1")
+        }
+        _ = try await copy.catchUp()
+        try await eventually("the change was told") { followers.allSatisfy { $0.namedItems == ["itm1"] } }
+        #expect(followers.allSatisfy { $0.isTold(Self.syncs[0]) })
+
+        core.state.withLock { $0.statusFails = nil }
+        let late = Updates(slow)
+        try await eventually("a slower follower read it again") { late.isTold(Self.syncs[1]) }
+        await copy.close()
+    }
+
+    @Test func aCatchUpThatEndsDuringAKeyChangeTellsItsSync() async throws {
+        let (core, copy, followers) = try await Self.synced()
+        copy.lifecycle.keyWillChange()
+        core.state.withLock {
+            $0.pullsAt = Self.syncs[1]
+            $0.caughtUp.applied = 1
+        }
+        _ = try await copy.catchUp()
+        try await eventually("the sync was told") { followers.allSatisfy { $0.isTold(Self.syncs[1]) } }
         await copy.close()
     }
 

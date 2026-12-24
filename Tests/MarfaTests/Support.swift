@@ -171,6 +171,8 @@ final class FakeCore: Core, @unchecked Sendable {
         var catchUpFails: MarfaCore.MarfaError?
         var catchUpScript: [(hold: DispatchSemaphore?, fails: MarfaCore.MarfaError?)] = []
         var catchUps = 0
+        var statuses = 0
+        var statusFails: MarfaCore.MarfaError?
         var statusGate: DispatchSemaphore?
         var heldStatuses = 0
         var drains = 0
@@ -480,7 +482,9 @@ final class FakeCore: Core, @unchecked Sendable {
     }
 
     override func status() throws -> MarfaCore.Status {
-        let (slice, origin, instance, hydration, held) = state.withLock { state in
+        let (slice, origin, instance, hydration, held) = try state.withLock { state in
+            state.statuses += 1
+            if let failure = state.statusFails { throw failure }
             defer { state.statusGate = nil }
             return (state.slice, state.serverOrigin, state.instanceId, state.hydration, state.statusGate)
         }
