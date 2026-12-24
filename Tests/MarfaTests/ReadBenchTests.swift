@@ -53,9 +53,13 @@ struct ReadBench {
 
         let opening = try await Self.timed {
             let list = LiveList(copy, filters: filters)
-            while list.isLoading || (0..<20).contains(where: { list.item(at: $0) == nil }) {
+            while (0..<20).contains(where: { list.item(at: $0) == nil }) {
                 try await Task.sleep(for: .milliseconds(1))
             }
+        }
+        let whole = try await Self.timed {
+            let list = LiveList(copy, filters: filters)
+            while list.isLoading { try await Task.sleep(for: .milliseconds(1)) }
             #expect(list.count == count)
         }
 
@@ -68,6 +72,7 @@ struct ReadBench {
               items.get of 50 ids: \(batch)
               items.links(in:) of 1,000 ids: \(links)
               LiveList from open to the first 20 rows: \(opening)
+              LiveList from open to every ID: \(whole)
             """)
         await copy.close()
     }

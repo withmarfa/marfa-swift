@@ -1,37 +1,48 @@
 #if DEBUG
 import Foundation
 import Marfa
+import MarfaTestSupport
 import Observation
 import Synchronization
 import Testing
 
 final class ReadLog: Sendable {
     private struct State {
-        var lists = 0
+        var limits: [UInt32?] = []
         var fetched: [String] = []
         var gate: AsyncStream<Void>?
         var idGate: AsyncStream<Void>?
+        var wholeGate: AsyncStream<Void>?
+        var wholeFailure: (any Error)?
     }
 
     private let state = Mutex(State())
 
-    var lists: Int { state.withLock { $0.lists } }
+    var limits: [UInt32?] { state.withLock { $0.limits } }
+    var lists: Int { limits.count }
     var fetched: [String] { state.withLock { $0.fetched } }
 
     func hold(rowReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.gate = gate } }
 
     func hold(idReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.idGate = gate } }
 
+    func hold(readOfEveryIDUntil gate: AsyncStream<Void>) { state.withLock { $0.wholeGate = gate } }
+
+    func failNextReadOfEveryID(with error: any Error) { state.withLock { $0.wholeFailure = error } }
+
     func reads(of copy: WorkingCopy) -> LiveListReads {
         LiveListReads(
             ids: { filters, sort in
-                let gate = self.state.withLock { state in
-                    state.lists += 1
+                let (gate, failure) = self.state.withLock { state -> (AsyncStream<Void>?, (any Error)?) in
+                    state.limits.append(filters.limit)
                     defer { state.idGate = nil }
-                    return state.idGate
+                    guard filters.limit == nil else { return (state.idGate, nil) }
+                    defer { (state.wholeGate, state.wholeFailure) = (nil, nil) }
+                    return (state.wholeGate ?? state.idGate, state.wholeFailure)
                 }
                 let listed = try await copy.items.listIDs(filters, sort: sort)
                 if let gate { for await _ in gate { break } }
+                if let failure { throw failure }
                 return listed
             },
             rows: { ids in
@@ -47,13 +58,21 @@ final class ReadLog: Sendable {
 }
 
 final class UpdateCount: Sendable {
-    private let count = Mutex(0)
+    private let heard = Mutex<(count: Int, items: Set<String>)>((0, []))
 
-    var value: Int { count.withLock { $0 } }
+    var value: Int { heard.withLock { $0.count } }
+    var items: Set<String> { heard.withLock { $0.items } }
 
     func follow(_ copy: WorkingCopy) {
         let updates = copy.updates()
-        Task { for await _ in updates { self.count.withLock { $0 += 1 } } }
+        Task {
+            for await update in updates {
+                heard.withLock { heard in
+                    heard.count += 1
+                    if case .parts(let parts) = update.reread { heard.items.formUnion(parts.rows.items) }
+                }
+            }
+        }
     }
 }
 
@@ -87,9 +106,10 @@ struct LiveLists {
     }
 
     static func open(
-        _ copy: WorkingCopy, _ log: ReadLog, filters: ListFilters = ListFilters(), sort: Sort? = nil
+        _ copy: WorkingCopy, _ log: ReadLog, filters: ListFilters = ListFilters(), sort: Sort? = nil,
+        clock: some Clock<Duration> = ContinuousClock()
     ) -> LiveList {
-        LiveList(copy, filters: filters, sort: sort, reads: log.reads(of: copy))
+        LiveList(copy, filters: filters, sort: sort, reads: log.reads(of: copy), clock: clock)
     }
 
     static func settled(_ list: LiveList, rows: Range<Int> = 0..<0) async throws {
@@ -310,7 +330,6 @@ struct LiveLists {
 
         try await Self.retitle(target, "changed", in: copy)
         try await eventually("the row shows the edit") { list.item(at: 3)?.title == "changed" }
-        try await eventually("the read ended") { !list.isLoading }
 
         #expect(log.lists == listsBefore + 1)
         let reread = Array(log.fetched[fetchedBefore...])
@@ -622,6 +641,362 @@ struct LiveLists {
         _ = try await ItemsOffline.note("after", in: copy)
         try await Task.sleep(for: .milliseconds(400))
         #expect(log.lists == lists && log.fetched.count == fetched)
+        await copy.close()
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(2)))
+struct LiveListFirstRows {
+    @Test(arguments: CopyKind.allCases)
+    func theFirstRowsShowWhileEveryIDIsStillBeingRead(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(300, in: copy)
+        let log = ReadLog()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(readOfEveryIDUntil: gate)
+        let list = LiveLists.open(copy, log)
+
+        try await eventually("the first rows show") { (0..<20).allSatisfy { list.item(at: $0) != nil } }
+        try await eventually("the read of every ID began") { log.limits == [UInt32(LiveList.head), nil] }
+        #expect(list.count == LiveList.head)
+        #expect(list.completeness == .partial && list.isLoading && list.error == nil)
+
+        release.yield()
+        try await LiveLists.settled(list, rows: 0..<20)
+        #expect(list.count == 300 && list.completeness == .complete)
+        #expect(log.lists == 2)
+        #expect(log.fetched.count == LiveList.head)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases, [LiveList.head - 1, LiveList.head])
+    func onlyAnAnswerShorterThanItsLimitIsTheWholeList(kind: CopyKind, count: Int) async throws {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(count, in: copy)
+        let log = ReadLog()
+        let list = LiveLists.open(copy, log)
+        try await LiveLists.settled(list, rows: 0..<count)
+
+        #expect(list.count == count && list.completeness == .complete)
+        #expect(log.lists == (count < LiveList.head ? 1 : 2))
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases, [ListFilters(limit: 60), ListFilters(limit: 10, offset: 5)])
+    func aListWithItsOwnLimitReadsItsIDsOnce(kind: CopyKind, filters: ListFilters) async throws {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(100, in: copy)
+        let log = ReadLog()
+        let list = LiveLists.open(copy, log, filters: filters)
+        try await LiveLists.settled(list, rows: 0..<10)
+
+        #expect(log.limits == [filters.limit])
+        #expect(list.count == Int(filters.limit ?? 0) && list.completeness == .complete)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func filtersAssignedBetweenTheTwoReadsLeaveNothingOfTheOldList(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        var kept: [String] = []
+        for index in 0..<60 {
+            kept.append(try await ItemsOffline.note("kept \(index)", in: copy, tags: ["keep"]))
+        }
+        _ = try await LiveLists.notes(100, in: copy)
+        let log = ReadLog()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(readOfEveryIDUntil: gate)
+        let list = LiveLists.open(copy, log)
+        try await eventually("the read of every ID is held") { log.lists == 2 && list.count == LiveList.head }
+
+        list.filters = ListFilters(tags: ["keep"])
+        #expect(list.count == 0 && list.item(at: 0) == nil && list.completeness == .partial)
+        release.yield()
+        try await LiveLists.settled(list, rows: 0..<20)
+        try await LiveLists.quiet(log, list)
+
+        #expect(list.count == 60 && list.completeness == .complete)
+        #expect(Set((0..<60).compactMap { list.id(at: $0) }) == Set(kept))
+        #expect(log.lists == 4)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aFailedReadOfEveryIDKeepsTheFirstRowsAndTheNextChangeReadsItAgain(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(100, in: copy)
+        let log = ReadLog()
+        log.failNextReadOfEveryID(with: NeverHappened(what: "the read"))
+        let list = LiveLists.open(copy, log)
+        try await eventually("the failure arrives") { list.error != nil && !list.isLoading }
+
+        #expect(list.count == LiveList.head && list.completeness == .partial)
+        #expect((0..<20).allSatisfy { list.item(at: $0) != nil })
+        #expect(log.lists == 2)
+
+        _ = try await ItemsOffline.note("more", in: copy)
+        try await eventually("every ID is read") { list.count == 101 && list.completeness == .complete }
+        try await LiveLists.settled(list, rows: 0..<20)
+        #expect(list.error == nil)
+        #expect(log.limits[1...].allSatisfy { $0 == nil })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func changesAndAPrefetchBetweenTheTwoReadsAllShow(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let made = try await LiveLists.notes(300, in: copy)
+        let log = ReadLog()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(readOfEveryIDUntil: gate)
+        let list = LiveLists.open(copy, log)
+        try await eventually("the read of every ID is held") { log.lists == 2 && list.count == LiveList.head }
+
+        let edited = try #require(list.id(at: 3))
+        let deleted = try #require(list.id(at: 5))
+        try await LiveLists.retitle(edited, "changed", in: copy)
+        _ = try await copy.items.delete(deleted)
+        let added = try await ItemsOffline.note("added", in: copy)
+        list.prefetch(200..<220)
+        #expect(list.item(at: 200) == nil)
+        release.yield()
+
+        try await eventually("the add and the removal are counted") {
+            list.count == 300 && list.completeness == .complete && list.id(at: 0) == added
+        }
+        try await eventually("the edit shows") { list.item(at: 4)?.title == "changed" }
+        try await LiveLists.quiet(log, list)
+        let ids = try await copy.items.listIDs().rows
+        #expect(ids.count == 300 && !ids.contains(deleted) && Set(ids).isSubset(of: made + [added]))
+        #expect((0..<300).allSatisfy { list.id(at: $0) == ids[$0] })
+        #expect(Set(log.fetched).isSuperset(of: ids[200..<220]))
+        await copy.close()
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(2)))
+struct LiveListPace {
+    static let took = Duration.milliseconds(100)
+
+    static func change(_ items: [String] = ["another-item"]) -> CopyUpdate {
+        CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: items))), connection: .local, lastSynced: nil)
+    }
+
+    // Reads after a quiet spell. The clock moves only while the read is held, so that read is the one that took `took`.
+    static func readEveryID(
+        of list: LiveList, taking took: Duration = took, _ log: ReadLog, _ clock: ManualClock,
+        meanwhile: () async throws -> Void = {}
+    ) async throws {
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(readOfEveryIDUntil: gate)
+        let before = log.lists
+        clock.advance(by: .seconds(2))
+        list.heard(change())
+        try await eventually("a read of every ID is held") { log.lists == before + 1 }
+        try await meanwhile()
+        clock.advance(by: took)
+        release.yield()
+        try await eventually("the read ended") { !list.isLoading }
+    }
+
+    static func opened(_ kind: CopyKind) async throws -> (WorkingCopy, LiveList, ReadLog, ManualClock) {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(100, in: copy)
+        let (log, clock) = (ReadLog(), ManualClock())
+        let list = LiveLists.open(copy, log, clock: clock)
+        try await LiveLists.settled(list, rows: 0..<20)
+        return (copy, list, log, clock)
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aBurstDuringAndAfterAReadOfEveryIDCostsOneMoreReadAfterThePace(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        let before = log.lists
+        try await Self.readEveryID(of: list, log, clock) {
+            for _ in 0..<50 { list.heard(Self.change()) }
+        }
+        for _ in 0..<50 { list.heard(Self.change()) }
+        try await eventually("the next read waits") { clock.waiting == 1 && !list.isLoading }
+
+        clock.advance(by: Self.took * 10 - .milliseconds(1))
+        try await LiveLists.quiet(log, list)
+        #expect(log.lists == before + 1)
+
+        clock.advance(by: .milliseconds(1))
+        try await eventually("the burst was read") { log.lists == before + 2 && !list.isLoading }
+        clock.advance(by: .seconds(60))
+        try await LiveLists.quiet(log, list)
+        #expect(log.lists == before + 2)
+        #expect(clock.waiting == 0)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aChangeWaitsTwoSecondsAtMostHoweverManyFollowIt(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        try await Self.readEveryID(of: list, taking: .seconds(1), log, clock)
+        let before = log.lists
+
+        list.heard(Self.change())
+        try await eventually("the read waits") { clock.waiting == 1 }
+        clock.advance(by: .seconds(1))
+        list.heard(Self.change())
+        try await eventually("the later change was heard") { clock.waiting == 1 && !list.isLoading }
+        clock.advance(by: .milliseconds(999))
+        try await LiveLists.quiet(log, list)
+        #expect(log.lists == before)
+
+        clock.advance(by: .milliseconds(1))
+        try await eventually("the change was read") { log.lists == before + 1 && !list.isLoading }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aChangeAfterAQuickReadWaitsAHundredMilliseconds(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        try await Self.readEveryID(of: list, taking: .milliseconds(1), log, clock)
+        let before = log.lists
+
+        list.heard(Self.change())
+        try await eventually("the read waits") { clock.waiting == 1 }
+        clock.advance(by: .milliseconds(99))
+        try await LiveLists.quiet(log, list)
+        #expect(log.lists == before)
+        clock.advance(by: .milliseconds(1))
+        try await eventually("the change was read") { log.lists == before + 1 && !list.isLoading }
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aChangeAfterAQuietSpellIsReadWithNoWait(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        try await Self.readEveryID(of: list, log, clock)
+        clock.advance(by: Self.took * 10)
+        let before = log.lists
+
+        list.heard(Self.change())
+        try await eventually("the change was read") { log.lists == before + 1 && !list.isLoading }
+        #expect(clock.waiting == 0)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func theScreenReadsItsRowsWhileAChangeWaits(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        try await Self.readEveryID(of: list, log, clock)
+        let (before, held) = (log.lists, try #require(list.id(at: 3)))
+        let fetched = log.fetched.count
+
+        list.heard(Self.change([held]))
+        try await eventually("the change waits") { clock.waiting == 1 }
+        #expect(list.item(at: 50) == nil)
+        try await eventually("the row asked for was read") { list.item(at: 50) != nil }
+        list.prefetch(80..<90)
+        try await eventually("the new window was read") { (80..<90).allSatisfy { list.item(at: $0) != nil } }
+        #expect(log.lists == before)
+        #expect(!log.fetched[fetched...].contains(held))
+        try await eventually("the change still waits") { clock.waiting == 1 }
+
+        clock.advance(by: Self.took * 10)
+        try await eventually("the change was read") { log.lists == before + 1 && !list.isLoading }
+        #expect(log.fetched[fetched...].contains(held))
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func refreshAndANewSortDoNotWait(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        try await Self.readEveryID(of: list, log, clock)
+        list.heard(Self.change())
+        try await eventually("a read waits") { clock.waiting == 1 }
+        let before = log.lists
+
+        await list.refresh()
+        #expect(log.lists == before + 1)
+        #expect(clock.waiting == 0)
+
+        try await Self.readEveryID(of: list, log, clock)
+        list.heard(Self.change())
+        try await eventually("a read waits") { clock.waiting == 1 }
+        list.sort = Sort(field: .property(name: "title"), direction: .ascending)
+        try await LiveLists.settled(list, rows: 0..<20)
+        #expect(list.count == 100 && list.completeness == .complete)
+        #expect(clock.waiting == 0)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aChangeHeardWhileAFailingReadRunsIsReadAfterThePace(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        log.failNextReadOfEveryID(with: NeverHappened(what: "the read"))
+        try await Self.readEveryID(of: list, log, clock) {
+            list.heard(Self.change())
+            list.prefetch(80..<90)
+        }
+        #expect(list.error != nil && list.count == 100)
+        let before = log.lists
+        try await LiveLists.quiet(log, list)
+        #expect(list.error != nil && log.lists == before && clock.waiting == 1)
+
+        clock.advance(by: Self.took * 10)
+        try await eventually("every ID was read") { log.lists == before + 1 && !list.isLoading }
+        #expect(list.error == nil && (80..<90).allSatisfy { list.item(at: $0) != nil })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func anUpdateThatNamesNoRowReadsWhatAFailedReadLeft(kind: CopyKind) async throws {
+        let (copy, list, log, clock) = try await Self.opened(kind)
+        log.failNextReadOfEveryID(with: NeverHappened(what: "the read"))
+        try await Self.readEveryID(of: list, log, clock)
+        #expect(list.error != nil && clock.waiting == 0)
+        clock.advance(by: Self.took * 10)
+        let before = log.lists
+
+        list.heard(CopyUpdate(reread: .parts(.init(queue: true)), connection: .local, lastSynced: nil))
+        try await eventually("every ID was read") { log.lists == before + 1 && !list.isLoading }
+        #expect(list.error == nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func releasingTheListEndsTheWait(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await LiveLists.notes(100, in: copy)
+        let (log, clock) = (ReadLog(), ManualClock())
+        do {
+            let list = LiveLists.open(copy, log, clock: clock)
+            try await LiveLists.settled(list, rows: 0..<20)
+            try await Self.readEveryID(of: list, log, clock)
+            list.heard(Self.change())
+            try await eventually("a read waits") { clock.waiting == 1 }
+        }
+        try await eventually("the wait ended") { clock.waiting == 0 }
+        await copy.close()
+    }
+
+    @Test func aRunOfChangesReachesEveryFollowerAndTheListInFarFewerUpdates() async throws {
+        let copy = try await CopyKind.real.open()
+        let made = try await LiveLists.notes(300, in: copy)
+        let followers = [UpdateCount(), UpdateCount()]
+        for follower in followers { follower.follow(copy) }
+        let sort = Sort(field: .property(name: "title"), direction: .ascending)
+        let list = LiveLists.open(copy, ReadLog(), sort: sort)
+        try await LiveLists.settled(list, rows: 0..<20)
+        try await eventually("the first updates") { followers.allSatisfy { $0.value == 1 } }
+
+        let started = ContinuousClock.now
+        for (index, id) in made.enumerated() { try await LiveLists.retitle(id, "z\(999 - index)", in: copy) }
+        try await eventually("every follower heard every change") {
+            followers.allSatisfy { $0.items == Set(made) }
+        }
+        let most = Int((ContinuousClock.now - started) / .milliseconds(100)) + 1
+        #expect(followers.allSatisfy { $0.value - 1 <= most })
+
+        try await eventually("the list shows the run") {
+            (0..<300).allSatisfy { list.id(at: $0) == made[299 - $0] }
+                && (0..<20).allSatisfy { list.item(at: $0)?.title == "z\(700 + $0)" }
+        }
         await copy.close()
     }
 }
