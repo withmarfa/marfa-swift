@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import MarfaTestSupport
 import Testing
 
 @testable import Marfa
