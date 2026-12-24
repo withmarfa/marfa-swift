@@ -78,11 +78,12 @@ struct ACopyDriverHydrating {
         func report(_ routes: NetworkRoute?...) { for route in routes { hear.withLock { $0 }?(route) } }
     }
 
-    static func route(_ interface: Int, through gateway: IPv4Address) -> NetworkRoute {
-        NetworkRoute(interface: interface, gateways: [.hostPort(host: .ipv4(gateway), port: .any)])
+    static func route(_ interfaces: Int..., through gateway: IPv4Address) -> NetworkRoute {
+        NetworkRoute(interfaces: interfaces, gateways: [.hostPort(host: .ipv4(gateway), port: .any)])
     }
 
     static let home = route(14, through: .loopback)
+    static let homeWithVPN = route(14, 23, through: .loopback)
     static let cable = route(9, through: .loopback)
     static let otherWiFi = route(14, through: .broadcast)
 
@@ -213,8 +214,9 @@ struct ACopyDriverHydrating {
         var routes = RouteChanges()
         let changes = [
             Self.home, Self.home, nil, nil, Self.home, Self.home, Self.cable, Self.cable, Self.home, Self.otherWiFi,
+            Self.home, Self.homeWithVPN, Self.homeWithVPN, Self.home,
         ].map { routes.hear($0) }
-        #expect(changes == [false, false, false, false, true, false, true, false, true, true])
+        #expect(changes == [false, false, false, false, true, false, true, false, true, true, true, true, false, true])
 
         var absent = RouteChanges()
         #expect([nil, Self.home].map { absent.hear($0) } == [false, true])
@@ -234,7 +236,7 @@ struct ACopyDriverHydrating {
         await rig.driver.close()
     }
 
-    @Test(arguments: [cable, otherWiFi])
+    @Test(arguments: [cable, otherWiFi, homeWithVPN])
     func anotherInterfaceOrGatewayCatchesUp(_ route: NetworkRoute) async throws {
         let rig = Self.rig()
         try await eventually("following") { rig.catchUps == 1 }

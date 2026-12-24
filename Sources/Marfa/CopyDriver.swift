@@ -55,7 +55,7 @@ public struct CopyHydration: Sendable, Hashable {
 /// drain that ran, unless the app names it through ``neverRelease(_:)``.
 ///
 /// It catches up at once when the Mac wakes and, on iOS, when the app returns to the foreground, and a second after the
-/// network comes back or starts to leave through another interface or gateway.
+/// network comes back or its interfaces or gateway change, as when a VPN connects.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made

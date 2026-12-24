@@ -28,9 +28,10 @@ final class PlatformWatch: Sendable {
     }
 }
 
-// The way out of this machine that a new connection prefers.
+// The ways out of this machine, the one a new connection prefers first. A VPN that carries only some addresses comes
+// after the interface that carries the rest.
 struct NetworkRoute: Sendable, Equatable {
-    var interface: Int?
+    var interfaces: [Int]
     var gateways: Set<NWEndpoint>
 }
 
@@ -41,7 +42,7 @@ extension NetworkRoute {
         let first = path.availableInterfaces.first
         // On macOS 27.2 an IPv4 gateway names no interface, so another interface's cannot be told apart.
         let gateways = path.gateways.filter { $0.interface == nil || $0.interface == first }
-        self.init(interface: first?.index, gateways: Set(gateways))
+        self.init(interfaces: path.availableInterfaces.map(\.index), gateways: Set(gateways))
     }
 }
 
