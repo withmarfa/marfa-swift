@@ -291,7 +291,7 @@ public final class LiveList {
             headOnly: ids.isEmpty && filters.limit == nil && filters.offset == nil, dropAll: taken.everything,
             changed: taken.changed, windows: windows, listed: ids, completeness: completeness, rows: rows,
             absent: absent)
-        if plan.relist { isLoading = true }
+        if isLoading != plan.relist { isLoading = plan.relist }
         let (reads, filters, sort) = (reads, filters, sort)
         let task = Task { @concurrent [weak self] in
             let result: Result<Outcome?, any Error>

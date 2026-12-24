@@ -623,6 +623,32 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func aReadOfRowsAloneIsNotLoading(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(300, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        let (everyID, releaseEveryID) = AsyncStream<Void>.makeStream()
+        let (rows, releaseRows) = AsyncStream<Void>.makeStream()
+        log.hold(idReadsUntil: everyID)
+        let lists = log.lists
+        let refreshing = Task { await list.refresh() }
+        try await eventually("the read of every ID is held") { log.lists == lists + 1 }
+
+        #expect(list.isLoading && list.item(at: 200) == nil)
+        log.hold(rowReadsUntil: rows)
+        let fetched = log.fetched.count
+        releaseEveryID.yield()
+        try await eventually("the read of the rows is held") { log.fetched.count > fetched }
+        #expect(!list.isLoading && list.item(at: 200) == nil)
+        releaseRows.yield()
+        await refreshing.value
+        #expect(list.item(at: 200) != nil)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func droppingTheListStopsItsWork(kind: CopyKind) async throws {
         let copy = try await kind.open()
         _ = try await Self.notes(5, in: copy)
