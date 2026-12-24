@@ -53,6 +53,7 @@ extension ACopyDriverHydrating {
         core.state.withLock { [writes] in $0.queued = writes }
         let rig = Self.rig(core)
         try await eventually("read") { rig.driver.standings.count == 2 }
+        try await eventually("following") { rig.driver.heard == .following }
         try await Self.flap(rig)
         #expect(rig.drains == 0)
         await rig.driver.close()
