@@ -9,6 +9,7 @@ import Testing
 final class ReadLog: Sendable {
     private struct State {
         var limits: [UInt32?] = []
+        var asked: [[String]] = []
         var fetched: [String] = []
         var gate: AsyncStream<Void>?
         var idGate: AsyncStream<Void>?
@@ -20,6 +21,7 @@ final class ReadLog: Sendable {
 
     var limits: [UInt32?] { state.withLock { $0.limits } }
     var lists: Int { limits.count }
+    var asked: [[String]] { state.withLock { $0.asked } }
     var fetched: [String] { state.withLock { $0.fetched } }
 
     func hold(rowReadsUntil gate: AsyncStream<Void>) { state.withLock { $0.gate = gate } }
@@ -31,29 +33,34 @@ final class ReadLog: Sendable {
     func failNextReadOfEveryID(with error: any Error) { state.withLock { $0.wholeFailure = error } }
 
     func reads(of copy: WorkingCopy) -> LiveListReads {
-        LiveListReads(
-            ids: { filters, sort in
-                let (gate, failure) = self.state.withLock { state -> (AsyncStream<Void>?, (any Error)?) in
-                    state.limits.append(filters.limit)
-                    defer { state.idGate = nil }
-                    guard filters.limit == nil else { return (state.idGate, nil) }
-                    defer { (state.wholeGate, state.wholeFailure) = (nil, nil) }
-                    return (state.wholeGate ?? state.idGate, state.wholeFailure)
-                }
-                let listed = try await copy.items.listIDs(filters, sort: sort)
-                if let gate { for await _ in gate { break } }
-                if let failure { throw failure }
-                return listed
-            },
-            rows: { ids in
-                let gate = self.state.withLock { state in
-                    state.fetched += ids
-                    defer { state.gate = nil }
-                    return state.gate
-                }
-                if let gate { for await _ in gate { break } }
-                return try await copy.items.get(ids, includingBin: true)
-            })
+        var reads = LiveListReads(copy: copy)
+        reads.ids = { filters, sort in
+            let (gate, failure) = self.state.withLock { state -> (AsyncStream<Void>?, (any Error)?) in
+                state.limits.append(filters.limit)
+                defer { state.idGate = nil }
+                guard filters.limit == nil else { return (state.idGate, nil) }
+                defer { (state.wholeGate, state.wholeFailure) = (nil, nil) }
+                return (state.wholeGate ?? state.idGate, state.wholeFailure)
+            }
+            let listed = try await copy.items.listIDs(filters, sort: sort)
+            if let gate { for await _ in gate { break } }
+            if let failure { throw failure }
+            return listed
+        }
+        reads.among = { ids, filters, sort in
+            self.state.withLock { $0.asked.append(ids) }
+            return try await copy.items.listIDs(among: ids, filters, sort: sort)
+        }
+        reads.rows = { ids in
+            let gate = self.state.withLock { state in
+                state.fetched += ids
+                defer { state.gate = nil }
+                return state.gate
+            }
+            if let gate { for await _ in gate { break } }
+            return try await copy.items.get(ids, includingBin: true)
+        }
+        return reads
     }
 }
 
@@ -320,39 +327,22 @@ struct LiveLists {
     @Test(arguments: CopyKind.allCases)
     func anEditToAVisibleRowReadsThatRowAndShowsIt(kind: CopyKind) async throws {
         let copy = try await kind.open()
-        let made = try await Self.notes(100, in: copy)
+        _ = try await Self.notes(100, in: copy)
         let log = ReadLog()
         let list = Self.open(copy, log)
         try await Self.settled(list, rows: 0..<20)
         let target = try #require(list.id(at: 3))
-        _ = made
         let (listsBefore, fetchedBefore) = (log.lists, log.fetched.count)
 
         try await Self.retitle(target, "changed", in: copy)
         try await eventually("the row shows the edit") { list.item(at: 3)?.title == "changed" }
 
-        #expect(log.lists == listsBefore + 1)
+        // The fake's own updates name no rows.
         let reread = Array(log.fetched[fetchedBefore...])
         switch kind {
-        case .real: #expect(reread == [target])
-        case .fake: #expect(Set(reread).contains(target))
+        case .real: #expect(log.lists == listsBefore && reread == [target])
+        case .fake: #expect(log.lists == listsBefore + 1 && reread.contains(target))
         }
-        await copy.close()
-    }
-
-    @Test func anEditToARowOutsideTheWindowReadsNoRow() async throws {
-        let copy = try await CopyKind.real.open()
-        _ = try await Self.notes(300, in: copy)
-        let log = ReadLog()
-        let list = Self.open(copy, log)
-        try await Self.settled(list, rows: 0..<20)
-        let far = try #require(list.id(at: 250))
-        let (listsBefore, fetchedBefore) = (log.lists, log.fetched.count)
-
-        try await Self.retitle(far, "changed", in: copy)
-        try await eventually("the ids were read again") { log.lists == listsBefore + 1 && !list.isLoading }
-
-        #expect(log.fetched.count == fetchedBefore)
         await copy.close()
     }
 
@@ -441,18 +431,17 @@ struct LiveLists {
         let copy = try await kind.open()
         _ = try await Self.notes(5, in: copy)
         let shrunk = Mutex<(gate: AsyncStream<Void>, count: Int)?>(nil)
-        let reads = LiveListReads(
-            ids: { filters, sort in
-                let listed = try await copy.items.listIDs(filters, sort: sort)
-                let taken = shrunk.withLock { state -> (gate: AsyncStream<Void>, count: Int)? in
-                    defer { state = nil }
-                    return state
-                }
-                guard let held = taken else { return listed }
-                for await _ in held.gate { break }
-                return Rows(Array(listed.rows.prefix(held.count)), completeness: listed.completeness)
-            },
-            rows: { ids in try await copy.items.get(ids, includingBin: true) })
+        var reads = LiveListReads(copy: copy)
+        reads.ids = { filters, sort in
+            let listed = try await copy.items.listIDs(filters, sort: sort)
+            let taken = shrunk.withLock { state -> (gate: AsyncStream<Void>, count: Int)? in
+                defer { state = nil }
+                return state
+            }
+            guard let held = taken else { return listed }
+            for await _ in held.gate { break }
+            return Rows(Array(listed.rows.prefix(held.count)), completeness: listed.completeness)
+        }
         let list = LiveList(copy, reads: reads)
         try await Self.settled(list, rows: 0..<5)
 
@@ -488,20 +477,22 @@ struct LiveLists {
         let copy = try await kind.open()
         let updates = UpdateCount()
         updates.follow(copy)
+        _ = try await Self.notes(1, in: copy)
         let log = ReadLog()
         let list = Self.open(copy, log)
-        try await Self.settled(list)
+        try await Self.settled(list, rows: 0..<1)
         try await Self.drained(updates, past: 0)
         let (gate, release) = AsyncStream<Void>.makeStream()
         log.hold(idReadsUntil: gate)
         let (before, mark) = (log.lists, updates.value)
 
-        _ = try await Self.notes(1_000, in: copy)
+        list.heard(CopyUpdate(reread: .everything, connection: .local, lastSynced: nil))
         try await eventually("a read is waiting on the gate") { log.lists > before }
+        _ = try await Self.notes(1_000, in: copy)
         try await Self.drained(updates, past: mark)
         #expect(log.lists == before + 1)
         release.yield()
-        try await eventually("every item is counted", within: 60) { list.count == 1_000 }
+        try await eventually("every item is counted", within: 60) { list.count == 1_001 }
         try await eventually("the list is idle") { !list.isLoading }
         #expect(log.lists == before + 2)
         try await Self.settled(list, rows: 0..<20)
@@ -529,22 +520,29 @@ struct LiveLists {
 
     @Test func aPartialAnswerIsReportedAndReadAgainWhenTheCopyIsWhole() async throws {
         let copy = try await CopyKind.real.open()
-        let made = try await Self.notes(3, in: copy)
-        let whole = Mutex(false)
-        let reads = LiveListReads(
-            ids: { filters, sort in
-                let listed = try await copy.items.listIDs(filters, sort: sort)
-                return Rows(listed.rows, completeness: whole.withLock { $0 } ? .complete : .partial)
-            },
-            rows: { ids in try await copy.items.get(ids, includingBin: true) })
+        _ = try await Self.notes(3, in: copy)
+        let completeness = Mutex(Completeness.partial)
+        var reads = LiveListReads(copy: copy)
+        reads.ids = { filters, sort in
+            let listed = try await copy.items.listIDs(filters, sort: sort)
+            return Rows(listed.rows, completeness: completeness.withLock { $0 })
+        }
+        reads.among = { ids, filters, sort in
+            var listed = try await copy.items.listIDs(among: ids, filters, sort: sort)
+            listed.completeness = completeness.withLock { $0 }
+            return listed
+        }
         let list = LiveList(copy, reads: reads)
         try await Self.settled(list, rows: 0..<3)
         #expect(list.completeness == .partial)
 
-        whole.withLock { $0 = true }
+        completeness.withLock { $0 = .complete }
         _ = try await ItemsOffline.note("more", in: copy)
         try await eventually("the list is whole") { list.completeness == .complete && list.count == 4 }
-        _ = made
+
+        completeness.withLock { $0 = .partial }
+        _ = try await ItemsOffline.note("filling", in: copy)
+        try await eventually("the list says the copy is filling") { list.completeness == .partial && list.count == 5 }
         await copy.close()
     }
 
@@ -778,8 +776,10 @@ struct LiveListFirstRows {
 struct LiveListPace {
     static let took = Duration.milliseconds(100)
 
-    static func change(_ items: [String] = ["another-item"]) -> CopyUpdate {
-        CopyUpdate(reread: .parts(.init(rows: ChangedRows(items: items))), connection: .local, lastSynced: nil)
+    // An update that costs a read of every ID, as every one that names the catalog does.
+    static func change(_ items: [String] = []) -> CopyUpdate {
+        CopyUpdate(
+            reread: .parts(.init(rows: ChangedRows(items: items), catalog: true)), connection: .local, lastSynced: nil)
     }
 
     // Reads after a quiet spell. The clock moves only while the read is held, so that read is the one that took `took`.

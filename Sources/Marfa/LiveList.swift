@@ -3,19 +3,13 @@ import Observation
 
 package struct LiveListReads: Sendable {
     package var ids: @Sendable (ListFilters, Sort?) async throws -> Rows<String>
+    package var among: @Sendable ([String], ListFilters, Sort?) async throws -> ListedAmong
     package var rows: @Sendable ([String]) async throws -> Rows<Item>
 
-    init(copy: WorkingCopy) {
+    package init(copy: WorkingCopy) {
         ids = { filters, sort in try await copy.items.listIDs(filters, sort: sort) }
+        among = { ids, filters, sort in try await copy.items.listIDs(among: ids, filters, sort: sort) }
         rows = { ids in try await copy.items.get(ids, includingBin: true) }
-    }
-
-    package init(
-        ids: @escaping @Sendable (ListFilters, Sort?) async throws -> Rows<String>,
-        rows: @escaping @Sendable ([String]) async throws -> Rows<Item>
-    ) {
-        self.ids = ids
-        self.rows = rows
     }
 }
 
@@ -26,9 +20,14 @@ package struct LiveListReads: Sendable {
 /// ``item(at:)`` or ``prefetch(_:)``, a window of rows plus a margin around it, so its cost follows the screen and not
 /// the list. A long list shows its first rows before it has read every ID; see ``completeness``.
 ///
-/// On a copy update it reads the IDs again when any item was added, removed or changed, since an edit can move an item
-/// or take it out of the filter, and reads again only the held rows the update names. After
-/// ``Reread/everything`` it reads the IDs again and the rows around the window, and drops the rows it held.
+/// On a copy update it asks the copy only about the items the update names, however long the list is: whether the list
+/// holds each one now, and beside which IDs. It then reads again the held rows among them. An update that names only
+/// items the list neither held nor gains reads no row and redraws nothing.
+///
+/// It reads every ID again where that can't settle the list: an item lands past the first 100 IDs, other than at the
+/// end or where it was; more than about 300 items changed at once; one item's change can move another, as a parent's can
+/// under `beneath`; the types changed; ``filters`` has a `limit` or an `offset`; or ``completeness`` is `.partial`.
+/// After ``Reread/everything`` it also drops the rows it held, and reads those around the window.
 ///
 /// When changes follow one another, the list rests between its reads: at least 100 milliseconds, and longer when a read
 /// takes longer, but never more than two seconds after a change. A change after a quiet spell is read at once.
@@ -60,7 +59,7 @@ public final class LiveList {
     /// It stays `.partial` when the read of every ID fails after the first rows were shown.
     public private(set) var completeness = Completeness.partial
 
-    /// Whether the IDs are being read for the first time or again.
+    /// Whether every ID is being read, for the first time or again.
     public private(set) var isLoading = true
 
     /// Why the last read failed, and `nil` after a read succeeds.
@@ -227,21 +226,19 @@ public final class LiveList {
         case .parts(let parts):
             pending.changed.formUnion(parts.rows.items)
             pending.changed.formUnion(parts.rows.removedItems)
+            if parts.catalog { pending.everyID = true }
             if pending.changed.count > Pending.limit { pending.everything = true }
         }
-        if Self.needsEveryID(after: update.reread) { pending.everyID = true }
+        if pending.everything { pending.everyID = true }
         guard pending.everyID || !pending.changed.isEmpty else { return }
         let latest = clock.now + Self.longestWait
         pending.readBy = min(pending.readBy ?? latest, latest)
         changed()
     }
 
-    nonisolated private static func needsEveryID(after reread: Reread) -> Bool {
-        switch reread {
-        case .everything: true
-        case .parts(let parts): !parts.rows.items.isEmpty || !parts.rows.removedItems.isEmpty || parts.catalog
-        }
-    }
+    package var isIdle: Bool { !schedule.running && pending.readBy == nil }
+
+    private var canPlaceChanges: Bool { completeness != .partial && filters.limit == nil && filters.offset == nil }
 
     private func readEveryIDAtOnce() {
         pending.everyID = true
@@ -261,16 +258,18 @@ public final class LiveList {
         var changed: Set<String>
         var windows: [Range<Int>]
         var listed: [String]
-        var held: [String: Item]
+        var completeness: Completeness
+        var rows: [String: Item]
         var absent: Set<String>
     }
 
     private struct Outcome {
-        var listed: [String]
+        var listed: [String]?
         var hasMore: Bool
-        var completeness: Completeness?
-        var fresh: [String: Item]
-        var missing: Set<String>
+        var completeness: Completeness
+        var rows: [String: Item]
+        var fresh: [String]
+        var absent: Set<String>
     }
 
     @discardableResult
@@ -287,13 +286,15 @@ public final class LiveList {
         let taken = takesChanges ? pending : .none
         if takesChanges { pending = .none }
         let plan = Plan(
-            began: now, takesChanges: takesChanges, relist: taken.everyID,
+            began: now, takesChanges: takesChanges,
+            relist: taken.everyID || !taken.changed.isEmpty && !canPlaceChanges,
             headOnly: ids.isEmpty && filters.limit == nil && filters.offset == nil, dropAll: taken.everything,
-            changed: taken.changed, windows: windows, listed: ids, held: rows, absent: absent)
+            changed: taken.changed, windows: windows, listed: ids, completeness: completeness, rows: rows,
+            absent: absent)
         if plan.relist { isLoading = true }
         let (reads, filters, sort) = (reads, filters, sort)
         let task = Task { @concurrent [weak self] in
-            let result: Result<Outcome, any Error>
+            let result: Result<Outcome?, any Error>
             do {
                 result = .success(try await Self.read(plan, reads, filters, sort))
             } catch {
@@ -313,11 +314,11 @@ public final class LiveList {
         }
     }
 
+    // `nil` where the changes can only be placed by reading every ID.
     nonisolated private static func read(_ plan: Plan, _ reads: LiveListReads, _ filters: ListFilters, _ sort: Sort?)
-        async throws -> Outcome
+        async throws -> Outcome?
     {
-        var listed = plan.listed
-        var completeness: Completeness?
+        var (listed, completeness, rows, absent) = (plan.listed, plan.completeness, plan.rows, plan.absent)
         var hasMore = false
         if plan.relist {
             var filters = filters
@@ -326,31 +327,51 @@ public final class LiveList {
             listed = answer.rows
             hasMore = plan.headOnly && listed.count >= Self.head
             completeness = hasMore ? .partial : answer.completeness
+            let ids = Set(listed)
+            rows = plan.dropAll ? [:] : rows.filter { ids.contains($0.key) }
+            absent = []
+        } else if !plan.changed.isEmpty {
+            guard let placed = try? await place(plan, reads, filters, sort) else { return nil }
+            listed = placed.listed
+            for id in placed.left { rows[id] = nil }
+            absent.subtract(plan.changed)
         }
-        let held = plan.dropAll ? [:] : plan.held
-        var wanted = Set<String>()
+        var fetching = plan.changed.filter { rows[$0] != nil }
         for window in plan.windows {
-            for index in near(window).clamped(to: listed.indices) { wanted.insert(listed[index]) }
+            for id in listed[near(window).clamped(to: listed.indices)] where rows[id] == nil && !absent.contains(id) {
+                fetching.insert(id)
+            }
         }
-        wanted = wanted.filter { held[$0] == nil || plan.changed.contains($0) }
-        if !plan.relist { wanted = wanted.filter { !plan.absent.contains($0) } }
-        let listedSet = plan.relist ? Set(listed) : []
-        let stale = held.keys.filter {
-            plan.changed.contains($0) && (!plan.relist || listedSet.contains($0))
-        }
-        let fetching = Array(wanted.union(stale))
-
-        var fresh: [String: Item] = [:]
-        for start in stride(from: 0, to: fetching.count, by: Self.batch) {
-            let chunk = Array(fetching[start..<min(fetching.count, start + Self.batch)])
-            for item in try await reads.rows(chunk).rows { fresh[item.id] = item }
+        let wanted = Array(fetching)
+        var fresh: [String] = []
+        for start in stride(from: 0, to: wanted.count, by: Self.batch) {
+            let chunk = Array(wanted[start..<min(wanted.count, start + Self.batch)])
+            for item in try await reads.rows(chunk).rows {
+                rows[item.id] = item
+                fresh.append(item.id)
+            }
         }
         return Outcome(
-            listed: listed, hasMore: hasMore, completeness: completeness, fresh: fresh,
-            missing: Set(fetching).subtracting(fresh.keys))
+            listed: listed == plan.listed ? nil : listed, hasMore: hasMore, completeness: completeness, rows: rows,
+            fresh: fresh, absent: absent.union(fetching.subtracting(fresh)))
     }
 
-    private func finishRead(_ number: Int, _ plan: Plan, _ result: Result<Outcome, any Error>) {
+    nonisolated private static func place(
+        _ plan: Plan, _ reads: LiveListReads, _ filters: ListFilters, _ sort: Sort?
+    ) async throws -> (listed: [String], left: Set<String>)? {
+        // Asked without the anchors, or one that is a parent or holds a part answers `everything` for every change.
+        let changed = try await reads.among(Array(plan.changed), filters, sort)
+        guard !changed.everything, changed.completeness == plan.completeness else { return nil }
+        guard !changed.ids.isEmpty || plan.listed.contains(where: plan.changed.contains) else {
+            return (plan.listed, [])
+        }
+        let placement = ListPlacement(of: plan.changed, in: plan.listed)
+        let answer = try await reads.among(placement.question(placing: changed.ids), filters, sort)
+        guard answer.completeness == plan.completeness, let listed = placement.list(answer.ids) else { return nil }
+        return (listed, plan.changed.subtracting(answer.ids))
+    }
+
+    private func finishRead(_ number: Int, _ plan: Plan, _ result: Result<Outcome?, any Error>) {
         guard schedule.end(number) != .obsolete else { return }
         if plan.takesChanges {
             let now = clock.now
@@ -358,34 +379,27 @@ public final class LiveList {
         }
         apply(plan, result)
         if startRead() { return }
-        isLoading = false
+        if isLoading { isLoading = false }
         finishWaiting()
     }
 
-    private func apply(_ plan: Plan, _ result: Result<Outcome, any Error>) {
+    private func apply(_ plan: Plan, _ result: Result<Outcome?, any Error>) {
         switch result {
-        case .success(let outcome):
-            if plan.relist {
-                if ids != outcome.listed { ids = outcome.listed }
-                if let completeness = outcome.completeness, self.completeness != completeness {
-                    self.completeness = completeness
-                }
-                absent = []
-            }
-            let listed = plan.relist ? Set(outcome.listed) : nil
-            var kept = plan.dropAll ? [:] : rows
-            if let listed { kept = kept.filter { listed.contains($0.key) } }
-            for (id, item) in outcome.fresh where listed?.contains(id) ?? true {
-                kept[id] = item
-                lastUse[id] = readsStarted
-            }
-            absent.formUnion(outcome.missing)
-            if plan.dropAll || !outcome.fresh.isEmpty || kept.count != rows.count {
-                rows = trimmed(kept)
+        case .success(let outcome?):
+            if let listed = outcome.listed { ids = listed }
+            if completeness != outcome.completeness { completeness = outcome.completeness }
+            absent = outcome.absent
+            if plan.dropAll || !outcome.fresh.isEmpty || outcome.rows.count != rows.count {
+                for id in outcome.fresh { lastUse[id] = readsStarted }
+                rows = trimmed(outcome.rows)
                 lastUse = lastUse.filter { rows[$0.key] != nil }
             }
             if error != nil { error = nil }
             if outcome.hasMore { readEveryIDAtOnce() }
+        case .success(nil):
+            asked = asked ?? plan.windows.dropFirst().first
+            pending.changed.formUnion(plan.changed)
+            readEveryIDAtOnce()
         case .failure(let failure):
             pending.everyID = pending.everyID || plan.relist
             pending.everything = pending.everything || plan.dropAll
