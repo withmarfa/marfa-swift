@@ -20,7 +20,8 @@ extension ACopyDriverHydrating {
         await rig.driver.hold()
         _ = try await rig.driver.write { _ in }
         rig.clock.advance(by: retry)
-        rig.paths.satisfy()
+        rig.paths.report(Self.home, Self.cable)
+        try await rig.settle()
         await rig.driver.sendNow()
         #expect(await rig.driver.catchUpNow() == nil)
         // Long enough for a drain or a fill to show, as they do after `resume()` below.

@@ -7,6 +7,15 @@ import Testing
 
 @testable import Marfa
 
+extension Lifecycle.Pace {
+    // For a test that moves the copy's clock itself: no update waits for that clock.
+    static let tellingAtOnce = {
+        var pace = standard
+        pace.betweenUpdates = .zero
+        return pace
+    }()
+}
+
 func temporaryStore() -> URL {
     TestRun.folder.appending(path: "marfa-\(UUID()).sqlite")
 }
@@ -162,6 +171,8 @@ final class FakeCore: Core, @unchecked Sendable {
         var catchUpFails: MarfaCore.MarfaError?
         var catchUpScript: [(hold: DispatchSemaphore?, fails: MarfaCore.MarfaError?)] = []
         var catchUps = 0
+        var statuses = 0
+        var statusFails: MarfaCore.MarfaError?
         var statusGate: DispatchSemaphore?
         var heldStatuses = 0
         var drains = 0
@@ -471,7 +482,9 @@ final class FakeCore: Core, @unchecked Sendable {
     }
 
     override func status() throws -> MarfaCore.Status {
-        let (slice, origin, instance, hydration, held) = state.withLock { state in
+        let (slice, origin, instance, hydration, held) = try state.withLock { state in
+            state.statuses += 1
+            if let failure = state.statusFails { throw failure }
             defer { state.statusGate = nil }
             return (state.slice, state.serverOrigin, state.instanceId, state.hydration, state.statusGate)
         }
@@ -969,72 +982,6 @@ final class OwnServer: Sendable {
         for await code in ended { status = code }
         try #require(status == 0, "\(name) exited \(status)")
         return String(decoding: printed, as: UTF8.self)
-    }
-}
-
-final class ManualClock: Clock, Sendable {
-    struct Instant: InstantProtocol, Sendable {
-        var offset: Duration
-
-        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
-        func duration(to other: Instant) -> Duration { other.offset - offset }
-        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
-    }
-
-    private struct Waiter {
-        let id: Int
-        let deadline: Instant
-        let continuation: CheckedContinuation<Void, any Error>
-    }
-
-    private struct State {
-        var now = Instant(offset: .zero)
-        var nextId = 0
-        var waiters: [Waiter] = []
-        var requested: [Duration] = []
-    }
-
-    private let state = Mutex(State())
-
-    var now: Instant { state.withLock { $0.now } }
-    var minimumResolution: Duration { .zero }
-
-    var requested: [Duration] { state.withLock { $0.requested } }
-
-    var waiting: Int { state.withLock { $0.waiters.count } }
-
-    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
-        let id = state.withLock { state -> Int in
-            state.nextId += 1
-            state.requested.append(state.now.duration(to: deadline))
-            return state.nextId
-        }
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let outcome = state.withLock { state -> Result<Void, any Error>? in
-                    if Task.isCancelled { return .failure(CancellationError()) }
-                    if deadline <= state.now { return .success(()) }
-                    state.waiters.append(Waiter(id: id, deadline: deadline, continuation: continuation))
-                    return nil
-                }
-                if let outcome { continuation.resume(with: outcome) }
-            }
-        } onCancel: {
-            let waiter = state.withLock { state in
-                state.waiters.firstIndex { $0.id == id }.map { state.waiters.remove(at: $0) }
-            }
-            waiter?.continuation.resume(throwing: CancellationError())
-        }
-    }
-
-    func advance(by duration: Duration) {
-        let due = state.withLock { state -> [Waiter] in
-            state.now = state.now.advanced(by: duration)
-            let due = state.waiters.filter { $0.deadline <= state.now }
-            state.waiters.removeAll { $0.deadline <= state.now }
-            return due
-        }
-        for waiter in due { waiter.continuation.resume() }
     }
 }
 

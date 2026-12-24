@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 import MarfaCore
+import MarfaTestSupport
 import Synchronization
 import Testing
 
@@ -137,7 +138,8 @@ struct ADrainUnderAnOldKey {
         let new = FakeCore.writer()
         let clock = ManualClock()
         let copy = WorkingCopy(
-            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, refillClock: .init(clock))
+            holder: CoreHolder(old, reopen: { _ in new }), hasServer: true, syncPace: .tellingAtOnce,
+            refillClock: .init(clock))
         let updates = Updates(copy.updates())
         try await eventually("following") { updates.connection == .following }
         return Following(old: old, new: new, copy: copy, clock: clock, updates: updates)
@@ -290,7 +292,8 @@ struct ADrainUnderAnOldKey {
         let clock = ManualClock()
         let room = CoreQueue(limit: 2)
         let copy = WorkingCopy(
-            holder: CoreHolder(old, reopen: { _ in new }, blocking: room), hasServer: true, refillClock: .init(clock))
+            holder: CoreHolder(old, reopen: { _ in new }, blocking: room), hasServer: true, syncPace: .tellingAtOnce,
+            refillClock: .init(clock))
         let updates = Updates(copy.updates())
         try await eventually("following") { updates.connection == .following }
         new.state.withLock { $0.drained = report(undelivered: 1) }

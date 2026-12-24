@@ -52,8 +52,10 @@ public struct CopyHydration: Sendable, Hashable {
 ///
 /// It drains the queue a short while after the last write made through it, and at once when a hydration it runs
 /// succeeds or the copy starts following with a write to send. It releases a write blocked on a spent key once after a
-/// drain that ran, unless the app names it through ``neverRelease(_:)``, and catches up at once when the network path
-/// becomes satisfied, when the Mac wakes, and on iOS when the app returns to the foreground.
+/// drain that ran, unless the app names it through ``neverRelease(_:)``.
+///
+/// It catches up at once when the Mac wakes and, on iOS, when the app returns to the foreground, and a second after the
+/// network comes back or its interfaces or gateway change, as when a VPN connects.
 ///
 /// Write through ``update(_:_:)``, ``updateAsRead(_:_:)`` and ``write(_:)``, and read through ``item(_:)``. Each call
 /// queues its write on the copy at once, as the copy's own call does, so the queue holds every write the app has made
@@ -85,9 +87,11 @@ public final class CopyDriver: Sendable {
         var drainDelay: Duration
         var firstHydrationWait: Duration
         var mostHydrationWait: Duration
+        var routeSettle: Duration
 
         static let standard = Pace(
-            drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5), mostHydrationWait: .seconds(300))
+            drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5), mostHydrationWait: .seconds(300),
+            routeSettle: .seconds(1))
     }
 
     private struct Hydrating {
@@ -147,6 +151,10 @@ public final class CopyDriver: Sendable {
         var keptAnswered: Set<String> = []
         var naming = 0
         var catchingUp = false
+        // A signal that came during a catch-up, which may be waiting on a connection the signal says is gone.
+        var catchUpAgain = false
+        var routes = RouteChanges()
+        var routeSettling: Task<Void, Never>?
         var holds = 0
         var following: Task<Void, Never>?
         var watchers: [PlatformWatch] = []
@@ -263,6 +271,7 @@ public final class CopyDriver: Sendable {
             state.following?.cancel()
             state.hydrating.retry?.cancel()
             state.draining.timer?.cancel()
+            state.routeSettling?.cancel()
             for watcher in state.watchers { watcher.stop() }
         }
     }
@@ -916,34 +925,63 @@ public final class CopyDriver: Sendable {
     /// call is already catching up, when the server refused the key, or while the driver is held.
     @discardableResult
     public func catchUpNow() async -> Date? {
+        guard await catchUp() else { return nil }
+        return try? await copy.status().lastSynced
+    }
+
+    // Says whether the copy caught up.
+    private func catchUp() async -> Bool {
         let (connection, hydrationFailing) = state.withLock { state -> (CopyConnection?, Bool) in
             guard !state.closed, state.holds == 0, !state.catchingUp else { return (nil, false) }
             state.catchingUp = true
             return (state.connection, state.hydrating.attempts > 0)
         }
-        guard let connection else { return nil }
-        defer { state.withLock { $0.catchingUp = false } }
+        guard let connection else { return false }
+        defer {
+            let again = state.withLock { state in
+                defer { (state.catchingUp, state.catchUpAgain) = (false, false) }
+                return state.catchUpAgain
+            }
+            if again { Task { await catchUp() } }
+        }
         await sendNow()
         switch connection {
-        case .keyRefused, .closed: return nil
+        case .keyRefused, .closed: return false
         case .needsHydration:
             state.withLock { $0.hydrating.notBefore = nil }
             hydrateIfNeeded()
-            return nil
+            return false
         case .offline where hydrationFailing:
             state.withLock { $0.hydrating.notBefore = nil }
             hydrateIfNeeded(retryingNow: true)
-            return nil
+            return false
         default:
-            guard (try? await copy.catchUp()) != nil else { return nil }
-            return try? await copy.status().lastSynced
+            return (try? await copy.catchUp()) != nil
         }
     }
 
     func hear(_ signal: PlatformSignal) async {
         switch signal {
         case .resigned: await sendNow()
-        case .reachable: await catchUpNow()
+        case .reachable:
+            let running = state.withLock { state in
+                state.catchUpAgain = state.catchingUp
+                return state.catchingUp
+            }
+            if !running { _ = await catchUp() }
+        }
+    }
+
+    func hear(_ route: NetworkRoute?) {
+        state.withLock { state in
+            // A change during the wait does not start it again, or a network that keeps changing would never catch up.
+            guard state.routes.hear(route), !state.closed, state.routeSettling == nil else { return }
+            state.routeSettling = Task { [weak self, clock, pace] in
+                do { try await clock.sleep(for: pace.routeSettle) } catch { return }
+                guard let self else { return }
+                self.state.withLock { $0.routeSettling = nil }
+                await hear(.reachable)
+            }
         }
     }
 
@@ -973,7 +1011,8 @@ public final class CopyDriver: Sendable {
         await waitUntil { !$0.draining.running }
         let (tasks, watchers, sinks, waiters) = state.withLock { state in
             state.closed = true
-            let tasks = [state.following, state.hydrating.retry, state.draining.timer].compactMap { $0 }
+            let tasks = [state.following, state.hydrating.retry, state.draining.timer, state.routeSettling]
+                .compactMap { $0 }
             let sinks = Array(state.countSinks.values)
             state.countSinks = [:]
             defer { state.idleWaiters = [] }

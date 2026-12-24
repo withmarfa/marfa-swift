@@ -69,6 +69,73 @@ struct ListIDs {
 }
 
 @Suite(.timeLimit(.minutes(1)))
+struct ListIDsAmong {
+    @Test(arguments: CopyKind.allCases)
+    func theItemsNamedComeInTheOrderOfTheListAndNoOther(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        var made: [String] = []
+        for index in 0..<6 {
+            made.append(
+                try await ItemsOffline.note(
+                    "n\(index)", in: copy, tags: index == 5 ? [] : ["keep"], at: "2026-03-0\(6 - index)T00:00:00Z"))
+        }
+        _ = try await copy.items.delete(made[4])
+        let named = [made[5], made[0], made[4], "absent", made[3], made[0]]
+        let filters = ListFilters(tags: ["keep"])
+        for sort in [nil, Sort(field: .occurredAt, direction: .ascending)] {
+            let listed = try await copy.items.listIDs(among: named, filters, sort: sort)
+            let ids = try await copy.items.listIDs(filters, sort: sort).rows
+            #expect(listed == ListedAmong(ids: ids.filter([made[0], made[3]].contains)))
+        }
+        #expect(try await copy.items.listIDs(among: []) == ListedAmong(ids: []))
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aListWhereOneItemCanMoveAnotherSaysToReadEverything(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        let parent = try await ItemsOffline.note("parent", in: copy)
+        let child = try await ItemsOffline.note("child", in: copy)
+        _ = try await copy.edges.create(from: parent, to: child, type: "parent-of")
+        func everything(_ id: String, _ filters: ListFilters) async throws -> Bool {
+            try await copy.items.listIDs(among: [id], filters).everything
+        }
+
+        #expect(try await everything(parent, ListFilters(beneath: parent)))
+        #expect(try await !everything(child, ListFilters(beneath: parent)))
+        #expect(try await !everything(parent, ListFilters()))
+        #expect(try await everything(child, ListFilters(limit: 5)))
+        #expect(try await everything(child, ListFilters(offset: 1)))
+        await copy.close()
+    }
+
+    @Test func aFilterThatNamesPartSaysToReadEverythingForAnItemThatHoldsOne() async throws {
+        let copy = try await CopyKind.real.open()
+        let host = try await ItemsOffline.note("host", in: copy)
+        let part = try await ItemsOffline.note("part", in: copy)
+        _ = try await copy.edges.create(from: part, to: host, type: "attached-to")
+        let filters = ListFilters(filter: "part eq false")
+        #expect(try await copy.items.listIDs(among: [host], filters) == ListedAmong(ids: [host], everything: true))
+        #expect(try await copy.items.listIDs(among: [part], filters) == ListedAmong(ids: []))
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func moreThanAThousandIDsAndAListTheCopyRefusesAreRefused(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        #expect(try await copy.items.listIDs(among: Array(repeating: "absent", count: 1_000)).ids.isEmpty)
+        await #expect {
+            try await copy.items.listIDs(among: Array(repeating: "absent", count: 1_001))
+        } throws: { error in
+            if case .validation(let code, _, _, _)? = error as? MarfaError { code == "validation_error" } else { false }
+        }
+        let sort = Sort(field: .property(name: "Bad Name"), direction: .ascending)
+        await #expect(throws: MarfaError.self) { try await copy.items.listIDs(among: [], sort: sort) }
+        await copy.close()
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
 struct TagCounts {
     @Test(arguments: CopyKind.allCases)
     func tagsCountActiveItemsMostCarriedFirstThenByTagInByteOrder(kind: CopyKind) async throws {

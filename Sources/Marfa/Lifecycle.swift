@@ -165,10 +165,11 @@ final class Lifecycle: Sendable {
         var slow: Duration
         var synced: Duration
         var progress: Duration
+        var betweenUpdates: Duration
 
         static let standard = Pace(
             first: .seconds(5), most: .seconds(300), settle: .seconds(300), slow: .seconds(300), synced: .seconds(30),
-            progress: .milliseconds(500))
+            progress: .milliseconds(500), betweenUpdates: .milliseconds(100))
     }
 
     static let rowLimit = 1_000
@@ -194,6 +195,8 @@ final class Lifecycle: Sendable {
         var pending: Pending
         var cursor: ChangeCursor?
         var told: CopyUpdate?
+        var restUntil = Duration.zero
+        var rest: Task<Void, Never>?
         var finished = false
         #if DEBUG
         var scripted: [CopyUpdate] = []
@@ -214,6 +217,10 @@ final class Lifecycle: Sendable {
         var fill: FillProgress?
         var lastSynced: Date?
         var syncedReadAt: Duration?
+        // `syncs` moves each time the sync time may have, and `syncsRead` is the value `lastSynced` was read for.
+        var syncs = 0
+        var syncsRead = 0
+        var syncRead: (syncs: Int, task: Task<Date??, Never>)?
         var closed = false
         // At least one consumer is held, so the lifecycle holds a stream of the feed.
         var active = false
@@ -304,7 +311,10 @@ final class Lifecycle: Sendable {
         continuation.onTermination = { [weak self] _ in self?.leave(id) }
         let follows = self.follows
         let starts = locked { state -> (run: Int, epoch: Int, claim: UUID?)? in
-            state.consumers[id] = Consumer(signal: continuation, pending: Pending(everything: true))
+            // The followers marked at the last sync may still rest, so its time may not be read yet.
+            let synced = state.syncsRead != state.syncs
+            state.consumers[id] = Consumer(
+                signal: continuation, pending: Pending(everything: true, synced: synced))
             state.signals.append(continuation)
             guard !state.closed, !state.active else { return nil }
             state.active = true
@@ -364,7 +374,7 @@ final class Lifecycle: Sendable {
 
     private func leave(_ id: UUID) {
         locked { state in
-            state.consumers[id] = nil
+            if let rest = state.consumers.removeValue(forKey: id)?.rest { state.canceled.append(rest) }
             guard state.consumers.isEmpty, state.active else { return }
             state.active = false
             state.run += 1
@@ -386,14 +396,13 @@ final class Lifecycle: Sendable {
     func take(_ id: UUID) async -> Take {
         enum Claim {
             case finished
+            case resting
             case closed(CopyUpdate)
             case scripted(CopyUpdate)
             case read(Pending, ChangeCursor?, CopyUpdate)
         }
         let claim = locked { state -> Claim in
             guard var consumer = state.consumers[id], !consumer.finished else { return .finished }
-            let pending = consumer.pending
-            consumer.pending = Pending()
             if state.closed {
                 consumer.finished = true
                 state.signals.append(consumer.signal)
@@ -405,12 +414,19 @@ final class Lifecycle: Sendable {
             if !consumer.scripted.isEmpty {
                 let update = consumer.scripted.removeFirst()
                 consumer.told = update
-                consumer.pending = pending
                 state.signals.append(consumer.signal)
                 state.consumers[id] = consumer
                 return .scripted(update)
             }
             #endif
+            let rest = consumer.restUntil - clock.now
+            if rest > .zero {
+                if consumer.rest == nil { consumer.rest = wake(id, after: rest) }
+                state.consumers[id] = consumer
+                return .resting
+            }
+            let pending = consumer.pending
+            consumer.pending = Pending()
             state.consumers[id] = consumer
             // Taken with the marks, so an update never tells a state ahead of the changes it names.
             let told = CopyUpdate(
@@ -420,6 +436,7 @@ final class Lifecycle: Sendable {
         let (pending, cursor, claimed): (Pending, ChangeCursor?, CopyUpdate)
         switch claim {
         case .finished: return .finished
+        case .resting: return .nothing
         case .closed(let update), .scripted(let update): return .update(update)
         case .read(let marks, let held, let state): (pending, cursor, claimed) = (marks, held, state)
         }
@@ -449,16 +466,10 @@ final class Lifecycle: Sendable {
                 next = nil
             }
         }
-        var synced: Date??
-        if pending.synced {
-            if let status = try? await holder.run({ core in Status(try core.status()) }) {
-                synced = .some(status.lastSynced)
-            }
-        }
+        let synced = pending.synced ? await readLastSynced() : nil
 
         return locked { state -> Take in
             guard var consumer = state.consumers[id], !consumer.finished else { return .finished }
-            if let synced { state.lastSynced = synced }
             consumer.cursor = next
             let update = CopyUpdate(
                 reread: reread, connection: claimed.connection, fill: claimed.fill,
@@ -471,8 +482,45 @@ final class Lifecycle: Sendable {
                 return .nothing
             }
             consumer.told = update
+            consumer.restUntil = clock.now + pace.betweenUpdates
             state.consumers[id] = consumer
             return .update(update)
+        }
+    }
+
+    // The core counts every item to answer a status, so one read serves every consumer told of the same sync. A read
+    // that failed answers `nil` and is not kept.
+    private func readLastSynced() async -> Date?? {
+        let (known, reading) = locked { state -> (Date??, Task<Date??, Never>?) in
+            if state.syncsRead == state.syncs { return (.some(state.lastSynced), nil) }
+            let syncs = state.syncs
+            if let reading = state.syncRead, reading.syncs == syncs { return (nil, reading.task) }
+            let reading = Task { [self] in
+                let status = try? await holder.run { core in Status(try core.status()) }
+                return locked { state -> Date?? in
+                    if state.syncRead?.syncs == syncs { state.syncRead = nil }
+                    guard let status else { return nil }
+                    if syncs > state.syncsRead { (state.syncsRead, state.lastSynced) = (syncs, status.lastSynced) }
+                    return .some(status.lastSynced)
+                }
+            }
+            state.syncRead = (syncs, reading)
+            return (nil, reading)
+        }
+        guard let reading else { return known }
+        return await reading.value
+    }
+
+    // The signal of a change that came during the rest is spent by then, so the consumer is signaled again.
+    private func wake(_ id: UUID, after rest: Duration) -> Task<Void, Never> {
+        Task { [weak self, clock] in
+            do { try await clock.sleep(for: rest) } catch { return }
+            self?.locked { state in
+                guard var consumer = state.consumers[id] else { return }
+                consumer.rest = nil
+                state.signals.append(consumer.signal)
+                state.consumers[id] = consumer
+            }
         }
     }
 
@@ -609,6 +657,7 @@ final class Lifecycle: Sendable {
     // `epoch` is `nil` for the app's own call, which gives `keyEpoch` read when the call began.
     func pulled(epoch: Int? = nil, keyEpoch: Int? = nil, began: Int? = nil) {
         let retake = locked { state -> (run: Int, claim: UUID)? in
+            state.syncs += 1
             guard state.active, !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
                 keyEpoch == nil || keyEpoch == state.keyEpoch, state.connection != .local
             else { return nil }
@@ -791,7 +840,10 @@ final class Lifecycle: Sendable {
             case .server:
                 let now = clock.now
                 let synced = state.syncedReadAt.map { now - $0 >= pace.synced } ?? true
-                if synced { state.syncedReadAt = now }
+                if synced {
+                    state.syncedReadAt = now
+                    state.syncs += 1
+                }
                 mark(&state) {
                     $0.rows = true
                     if synced { $0.synced = true }

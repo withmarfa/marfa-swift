@@ -291,6 +291,9 @@ public final class WorkingCopy: Sendable {
     /// The first update asks to read everything and says the copy's ``CopyConnection``. Each later one names what changed,
     /// or is ``Reread/everything`` when more than 1,000 items, edges or tables changed. Iterate the sequence once.
     ///
+    /// A run of changes is told as one update: after an update, the next one comes no sooner than 100 milliseconds
+    /// later and names every change made meanwhile. A change after a quiet spell is told at once.
+    ///
     /// While any sequence is held, a writer with a server follows the server's events, as a held ``changes()`` stream
     /// makes it, and retries a failed catch-up or an undelivered drain on its own; a ``CopyDriver`` drains after
     /// the writes made through it, and without one the app drains after its own writes.

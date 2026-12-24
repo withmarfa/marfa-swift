@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import MarfaTestSupport
 import MarfaTesting
 import Synchronization
 import Testing
@@ -20,7 +21,8 @@ struct ACopyDriver {
         ], titleField: "title", bodyField: "body")
 
     static let pace = CopyDriver.Pace(
-        drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5), mostHydrationWait: .seconds(300))
+        drainDelay: .milliseconds(600), firstHydrationWait: .seconds(5), mostHydrationWait: .seconds(300),
+        routeSettle: .seconds(1))
 
     struct Rig {
         let fake: FakeCopy
