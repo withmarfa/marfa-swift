@@ -337,3 +337,34 @@ struct ADrainUnderAnOldKey {
         await run.copy.close()
     }
 }
+
+extension ADrainUnderAnOldKey {
+    @Test(arguments: [true, false])
+    func aDrainRefusedBeforeAFillDoesNotUndoTheFillThatEndedSince(filled: Bool) async throws {
+        let core = FakeCore.writer()
+        core.state.withLock {
+            $0.hydration = .never
+            $0.hydrationCompletes = true
+            $0.drainRefusedUntilWhole = true
+        }
+        let copy = ALifecycle.copy(core, ManualClock())
+        let updates = Updates(copy.updates())
+        try await eventually("needs a fill") { updates.connection == .needsHydration(nil) }
+        let report = HeldReport(on: copy.lifecycle)
+        defer { report.release() }
+        let draining = Task { try await copy.queue.drain() }
+        try await eventually("the refusal arrived") { report.isHeld }
+        if filled {
+            _ = try await copy.hydrate(types: ["*"], tier: .all)
+            try await eventually("following") { copy.lifecycle.connection == .following }
+        }
+
+        report.release()
+
+        await #expect(throws: Marfa.MarfaError.self) { try await draining.value }
+        // The witness: with no fill since, the same refusal is told.
+        #expect(copy.lifecycle.connection == (filled ? .following : .needsHydration(.noCursor(message: "no cursor"))))
+        updates.cancel()
+        await copy.close()
+    }
+}

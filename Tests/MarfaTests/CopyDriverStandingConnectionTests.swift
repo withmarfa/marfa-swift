@@ -64,7 +64,8 @@ extension ACopyDriverStanding {
         rig.fake.sendUpdate(CopyUpdate(reread: .parts(Reread.Parts()), connection: .following))
         try await eventually("the standings went back") { rig.driver.standings == sending }
         try await eventually("the stream told it") { told.withLock { $0 } > heard }
-        #expect(rig.driver.counts == counts)
+        // The driver drains as the copy follows again, and the drain marks the second write as waiting.
+        try await eventually("drained") { rig.driver.counts == SyncCounts(unsent: 2, waiting: 1) }
         listening.cancel()
     }
 

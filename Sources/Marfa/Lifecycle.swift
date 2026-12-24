@@ -229,7 +229,7 @@ final class Lifecycle: Sendable {
         var needsHydration = false
         // Why the copy last needed a hydration, so the end of an `.offline` wait can say it again.
         var needed: MarfaError?
-        // Lets a first status read tell that a pull completed while it was being taken, which makes it stale.
+        // Lets a first status read and a refused drain tell that a pull completed since they began.
         var pulls = 0
         // The stream held or being taken, so no second one is taken beside it.
         var streamClaim: UUID?
@@ -247,6 +247,10 @@ final class Lifecycle: Sendable {
         var fills = 0
         var signals: [AsyncStream<Void>.Continuation] = []
         var canceled: [Task<Void, Never>] = []
+
+        var keyRefused: Bool {
+            if case .keyRefused = connection { true } else { false }
+        }
     }
 
     private let holder: CoreHolder
@@ -312,7 +316,8 @@ final class Lifecycle: Sendable {
             state.mustPull = false
             state.needsHydration = false
             state.needed = nil
-            state.connection = follows ? .connecting : .local
+            // A refused key outlives the sequences.
+            if !state.keyRefused { state.connection = follows ? .connecting : .local }
             if state.fills > 0 { startProgress(&state) }
             return (state.run, state.epoch, claimStream(&state))
         }
@@ -329,12 +334,12 @@ final class Lifecycle: Sendable {
     var keyEpoch: Int { state.withLock { $0.keyChanging ? -1 : $0.keyEpoch } }
 
     // Read under a lease: `keyReplaced()` runs after the old core's leases end and before any lease on the new core
-    // begins, so this is the key epoch of the core the call runs on, however late it is read.
-    var leasedKeyEpoch: Int {
+    // begins, so this holds the key epoch of the core the call runs on, however late it is read.
+    var leased: (keyEpoch: Int, pulls: Int) {
         #if DEBUG
         leasing.withLock { $0 }?()
         #endif
-        return state.withLock { $0.keyEpoch }
+        return state.withLock { ($0.keyEpoch, $0.pulls) }
     }
 
     var connection: CopyConnection { state.withLock { $0.connection } }
@@ -563,7 +568,8 @@ final class Lifecycle: Sendable {
     }
 
     private func begin(_ epoch: Int) async {
-        let seen = locked { $0.pulls }
+        let (seen, refused) = locked { ($0.pulls, $0.keyRefused) }
+        if refused { return }
         let hydration = try? await holder.run { core in Hydration(try core.status().hydration) }
         switch hydration {
         case .never?, .inProgress?, .expired?:
@@ -625,9 +631,14 @@ final class Lifecycle: Sendable {
     func failed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, claim: UUID? = nil) {
         let error = error as? MarfaError ?? .store(message: "\(error)")
         locked { state in
-            guard state.active, !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
+            guard !state.closed, !state.keyChanging, epoch == nil || epoch == state.epoch,
                 keyEpoch == nil || keyEpoch == state.keyEpoch, claim == nil || state.streamClaim == claim
             else { return }
+            guard state.active else {
+                // The next sequence starts from this, so a refusal met while none is held is still told.
+                if epoch == nil, follows, error.isKeyRefusal { state.connection = .keyRefused(error) }
+                return
+            }
             guard follows else {
                 // Only a reader's watch, ended on a fault, fails here.
                 guard epoch != nil, reads, Self.failure(error) != .ignored else { return }
@@ -635,11 +646,9 @@ final class Lifecycle: Sendable {
                 scheduleRetake(&state, after: backoff(&state, retryAfter: Self.retryAfter(error)))
                 return
             }
-            if epoch == nil {
-                if Self.causedByCaller(error) { return }
-                // A refused key stands until a new one, whatever else a call found.
-                if case .keyRefused = state.connection { return }
-            }
+            if epoch == nil, Self.causedByCaller(error) { return }
+            // The core's stream, finding the copy the refusal expired, fails for that instead.
+            if state.keyRefused { return }
             switch Self.failure(error) {
             case .ignored:
                 return
@@ -764,7 +773,6 @@ final class Lifecycle: Sendable {
     // A change told before a key change that has since begun still names rows to read again, but its word on the
     // connection is dropped (`suspensions` is `Feed.suspensionCount` when the core told it).
     private func heard(_ change: Change, run: Int? = nil, claim: UUID? = nil, suspensions: Int? = nil) {
-        let stale = suspensions.map { $0 != feed.suspensionCount } ?? false
         var pulled = false
         var failure: MarfaError?
         var drain: Result<DrainReport, MarfaError>?
@@ -772,6 +780,8 @@ final class Lifecycle: Sendable {
             guard run == nil || state.run == run, claim == nil || state.streamClaim == claim, state.active else {
                 return nil
             }
+            // Asked under the lock, so no key change lands between the answer and what is done with it.
+            let stale = suspensions.map { state.keyChanging || $0 != feed.suspensionCount } ?? false
             switch change.origin {
             case .local, .answered:
                 mark(&state) {
@@ -900,20 +910,22 @@ final class Lifecycle: Sendable {
         }
     }
 
-    func drainFailed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil) {
+    func drainFailed(_ error: any Error, epoch: Int? = nil, keyEpoch: Int? = nil, pulls: Int? = nil) {
         guard let error = error as? MarfaError else { return }
         #if DEBUG
         reporting.withLock { $0 }?()
         #endif
         locked { state in
             guard state.active, !state.closed, !state.keyChanging, state.connection != .local,
-                epoch == nil || epoch == state.epoch, keyEpoch == nil || keyEpoch == state.keyEpoch
+                epoch == nil || epoch == state.epoch, keyEpoch == nil || keyEpoch == state.keyEpoch, !state.keyRefused
             else { return }
             if error.isKeyRefusal {
                 cancelDrain(&state)
                 cancelRetry(&state)
                 set(&state, .keyRefused(error))
             } else if error.isHydrationNeeded {
+                // A refusal newer than the pull is dropped too: the core's stream, which each pull reopens, tells it.
+                guard pulls == nil || pulls == state.pulls else { return }
                 state.mustPull = true
                 cancelDrain(&state)
                 cancelRetry(&state)
@@ -965,10 +977,17 @@ final class Lifecycle: Sendable {
         locked { $0.keyEpoch += 1 }
     }
 
-    func keyChanged() {
+    // `replaced` is false when the change failed, so the old key is still the copy's, refused or not.
+    func keyChanged(replaced: Bool) {
         let epoch = locked { state -> Int? in
             state.keyChanging = false
-            guard state.active, !state.closed else { return nil }
+            if state.keyRefused, !replaced { return nil }
+            guard !state.closed else { return nil }
+            guard state.active else {
+                // The next sequence starts from this, and the new key is not the refused one.
+                if state.keyRefused { state.connection = .connecting }
+                return nil
+            }
             guard follows else {
                 set(&state, .local)
                 return nil

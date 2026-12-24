@@ -350,6 +350,8 @@ final class FakeCore: Core, @unchecked Sendable {
             if state.hydrationCompletes {
                 state.hydration = .complete
                 state.slice = (types, tier, edgeTypes)
+                // A whole copy has a cursor.
+                if case .NoCursor? = state.catchUpFails { state.catchUpFails = nil }
             }
         }
         return MarfaCore.HydrateReport(
