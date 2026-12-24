@@ -1048,6 +1048,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     /**
      * Takes a refused write out of the queue, with the content it carried.
+     * In a synced directory's store, the next pull then writes the item over the file, or removes the file where its item has left the folder.
      */
     func discard(id: String) throws  -> Bool
     
@@ -1186,6 +1187,11 @@ public protocol CoreProtocol: AnyObject, Sendable {
      * The IDs `list` answers for the same filters and sort, in its order, without reading any item's properties or body. Read the rows on screen with `get`.
      */
     func listIds(filters: ListFilters, sort: Sort?) throws  -> IdListing
+    
+    /**
+     * Which of `ids` `list_ids` answers for the same filters and sort, in its order. More than 1,000 are refused. An ID the copy does not hold is left out.
+     */
+    func listIdsAmong(ids: [String], filters: ListFilters, sort: Sort?) throws  -> ListedAmong
     
     /**
      * Every tag on an active item the copy lists, with its item count, most carried first and then by tag, as the server's tag list answers. Hidden types are left out.
@@ -1846,6 +1852,7 @@ open func deleteItem(id: String)throws  -> QueuedWrite  {
     
     /**
      * Takes a refused write out of the queue, with the content it carried.
+     * In a synced directory's store, the next pull then writes the item over the file, or removes the file where its item has left the folder.
      */
 open func discard(id: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -2166,6 +2173,20 @@ open func listIds(filters: ListFilters, sort: Sort?)throws  -> IdListing  {
     return try  FfiConverterTypeIdListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_list_ids(
             self.uniffiCloneHandle(),
+        FfiConverterTypeListFilters_lower(filters),
+        FfiConverterOptionTypeSort.lower(sort),$0
+    )
+})
+}
+    
+    /**
+     * Which of `ids` `list_ids` answers for the same filters and sort, in its order. More than 1,000 are refused. An ID the copy does not hold is left out.
+     */
+open func listIdsAmong(ids: [String], filters: ListFilters, sort: Sort?)throws  -> ListedAmong  {
+    return try  FfiConverterTypeListedAmong_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_list_ids_among(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceString.lower(ids),
         FfiConverterTypeListFilters_lower(filters),
         FfiConverterOptionTypeSort.lower(sort),$0
     )
@@ -5398,6 +5419,7 @@ public struct Draft: Equatable, Hashable {
     /**
      * Edge type to the ids of the items it points at.
      * They are queued and sent with the create as one write: if the server refuses any, it makes none and the create stays in the queue as refused.
+     * Where `source_id` names an item the server holds, each list replaces the item's edges of its type, but an edge that the copy did not show when the create was queued stays. Of a type that lets an item hold one edge, such an edge makes the server refuse the create with `version_conflict`.
      */
     public var edges: [String: [String]]
     /**
@@ -5420,6 +5442,7 @@ public struct Draft: Equatable, Hashable {
         /**
          * Edge type to the ids of the items it points at.
          * They are queued and sent with the create as one write: if the server refuses any, it makes none and the create stays in the queue as refused.
+         * Where `source_id` names an item the server holds, each list replaces the item's edges of its type, but an edge that the copy did not show when the create was queued stays. Of a type that lets an item hold one edge, such an edge makes the server refuse the create with `version_conflict`.
          */edges: [String: [String]] = [:], 
         /**
          * The version this create is conditional on, where its natural key resolves a row the server holds.
@@ -10531,6 +10554,67 @@ public func FfiConverterTypeListFilters_lift(_ buf: RustBuffer) throws -> ListFi
 #endif
 public func FfiConverterTypeListFilters_lower(_ value: ListFilters) -> RustBuffer {
     return FfiConverterTypeListFilters.lower(value)
+}
+
+
+/**
+ * Which of the IDs named a local list holds, in its order. `everything` is true where a change to the items named can change whether the list holds one that is not named: read the whole list again.
+ */
+public struct ListedAmong: Equatable, Hashable {
+    public var ids: [String]
+    public var everything: Bool
+    public var completeness: Completeness
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ids: [String], everything: Bool, completeness: Completeness) {
+        self.ids = ids
+        self.everything = everything
+        self.completeness = completeness
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ListedAmong: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeListedAmong: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ListedAmong {
+        return
+            try ListedAmong(
+                ids: FfiConverterSequenceString.read(from: &buf), 
+                everything: FfiConverterBool.read(from: &buf), 
+                completeness: FfiConverterTypeCompleteness.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ListedAmong, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.ids, into: &buf)
+        FfiConverterBool.write(value.everything, into: &buf)
+        FfiConverterTypeCompleteness.write(value.completeness, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListedAmong_lift(_ buf: RustBuffer) throws -> ListedAmong {
+    return try FfiConverterTypeListedAmong.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListedAmong_lower(_ value: ListedAmong) -> RustBuffer {
+    return FfiConverterTypeListedAmong.lower(value)
 }
 
 
@@ -22482,7 +22566,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_delete_item() != 27931) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_discard() != 20409) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_discard() != 25894) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_drain() != 37997) {
@@ -22555,6 +22639,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_list_ids() != 30935) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_list_ids_among() != 49669) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_list_tags() != 31182) {

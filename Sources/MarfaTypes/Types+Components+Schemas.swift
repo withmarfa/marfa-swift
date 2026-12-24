@@ -3739,7 +3739,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/last_backup_files_waiting`.
                 public var lastBackupFilesWaiting: Components.Schemas.MarfaNullableMarfaInline0d3ac1e9e006c011?
-                /// Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there and a destination that can't be used. Present only for a caller that holds `instance.read`.
+                /// Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there, a bucket without the store's marker, and a destination that can't be used. Present only with `instance.read`.
                 ///
                 /// - Remark: Generated from `#/components/schemas/Health/backups/store_error`.
                 public var storeError: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
@@ -3772,7 +3772,7 @@ extension Components {
                 ///   - lastFailedAt: When the last failed run ended. Present only for a caller that holds `instance.read`.
                 ///   - copiesWaiting: How many files waited for their copy in the object store or backup folder when `blob-replicate` last ran. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - lastBackupFilesWaiting: How many files the last backup names with no recorded copy in the destination, or `null` when unknown. `blob-integrity` keeps the record true. Present only for a caller that holds `instance.read`, and only when a destination is set.
-                ///   - storeError: Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there and a destination that can't be used. Present only for a caller that holds `instance.read`.
+                ///   - storeError: Why the object store or backup folder isn't taking copies, or `null` while it does. It covers a backup folder whose disk isn't there, a bucket without the store's marker, and a destination that can't be used. Present only with `instance.read`.
                 ///   - folderAccess: Whether macOS keeps the backup folder from Marfa: `asking` when it may be asking, as the folder hasn't opened yet, `refused`, or `null`. `store_error` says what to do. Present only for a folder, to a caller that holds `instance.read`.
                 ///   - damagedParts: How many parts a check found altered or, in a backup folder, unreadable, and not since stored again or found whole, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
                 ///   - archivedFiles: How many file copies the last check found the object store keeping archived, which no read answers until they are restored, or `null` when unknown. Present only for a caller that holds `instance.read`, and only when a destination is set.
@@ -14104,7 +14104,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BlobStore/detached_at`.
             public var detachedAt: Swift.String?
-            /// Why the attached object store cannot be used while the address rules refuse the requests to it because `allow_private_addresses` is `false`, the same text as `backups.store_error` in `GET /health`, or `null`.
+            /// Why the attached object store can't be used, as `backups.store_error` in `GET /health` says it, or `null`. The address rules refuse it while `allow_private_addresses` is `false`, or its bucket doesn't hold the store's marker.
             ///
             /// - Remark: Generated from `#/components/schemas/BlobStore/error`.
             public var error: Swift.String?
@@ -14116,7 +14116,7 @@ extension Components {
             ///   - locator: Where the store is: its directory for a `disk` store, `s3://<bucket>/<prefix>` for an `s3` store.
             ///   - attachedAt: When the instance first attached the store, in UTC.
             ///   - detachedAt: When the instance's configuration stopped naming the store, in UTC, or `null` while it names it.
-            ///   - error: Why the attached object store cannot be used while the address rules refuse the requests to it because `allow_private_addresses` is `false`, the same text as `backups.store_error` in `GET /health`, or `null`.
+            ///   - error: Why the attached object store can't be used, as `backups.store_error` in `GET /health` says it, or `null`. The address rules refuse it while `allow_private_addresses` is `false`, or its bucket doesn't hold the store's marker.
             public init(
                 id: Swift.String,
                 kind: Components.Schemas.BlobStore.KindPayload,
