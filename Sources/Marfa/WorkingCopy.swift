@@ -492,7 +492,8 @@ public struct Items: Sendable {
     ///
     /// An edit that names an ``Item/version`` below 0 the copy has stopped showing is kept as a conflicted copy of its own,
     /// unless the server's item already holds what it sends. So is one that names 0, once this working copy has made a
-    /// conflicted copy of another edit of the item.
+    /// conflicted copy of another edit of the item. With `edit.exact` set, neither is kept: one that names such a version
+    /// below 0 throws `versionConflict`.
     public func updateAsRead(_ id: String, _ edit: Edit) async throws -> QueuedWrite {
         try await write { core in try core.updateItemAsRead(id: id, edit: edit.core) }
     }

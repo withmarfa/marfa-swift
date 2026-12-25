@@ -43,7 +43,8 @@ extension Client {
 
     /// Polls the move job `id` every `interval` until it ends, and answers it.
     ///
-    /// A job that ended `failed` or `canceled` is answered, not thrown. Cancelling the waiting task stops the wait, not the job; use ``cancel(moveJob:expecting:)`` for that.
+    /// A job that ended `failed` or `canceled` is answered, not thrown. Canceling the waiting task stops the wait, not the
+    /// job; use ``cancel(moveJob:expecting:)`` for that.
     public func follow(moveJob id: String, every interval: Duration = .milliseconds(250)) async throws
         -> Components.Schemas.BulkActionJob
     {
