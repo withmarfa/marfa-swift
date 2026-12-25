@@ -195,6 +195,37 @@ struct LiveOwnerCare {
         }
     }
 
+    @Test func theTrashDatesOfNamedItemsReadAgainstARealServer() async throws {
+        try await withOwn { own in
+            let server = own.server
+            func keepTrash(days: Int) async throws {
+                var change = ConfigChange()
+                change.set(.trashRetentionDays, to: days)
+                _ = try await server.updateConfig(change)
+            }
+            try await keepTrash(days: 30)
+            var trashed: [String] = []
+            for index in 0..<60 { trashed.append(try await note(own, "trashed \(index)")) }
+            let job = try await server.startBulkAction(
+                .transition(to: .trashed), matching: BulkFilter(type: "core.note"))
+            _ = try await server.finishedBulkJob(job, pollingEvery: .milliseconds(200))
+            let active = try await note(own, "active")
+
+            let dates = try await server.trashDates(ofItems: trashed + [active, ItemID.make()])
+            #expect(dates.map(\.id).sorted() == trashed.sorted())
+            for item in dates {
+                let went = try #require(item.trashedAt)
+                #expect(abs(went.timeIntervalSinceNow) < 600)
+                #expect(item.eligibleForDeletionAt == went.addingTimeInterval(30 * 86400))
+            }
+
+            try await keepTrash(days: 0)
+            let kept = try await server.trashDates(ofItems: [trashed[0]])
+            #expect(kept.map(\.id) == [trashed[0]])
+            #expect(kept.allSatisfy { $0.trashedAt != nil && $0.eligibleForDeletionAt == nil })
+        }
+    }
+
     @Test func aBackupAndAnExportRestoreOnAnotherServer() async throws {
         try await withOwn { own in
             let tag = "live" + UUID().uuidString.lowercased().filter(\.isLetter).prefix(8)
