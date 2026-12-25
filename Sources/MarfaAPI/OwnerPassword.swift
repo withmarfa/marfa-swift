@@ -28,8 +28,11 @@ extension Client {
     ///   between the two, uncounted by the server.
     ///
     /// A connection lost after the request left throws, and the password may or may not have changed.
-    public func changePassword(from current: String, to new: String) async throws(MarfaError)
-        -> PasswordChangeOutcome
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here, and change nothing.
+    public func changePassword(from current: String, to new: String, expecting instanceID: String? = nil)
+        async throws(MarfaError) -> PasswordChangeOutcome
     {
         do {
             _ = try await answer("listSignIns") { try await listSignIns().ok }
@@ -39,7 +42,9 @@ extension Client {
         }
         let body = Operations.ReplaceOwnerPassword.Input.Body.JsonPayload(currentPassword: current, newPassword: new)
         do {
-            _ = try await answer("replaceOwnerPassword") { try await replaceOwnerPassword(body: .json(body)).ok }
+            _ = try await answer("replaceOwnerPassword") {
+                try await replaceOwnerPassword(headers: .init(xMarfaInstanceId: instanceID), body: .json(body)).ok
+            }
             return .changed
         } catch {
             if let outcome = Self.outcome(of: error) { return outcome }

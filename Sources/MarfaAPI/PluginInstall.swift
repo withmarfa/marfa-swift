@@ -40,7 +40,7 @@ extension Server {
     public func install(
         pluginBundle bundle: Data, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> Components.Schemas.PluginInstalled {
-        let headers = instanceID.map { ["X-Marfa-Instance-Id": $0] } ?? [:]
+        let headers = Server.headers(forInstance: instanceID)
         let data = try await send("POST", "/plugins", headers: headers, body: bundle, timeout: timeout)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in

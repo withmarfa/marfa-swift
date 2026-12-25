@@ -6,7 +6,7 @@ import Foundation
 public struct ItemSource: Sendable, Hashable, Identifiable {
     /// Where a source's ``name`` comes from.
     public enum NameOrigin: Sendable, Hashable {
-        /// Set on the source with ``Server/updateSource(_:name:mark:timeout:)``.
+        /// Set on the source with ``Server/updateSource(_:name:mark:expecting:timeout:)``.
         case set
         /// The name an app signed in to the server writes under this source with.
         case app
@@ -87,10 +87,13 @@ extension Server {
     ///   `invalid_schema` for a mark, changing neither field.
     /// - ``MarfaError/forbidden(code:message:server:)`` for a source other than the key's own and those it claims,
     ///   without `keys.manage`.
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// answers here, and change nothing.
     @discardableResult
     public func updateSource(
         _ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil,
-        timeout: Duration = Server.defaultTimeout
+        expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ItemSource {
         var fields: [String: Any] = [:]
         switch name {
@@ -108,7 +111,8 @@ extension Server {
         }
         let answer: SourceWire = try decode(
             try await send(
-                "PATCH", "/sources/\(Server.segment(code))", body: body, timeout: timeout))
+                "PATCH", "/sources/\(Server.segment(code))", headers: Server.headers(forInstance: instanceID),
+                body: body, timeout: timeout))
         return ItemSource(answer)
     }
 }

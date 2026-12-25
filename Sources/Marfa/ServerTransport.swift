@@ -145,6 +145,10 @@ package struct ServerReply: Sendable {
 }
 
 extension Server {
+    package static func headers(forInstance instanceID: String?) -> [String: String] {
+        instanceID.map { ["X-Marfa-Instance-Id": $0] } ?? [:]
+    }
+
     // `timeout` limits each try of the call, renewal and second request included. A renewal already under way
     // finishes on its own, so the token it keeps is never lost.
     package func send(

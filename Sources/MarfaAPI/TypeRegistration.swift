@@ -7,10 +7,16 @@ extension Client {
     /// Registers an item type, and answers it as the server stored it.
     ///
     /// The type's `id` is under the credential's own namespace, such as `app.readinglist.entry`.
-    public func register(itemType definition: Components.Schemas.TypeDefinitionInput) async throws
-        -> Components.Schemas.RegisteredType
-    {
-        try await answer("registerType") { try await registerType(body: .json(definition)).created.body.json }
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here, and register nothing.
+    public func register(
+        itemType definition: Components.Schemas.TypeDefinitionInput, expecting instanceID: String? = nil
+    ) async throws -> Components.Schemas.RegisteredType {
+        try await answer("registerType") {
+            try await registerType(headers: .init(xMarfaInstanceId: instanceID), body: .json(definition)).created.body
+                .json
+        }
     }
 
     /// Deletes the item type `id`.
@@ -22,19 +28,31 @@ extension Client {
     /// A `revision` the type has moved past is refused with ``MarfaError/versionConflict(message:server:)``, even
     /// with `force`. `nil` is refused with the code `missing_required_field`, except for a type that does not read,
     /// which has none.
-    public func delete(itemType id: String, force: Bool = false, revision: String?) async throws {
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here, and delete nothing.
+    public func delete(
+        itemType id: String, force: Bool = false, revision: String?, expecting instanceID: String? = nil
+    ) async throws {
         try await answer("deleteType") {
-            _ = try await deleteType(path: .init(id: id), query: .init(force: force ? true : nil, revision: revision))
-                .ok
+            _ = try await deleteType(
+                path: .init(id: id), query: .init(force: force ? true : nil, revision: revision),
+                headers: .init(xMarfaInstanceId: instanceID)
+            ).ok
         }
     }
 
     /// Checks a definition without registering it: the type as the server would store it, the type it would
     /// replace, and the type with what it inherits.
-    public func check(itemType definition: Components.Schemas.TypeDefinitionInput) async throws
-        -> Components.Schemas.NormalizedType
-    {
-        try await answer("normalizeType") { try await normalizeType(body: .json(definition)).ok.body.json }
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here.
+    public func check(
+        itemType definition: Components.Schemas.TypeDefinitionInput, expecting instanceID: String? = nil
+    ) async throws -> Components.Schemas.NormalizedType {
+        try await answer("normalizeType") {
+            try await normalizeType(headers: .init(xMarfaInstanceId: instanceID), body: .json(definition)).ok.body.json
+        }
     }
 }
 

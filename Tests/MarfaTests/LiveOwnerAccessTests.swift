@@ -145,7 +145,7 @@ struct LiveOwnerAccess {
 
             _ = try await server.appGrants()
             _ = try await server.appVendors()
-            let narrow = await Self.failure { try await server.narrow(grant: "missing", to: [], expecting: []) }
+            let narrow = await Self.failure { try await server.narrow(grant: "missing", to: [], from: []) }
             #expect(narrow?.ownerRefusal == .grantNotFound, "\(String(describing: narrow))")
             let vendor = await Self.failure { try await server.appData(vendor: "app.missing") }
             #expect(vendor?.ownerRefusal == .appVendorNotFound, "\(String(describing: vendor))")

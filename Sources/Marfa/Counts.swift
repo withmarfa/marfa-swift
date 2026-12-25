@@ -148,8 +148,12 @@ extension Server {
     ///
     /// Throws ``MarfaError/decoding(message:)`` for an answer that is not the asked ids once each in that order, or
     /// whose counts or status groups are negative, missing where links need them, or inconsistent.
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// answers here.
     public func itemCounts(
-        of ids: [String], _ counted: Counted, timeout: Duration = Server.defaultTimeout
+        of ids: [String], _ counted: Counted, expecting instanceID: String? = nil,
+        timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [ItemCount] {
         var fields: [String: Any] = ["ids": ids]
         let linked: Bool
@@ -161,7 +165,10 @@ extension Server {
         guard let body = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]) else {
             throw .invalid(message: "the ids could not be written as json")
         }
-        let answer: CountsWire = try decode(try await send("POST", "/items/counts", body: body, timeout: timeout))
+        let answer: CountsWire = try decode(
+            try await send(
+                "POST", "/items/counts", headers: Server.headers(forInstance: instanceID), body: body,
+                timeout: timeout))
         var seen = Set<String>()
         let unique = ids.filter { seen.insert($0).inserted }
         guard answer.counts.map(\.id) == unique else {
