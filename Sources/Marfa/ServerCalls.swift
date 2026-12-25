@@ -146,7 +146,7 @@ extension Server {
         timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> String? {
         let path = "/types/\(Server.segment(id))/icon"
-        let headers = Server.headers(forInstance: instanceID)
+        let headers = try Server.instanceHeaders(instanceID)
         let data: Data
         if let icon {
             guard let body = try? JSONSerialization.data(withJSONObject: ["icon": icon]) else {

@@ -155,6 +155,7 @@ extension Server {
         of ids: [String], _ counted: Counted, expecting instanceID: String? = nil,
         timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [ItemCount] {
+        let headers = try Server.instanceHeaders(instanceID)
         var fields: [String: Any] = ["ids": ids]
         let linked: Bool
         switch counted {
@@ -166,9 +167,7 @@ extension Server {
             throw .invalid(message: "the ids could not be written as json")
         }
         let answer: CountsWire = try decode(
-            try await send(
-                "POST", "/items/counts", headers: Server.headers(forInstance: instanceID), body: body,
-                timeout: timeout))
+            try await send("POST", "/items/counts", headers: headers, body: body, timeout: timeout))
         var seen = Set<String>()
         let unique = ids.filter { seen.insert($0).inserted }
         guard answer.counts.map(\.id) == unique else {

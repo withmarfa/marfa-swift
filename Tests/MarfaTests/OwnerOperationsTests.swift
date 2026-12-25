@@ -352,9 +352,9 @@ struct OwnerOperationsTests {
         #expect(checkSent.json["sign_in_address"] as? String == "https://new.example")
         #expect(checkSent.json["addresses"] is NSNull)
         #expect(checkSent.json["confirm_sign_in_address_change"] == nil)
-        _ = try await api.apply(check, expecting: "inst")
+        _ = try await api.apply(check, expecting: ownerInstance)
         let sent = try #require(scripted.requests(to: "/config").first)
-        #expect(sent.method == "PATCH" && sent.headers["X-Marfa-Instance-Id"] == "inst")
+        #expect(sent.method == "PATCH" && sent.headers["X-Marfa-Instance-Id"] == ownerInstance)
         #expect(sent.json["confirm_sign_in_address_change"] as? Bool == true)
         #expect(sent.json["sign_in_address"] as? String == "https://new.example")
     }

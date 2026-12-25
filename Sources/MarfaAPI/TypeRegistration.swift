@@ -13,7 +13,8 @@ extension Client {
     public func register(
         itemType definition: Components.Schemas.TypeDefinitionInput, expecting instanceID: String? = nil
     ) async throws -> Components.Schemas.RegisteredType {
-        try await answer("registerType") {
+        _ = try Server.instanceHeaders(instanceID)
+        return try await answer("registerType") {
             try await registerType(headers: .init(xMarfaInstanceId: instanceID), body: .json(definition)).created.body
                 .json
         }
@@ -34,6 +35,7 @@ extension Client {
     public func delete(
         itemType id: String, force: Bool = false, revision: String?, expecting instanceID: String? = nil
     ) async throws {
+        _ = try Server.instanceHeaders(instanceID)
         try await answer("deleteType") {
             _ = try await deleteType(
                 path: .init(id: id), query: .init(force: force ? true : nil, revision: revision),
@@ -50,7 +52,8 @@ extension Client {
     public func check(
         itemType definition: Components.Schemas.TypeDefinitionInput, expecting instanceID: String? = nil
     ) async throws -> Components.Schemas.NormalizedType {
-        try await answer("normalizeType") {
+        _ = try Server.instanceHeaders(instanceID)
+        return try await answer("normalizeType") {
             try await normalizeType(headers: .init(xMarfaInstanceId: instanceID), body: .json(definition)).ok.body.json
         }
     }

@@ -95,6 +95,7 @@ extension Server {
         _ code: String, name: SettingChange<String>? = nil, mark: SettingChange<String>? = nil,
         expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> ItemSource {
+        let headers = try Server.instanceHeaders(instanceID)
         var fields: [String: Any] = [:]
         switch name {
         case .set(let value)?: fields["name"] = value
@@ -111,8 +112,7 @@ extension Server {
         }
         let answer: SourceWire = try decode(
             try await send(
-                "PATCH", "/sources/\(Server.segment(code))", headers: Server.headers(forInstance: instanceID),
-                body: body, timeout: timeout))
+                "PATCH", "/sources/\(Server.segment(code))", headers: headers, body: body, timeout: timeout))
         return ItemSource(answer)
     }
 }

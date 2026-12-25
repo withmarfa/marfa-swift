@@ -68,6 +68,20 @@ private let writes = [
     },
 ]
 
+private let applyingAnAddressChange = InstanceWrite("apply(_:expecting:)", "PATCH", "/config") { server, instance in
+    let answer = try JSONDecoder().decode(
+        Components.Schemas.AddressCheck.self,
+        from: Data(
+            #"{"sign_in_address": "https://a.example", "addresses": [], "requires_confirmation": false, "consequences": [], "next_steps": []}"#
+                .utf8))
+    let check = AddressChangeCheck(change: AddressChange(addresses: .set(["https://a.example"])), answer: answer)
+    _ = try await client(server).apply(check, expecting: instance)
+}
+
+private let malformedInstances = [
+    "", ownerInstance.uppercased(), "6f1f0c3a-2b4d-4e8a-9c1d-3f5a7b9d1e2c",
+]
+
 private func answering(
     _ reply: ScriptedAuthServer.Reply
 ) -> @Sendable (ScriptedAuthServer.Request) -> ScriptedAuthServer.Reply {
@@ -104,6 +118,20 @@ struct InstanceWritesTests {
             let refused = await ownerFailure { try await write.call(server, ownerInstance) }
             if case .instanceChanged? = refused {} else { Issue.record("\(String(describing: refused))") }
             #expect(scripted.requests(to: write.path).count == 1)
+        }
+    }
+
+    @Test(arguments: writes + [applyingAnAddressChange], malformedInstances)
+    fileprivate func aMalformedInstanceIsRefusedAsInvalidAndNothingIsSent(_ write: InstanceWrite, _ instance: String)
+        async throws
+    {
+        let scripted = ScriptedAuthServer(answering(ownerRefused(400, "validation_error")))
+        try await withOwnerServer(scripted) { server in
+            let refused = await ownerFailure { try await write.call(server, instance) }
+            if case .invalid? = refused {} else { Issue.record("\(String(describing: refused))") }
+            #expect(scripted.requests.isEmpty)
+            _ = try? await write.call(server, ownerInstance)
+            #expect(!scripted.requests.isEmpty)
         }
     }
 }

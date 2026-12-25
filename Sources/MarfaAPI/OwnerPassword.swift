@@ -34,6 +34,7 @@ extension Client {
     public func changePassword(from current: String, to new: String, expecting instanceID: String? = nil)
         async throws(MarfaError) -> PasswordChangeOutcome
     {
+        _ = try Server.instanceHeaders(instanceID)
         do {
             _ = try await answer("listSignIns") { try await listSignIns().ok }
         } catch {

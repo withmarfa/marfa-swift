@@ -15,6 +15,7 @@ extension Client {
     public func previewMove(
         ofType id: String, to target: String, properties: JSONObject? = nil, expecting instanceID: String? = nil
     ) async throws -> Components.Schemas.TypeMoveDryRun {
+        _ = try Server.instanceHeaders(instanceID)
         let body = try moveBody(to: target, properties: properties, dryRun: true)
         return try await answer("moveType") {
             try await moveType(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID), body: .json(body))
@@ -34,6 +35,7 @@ extension Client {
     public func startMove(
         ofType id: String, to target: String, properties: JSONObject? = nil, expecting instanceID: String? = nil
     ) async throws -> Components.Schemas.BulkActionJob {
+        _ = try Server.instanceHeaders(instanceID)
         let body = try moveBody(to: target, properties: properties, dryRun: false)
         return try await answer("moveType") {
             try await moveType(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID), body: .json(body))
@@ -74,7 +76,8 @@ extension Client {
     public func cancel(moveJob id: String, expecting instanceID: String? = nil) async throws
         -> Components.Schemas.BulkActionJob
     {
-        try await answer("cancelBulkActionJob") {
+        _ = try Server.instanceHeaders(instanceID)
+        return try await answer("cancelBulkActionJob") {
             try await cancelBulkActionJob(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID))
                 .ok.body.json
         }

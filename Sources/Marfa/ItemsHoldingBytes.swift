@@ -41,6 +41,7 @@ extension Server {
     public func itemsHoldingBytes(
         of files: [URL], expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> [FileMatch] {
+        let headers = try Server.instanceHeaders(instanceID)
         let prepared: [LocalFile]
         do {
             prepared = try await prepare(files)
@@ -65,7 +66,7 @@ extension Server {
             if Task.isCancelled { throw .canceled(message: "the lookup of files was canceled") }
             let end = min(offset + FileDigest.lookupLimit, pending.count)
             let batch = Array(pending[offset..<end])
-            let entries = try await lookup(batch.map(\.hash), instanceID: instanceID, timeout: timeout)
+            let entries = try await lookup(batch.map(\.hash), headers: headers, timeout: timeout)
             for (asked, entry) in zip(batch, entries) {
                 matches[asked.index] = .held(
                     hash: entry.hash,
@@ -83,15 +84,14 @@ extension Server {
         return ordered
     }
 
-    private func lookup(_ hashes: [String], instanceID: String?, timeout: Duration) async throws(MarfaError)
+    private func lookup(_ hashes: [String], headers: [String: String], timeout: Duration) async throws(MarfaError)
         -> [BlobLookupWire.Entry]
     {
         guard let body = try? JSONSerialization.data(withJSONObject: ["hashes": hashes]) else {
             throw .invalid(message: "the hashes could not be written as json")
         }
         let wire: BlobLookupWire = try decode(
-            try await send(
-                "POST", "/items/blobs", headers: Server.headers(forInstance: instanceID), body: body, timeout: timeout))
+            try await send("POST", "/items/blobs", headers: headers, body: body, timeout: timeout))
         guard wire.data.count == hashes.count, zip(hashes, wire.data).allSatisfy({ $0.0 == $0.1.hash }) else {
             throw .decoding(message: "\(origin) answered hashes that are not the ones asked, in that order")
         }

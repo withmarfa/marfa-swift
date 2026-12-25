@@ -56,6 +56,7 @@ extension Client {
     public func apply(
         _ check: AddressChangeCheck, expecting instanceID: String? = nil
     ) async throws(MarfaError) -> Components.Schemas.InstanceConfig {
+        _ = try Server.instanceHeaders(instanceID)
         let change = check.change
         let body = Operations.UpdateConfig.Input.Body.JsonPayload(
             addresses: change.addresses.map(Self.nullable), signInAddress: change.signInAddress.map(Self.nullable),
