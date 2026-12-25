@@ -32668,6 +32668,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/trash/GET/query/type`.
                 public var _type: Swift.String?
+                /// Only return these items, as a comma-separated list of 1 to 50 item IDs. Set `limit` to 50 to get them all in one page. An ID the trash doesn't list for you is left out, with no error. Blank entries and repeats don't count.
+                ///
+                /// - Remark: Generated from `#/paths/trash/GET/query/ids`.
+                public var ids: Swift.String?
                 /// Only return item names containing this text, ignoring case and surrounding whitespace.
                 ///
                 /// - Remark: Generated from `#/paths/trash/GET/query/q`.
@@ -32684,16 +32688,19 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - _type: Only return items of this exact type.
+                ///   - ids: Only return these items, as a comma-separated list of 1 to 50 item IDs. Set `limit` to 50 to get them all in one page. An ID the trash doesn't list for you is left out, with no error. Blank entries and repeats don't count.
                 ///   - q: Only return item names containing this text, ignoring case and surrounding whitespace.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
                 ///   - limit: The maximum number of results to return.
                 public init(
                     _type: Swift.String? = nil,
+                    ids: Swift.String? = nil,
                     q: Swift.String? = nil,
                     cursor: Swift.String? = nil,
                     limit: Swift.Int? = nil
                 ) {
                     self._type = _type
+                    self.ids = ids
                     self.q = q
                     self.cursor = cursor
                     self.limit = limit
@@ -32872,7 +32879,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// `validation_error`: invalid page or cursor.
+            /// `validation_error`: invalid `ids`, page or cursor.
             ///
             /// - Remark: Generated from `#/paths//trash/get(listTrash)/responses/400`.
             ///
