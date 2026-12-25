@@ -158,12 +158,16 @@ extension Server {
     /// ``OwnerRefusal/changedDuringCall`` when the grant holds other access by now, and refuses with
     /// ``MarfaError/forbidden(code:message:server:)`` a `scopes` that is wider than the grant. Tokens, refresh chains and
     /// keys the app made that reach beyond the new access end; the app may need to reconnect. Needs `grants.manage`.
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// answers here, and narrow nothing.
     public func narrow(
-        grant id: String, to scopes: [String], expecting current: [String], timeout: Duration = Server.defaultTimeout
+        grant id: String, to scopes: [String], from current: [String], expecting instanceID: String? = nil,
+        timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> NarrowedGrant {
         let path = "/grants/\(try ownerID(id, "a grant's ID"))"
         let body: JSONValue = ["scopes": .texts(scopes), "expected_scopes": .texts(current)]
-        let data = try await ownerWrite("PATCH", path, body: body, timeout: timeout)
+        let data = try await ownerWrite("PATCH", path, body: body, instanceID: instanceID, timeout: timeout)
         return try connectorParse("a narrowed grant", data) {
             NarrowedGrant(scopes: try $0.texts("scopes"), revokedKeys: try $0.count("revoked_keys"))
         }

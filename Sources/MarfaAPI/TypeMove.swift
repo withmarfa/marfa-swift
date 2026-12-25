@@ -10,13 +10,17 @@ import MarfaTypes
 extension Client {
     /// What a move would do, writing nothing.
     ///
-    /// Throws what ``startMove(ofType:to:properties:)`` throws, such as `type_move_blocked`, apart from the refusals
-    /// that come from running it.
-    public func previewMove(ofType id: String, to target: String, properties: JSONObject? = nil) async throws
-        -> Components.Schemas.TypeMoveDryRun
-    {
+    /// Throws what ``startMove(ofType:to:properties:expecting:)`` throws, such as `type_move_blocked`, apart from the
+    /// refusals that come from running it.
+    public func previewMove(
+        ofType id: String, to target: String, properties: JSONObject? = nil, expecting instanceID: String? = nil
+    ) async throws -> Components.Schemas.TypeMoveDryRun {
+        _ = try Server.instanceHeaders(instanceID)
         let body = try moveBody(to: target, properties: properties, dryRun: true)
-        return try await answer("moveType") { try await moveType(path: .init(id: id), body: .json(body)).ok.body.json }
+        return try await answer("moveType") {
+            try await moveType(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID), body: .json(body))
+                .ok.body.json
+        }
     }
 
     /// Starts moving every item of `id`, in any state the credential can see, to `target`, and answers the job.
@@ -25,18 +29,24 @@ extension Client {
     /// whatever happens to this call. Throws `MarfaError.server` with the code `type_move_blocked`, and moves nothing,
     /// when a setting names the type in a way a move cannot rewrite or an item holds rows in a table `target` does not
     /// declare.
-    public func startMove(ofType id: String, to target: String, properties: JSONObject? = nil) async throws
-        -> Components.Schemas.BulkActionJob
-    {
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here, and move nothing.
+    public func startMove(
+        ofType id: String, to target: String, properties: JSONObject? = nil, expecting instanceID: String? = nil
+    ) async throws -> Components.Schemas.BulkActionJob {
+        _ = try Server.instanceHeaders(instanceID)
         let body = try moveBody(to: target, properties: properties, dryRun: false)
         return try await answer("moveType") {
-            try await moveType(path: .init(id: id), body: .json(body)).accepted.body.json
+            try await moveType(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID), body: .json(body))
+                .accepted.body.json
         }
     }
 
     /// Polls the move job `id` every `interval` until it ends, and answers it.
     ///
-    /// A job that ended `failed` or `canceled` is answered, not thrown. Cancelling the waiting task stops the wait, not the job; use ``cancel(moveJob:)`` for that.
+    /// A job that ended `failed` or `canceled` is answered, not thrown. Canceling the waiting task stops the wait, not the
+    /// job; use ``cancel(moveJob:expecting:)`` for that.
     public func follow(moveJob id: String, every interval: Duration = .milliseconds(250)) async throws
         -> Components.Schemas.BulkActionJob
     {
@@ -60,8 +70,17 @@ extension Client {
     /// Asks the server to stop the move job `id`, and answers the job as it stands.
     ///
     /// Items already moved stay moved and no setting is rewritten.
-    public func cancel(moveJob id: String) async throws -> Components.Schemas.BulkActionJob {
-        try await answer("cancelBulkActionJob") { try await cancelBulkActionJob(path: .init(id: id)).ok.body.json }
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another
+    /// instance answers here, and cancel nothing.
+    public func cancel(moveJob id: String, expecting instanceID: String? = nil) async throws
+        -> Components.Schemas.BulkActionJob
+    {
+        _ = try Server.instanceHeaders(instanceID)
+        return try await answer("cancelBulkActionJob") {
+            try await cancelBulkActionJob(path: .init(id: id), headers: .init(xMarfaInstanceId: instanceID))
+                .ok.body.json
+        }
     }
 
     private func moveBody(to target: String, properties: JSONObject?, dryRun: Bool) throws

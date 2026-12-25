@@ -145,6 +145,14 @@ package struct ServerReply: Sendable {
 }
 
 extension Server {
+    package static func instanceHeaders(_ instanceID: String?) throws(MarfaError) -> [String: String] {
+        guard let instanceID else { return [:] }
+        guard ItemID.isValid(instanceID) else {
+            throw .invalid(message: "an instance's ID is a lowercase UUIDv7")
+        }
+        return ["X-Marfa-Instance-Id": instanceID]
+    }
+
     // `timeout` limits each try of the call, renewal and second request included. A renewal already under way
     // finishes on its own, so the token it keeps is never lost.
     package func send(

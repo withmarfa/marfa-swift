@@ -35,9 +35,13 @@ extension Server {
     /// passed directly hashes the alias file's bytes. Keep security-scoped access open for the call when a URL requires
     /// it. Files marked ``FileMatch/unreadable`` or ``FileMatch/notAFile`` are excluded from the request, `timeout`
     /// applies to each request, a failed lookup throws, and a canceled task stops hashing and skips remaining requests.
-    public func itemsHoldingBytes(of files: [URL], timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
-        -> [FileMatch]
-    {
+    ///
+    /// `instanceID` makes the server refuse with ``MarfaError/instanceChanged(message:server:)`` when another instance
+    /// answers here.
+    public func itemsHoldingBytes(
+        of files: [URL], expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
+    ) async throws(MarfaError) -> [FileMatch] {
+        let headers = try Server.instanceHeaders(instanceID)
         let prepared: [LocalFile]
         do {
             prepared = try await prepare(files)
@@ -62,7 +66,7 @@ extension Server {
             if Task.isCancelled { throw .canceled(message: "the lookup of files was canceled") }
             let end = min(offset + FileDigest.lookupLimit, pending.count)
             let batch = Array(pending[offset..<end])
-            let entries = try await lookup(batch.map(\.hash), timeout: timeout)
+            let entries = try await lookup(batch.map(\.hash), headers: headers, timeout: timeout)
             for (asked, entry) in zip(batch, entries) {
                 matches[asked.index] = .held(
                     hash: entry.hash,
@@ -80,11 +84,14 @@ extension Server {
         return ordered
     }
 
-    private func lookup(_ hashes: [String], timeout: Duration) async throws(MarfaError) -> [BlobLookupWire.Entry] {
+    private func lookup(_ hashes: [String], headers: [String: String], timeout: Duration) async throws(MarfaError)
+        -> [BlobLookupWire.Entry]
+    {
         guard let body = try? JSONSerialization.data(withJSONObject: ["hashes": hashes]) else {
             throw .invalid(message: "the hashes could not be written as json")
         }
-        let wire: BlobLookupWire = try decode(try await send("POST", "/items/blobs", body: body, timeout: timeout))
+        let wire: BlobLookupWire = try decode(
+            try await send("POST", "/items/blobs", headers: headers, body: body, timeout: timeout))
         guard wire.data.count == hashes.count, zip(hashes, wire.data).allSatisfy({ $0.0 == $0.1.hash }) else {
             throw .decoding(message: "\(origin) answered hashes that are not the ones asked, in that order")
         }

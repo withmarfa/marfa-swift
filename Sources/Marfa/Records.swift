@@ -9,6 +9,11 @@ public struct Item: Sendable, Hashable {
     public var properties: JSONObject
     public var state: ItemState
     public var tier: Tier?
+    /// The version to name in an edit of what the copy shows, one of 0 or less included.
+    ///
+    /// - 0: the item's create waits for an answer.
+    /// - Below 0: an edit that may become a conflicted copy waits, and the copy shows its text over the server's item.
+    ///   The version is minus the server's, such as -3 over version 3.
     public var version: Int64
     public var schemaVersion: Int64
     public var source: String
@@ -226,6 +231,10 @@ public struct Draft: Sendable, Hashable {
     ///
     /// Sent with the create as one write: if the server refuses any edge, it makes none and the create stays queued as
     /// refused.
+    ///
+    /// Where `sourceId` names an item the server holds, each list replaces the item's edges of its type, but an edge the
+    /// copy did not show when the create was queued stays. Of a type that lets an item hold one edge, such an edge to
+    /// another item makes the server refuse the create `version_conflict`.
     public var edges: [String: [String]]
     /// The version this create is conditional on where its natural key resolves a row the server holds.
     public var baseVersion: Int64?

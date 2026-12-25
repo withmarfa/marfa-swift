@@ -17,14 +17,6 @@ extension Server {
         return segment(id)
     }
 
-    static func instanceHeaders(_ instanceID: String?) throws(MarfaError) -> [String: String] {
-        guard let instanceID else { return [:] }
-        guard ItemID.isValid(instanceID) else {
-            throw .invalid(message: "an instance's ID is a lowercase UUIDv7")
-        }
-        return ["X-Marfa-Instance-Id": instanceID]
-    }
-
     func connectorWrite(
         _ method: String, _ path: String, query: [URLQueryItem] = [], body: JSONValue? = nil, instanceID: String?,
         timeout: Duration

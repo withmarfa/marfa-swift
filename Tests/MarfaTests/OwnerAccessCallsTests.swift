@@ -566,7 +566,7 @@ struct AppCallsTests {
         }
         try await withOwnerServer(scripted) { server in
             let narrowed = try await server.narrow(
-                grant: "grt_1", to: ["content:read"], expecting: ["content:read", "content:write"])
+                grant: "grt_1", to: ["content:read"], from: ["content:read", "content:write"])
             #expect(narrowed == NarrowedGrant(scopes: ["content:read"], revokedKeys: 2))
             #expect(
                 scripted.requests[0].json as NSDictionary == [
@@ -579,7 +579,7 @@ struct AppCallsTests {
                     && scripted.requests[1].headers["X-Marfa-Instance-Id"] == ownerInstance)
             scripted.answer { _ in ownerRefused(409, "conflict") }
             #expect(
-                await ownerFailure { try await server.narrow(grant: "grt_1", to: [], expecting: []) }?.ownerRefusal
+                await ownerFailure { try await server.narrow(grant: "grt_1", to: [], from: []) }?.ownerRefusal
                     == .changedDuringCall)
             scripted.answer { _ in ownerRefused(404, "grant_not_found") }
             #expect(await ownerFailure { try await server.disconnect(grant: "x") }?.ownerRefusal == .grantNotFound)
