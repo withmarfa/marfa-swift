@@ -174,6 +174,13 @@ public struct Client: ClientProtocol {
                     in: &request,
                     style: .form,
                     explode: true,
+                    name: "ids",
+                    value: input.query.ids
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
                     name: "q",
                     value: input.query.q
                 )
