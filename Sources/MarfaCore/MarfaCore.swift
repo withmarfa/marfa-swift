@@ -3607,6 +3607,7 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     /**
      * Keeps each named held file's item and lets the folder's file of it go.
      * With `write_back`, writes the file again where the folder's query holds the item, never over a file now at its path.
+     * Without it, a file with a `directory` stays the item's file, and only `held` names it.
      */
     func keepHeld(dir: String, paths: [String], writeBack: Bool) throws  -> SettledHeld
     
@@ -3860,6 +3861,7 @@ open func held(dir: String)throws  -> [HeldFile]  {
     /**
      * Keeps each named held file's item and lets the folder's file of it go.
      * With `write_back`, writes the file again where the folder's query holds the item, never over a file now at its path.
+     * Without it, a file with a `directory` stays the item's file, and only `held` names it.
      */
 open func keepHeld(dir: String, paths: [String], writeBack: Bool)throws  -> SettledHeld  {
     return try  FfiConverterTypeSettledHeld_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -6593,10 +6595,17 @@ public struct FileStatus: Equatable, Hashable {
     public var flag: String?
     public var reason: String?
     public var warning: String?
+    /**
+     * The entry of `directories` that holds the file, where its place cannot be read. One the person keeps has no entry there.
+     */
+    public var directory: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(path: String, itemId: String?, state: FileState, waits: [String], flag: String?, reason: String?, warning: String?) {
+    public init(path: String, itemId: String?, state: FileState, waits: [String], flag: String?, reason: String?, warning: String?, 
+        /**
+         * The entry of `directories` that holds the file, where its place cannot be read. One the person keeps has no entry there.
+         */directory: String? = nil) {
         self.path = path
         self.itemId = itemId
         self.state = state
@@ -6604,6 +6613,7 @@ public struct FileStatus: Equatable, Hashable {
         self.flag = flag
         self.reason = reason
         self.warning = warning
+        self.directory = directory
     }
 
     
@@ -6628,7 +6638,8 @@ public struct FfiConverterTypeFileStatus: FfiConverterRustBuffer {
                 waits: FfiConverterSequenceString.read(from: &buf), 
                 flag: FfiConverterOptionString.read(from: &buf), 
                 reason: FfiConverterOptionString.read(from: &buf), 
-                warning: FfiConverterOptionString.read(from: &buf)
+                warning: FfiConverterOptionString.read(from: &buf), 
+                directory: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -6640,6 +6651,7 @@ public struct FfiConverterTypeFileStatus: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.flag, into: &buf)
         FfiConverterOptionString.write(value.reason, into: &buf)
         FfiConverterOptionString.write(value.warning, into: &buf)
+        FfiConverterOptionString.write(value.directory, into: &buf)
     }
 }
 
@@ -8556,7 +8568,7 @@ public func FfiConverterTypeGroupsAsked_lower(_ value: GroupsAsked) -> RustBuffe
 
 
 /**
- * A missing file whose deletion is held, because Marfa cannot tell whether it was deleted or moved into another folder.
+ * A missing file whose deletion is held, because Marfa cannot tell whether it was deleted.
  */
 public struct HeldFile: Equatable, Hashable {
     public var path: String
@@ -8566,17 +8578,33 @@ public struct HeldFile: Equatable, Hashable {
      */
     public var missingSince: String
     public var reason: String
+    /**
+     * The directory whose files are held because their places cannot be read, empty for the folder's own. `trashHeld` and `keepHeld` take it for every held file beneath it, and `.` for every held file.
+     */
+    public var directory: String?
+    /**
+     * The person kept a file with a `directory`, so nothing else names it.
+     */
+    public var kept: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(path: String, item: String, 
         /**
          * When this folder first found it missing.
-         */missingSince: String, reason: String) {
+         */missingSince: String, reason: String, 
+        /**
+         * The directory whose files are held because their places cannot be read, empty for the folder's own. `trashHeld` and `keepHeld` take it for every held file beneath it, and `.` for every held file.
+         */directory: String? = nil, 
+        /**
+         * The person kept a file with a `directory`, so nothing else names it.
+         */kept: Bool = false) {
         self.path = path
         self.item = item
         self.missingSince = missingSince
         self.reason = reason
+        self.directory = directory
+        self.kept = kept
     }
 
     
@@ -8598,7 +8626,9 @@ public struct FfiConverterTypeHeldFile: FfiConverterRustBuffer {
                 path: FfiConverterString.read(from: &buf), 
                 item: FfiConverterString.read(from: &buf), 
                 missingSince: FfiConverterString.read(from: &buf), 
-                reason: FfiConverterString.read(from: &buf)
+                reason: FfiConverterString.read(from: &buf), 
+                directory: FfiConverterOptionString.read(from: &buf), 
+                kept: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -8607,6 +8637,8 @@ public struct FfiConverterTypeHeldFile: FfiConverterRustBuffer {
         FfiConverterString.write(value.item, into: &buf)
         FfiConverterString.write(value.missingSince, into: &buf)
         FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterOptionString.write(value.directory, into: &buf)
+        FfiConverterBool.write(value.kept, into: &buf)
     }
 }
 
@@ -12625,6 +12657,10 @@ public struct SettledHeld: Equatable, Hashable {
      */
     public var kept: [String]
     /**
+     * The kept files that stay their items' files, because their places cannot be read.
+     */
+    public var leftInPlace: [String]
+    /**
      * Kept files written again.
      */
     public var writtenBack: [String]
@@ -12653,6 +12689,9 @@ public struct SettledHeld: Equatable, Hashable {
          * Files whose items stay, and which the folder lets go.
          */kept: [String], 
         /**
+         * The kept files that stay their items' files, because their places cannot be read.
+         */leftInPlace: [String] = [], 
+        /**
          * Kept files written again.
          */writtenBack: [String], 
         /**
@@ -12665,6 +12704,7 @@ public struct SettledHeld: Equatable, Hashable {
         self.gone = gone
         self.moved = moved
         self.kept = kept
+        self.leftInPlace = leftInPlace
         self.writtenBack = writtenBack
         self.notWrittenBack = notWrittenBack
         self.notSettled = notSettled
@@ -12690,6 +12730,7 @@ public struct FfiConverterTypeSettledHeld: FfiConverterRustBuffer {
                 gone: FfiConverterSequenceString.read(from: &buf), 
                 moved: FfiConverterSequenceString.read(from: &buf), 
                 kept: FfiConverterSequenceString.read(from: &buf), 
+                leftInPlace: FfiConverterSequenceString.read(from: &buf), 
                 writtenBack: FfiConverterSequenceString.read(from: &buf), 
                 notWrittenBack: FfiConverterSequenceTypeFlaggedFile.read(from: &buf), 
                 notSettled: FfiConverterSequenceTypeUnsureFile.read(from: &buf)
@@ -12701,6 +12742,7 @@ public struct FfiConverterTypeSettledHeld: FfiConverterRustBuffer {
         FfiConverterSequenceString.write(value.gone, into: &buf)
         FfiConverterSequenceString.write(value.moved, into: &buf)
         FfiConverterSequenceString.write(value.kept, into: &buf)
+        FfiConverterSequenceString.write(value.leftInPlace, into: &buf)
         FfiConverterSequenceString.write(value.writtenBack, into: &buf)
         FfiConverterSequenceTypeFlaggedFile.write(value.notWrittenBack, into: &buf)
         FfiConverterSequenceTypeUnsureFile.write(value.notSettled, into: &buf)
@@ -22866,7 +22908,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_held() != 45429) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_keep_held() != 31651) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_keep_held() != 1691) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_kept() != 18161) {
