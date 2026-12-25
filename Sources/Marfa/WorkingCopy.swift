@@ -479,12 +479,20 @@ public struct Items: Sendable {
         try await write { core in try core.createItem(draft: draft.core) }
     }
 
-    /// Refused unless `edit.baseVersion` is the version the copy holds.
+    /// Refused unless `edit.baseVersion` is the version the copy holds, one below 0 included.
+    ///
+    /// An ``Item/version`` below 0 stands until the conflicted copy is made or the server's item moves. An edit that
+    /// names it after that throws ``MarfaError/invalid(message:)``, or `versionConflict` where `edit.exact` is set: read
+    /// the item again.
     public func update(_ id: String, _ edit: Edit) async throws -> QueuedWrite {
         try await write { core in try core.updateItem(id: id, edit: edit.core) }
     }
 
     /// Queues an edit based on an older version; the server merges it against what was read, unless `edit.exact` is set.
+    ///
+    /// An edit that names an ``Item/version`` below 0 the copy has stopped showing is kept as a conflicted copy of its own,
+    /// unless the server's item already holds what it sends. So is one that names 0, once this working copy has made a
+    /// conflicted copy of another edit of the item.
     public func updateAsRead(_ id: String, _ edit: Edit) async throws -> QueuedWrite {
         try await write { core in try core.updateItemAsRead(id: id, edit: edit.core) }
     }

@@ -22,8 +22,8 @@ import Synchronization
 /// ``displays`` and ``linkCandidates``.
 ///
 /// A drain answers each write with the verdict ``verdict`` chooses, and a write that depends on a refused or dead write
-/// is refused unsent. An item or edge is at version 0 until a drain takes its create. A drain throws
-/// ``FakeCopyError/unsupported(call:)`` where the real copy would change a queued edit on the way.
+/// is refused unsent. An item or edge is at version 0 until a drain takes its create, and no edit puts an item below 0.
+/// A drain throws ``FakeCopyError/unsupported(call:)`` where the real copy would change a queued edit on the way.
 ///
 /// Four things differ from a real copy without throwing:
 /// - An extension write takes a `readRevision` and compares none, so only ``verdict`` can conflict it.
