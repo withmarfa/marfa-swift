@@ -18319,6 +18319,11 @@ public enum ProofError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
      */
     case Refused(reason: String
     )
+    /**
+     * This version cannot check the proof, and a newer one may be able to: it says nothing of whether the release is genuine. `reason` says what this version does not know.
+     */
+    case Outdated(reason: String
+    )
     case Fault(message: String
     )
 
@@ -18353,7 +18358,10 @@ public struct FfiConverterTypeProofError: FfiConverterRustBuffer {
         case 1: return .Refused(
             reason: try FfiConverterString.read(from: &buf)
             )
-        case 2: return .Fault(
+        case 2: return .Outdated(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 3: return .Fault(
             message: try FfiConverterString.read(from: &buf)
             )
 
@@ -18373,8 +18381,13 @@ public struct FfiConverterTypeProofError: FfiConverterRustBuffer {
             FfiConverterString.write(reason, into: &buf)
             
         
-        case let .Fault(message):
+        case let .Outdated(reason):
             writeInt(&buf, Int32(2))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .Fault(message):
+            writeInt(&buf, Int32(3))
             FfiConverterString.write(message, into: &buf)
             
         }
