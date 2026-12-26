@@ -27355,6 +27355,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Update/check_error`.
             public var checkError: Components.Schemas.MarfaNullableUpdateCheckError
+            /// When the next check for a release is due, in UTC, or `null` while the check is off or the time isn't known.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Update/next_check_at`.
+            public var nextCheckAt: Swift.String?
             /// The newest published release Marfa found, or `null` if it has found none or the check is off.
             ///
             /// - Remark: Generated from `#/components/schemas/Update/latest`.
@@ -27410,6 +27414,7 @@ extension Components {
             ///   - checkEnabled: `true` if Marfa checks for new releases. See the stored setting `update_check_enabled`.
             ///   - checkedAt: When a check last found the newest release, in UTC, or `null` if none has.
             ///   - checkError: Why the latest check failed, or `null` if it did not. A failed check keeps `latest` as it was.
+            ///   - nextCheckAt: When the next check for a release is due, in UTC, or `null` while the check is off or the time isn't known.
             ///   - latest: The newest published release Marfa found, or `null` if it has found none or the check is off.
             ///   - available: `true` if `latest` is newer than `release`, the release this server runs.
             ///   - method: How this server moves to a newer release. `server`: it can update itself when you start an update. `manual`: someone takes the step in `step` on its host.
@@ -27421,6 +27426,7 @@ extension Components {
                 checkEnabled: Swift.Bool,
                 checkedAt: Swift.String? = nil,
                 checkError: Components.Schemas.MarfaNullableUpdateCheckError,
+                nextCheckAt: Swift.String? = nil,
                 latest: Components.Schemas.MarfaNullableUpdateLatest,
                 available: Swift.Bool,
                 method: Components.Schemas.Update.MethodPayload,
@@ -27432,6 +27438,7 @@ extension Components {
                 self.checkEnabled = checkEnabled
                 self.checkedAt = checkedAt
                 self.checkError = checkError
+                self.nextCheckAt = nextCheckAt
                 self.latest = latest
                 self.available = available
                 self.method = method
@@ -27444,6 +27451,7 @@ extension Components {
                 case checkEnabled = "check_enabled"
                 case checkedAt = "checked_at"
                 case checkError = "check_error"
+                case nextCheckAt = "next_check_at"
                 case latest
                 case available
                 case method
