@@ -102,7 +102,7 @@ public struct CopyUpdate: Sendable, Hashable {
     /// What changed since the update before.
     public var reread: Reread
     public var connection: CopyConnection
-    /// `nil` unless a hydration runs.
+    /// `nil` unless a hydration or a ``WorkingCopy/downloadAgain()`` runs.
     public var fill: FillProgress?
     /// As ``Status/lastSynced`` says.
     public var lastSynced: Date?
@@ -353,6 +353,8 @@ final class Lifecycle: Sendable {
     }
 
     var connection: CopyConnection { state.withLock { $0.connection } }
+
+    var needsHydration: Bool { state.withLock { $0.needsHydration } }
 
     #if DEBUG
     func script(_ update: CopyUpdate) {
@@ -978,6 +980,11 @@ final class Lifecycle: Sendable {
             } else if error.isHydrationNeeded {
                 // A refusal newer than the pull is dropped too: the core's stream, which each pull reopens, tells it.
                 guard pulls == nil || pulls == state.pulls else { return }
+                // A fill that runs makes the copy refuse the queue, and its end says whether the copy is whole.
+                if state.fills > 0, state.connection == .following {
+                    scheduleDrain(&state, retryAfter: nil)
+                    return
+                }
                 state.mustPull = true
                 cancelDrain(&state)
                 cancelRetry(&state)

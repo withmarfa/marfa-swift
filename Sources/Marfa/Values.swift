@@ -85,7 +85,7 @@ public enum MarfaError: Error, Sendable, Hashable, LocalizedError {
     /// `reason` is an open string, such as `reach_changed`, `credential_ended` or `catchup_too_old`; another instance
     /// at the server's address is ``instanceChanged(message:server:)`` instead. A stale copy (`catchup_too_old`) refuses
     /// a drain and a catch-up this way until a hydration has filled it again; read `status().hydration` to tell
-    /// `.stale` from other expired copies.
+    /// `.stale` from other expired copies, and from a whole copy ``WorkingCopy/downloadAgain()`` left as it was.
     case copyExpired(reason: String, message: String, server: ServerAnswer?)
     /// The server ended the event stream early, for `reason`, such as `credential_ended`.
     case streamIncomplete(reason: String, message: String, server: ServerAnswer?)

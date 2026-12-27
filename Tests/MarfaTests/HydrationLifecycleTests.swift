@@ -296,7 +296,7 @@ struct HydrationLifecycle {
     }
 }
 
-private final class HydrationScript: Sendable {
+final class HydrationScript: Sendable {
     private let answers = Mutex<[String: [Response]]>([:])
 
     final class Gate: Sendable {
@@ -387,6 +387,12 @@ private final class HydrationScript: Sendable {
 
         static let refused = Self(
             answer: (401, "application/json", #"{"error":{"code":"unauthorized","message":"the key was refused"}}"#))
+
+        static let reachChanged = Self(
+            answer: (409, "application/json", #"{"error":{"code":"reach_changed","message":"the reach changed"}}"#))
+
+        static let invalid = Self(
+            answer: (400, "application/json", #"{"error":{"code":"validation_error","message":"not this title"}}"#))
 
         static let unavailable = Self(
             answer: (503, "application/json", #"{"error":{"code":"unavailable","message":"interrupted"}}"#))

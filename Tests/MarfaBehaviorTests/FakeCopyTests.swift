@@ -149,6 +149,7 @@ struct FakeCopyBehavior {
         let file = URL(filePath: "/tmp/not-read.txt")
         let calls: [(String, @Sendable () async throws -> Void)] = [
             ("hydrate", { _ = try await copy.hydrate(types: ["core.note"], tier: .all) }),
+            ("downloadAgain", { _ = try await copy.downloadAgain() }),
             ("catchUp", { _ = try await copy.catchUp() }),
             ("pin", { _ = try await copy.pin(id) }),
             ("unpin", { _ = try await copy.unpin(id) }),

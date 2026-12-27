@@ -201,6 +201,11 @@ final class FakeCore: Core, @unchecked Sendable {
         var hydrateGated = false
         var hydrating = false
         var hydrationCompletes = false
+        var refills = 0
+        // How the next refills fail, one each; `begun` leaves the copy stale, as a refill cut short does.
+        var refillFailures: [(error: MarfaCore.MarfaError, begun: Bool)] = []
+        var refillGate: DispatchSemaphore?
+        var refillGated = false
         var instanceId: String?
         var serverOrigin: String?
         var pins: Set<String> = []
@@ -213,7 +218,7 @@ final class FakeCore: Core, @unchecked Sendable {
         var removed: UInt64 = 5
         var keptFetches = 0
         var cache = MarfaCore.FileCache(
-            setting: .default, budget: nil, held: nil, heldUnreadable: nil, volumeUnreadable: false,
+            setting: .default, budget: nil, held: nil, heldUnreadable: nil, removable: nil, volumeUnreadable: false,
             backupMarkFailure: nil, attachments: nil)
     }
 
@@ -373,6 +378,30 @@ final class FakeCore: Core, @unchecked Sendable {
             unreplacedTypes: state.withLock { $0.replacementRefusals })
     }
 
+    override func refill(stop: MarfaCore.Stop?) throws -> MarfaCore.HydrateReport {
+        let (held, failure) = try state.withLock { state in
+            guard !state.hydrating else {
+                throw MarfaCore.MarfaError.Invalid(
+                    message: "this working copy is already hydrating, catching up or following")
+            }
+            state.hydrating = true
+            state.refills += 1
+            let failure = state.refillFailures.isEmpty ? nil : state.refillFailures.removeFirst()
+            if failure?.begun ?? true { state.hydration = .stale }
+            defer { state.refillGate = nil }
+            state.refillGated = state.refillGate != nil
+            return (state.refillGate, failure)
+        }
+        defer { state.withLock { $0.hydrating = false } }
+        held?.wait()
+        if let failure { throw failure.error }
+        state.withLock { $0.hydration = .complete }
+        return MarfaCore.HydrateReport(
+            types: [], tier: .all, edgeTypes: [], items: 0, edges: 0, pages: 1, pagesTotal: 1, resumed: false,
+            restarted: nil, inPlace: true, cursor: "1", registeredTypes: [], unregisteredTypes: [], replacedTypes: [],
+            unreplacedTypes: [])
+    }
+
     override func setFileBudget(budget: MarfaCore.FileBudget) throws -> UInt64 {
         state.withLock { state in
             state.budgets.append(budget)
@@ -498,7 +527,7 @@ final class FakeCore: Core, @unchecked Sendable {
             itemsListed: state.withLock { $0.itemsListed }, edges: 0,
             catalogVersion: 1, syncedAt: state.withLock { $0.syncedAt },
             fileCache: MarfaCore.FileCache(
-                setting: .default, budget: nil, held: nil, heldUnreadable: nil, volumeUnreadable: false,
+                setting: .default, budget: nil, held: nil, heldUnreadable: nil, removable: nil, volumeUnreadable: false,
                 backupMarkFailure: nil, attachments: nil))
     }
 
@@ -653,7 +682,7 @@ func emptyStatus() -> MarfaCore.Status {
         eventCursor: nil, hydration: .never, items: 0, itemsExpected: nil, itemsListed: 0, edges: 0,
         catalogVersion: 1, syncedAt: nil,
         fileCache: MarfaCore.FileCache(
-            setting: .default, budget: nil, held: nil, heldUnreadable: nil, volumeUnreadable: false,
+            setting: .default, budget: nil, held: nil, heldUnreadable: nil, removable: nil, volumeUnreadable: false,
             backupMarkFailure: nil, attachments: nil))
 }
 

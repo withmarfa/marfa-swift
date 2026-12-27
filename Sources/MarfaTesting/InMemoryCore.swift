@@ -108,8 +108,8 @@ final class InMemoryCore: CoreProtocol, Sendable {
                 hydration: .never, items: UInt64(state.items.count), itemsExpected: nil, itemsListed: nil,
                 edges: UInt64(state.edges.count), catalogVersion: nil, syncedAt: nil,
                 fileCache: FileCache(
-                    setting: .default, budget: nil, held: nil, heldUnreadable: nil, volumeUnreadable: false,
-                    backupMarkFailure: nil, attachments: nil))
+                    setting: .default, budget: nil, held: nil, heldUnreadable: nil, removable: nil,
+                    volumeUnreadable: false, backupMarkFailure: nil, attachments: nil))
         }
     }
 

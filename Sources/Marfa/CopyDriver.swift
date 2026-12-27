@@ -96,6 +96,12 @@ public final class CopyDriver: Sendable {
 
     private struct Hydrating {
         var running = false
+        // The running fill is a download, and nothing drains: the core would refuse the drain, and the copy would then
+        // show that it needs a hydration.
+        var downloading = false
+        // Counts the downloads begun, so a call shares how one that ran beside it ended.
+        var downloads = 0
+        var downloaded: (download: Int, outcome: Result<Void, any Error>)?
         // The copy's key epoch as the server refused a fill of the driver's own.
         var refusedKey: Int?
         var attempts = 0
@@ -512,21 +518,79 @@ public final class CopyDriver: Sendable {
     ///
     /// Throws what the fill throws, and `closed` while the driver is held, closing or closed.
     public func hydrate(_ hydration: CopyHydration) async throws {
-        var refusal: MarfaError?
-        await waitUntil { state in
-            if state.closing || state.closed {
-                refusal = .closed(message: "the driver is closed")
-                return true
-            }
-            if state.holds > 0 {
-                refusal = .closed(message: "the driver is held")
-                return true
-            }
+        try await waitToFill { state in
             guard !state.hydrating.running else { return false }
             state.hydrating.running = true
             return true
         }
+        try await fill(adopting: hydration) {
+            _ = try await $0.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
+        }
+    }
+
+    /// Downloads every item the copy holds again, in place, keeping everything not sent yet.
+    ///
+    /// Call it when the person asks to download everything again. ``WorkingCopy/downloadAgain()`` says what stays and
+    /// which calls throw meanwhile. A drain or a fill the driver is running ends first, and nothing is sent until the
+    /// download has ended, however it ends.
+    ///
+    /// While it runs, show ``CopyUpdate/fill`` as its progress. A ``LiveList`` and a ``LiveQuery`` keep their rows and
+    /// read again by themselves; a query of a view's items or of edges has its ``LiveQuery/error`` set until then.
+    ///
+    /// Cancel the task to stop it. The copy then answers from every item it held, and the driver soon carries on by
+    /// itself, for its ``hydration``, as it does after a lost connection. Calls made at once share one download, which
+    /// goes on until each is canceled. ``hold()`` and ``close()`` wait for it to end.
+    ///
+    /// Throws `closed` while the driver is held, closing or closed, and what the download throws:
+    /// - ``MarfaError/isOffline``: the server can't be reached. A download that had not begun changed nothing; the driver
+    ///   carries on with one that had.
+    /// - ``MarfaError/isKeyRefusal``: the person signs in again, and the app calls ``use(_:)``.
+    /// - ``MarfaError/isHydrationNeeded``: only a fill that empties the copy first will do, such as when the key reaches
+    ///   other items now, or the server was restored or replaced. Ask the person, then call ``hydrate(_:)``. The driver
+    ///   hydrates by itself a copy whose `status().hydration` is neither `.complete` nor `.stale`.
+    public func downloadAgain() async throws {
+        let fromDrain = insideDrain
+        var joined: Int?
+        var shared: Result<Void, any Error>?
+        try await waitToFill { state in
+            let first = joined ?? state.hydrating.downloads + (state.hydrating.downloading ? 0 : 1)
+            joined = first
+            if let ended = state.hydrating.downloaded, ended.download >= first {
+                shared = ended.outcome
+                return true
+            }
+            guard !state.hydrating.running, fromDrain || !state.draining.running else { return false }
+            state.hydrating.running = true
+            state.hydrating.downloading = true
+            state.hydrating.downloads += 1
+            return true
+        }
+        if let shared { return try shared.get() }
+        try await fill(adopting: nil) { _ = try await $0.downloadAgain() }
+    }
+
+    // `claim` takes what it waited for in the step that finds it free.
+    private func waitToFill(_ claim: (inout State) -> Bool) async throws {
+        var refusal: MarfaError?
+        await withTaskCancellationHandler {
+            await waitUntil { state in
+                if state.closing || state.closed {
+                    refusal = .closed(message: "the driver is closed")
+                } else if state.holds > 0 {
+                    refusal = .closed(message: "the driver is held")
+                } else if Task.isCancelled {
+                    refusal = .canceled(message: "the call was canceled")
+                }
+                return refusal != nil || claim(&state)
+            }
+        } onCancel: {
+            Self.wake(state.withLock { $0.idleWaiters.drain() })
+        }
         if let refusal { throw refusal }
+    }
+
+    // Runs with `hydrating.running` claimed.
+    private func fill(adopting hydration: CopyHydration?, _ work: (WorkingCopy) async throws -> Void) async throws {
         let retry = state.withLock { state in
             defer {
                 state.hydrating.retry = nil
@@ -537,7 +601,7 @@ public final class CopyDriver: Sendable {
         retry?.cancel()
         let key = copy.lifecycle.keyEpoch
         do {
-            _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
+            try await work(copy)
         } catch {
             await filled(.failure(error), adopting: hydration, key: key)
             throw error
@@ -570,7 +634,13 @@ public final class CopyDriver: Sendable {
         switch next {
         case .nothing: break
         case .wait(let until): scheduleHydrationRetry(until: until)
-        case .run(let hydration): Task { await self.fill(hydration) }
+        case .run(let hydration):
+            Task {
+                try? await self.fill(adopting: nil) {
+                    _ = try await $0.hydrate(
+                        types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
+                }
+            }
         }
     }
 
@@ -586,22 +656,18 @@ public final class CopyDriver: Sendable {
         }
     }
 
-    private func fill(_ hydration: CopyHydration) async {
-        let key = copy.lifecycle.keyEpoch
-        do {
-            _ = try await copy.hydrate(types: hydration.types, tier: hydration.tier, edgeTypes: hydration.edgeTypes)
-            await filled(.success(()), adopting: nil, key: key)
-        } catch {
-            await filled(.failure(error), adopting: nil, key: key)
-        }
-    }
-
     // `key` is the copy's key epoch as the fill began: a refusal of a key since replaced holds nothing back.
     private func filled(_ outcome: Result<Void, any Error>, adopting hydration: CopyHydration?, key: Int) async {
         var refusalMoved = false
+        var downloaded = false
         let waiters = state.withLock { state in
             let wasRefused = state.keyRefused
             state.hydrating.running = false
+            downloaded = state.hydrating.downloading
+            state.hydrating.downloading = false
+            // A canceled one is not shared: a call still waiting for it downloads for itself.
+            let canceled = if case .failure(MarfaError.canceled) = outcome { true } else { false }
+            if downloaded, !canceled { state.hydrating.downloaded = (state.hydrating.downloads, outcome) }
             defer {
                 state.idleWaiters = []
                 refusalMoved = state.keyRefused != wasRefused
@@ -629,8 +695,9 @@ public final class CopyDriver: Sendable {
         }
         Self.wake(waiters)
         hydrateIfNeeded()
-        // The core refuses a drain while the copy is not whole, so writes queued meanwhile wait for this one.
-        if case .success = outcome { scheduleDrain(after: .zero) }
+        // The core refuses a drain while the copy is not whole, so writes queued meanwhile wait for this one. A fill the
+        // app asked for and canceled tells nothing of the copy it left; the refusal of this drain does.
+        if downloaded || hydration != nil || (try? outcome.get()) != nil { scheduleDrain(after: .zero) }
         if refusalMoved { await readCounts() }
     }
 
@@ -779,7 +846,7 @@ public final class CopyDriver: Sendable {
         let may = state.withLock { state -> Bool in
             if state.closed { return false }
             if signingOut { return true }
-            if state.keyRefused { return false }
+            if state.keyRefused || state.hydrating.downloading { return false }
             return !state.signingOut && state.holds == 0
         }
         guard may, let report = try? await copy.queue.drain() else { return false }
@@ -799,7 +866,7 @@ public final class CopyDriver: Sendable {
     // Sign-out drains when the app answers `sendFirst`, whatever else stops the driver draining.
     func drainForSignOut() async {
         await waitUntil { state in
-            guard !state.draining.running else { return false }
+            guard !state.draining.running, !state.hydrating.downloading else { return false }
             state.draining.running = true
             state.draining.again = false
             return true
@@ -931,10 +998,10 @@ public final class CopyDriver: Sendable {
 
     // Says whether the copy caught up.
     private func catchUp() async -> Bool {
-        let (connection, hydrationFailing) = state.withLock { state -> (CopyConnection?, Bool) in
-            guard !state.closed, state.holds == 0, !state.catchingUp else { return (nil, false) }
+        let connection = state.withLock { state -> CopyConnection? in
+            guard !state.closed, state.holds == 0, !state.catchingUp else { return nil }
             state.catchingUp = true
-            return (state.connection, state.hydrating.attempts > 0)
+            return state.connection
         }
         guard let connection else { return false }
         defer {
@@ -951,7 +1018,7 @@ public final class CopyDriver: Sendable {
             state.withLock { $0.hydrating.notBefore = nil }
             hydrateIfNeeded()
             return false
-        case .offline where hydrationFailing:
+        case .offline where copy.lifecycle.needsHydration:
             state.withLock { $0.hydrating.notBefore = nil }
             hydrateIfNeeded(retryingNow: true)
             return false

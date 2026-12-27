@@ -178,16 +178,40 @@ public final class WorkingCopy: Sendable {
     public func hydrate(types: [String], tier: SliceTier, edgeTypes: [String] = [], inPlaceOnly: Bool = false)
         async throws -> HydrateReport
     {
+        try await fill(.hydration(types: types, tier: tier.core, edgeTypes: edgeTypes), inPlaceOnly: inPlaceOnly)
+    }
+
+    /// Reads every item of the slice the copy holds from the server again, without emptying the copy first.
+    ///
+    /// Every queued write, waiting upload, kept attachment and pin stays. Where a ``CopyDriver`` keeps the copy, call
+    /// ``CopyDriver/downloadAgain()`` instead.
+    ///
+    /// It asks the server before it changes anything, so a server that can't be reached, or refuses the key, leaves a
+    /// whole copy whole. Once the download has begun, `status().hydration` is `.stale` until a fill completes:
+    /// - A list, a search and a read by ID answer from the items held, marked `.stale`, and an item write is queued.
+    /// - A read of a view's items, a read or write of an edge, and ``changes(since:most:)`` throw `hydrationIncomplete`.
+    ///
+    /// Canceling the task stops it and throws `canceled`. After that, or a lost connection, call it again or hydrate the
+    /// same slice: either carries on in place. A call made while another runs waits for it and answers its report.
+    ///
+    /// Throws an error with ``MarfaError/isHydrationNeeded``, having removed nothing, where only a hydration will do:
+    /// - `instanceChanged`, or `copyExpired` with the reason `reach_changed` or `head_past_log`: the copy would have to be
+    ///   emptied first, so ask the person, then hydrate. `status().hydration` is `.expired` where the refusal ended the
+    ///   copy.
+    /// - `noCursor`, `hydrationIncomplete` or `copyExpired` for a copy that was not whole, asking the server nothing.
+    public func downloadAgain() async throws -> HydrateReport {
+        try await fill(.again, inPlaceOnly: true)
+    }
+
+    private func fill(_ filling: Feed.Filling, inPlaceOnly: Bool) async throws -> HydrateReport {
         let (began, key) = (lifecycle.streamsLetGo(), lifecycle.keyEpoch)
-        let report = try await feed.hydrate(
-            types: types, tier: tier.core, edgeTypes: edgeTypes, inPlaceOnly: inPlaceOnly
-        ) { [lifecycle] outcome in
+        let report = try await feed.fill(filling, inPlaceOnly: inPlaceOnly) { [lifecycle] outcome in
             switch outcome {
             case .success:
                 lifecycle.pulled(keyEpoch: key, began: began)
             case .failure(let error):
-                // An in-place hydration refused for the copy it found leaves that copy as it was, so only a refused
-                // key or a failure that may mend says anything about the follow.
+                // A fill only in place that is refused for the copy it found leaves that copy to its follow, which says
+                // whether it needs a hydration, so only a refused key or a failure that may mend is told here.
                 if let refusal = error as? MarfaError, inPlaceOnly, !refusal.isKeyRefusal, !refusal.isTransient {
                     return
                 }
