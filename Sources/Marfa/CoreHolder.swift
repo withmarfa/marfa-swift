@@ -220,21 +220,22 @@ final class CoreHolder: Sendable {
             if ready { continuation.resume() }
         }
         _ = try? await background { [self] in dropCore() }
-        let reopened: Result<any CoreProtocol, any Error>
+        // The new core goes straight to the holder: a reference held here would outlast a close that waits for this.
+        var refusal: (any Error)?
         do {
-            reopened = .success(try await background { try reopen(opening) })
+            try await background { [self] in
+                let core = try reopen(opening)
+                state.withLock { $0.core = core }
+            }
         } catch {
-            reopened = .failure(error)
+            refusal = error
         }
         let (elected, closedMeanwhile, settled) = state.withLock {
             state -> (Bool, Bool, [CheckedContinuation<Void, Never>]) in
-            if case .success(let core) = reopened {
-                state.core = core
-                if !state.closing {
-                    state.handle = Handle(core.heldHandle())
-                    state.phase = .open
-                    return (false, false, state.takeSettled())
-                }
+            if let core = state.core, !state.closing {
+                state.handle = Handle(core.heldHandle())
+                state.phase = .open
+                return (false, false, state.takeSettled())
             }
             state.phase = .dropping
             return (true, state.closing, state.takeSettled())
@@ -242,7 +243,7 @@ final class CoreHolder: Sendable {
         for waiter in settled { waiter.resume() }
         if elected { await releaseOffThread() }
         if closedMeanwhile { throw MarfaError.closed(message: Self.closedMessage) }
-        if case .failure(let error) = reopened { throw error }
+        if let refusal { throw refusal }
     }
 
     static let closedMessage = "this working copy is closed"
