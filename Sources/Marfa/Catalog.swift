@@ -73,7 +73,8 @@ public struct ItemType: Sendable, Hashable, Identifiable {
     ///
     /// `nil` for a shipped type, or one the server answered none for.
     public let revision: String?
-    /// By name, with inherited fields; a field declared again nearer this type replaces the one above it.
+    /// In the order declared, those of the types above first; a field declared again nearer this type replaces the one
+    /// above it, in its place.
     public let fields: [TypeField]
     /// Each table the type declares or inherits, by name, as the core reads them.
     public let tables: JSONObject
@@ -254,7 +255,7 @@ public struct EdgeType: Sendable, Hashable, Identifiable {
     public let toTypeConstraints: [String]
     /// `cascade`, `orphan` or `block`.
     public let cascadeOnDelete: String
-    /// By name.
+    /// In the order declared.
     public let properties: [TypeField]
     /// Whether Marfa ships it, rather than the instance registering it.
     public let shipped: Bool
