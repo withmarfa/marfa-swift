@@ -794,15 +794,15 @@ struct OwnerCareReviewTests {
         for key in [
             ConfigKey<Bool>.allowPrivateAddresses.name, ConfigKey<Bool>.objectStorePathStyle.name,
             ConfigKey<String>.backupPath.name, ConfigKey<String>.signInAddress.name,
-            ConfigKey<String>.objectStoreBucket.name, ConfigKey<String>.objectStoreEndpoint.name,
-            ConfigKey<String>.objectStorePrefix.name, ConfigKey<String>.objectStoreRegion.name,
+            ConfigKey<String>.objectStoreAccessKeyId.name, ConfigKey<String>.objectStoreBucket.name,
+            ConfigKey<String>.objectStoreEndpoint.name, ConfigKey<String>.objectStorePrefix.name,
+            ConfigKey<String>.objectStoreRegion.name,
         ] {
             #expect(KnownSettings.needingRecentSignIn.contains(key))
         }
         var moving = ConfigChange()
         moving.set(.signInAddress, to: "https://marfa.example")
         #expect(moving.needsRecentSignIn && ConfigKey<String>.signInAddress.needsRecentSignIn)
-        #expect(!ConfigKey<String>.objectStoreAccessKeyId.needsRecentSignIn)
         #expect(!ConfigKey<String>.objectStoreSecretAccessKey.needsRecentSignIn)
         #expect(ConfigKey<String>.heartbeatUrl.isSecret && !ConfigKey<String>.name.isSecret)
     }

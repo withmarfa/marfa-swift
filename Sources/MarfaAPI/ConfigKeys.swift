@@ -128,8 +128,9 @@ enum KnownSettings {
     ]
 
     static let needingRecentSignIn: Set<String> = [
-        "allow_private_addresses", "backup_path", "object_store_bucket", "object_store_endpoint",
-        "object_store_path_style", "object_store_prefix", "object_store_region", "sign_in_address",
+        "allow_private_addresses", "backup_path", "object_store_access_key_id", "object_store_bucket",
+        "object_store_endpoint", "object_store_path_style", "object_store_prefix", "object_store_region",
+        "sign_in_address",
     ]
 
     static let names: Set<String> = [
