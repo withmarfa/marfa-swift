@@ -19064,7 +19064,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the items found and the tombstones purges left for the keys named. A key that an item holds again has no tombstone. You get no tombstones if you can read only subtypes of `type`.
+            /// Returns the items found and the tombstones purges left for the keys named. A key that an item holds again has no tombstone. You get no tombstones if you can read only subtypes of `type`. A connector that reaches `type` only through its mapping gets only the tombstones under its own `source`, and none by `links`.
             ///
             /// - Remark: Generated from `#/paths//items/lookup/post(lookupItems)/responses/200`.
             ///
@@ -81552,7 +81552,7 @@ public enum Operations {
     }
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registrations; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state, agreements and purged links.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -88638,7 +88638,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: the mapping's shape is wrong, or its target type refuses it: not registered or not writable by you, a required field unfilled, an unknown field, a `from` the kind's type lacks, a `fixed` value the field refuses, a `template` on a field that isn't text, or an unknown status word. `details.errors` names each path.
+            /// - `validation_error`: the mapping's shape is wrong, or its target type refuses it: not registered or not writable by you, a required field unfilled, an unknown field, a `from` the kind's type lacks or the target field refuses, a `fixed` value the field refuses, a `template` on a field that isn't text, or an unknown status word. `details.errors` names each path.
             ///
             /// - Remark: Generated from `#/paths//plugins/{name}/connector/mapping/put(saveConnectorMapping)/responses/400`.
             ///
@@ -164685,7 +164685,7 @@ public enum Operations {
     }
     /// Register a connector
     ///
-    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. A connector has one registration: registering again, even with a later key, replaces its name, description and `read_only_types` and keeps its ID, runs and endpoints.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -164846,7 +164846,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the existing connector with its name, description and `read_only_types` replaced. Its `id` and `registered_at` don't change.
+            /// Returns the existing connector with its name, description and `read_only_types` replaced. Its `id`, `registered_at`, runs, endpoints and deliveries stay. If an earlier key held it, `key_id` is now yours and that key's hold is gone.
             ///
             /// - Remark: Generated from `#/paths//connectors/post(registerConnector)/responses/200`.
             ///
@@ -166847,7 +166847,7 @@ public enum Operations {
     }
     /// Delete a connector
     ///
-    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document and agreements stay with its source, for a later key with the same source.
+    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document, agreements and purged links stay with its source, for a later key with the same source.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}`.
     /// - Remark: Generated from `#/paths//connectors/{id}/delete(deleteConnector)`.
@@ -174434,7 +174434,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `connector_not_found`: no connector has this ID, or its key isn't one a connector host minted for a plugin's connector.
+            /// - `connector_not_found`: no connector has this ID.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)/responses/404`.
             ///
@@ -175402,7 +175402,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `connector_not_found`: no connector has this ID, or its key isn't one a connector host minted for a plugin's connector.
+            /// - `connector_not_found`: no connector has this ID.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/access-token/post(getConnectorAccessToken)/responses/404`.
             ///
@@ -178444,7 +178444,7 @@ public enum Operations {
     }
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which every registration of that source reads. No hold is needed.
+    /// Deletes the state document, current problems, every agreement and every purged link of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
@@ -180684,25 +180684,33 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/requestBody/json/SetPayload/record`.
                         public var record: Operations.WriteConnectorAgreements.Input.Body.JsonPayload.SetPayloadPayload.RecordPayload
+                        /// The ID of the item's record at the service. It can't hold a NUL character. If the item is purged, Marfa keeps it for the connector until you clear it. Leave it out, or send `null`, to keep nothing.
+                        ///
+                        /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/requestBody/json/SetPayload/link`.
+                        public var link: Components.Schemas.MarfaNullableMarfaInlinef264fa197310a18b?
                         /// Creates a new `SetPayloadPayload`.
                         ///
                         /// - Parameters:
                         ///   - itemId: The ID of the item.
                         ///   - waiting: `true` if a change to the item is waiting to be carried to the vendor.
                         ///   - record: The connector's record of the item: a JSON object of at most 16 KiB serialized.
+                        ///   - link: The ID of the item's record at the service. It can't hold a NUL character. If the item is purged, Marfa keeps it for the connector until you clear it. Leave it out, or send `null`, to keep nothing.
                         public init(
                             itemId: Swift.String,
                             waiting: Swift.Bool,
-                            record: Operations.WriteConnectorAgreements.Input.Body.JsonPayload.SetPayloadPayload.RecordPayload
+                            record: Operations.WriteConnectorAgreements.Input.Body.JsonPayload.SetPayloadPayload.RecordPayload,
+                            link: Components.Schemas.MarfaNullableMarfaInlinef264fa197310a18b? = nil
                         ) {
                             self.itemId = itemId
                             self.waiting = waiting
                             self.record = record
+                            self.link = link
                         }
                         public enum CodingKeys: String, CodingKey {
                             case itemId = "item_id"
                             case waiting
                             case record
+                            case link
                         }
                     }
                     /// Agreements to write. Each replaces the item's current agreement. Leave it out to write none.
@@ -180713,7 +180721,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/requestBody/json/set`.
                     public var set: Operations.WriteConnectorAgreements.Input.Body.JsonPayload.SetPayload?
-                    /// The IDs of items whose agreements to remove. Leave it out to remove none.
+                    /// The IDs of items whose agreements to remove, or of purged items whose purged links to remove. Leave it out to remove none.
                     ///
                     /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/requestBody/json/clear`.
                     public var clear: [Swift.String]?
@@ -180722,7 +180730,7 @@ public enum Operations {
                     /// - Parameters:
                     ///   - process: The name the process took the connector's hold under.
                     ///   - set: Agreements to write. Each replaces the item's current agreement. Leave it out to write none.
-                    ///   - clear: The IDs of items whose agreements to remove. Leave it out to remove none.
+                    ///   - clear: The IDs of items whose agreements to remove, or of purged items whose purged links to remove. Leave it out to remove none.
                     public init(
                         process: Swift.String,
                         set: Operations.WriteConnectorAgreements.Input.Body.JsonPayload.SetPayload? = nil,
@@ -180813,11 +180821,11 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/responses/200/content/json/written`.
                         public var written: Swift.Int
-                        /// How many agreements Marfa removed.
+                        /// How many agreements and purged links Marfa removed.
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/responses/200/content/json/cleared`.
                         public var cleared: Swift.Int
-                        /// The IDs Marfa skipped, in the order named, `set` first. An ID is skipped if no stored item has it or it names an item you can't read. A trashed item counts as stored.
+                        /// The IDs Marfa skipped, in the order named, `set` first. An ID is skipped if no stored item has it or it names an item you can't read. A trashed item counts as stored, and so does a purged link in `clear`.
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/agreements/POST/responses/200/content/json/skipped`.
                         public var skipped: [Swift.String]
@@ -180825,8 +180833,8 @@ public enum Operations {
                         ///
                         /// - Parameters:
                         ///   - written: How many agreements Marfa wrote.
-                        ///   - cleared: How many agreements Marfa removed.
-                        ///   - skipped: The IDs Marfa skipped, in the order named, `set` first. An ID is skipped if no stored item has it or it names an item you can't read. A trashed item counts as stored.
+                        ///   - cleared: How many agreements and purged links Marfa removed.
+                        ///   - skipped: The IDs Marfa skipped, in the order named, `set` first. An ID is skipped if no stored item has it or it names an item you can't read. A trashed item counts as stored, and so does a purged link in `clear`.
                         public init(
                             written: Swift.Int,
                             cleared: Swift.Int,
@@ -182044,7 +182052,7 @@ public enum Operations {
     }
     /// Look up connector agreements
     ///
-    /// Looks up the agreements of the named items and returns those that exist, each item once, in the order you first named it. An item you can't read is left out.
+    /// Looks up the agreements of the named items, and the purged links of those this instance purged. Each item comes once, in the order you first named it. An item you can't read is left out.
     ///
     /// - Remark: HTTP `POST /connectors/{id}/agreements/lookup`.
     /// - Remark: Generated from `#/paths//connectors/{id}/agreements/lookup/post(lookupConnectorAgreements)`.
@@ -182171,15 +182179,25 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/agreements/lookup/POST/responses/200/content/json/data`.
                         public var data: [Components.Schemas.ConnectorAgreement]
+                        /// The purged links of the named items. An item this instance purged is here if its agreement held a `link` and you haven't cleared it. A purge by the connector's own key, or while its plugin isn't installed, keeps none.
+                        ///
+                        /// - Remark: Generated from `#/paths/connectors/{id}/agreements/lookup/POST/responses/200/content/json/purged`.
+                        public var purged: [Components.Schemas.PurgedLink]
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - data: The agreements found. This list never pages.
-                        public init(data: [Components.Schemas.ConnectorAgreement]) {
+                        ///   - purged: The purged links of the named items. An item this instance purged is here if its agreement held a `link` and you haven't cleared it. A purge by the connector's own key, or while its plugin isn't installed, keeps none.
+                        public init(
+                            data: [Components.Schemas.ConnectorAgreement],
+                            purged: [Components.Schemas.PurgedLink]
+                        ) {
                             self.data = data
+                            self.purged = purged
                         }
                         public enum CodingKeys: String, CodingKey {
                             case data
+                            case purged
                         }
                     }
                     /// - Remark: Generated from `#/paths/connectors/{id}/agreements/lookup/POST/responses/200/content/application\/json`.
@@ -182212,7 +182230,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the agreements.
+            /// Returns the agreements and the purged links.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/agreements/lookup/post(lookupConnectorAgreements)/responses/200`.
             ///
@@ -183294,6 +183312,1001 @@ public enum Operations {
             /// - Throws: An error if `self` is not `.code507`.
             /// - SeeAlso: `.code507`.
             public var code507: Operations.LookupConnectorAgreements.Output.Code507 {
+                get throws {
+                    switch self {
+                    case let .code507(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "code507",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// List purged links
+    ///
+    /// Returns the links kept from the agreements of the source's purged items, those a restore brought included, the one purged longest ago first.
+    ///
+    /// - Remark: HTTP `GET /connectors/{id}/agreements/purged`.
+    /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)`.
+    public enum ListPurgedLinks {
+        public static let id: Swift.String = "listPurgedLinks"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// The ID of the connector.
+                ///
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id: The ID of the connector.
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.ListPurgedLinks.Input.Path
+            /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// The maximum number of results to return.
+                ///
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/query/limit`.
+                public var limit: Swift.Int?
+                /// The `next_cursor` from the previous page. Leave it out to get the first page.
+                ///
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/query/cursor`.
+                public var cursor: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - limit: The maximum number of results to return.
+                ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
+                public init(
+                    limit: Swift.Int? = nil,
+                    cursor: Swift.String? = nil
+                ) {
+                    self.limit = limit
+                    self.cursor = cursor
+                }
+            }
+            public var query: Operations.ListPurgedLinks.Input.Query
+            /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListPurgedLinks.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListPurgedLinks.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ListPurgedLinks.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            public init(
+                path: Operations.ListPurgedLinks.Input.Path,
+                query: Operations.ListPurgedLinks.Input.Query = .init(),
+                headers: Operations.ListPurgedLinks.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/200/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/200/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/200/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.Ok.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.PurgedLinkPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.PurgedLinkPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.Ok.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.Ok.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// Returns a page of purged links.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListPurgedLinks.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ListPurgedLinks.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.BadRequest.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas.ValidationErrorRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ValidationErrorRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.BadRequest.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.BadRequest.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `validation_error`: a query parameter is unknown or invalid, or `cursor` is malformed or came from another listing.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.ListPurgedLinks.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.ListPurgedLinks.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/401/content/application\/json`.
+                    case json(Components.Schemas.UnauthorizedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.UnauthorizedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.Unauthorized.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: the request has no credential, or its credential is not valid. For a key that has expired, `details.expired_at` says when it expired.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.ListPurgedLinks.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.ListPurgedLinks.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.Forbidden.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/403/content/application\/json`.
+                    case json(Components.Schemas.ForbiddenRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ForbiddenRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.Forbidden.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.Forbidden.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `forbidden`: your credential isn't the connector's own key. Management permission does not authorize connector activity.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.ListPurgedLinks.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.ListPurgedLinks.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.NotFound.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas.ConnectorNotFoundRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ConnectorNotFoundRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.NotFound.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.NotFound.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `connector_not_found`: no connector has this ID.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ListPurgedLinks.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.ListPurgedLinks.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct PreconditionFailed: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.PreconditionFailed.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/412/content/application\/json`.
+                    case json(Components.Schemas.ContractMismatchRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ContractMismatchRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.PreconditionFailed.Body
+                /// Creates a new `PreconditionFailed`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.PreconditionFailed.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.PreconditionFailed.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `contract_mismatch`: `X-Marfa-Contract` names another contract version than this instance speaks, or is not a whole number. Nothing was done.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/412`.
+            ///
+            /// HTTP response code: `412 preconditionFailed`.
+            case preconditionFailed(Operations.ListPurgedLinks.Output.PreconditionFailed)
+            /// The associated value of the enum case if `self` is `.preconditionFailed`.
+            ///
+            /// - Throws: An error if `self` is not `.preconditionFailed`.
+            /// - SeeAlso: `.preconditionFailed`.
+            public var preconditionFailed: Operations.ListPurgedLinks.Output.PreconditionFailed {
+                get throws {
+                    switch self {
+                    case let .preconditionFailed(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "preconditionFailed",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Whole seconds to wait before retrying, sent with a rate limit's refusal and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. While a restore runs it is always 5.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/headers/Retry-After`.
+                    public var retryAfter: Components.Headers.RetryAfter?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - retryAfter: Whole seconds to wait before retrying, sent with a rate limit's refusal and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. While a restore runs it is always 5.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        retryAfter: Components.Headers.RetryAfter? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/429/content/application\/json`.
+                    case json(Components.Schemas.RateLimitedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RateLimitedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.TooManyRequests.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`: you sent too many requests. Wait for the number of seconds in `Retry-After`, then try again.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.ListPurgedLinks.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.ListPurgedLinks.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.InternalServerError.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/500/content/application\/json`.
+                    case json(Components.Schemas.InternalErrorRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.InternalErrorRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.InternalServerError.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.InternalServerError.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `internal_error`: Marfa failed in a way it didn't expect, and the request may not have completed. Read what you changed before you repeat a write.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.ListPurgedLinks.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Operations.ListPurgedLinks.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Whole seconds to wait before retrying, sent with a rate limit's refusal and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. While a restore runs it is always 5.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/headers/Retry-After`.
+                    public var retryAfter: Components.Headers.RetryAfter?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - retryAfter: Whole seconds to wait before retrying, sent with a rate limit's refusal and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. While a restore runs it is always 5.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        retryAfter: Components.Headers.RetryAfter? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.ServiceUnavailable.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/503/content/application\/json`.
+                    case json(Components.Schemas.WriteContentionRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.WriteContentionRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.ServiceUnavailable.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.ServiceUnavailable.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `write_contention`: the database was busy, and Marfa couldn't complete the request in time. Nothing changed. Try the request again. While a restore runs, `details.reason` is `restore_running`.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.ListPurgedLinks.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.ListPurgedLinks.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Code507: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.ListPurgedLinks.Output.Code507.Headers
+                /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/connectors/{id}/agreements/purged/GET/responses/507/content/application\/json`.
+                    case json(Components.Schemas.InsufficientStorageRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.InsufficientStorageRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListPurgedLinks.Output.Code507.Body
+                /// Creates a new `Code507`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.ListPurgedLinks.Output.Code507.Headers = .init(),
+                    body: Operations.ListPurgedLinks.Output.Code507.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `insufficient_storage`: the disk that holds the instance's data has no room for the request, or the request would leave less free than the instance keeps in reserve. Nothing changed, unless `details.write_outcome` is `unknown`, which means the write may have landed: read what you changed before you repeat it. Free space on the disk, then try the request again.
+            ///
+            /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)/responses/507`.
+            ///
+            /// HTTP response code: `507 code507`.
+            case code507(Operations.ListPurgedLinks.Output.Code507)
+            /// The associated value of the enum case if `self` is `.code507`.
+            ///
+            /// - Throws: An error if `self` is not `.code507`.
+            /// - SeeAlso: `.code507`.
+            public var code507: Operations.ListPurgedLinks.Output.Code507 {
                 get throws {
                     switch self {
                     case let .code507(response):
@@ -247792,6 +248805,14 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/connector_agreements_skipped`.
                         public var connectorAgreementsSkipped: Swift.Double
+                        /// How many purged links Marfa stored, for connectors to read and clear.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/connector_purged_links_added`.
+                        public var connectorPurgedLinksAdded: Swift.Double
+                        /// How many purged links Marfa skipped because the archive or the instance holds the item, or the instance already holds a purged link for it.
+                        ///
+                        /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/connector_purged_links_skipped`.
+                        public var connectorPurgedLinksSkipped: Swift.Double
                         /// How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///
                         /// - Remark: Generated from `#/paths/restore/POST/responses/200/content/json/app_vendors_added`.
@@ -247872,6 +248893,8 @@ public enum Operations {
                         ///   - connectorStatesSkipped: How many connector state documents Marfa skipped because the instance already holds one for the source.
                         ///   - connectorAgreementsAdded: How many connector agreements Marfa stored.
                         ///   - connectorAgreementsSkipped: How many connector agreements Marfa skipped because the instance holds no such item or already holds an agreement for it.
+                        ///   - connectorPurgedLinksAdded: How many purged links Marfa stored, for connectors to read and clear.
+                        ///   - connectorPurgedLinksSkipped: How many purged links Marfa skipped because the archive or the instance holds the item, or the instance already holds a purged link for it.
                         ///   - appVendorsAdded: How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///   - appVendorsSkipped: How many vendor bindings Marfa skipped: the namespace was already held here, or an app's sign-in or a key an app made sent the restore.
                         ///   - rowsImported: How many table rows Marfa wrote.
@@ -247922,6 +248945,8 @@ public enum Operations {
                             connectorStatesSkipped: Swift.Double,
                             connectorAgreementsAdded: Swift.Double,
                             connectorAgreementsSkipped: Swift.Double,
+                            connectorPurgedLinksAdded: Swift.Double,
+                            connectorPurgedLinksSkipped: Swift.Double,
                             appVendorsAdded: Swift.Double,
                             appVendorsSkipped: Swift.Double,
                             rowsImported: Swift.Double,
@@ -247972,6 +248997,8 @@ public enum Operations {
                             self.connectorStatesSkipped = connectorStatesSkipped
                             self.connectorAgreementsAdded = connectorAgreementsAdded
                             self.connectorAgreementsSkipped = connectorAgreementsSkipped
+                            self.connectorPurgedLinksAdded = connectorPurgedLinksAdded
+                            self.connectorPurgedLinksSkipped = connectorPurgedLinksSkipped
                             self.appVendorsAdded = appVendorsAdded
                             self.appVendorsSkipped = appVendorsSkipped
                             self.rowsImported = rowsImported
@@ -248023,6 +249050,8 @@ public enum Operations {
                             case connectorStatesSkipped = "connector_states_skipped"
                             case connectorAgreementsAdded = "connector_agreements_added"
                             case connectorAgreementsSkipped = "connector_agreements_skipped"
+                            case connectorPurgedLinksAdded = "connector_purged_links_added"
+                            case connectorPurgedLinksSkipped = "connector_purged_links_skipped"
                             case appVendorsAdded = "app_vendors_added"
                             case appVendorsSkipped = "app_vendors_skipped"
                             case rowsImported = "rows_imported"
@@ -252709,6 +253738,14 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/connector_agreements_skipped`.
                         public var connectorAgreementsSkipped: Swift.Double
+                        /// How many purged links Marfa stored, for connectors to read and clear.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/connector_purged_links_added`.
+                        public var connectorPurgedLinksAdded: Swift.Double
+                        /// How many purged links Marfa skipped because the archive or the instance holds the item, or the instance already holds a purged link for it.
+                        ///
+                        /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/connector_purged_links_skipped`.
+                        public var connectorPurgedLinksSkipped: Swift.Double
                         /// How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///
                         /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/responses/200/content/json/app_vendors_added`.
@@ -252822,6 +253859,8 @@ public enum Operations {
                         ///   - connectorStatesSkipped: How many connector state documents Marfa skipped because the instance already holds one for the source.
                         ///   - connectorAgreementsAdded: How many connector agreements Marfa stored.
                         ///   - connectorAgreementsSkipped: How many connector agreements Marfa skipped because the instance holds no such item or already holds an agreement for it.
+                        ///   - connectorPurgedLinksAdded: How many purged links Marfa stored, for connectors to read and clear.
+                        ///   - connectorPurgedLinksSkipped: How many purged links Marfa skipped because the archive or the instance holds the item, or the instance already holds a purged link for it.
                         ///   - appVendorsAdded: How many vendor bindings Marfa stored, each giving an `app.<vendor>` namespace to the app that holds it.
                         ///   - appVendorsSkipped: How many vendor bindings Marfa skipped: the namespace was already held here, or an app's sign-in or a key an app made sent the restore.
                         ///   - rowsImported: How many table rows Marfa wrote.
@@ -252873,6 +253912,8 @@ public enum Operations {
                             connectorStatesSkipped: Swift.Double,
                             connectorAgreementsAdded: Swift.Double,
                             connectorAgreementsSkipped: Swift.Double,
+                            connectorPurgedLinksAdded: Swift.Double,
+                            connectorPurgedLinksSkipped: Swift.Double,
                             appVendorsAdded: Swift.Double,
                             appVendorsSkipped: Swift.Double,
                             rowsImported: Swift.Double,
@@ -252924,6 +253965,8 @@ public enum Operations {
                             self.connectorStatesSkipped = connectorStatesSkipped
                             self.connectorAgreementsAdded = connectorAgreementsAdded
                             self.connectorAgreementsSkipped = connectorAgreementsSkipped
+                            self.connectorPurgedLinksAdded = connectorPurgedLinksAdded
+                            self.connectorPurgedLinksSkipped = connectorPurgedLinksSkipped
                             self.appVendorsAdded = appVendorsAdded
                             self.appVendorsSkipped = appVendorsSkipped
                             self.rowsImported = rowsImported
@@ -252976,6 +254019,8 @@ public enum Operations {
                             case connectorStatesSkipped = "connector_states_skipped"
                             case connectorAgreementsAdded = "connector_agreements_added"
                             case connectorAgreementsSkipped = "connector_agreements_skipped"
+                            case connectorPurgedLinksAdded = "connector_purged_links_added"
+                            case connectorPurgedLinksSkipped = "connector_purged_links_skipped"
                             case appVendorsAdded = "app_vendors_added"
                             case appVendorsSkipped = "app_vendors_skipped"
                             case rowsImported = "rows_imported"
