@@ -15127,7 +15127,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/key_id`.
             public var keyId: Swift.String
-            /// The source of that key. The connector's state document and agreements belong to this source.
+            /// The source of that key. The connector's state document, agreements and purged links belong to this source.
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/source`.
             public var source: Swift.String
@@ -15176,7 +15176,7 @@ extension Components {
             /// - Parameters:
             ///   - id: Unique identifier for the connector.
             ///   - keyId: The ID of the API key the connector last registered with. It changes when a later key for the plugin registers.
-            ///   - source: The source of that key. The connector's state document and agreements belong to this source.
+            ///   - source: The source of that key. The connector's state document, agreements and purged links belong to this source.
             ///   - name: The connector's name.
             ///   - description: What the connector does; `null` if none was given.
             ///   - registeredAt: When the connector first registered. A later key keeps it.
@@ -16174,6 +16174,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorAgreement/record`.
             public var record: Components.Schemas.ConnectorAgreement.RecordPayload
+            /// The ID of the item's record at the service, as the connector wrote it. Marfa keeps it if the item is purged. `null` when the connector wrote none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorAgreement/link`.
+            public var link: Swift.String?
             /// When the agreement was last written.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorAgreement/updated_at`.
@@ -16184,22 +16188,26 @@ extension Components {
             ///   - itemId: The ID of the item the agreement is about.
             ///   - waiting: `true` if a change to the item is waiting to be carried to the vendor.
             ///   - record: The connector's own record of the item, as it wrote it.
+            ///   - link: The ID of the item's record at the service, as the connector wrote it. Marfa keeps it if the item is purged. `null` when the connector wrote none.
             ///   - updatedAt: When the agreement was last written.
             public init(
                 itemId: Swift.String,
                 waiting: Swift.Bool,
                 record: Components.Schemas.ConnectorAgreement.RecordPayload,
+                link: Swift.String? = nil,
                 updatedAt: Swift.String
             ) {
                 self.itemId = itemId
                 self.waiting = waiting
                 self.record = record
+                self.link = link
                 self.updatedAt = updatedAt
             }
             public enum CodingKeys: String, CodingKey {
                 case itemId = "item_id"
                 case waiting
                 case record
+                case link
                 case updatedAt = "updated_at"
             }
         }
@@ -16222,6 +16230,117 @@ extension Components {
             ///   - nextCursor: Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
             public init(
                 data: [Components.Schemas.ConnectorAgreement],
+                nextCursor: Swift.String? = nil
+            ) {
+                self.data = data
+                self.nextCursor = nextCursor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
+                case nextCursor = "next_cursor"
+            }
+        }
+        /// A purged link is the `link` of an agreement whose item was purged. It says which record the connector had agreed, not that the record is to be deleted.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PurgedLink`.
+        public struct PurgedLink: Codable, Hashable, Sendable {
+            /// The ID of the item that was purged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurgedLink/item_id`.
+            public var itemId: Swift.String
+            /// The `link` the item's agreement held when the item was purged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurgedLink/link`.
+            public var link: Swift.String
+            /// When the item was purged, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurgedLink/purged_at`.
+            public var purgedAt: Swift.String
+            /// Creates a new `PurgedLink`.
+            ///
+            /// - Parameters:
+            ///   - itemId: The ID of the item that was purged.
+            ///   - link: The `link` the item's agreement held when the item was purged.
+            ///   - purgedAt: When the item was purged, in UTC.
+            public init(
+                itemId: Swift.String,
+                link: Swift.String,
+                purgedAt: Swift.String
+            ) {
+                self.itemId = itemId
+                self.link = link
+                self.purgedAt = purgedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case itemId = "item_id"
+                case link
+                case purgedAt = "purged_at"
+            }
+        }
+        /// A purged link as a listing gives it, with whether this instance purged the item.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ListedPurgedLink`.
+        public struct ListedPurgedLink: Codable, Hashable, Sendable {
+            /// The ID of the item that was purged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ListedPurgedLink/item_id`.
+            public var itemId: Swift.String
+            /// The `link` the item's agreement held when the item was purged.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ListedPurgedLink/link`.
+            public var link: Swift.String
+            /// When the item was purged, in UTC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ListedPurgedLink/purged_at`.
+            public var purgedAt: Swift.String
+            /// When a restore brought the purged link, or `null` when this instance purged the item. Delete nothing at the service for a restored one: nobody asked this instance to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ListedPurgedLink/restored_at`.
+            public var restoredAt: Swift.String?
+            /// Creates a new `ListedPurgedLink`.
+            ///
+            /// - Parameters:
+            ///   - itemId: The ID of the item that was purged.
+            ///   - link: The `link` the item's agreement held when the item was purged.
+            ///   - purgedAt: When the item was purged, in UTC.
+            ///   - restoredAt: When a restore brought the purged link, or `null` when this instance purged the item. Delete nothing at the service for a restored one: nobody asked this instance to.
+            public init(
+                itemId: Swift.String,
+                link: Swift.String,
+                purgedAt: Swift.String,
+                restoredAt: Swift.String? = nil
+            ) {
+                self.itemId = itemId
+                self.link = link
+                self.purgedAt = purgedAt
+                self.restoredAt = restoredAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case itemId = "item_id"
+                case link
+                case purgedAt = "purged_at"
+                case restoredAt = "restored_at"
+            }
+        }
+        /// One page of a connector's purged links.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PurgedLinkPage`.
+        public struct PurgedLinkPage: Codable, Hashable, Sendable {
+            /// The purged links, the one purged longest ago first.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurgedLinkPage/data`.
+            public var data: [Components.Schemas.ListedPurgedLink]
+            /// Pass as `cursor` for the next page; `null` on the last.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurgedLinkPage/next_cursor`.
+            public var nextCursor: Swift.String?
+            /// Creates a new `PurgedLinkPage`.
+            ///
+            /// - Parameters:
+            ///   - data: The purged links, the one purged longest ago first.
+            ///   - nextCursor: Pass as `cursor` for the next page; `null` on the last.
+            public init(
+                data: [Components.Schemas.ListedPurgedLink],
                 nextCursor: Swift.String? = nil
             ) {
                 self.data = data
@@ -30027,25 +30146,33 @@ extension Components {
                     ///
                     /// - Remark: Generated from `#/components/schemas/PluginRemoved/kept/connector/agreements`.
                     public var agreements: Swift.Int
+                    /// How many purged links the source keeps.
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/PluginRemoved/kept/connector/purged_links`.
+                    public var purgedLinks: Swift.Int
                     /// Creates a new `ConnectorPayload`.
                     ///
                     /// - Parameters:
                     ///   - source: The source the connector held.
                     ///   - state: `true` if the source keeps a state document, for the plugin's connector when it is installed again.
                     ///   - agreements: How many agreements the source keeps.
+                    ///   - purgedLinks: How many purged links the source keeps.
                     public init(
                         source: Swift.String,
                         state: Swift.Bool,
-                        agreements: Swift.Int
+                        agreements: Swift.Int,
+                        purgedLinks: Swift.Int
                     ) {
                         self.source = source
                         self.state = state
                         self.agreements = agreements
+                        self.purgedLinks = purgedLinks
                     }
                     public enum CodingKeys: String, CodingKey {
                         case source
                         case state
                         case agreements
+                        case purgedLinks = "purged_links"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -30061,10 +30188,15 @@ extension Components {
                             Swift.Int.self,
                             forKey: .agreements
                         )
+                        self.purgedLinks = try container.decode(
+                            Swift.Int.self,
+                            forKey: .purgedLinks
+                        )
                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                             "source",
                             "state",
-                            "agreements"
+                            "agreements",
+                            "purged_links"
                         ])
                     }
                 }
@@ -37984,7 +38116,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferMark/position`.
             public var position: Swift.String
-            /// The record's match key, or `null` when the import has none.
+            /// The record's match key, or `null` when the import has none. A key of more than 200 characters is cut to its first 200 and an ellipsis.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferMark/key`.
             public var key: Swift.String?
@@ -37996,7 +38128,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - position: Where the record is in the file, such as `row 7` or `sheet Deals, row 7`.
-            ///   - key: The record's match key, or `null` when the import has none.
+            ///   - key: The record's match key, or `null` when the import has none. A key of more than 200 characters is cut to its first 200 and an ellipsis.
             ///   - note: Why the record is listed.
             public init(
                 position: Swift.String,
@@ -38159,7 +38291,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnsPayload`.
             public struct ColumnsPayloadPayload: Codable, Hashable, Sendable {
-                /// A header of the file.
+                /// A header of the file. A header of more than 200 characters is cut to its first 200 and an ellipsis, and an import can name the column by either.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnsPayload/header`.
                 public var header: Swift.String
@@ -38170,7 +38302,7 @@ extension Components {
                 /// Creates a new `ColumnsPayloadPayload`.
                 ///
                 /// - Parameters:
-                ///   - header: A header of the file.
+                ///   - header: A header of the file. A header of more than 200 characters is cut to its first 200 and an ellipsis, and an import can name the column by either.
                 ///   - to: The field or column the header goes to, or `null` when it is left out.
                 public init(
                     header: Swift.String,
@@ -38259,7 +38391,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload`.
             public struct ColumnHintsPayloadPayload: Codable, Hashable, Sendable {
-                /// A header of the file.
+                /// A header of the file. A header of more than 200 characters is cut to its first 200 and an ellipsis, and an import can name the column by either.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/ColumnHintsPayload/header`.
                 public var header: Swift.String
@@ -38274,7 +38406,7 @@ extension Components {
                 /// Creates a new `ColumnHintsPayloadPayload`.
                 ///
                 /// - Parameters:
-                ///   - header: A header of the file.
+                ///   - header: A header of the file. A header of more than 200 characters is cut to its first 200 and an ellipsis, and an import can name the column by either.
                 ///   - column: The column the header goes to.
                 ///   - dateLayouts: The date layouts the values could be read in, when Marfa could not tell them apart.
                 public init(
@@ -38328,11 +38460,11 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/position`.
                 public var position: Swift.String
-                /// The record's match key, or `null`.
+                /// The record's match key, or `null`. A key of more than 200 characters is cut to its first 200 and an ellipsis.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/key`.
                 public var key: Swift.String?
-                /// The values the new record would hold.
+                /// The values the new record would hold. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/values`.
                 public struct ValuesPayload: Codable, Hashable, Sendable {
@@ -38352,7 +38484,7 @@ extension Components {
                         try encoder.encodeAdditionalProperties(additionalProperties)
                     }
                 }
-                /// The values the new record would hold.
+                /// The values the new record would hold. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/SamplesPayload/values`.
                 public var values: Components.Schemas.TransferPreview.SamplesPayloadPayload.ValuesPayload
@@ -38360,8 +38492,8 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - position: Where the record is in the file.
-                ///   - key: The record's match key, or `null`.
-                ///   - values: The values the new record would hold.
+                ///   - key: The record's match key, or `null`. A key of more than 200 characters is cut to its first 200 and an ellipsis.
+                ///   - values: The values the new record would hold. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                 public init(
                     position: Swift.String,
                     key: Swift.String? = nil,
@@ -38397,11 +38529,11 @@ extension Components {
                     ])
                 }
             }
-            /// The first new records, up to 5, with their values.
+            /// The first new records with their values, up to 5, and fewer where they come to more than 8 MiB of JSON.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/samples`.
             public typealias SamplesPayload = [Components.Schemas.TransferPreview.SamplesPayloadPayload]
-            /// The first new records, up to 5, with their values.
+            /// The first new records with their values, up to 5, and fewer where they come to more than 8 MiB of JSON.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/samples`.
             public var samples: Components.Schemas.TransferPreview.SamplesPayload
@@ -38413,7 +38545,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/position`.
                 public var position: Swift.String
-                /// The record's match key, or `null`.
+                /// The record's match key, or `null`. A key of more than 200 characters is cut to its first 200 and an ellipsis.
                 ///
                 /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/key`.
                 public var key: Swift.String?
@@ -38459,11 +38591,11 @@ extension Components {
                     ///
                     /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/field`.
                     public var field: Swift.String
-                    /// The value Marfa holds now.
+                    /// The value Marfa holds now. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                     ///
                     /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/in_marfa`.
                     public var inMarfa: OpenAPIRuntime.OpenAPIValueContainer?
-                    /// The value the file gives.
+                    /// The value the file gives. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                     ///
                     /// - Remark: Generated from `#/components/schemas/TransferPreview/RecordsPayload/ChangesPayload/from_file`.
                     public var fromFile: OpenAPIRuntime.OpenAPIValueContainer?
@@ -38471,8 +38603,8 @@ extension Components {
                     ///
                     /// - Parameters:
                     ///   - field: The field that would change.
-                    ///   - inMarfa: The value Marfa holds now.
-                    ///   - fromFile: The value the file gives.
+                    ///   - inMarfa: The value Marfa holds now. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
+                    ///   - fromFile: The value the file gives. A text of more than 200 characters, or a list or an object of more than 200 in JSON, is given as its first 200 and an ellipsis.
                     public init(
                         field: Swift.String,
                         inMarfa: OpenAPIRuntime.OpenAPIValueContainer? = nil,
@@ -38552,7 +38684,7 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - position: Where the record is in the file.
-                ///   - key: The record's match key, or `null`.
+                ///   - key: The record's match key, or `null`. A key of more than 200 characters is cut to its first 200 and an ellipsis.
                 ///   - outcome: What would happen to the record.
                 ///   - changes: What would change. Present when `outcome` is `changed`.
                 ///   - reasons: Why the record cannot be written. Present when `outcome` is `refused`.
@@ -38616,11 +38748,11 @@ extension Components {
                     ])
                 }
             }
-            /// What would happen to each record, in the file's order, up to the first 1,000.
+            /// What would happen to each record, in the file's order, up to the first 1,000, and fewer where they come to more than 8 MiB of JSON.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/records`.
             public typealias RecordsPayload = [Components.Schemas.TransferPreview.RecordsPayloadPayload]
-            /// What would happen to each record, in the file's order, up to the first 1,000.
+            /// What would happen to each record, in the file's order, up to the first 1,000, and fewer where they come to more than 8 MiB of JSON.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/records`.
             public var records: Components.Schemas.TransferPreview.RecordsPayload
@@ -38628,7 +38760,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/records_total`.
             public var recordsTotal: Swift.Int
-            /// `true` if `records` lists every record, `false` if it stops at 1,000.
+            /// `true` if `records` lists every record, `false` if it stops before the last one.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferPreview/records_listed`.
             public var recordsListed: Swift.Bool
@@ -38700,10 +38832,10 @@ extension Components {
             ///   - columns: Where each header of the file goes.
             ///   - newTable: The table Marfa would make, or `null` when the transfer writes into one that exists.
             ///   - columnHints: Columns where the file's dates are ambiguous. Name a layout in `date_formats` to settle each.
-            ///   - samples: The first new records, up to 5, with their values.
-            ///   - records: What would happen to each record, in the file's order, up to the first 1,000.
+            ///   - samples: The first new records with their values, up to 5, and fewer where they come to more than 8 MiB of JSON.
+            ///   - records: What would happen to each record, in the file's order, up to the first 1,000, and fewer where they come to more than 8 MiB of JSON.
             ///   - recordsTotal: How many records the file holds, which `records` may list only in part.
-            ///   - recordsListed: `true` if `records` lists every record, `false` if it stops at 1,000.
+            ///   - recordsListed: `true` if `records` lists every record, `false` if it stops before the last one.
             ///   - linkCounts: How many links would change. Present when the import has links.
             public init(
                 counts: Components.Schemas.TransferPreview.CountsPayload,
@@ -39131,7 +39263,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/undo`.
             public var undo: Components.Schemas.TransferUndo?
-            /// How many records each list holds in all, which a list may show only in part.
+            /// How many records each list holds in all. A list shows up to its first 1,000, and fewer where the lists come to more than 8 MiB of JSON between them.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
             public struct TotalsPayload: Codable, Hashable, Sendable {
@@ -39214,7 +39346,7 @@ extension Components {
                     ])
                 }
             }
-            /// How many records each list holds in all, which a list may show only in part.
+            /// How many records each list holds in all. A list shows up to its first 1,000, and fewer where the lists come to more than 8 MiB of JSON between them.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferReport/totals`.
             public var totals: Components.Schemas.TransferReport.TotalsPayload?
@@ -39236,7 +39368,7 @@ extension Components {
             ///   - table: The ID of the table item Marfa made for the file, or `null`.
             ///   - tableMaybe: The ID of a table item Marfa tried to make, where no answer says whether it exists, or `null`.
             ///   - undo: What you need to take back what the import saved.
-            ///   - totals: How many records each list holds in all, which a list may show only in part.
+            ///   - totals: How many records each list holds in all. A list shows up to its first 1,000, and fewer where the lists come to more than 8 MiB of JSON between them.
             public init(
                 saved: Swift.Bool,
                 complete: Swift.Bool,
@@ -39384,7 +39516,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferError/code`.
             public var code: Swift.String
-            /// Why the transfer failed, for a person to read. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
+            /// Why the transfer failed, for a person to read. A message of more than 4,000 characters is cut to its first 4,000 and an ellipsis. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferError/message`.
             public var message: Swift.String?
@@ -39392,7 +39524,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - code: A machine-readable code for why the transfer failed, such as `file_too_large`, `sheet_needed`, `credential_revoked` or `server_stopped`.
-            ///   - message: Why the transfer failed, for a person to read. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
+            ///   - message: Why the transfer failed, for a person to read. A message of more than 4,000 characters is cut to its first 4,000 and an ellipsis. Absent when `withheld` is `true`, because it can quote the file or the records it shows.
             public init(
                 code: Swift.String,
                 message: Swift.String? = nil
@@ -41193,6 +41325,8 @@ extension Components {
         public typealias MarfaInline00404e686415370f = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline4f410cd74c87d8dd`.
         public typealias MarfaInline4f410cd74c87d8dd = Foundation.Date
+        /// - Remark: Generated from `#/components/schemas/MarfaInlinef264fa197310a18b`.
+        public typealias MarfaInlinef264fa197310a18b = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline52ba84a4bbf396ba`.
         public typealias MarfaInline52ba84a4bbf396ba = Swift.String
         /// - Remark: Generated from `#/components/schemas/MarfaInline81a5f2b70bdd834c`.
@@ -41609,6 +41743,8 @@ extension Components {
         public typealias MarfaNullableViewGroup = MarfaNullable<Components.Schemas.ViewGroup>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline4f410cd74c87d8dd`.
         public typealias MarfaNullableMarfaInline4f410cd74c87d8dd = MarfaNullable<Components.Schemas.MarfaInline4f410cd74c87d8dd>
+        /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInlinef264fa197310a18b`.
+        public typealias MarfaNullableMarfaInlinef264fa197310a18b = MarfaNullable<Components.Schemas.MarfaInlinef264fa197310a18b>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableMarfaInline52ba84a4bbf396ba`.
         public typealias MarfaNullableMarfaInline52ba84a4bbf396ba = MarfaNullable<Components.Schemas.MarfaInline52ba84a4bbf396ba>
         /// - Remark: Generated from `#/components/schemas/MarfaNullableEnforcementOverride`.
