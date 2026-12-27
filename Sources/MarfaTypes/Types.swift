@@ -447,7 +447,7 @@ public protocol APIProtocol: Sendable {
     func getPlugin(_ input: Operations.GetPlugin.Input) async throws -> Operations.GetPlugin.Output
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state, agreements and purged links.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -965,7 +965,7 @@ public protocol APIProtocol: Sendable {
     func getConnector(_ input: Operations.GetConnector.Input) async throws -> Operations.GetConnector.Output
     /// Delete a connector
     ///
-    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document and agreements stay with its source, for a later key with the same source.
+    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document, agreements and purged links stay with its source, for a later key with the same source.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}`.
     /// - Remark: Generated from `#/paths//connectors/{id}/delete(deleteConnector)`.
@@ -1035,7 +1035,7 @@ public protocol APIProtocol: Sendable {
     func replaceConnectorState(_ input: Operations.ReplaceConnectorState.Input) async throws -> Operations.ReplaceConnectorState.Output
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which its next key would otherwise read. No hold is needed.
+    /// Deletes the state document, current problems, every agreement and every purged link of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
@@ -1056,11 +1056,18 @@ public protocol APIProtocol: Sendable {
     func writeConnectorAgreements(_ input: Operations.WriteConnectorAgreements.Input) async throws -> Operations.WriteConnectorAgreements.Output
     /// Look up connector agreements
     ///
-    /// Looks up the agreements of the named items and returns those that exist, each item once, in the order you first named it. An item you can't read is left out.
+    /// Looks up the agreements of the named items, and the purged links of those this instance purged. Each item comes once, in the order you first named it. An item you can't read is left out.
     ///
     /// - Remark: HTTP `POST /connectors/{id}/agreements/lookup`.
     /// - Remark: Generated from `#/paths//connectors/{id}/agreements/lookup/post(lookupConnectorAgreements)`.
     func lookupConnectorAgreements(_ input: Operations.LookupConnectorAgreements.Input) async throws -> Operations.LookupConnectorAgreements.Output
+    /// List purged links
+    ///
+    /// Returns the links kept from the agreements of the source's purged items, those a restore brought included, the one purged longest ago first.
+    ///
+    /// - Remark: HTTP `GET /connectors/{id}/agreements/purged`.
+    /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)`.
+    func listPurgedLinks(_ input: Operations.ListPurgedLinks.Input) async throws -> Operations.ListPurgedLinks.Output
     /// List inbound endpoints
     ///
     /// Returns the connector's inbound endpoints, newest first, retired ones included.
@@ -2481,7 +2488,7 @@ extension APIProtocol {
     }
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state, agreements and purged links.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -3603,7 +3610,7 @@ extension APIProtocol {
     }
     /// Delete a connector
     ///
-    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document and agreements stay with its source, for a later key with the same source.
+    /// Deletes the connector, its runs and hold, and its inbound endpoints with every delivery they stored. Its state document, agreements and purged links stay with its source, for a later key with the same source.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}`.
     /// - Remark: Generated from `#/paths//connectors/{id}/delete(deleteConnector)`.
@@ -3763,7 +3770,7 @@ extension APIProtocol {
     }
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which its next key would otherwise read. No hold is needed.
+    /// Deletes the state document, current problems, every agreement and every purged link of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
@@ -3812,7 +3819,7 @@ extension APIProtocol {
     }
     /// Look up connector agreements
     ///
-    /// Looks up the agreements of the named items and returns those that exist, each item once, in the order you first named it. An item you can't read is left out.
+    /// Looks up the agreements of the named items, and the purged links of those this instance purged. Each item comes once, in the order you first named it. An item you can't read is left out.
     ///
     /// - Remark: HTTP `POST /connectors/{id}/agreements/lookup`.
     /// - Remark: Generated from `#/paths//connectors/{id}/agreements/lookup/post(lookupConnectorAgreements)`.
@@ -3825,6 +3832,23 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// List purged links
+    ///
+    /// Returns the links kept from the agreements of the source's purged items, those a restore brought included, the one purged longest ago first.
+    ///
+    /// - Remark: HTTP `GET /connectors/{id}/agreements/purged`.
+    /// - Remark: Generated from `#/paths//connectors/{id}/agreements/purged/get(listPurgedLinks)`.
+    public func listPurgedLinks(
+        path: Operations.ListPurgedLinks.Input.Path,
+        query: Operations.ListPurgedLinks.Input.Query = .init(),
+        headers: Operations.ListPurgedLinks.Input.Headers = .init()
+    ) async throws -> Operations.ListPurgedLinks.Output {
+        try await listPurgedLinks(Operations.ListPurgedLinks.Input(
+            path: path,
+            query: query,
+            headers: headers
         ))
     }
     /// List inbound endpoints
