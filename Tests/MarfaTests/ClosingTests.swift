@@ -19,6 +19,28 @@ private func refused(_ what: String, _ call: () async throws -> Void) async {
     }
 }
 
+// Runs a task on the thread that resumes it, inside that call, so a test can hold the thread up with what it still owns.
+private final class ResumingThread: TaskExecutor {
+    private let beforeResuming: @Sendable () -> Void
+
+    init(beforeResuming: @escaping @Sendable () -> Void = {}) { self.beforeResuming = beforeResuming }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        beforeResuming()
+        job.runSynchronously(on: asUnownedTaskExecutor())
+    }
+}
+
+private func holdingThisThread(until work: @escaping @Sendable () async -> Void) {
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+        await work()
+        done.signal()
+    }
+    done.wait()
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct Closing {
     @Test func closingReleasesTheStoreSoTheNextOpenerWrites() async throws {
@@ -34,6 +56,55 @@ struct Closing {
         let second = try await WorkingCopy.open(store: store)
         #expect(second.handle == .writer, "the closed copy still held the store")
         await second.close()
+    }
+
+    @Test func aCopyClosedAtOnceIsReleasedThoughTheThreadThatOpenedItIsHeldUp() async throws {
+        let store = temporaryStore()
+        let next = Mutex<Marfa.Handle?>(nil)
+        try await withTaskExecutorPreference(ResumingThread()) {
+            let first = try await WorkingCopy.open(store: store)
+            holdingThisThread {
+                await first.close()
+                let second = try? await WorkingCopy.open(store: store)
+                next.withLock { $0 = second?.handle }
+                await second?.close()
+            }
+        }
+        #expect(next.withLock { $0 } == .writer)
+    }
+
+    @Test func aCopyClosedWhileItsKeyChangesIsReleasedThoughTheChangeIsHeldUp() async throws {
+        let store = temporaryStore()
+        let (path, url) = (store.path, "http://127.0.0.1:1")
+        let open = { @Sendable (key: String) in try Core.open(path: path, url: url, key: key, renewer: nil) }
+        let reopened = Mutex(false)
+        let closing = DispatchSemaphore(value: 0)
+        let looked = DispatchSemaphore(value: 0)
+        let holder = CoreHolder(
+            try open("old-key"),
+            reopen: { opening in
+                let core = try open(opening.key)
+                reopened.withLock { $0 = true }
+                closing.wait()
+                return core
+            })
+        let copy = WorkingCopy(holder: holder, hasServer: true)
+        let heldOnceClosed = ResumingThread {
+            guard holder.isClosed else { return }
+            looked.wait()
+            looked.signal()
+        }
+        let changing = Task(executorPreference: heldOnceClosed) { try await copy.use(.stub("new-key")) }
+        try await eventually("the store was opened again") { reopened.withLock { $0 } }
+        holder.refuseNewCalls()
+        closing.signal()
+        await copy.close()
+
+        let next = try? await WorkingCopy.open(store: store)
+        looked.signal()
+        #expect(next?.handle == .writer)
+        await #expect { try await changing.value } throws: { isClosed($0) }
+        await next?.close()
     }
 
     @Test func closingTwiceAtOnceReturnsOnlyOnceTheStoreIsReleased() async throws {

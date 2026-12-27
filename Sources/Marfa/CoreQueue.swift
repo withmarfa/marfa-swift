@@ -85,14 +85,15 @@ final class CoreQueue: Sendable {
         _ ticket: Ticket, _ priority: TaskPriority, _ work: @escaping @Sendable () throws -> T
     ) async throws -> T {
         let job = Job(work)
-        return try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let queued = ticket.admit {
                 submit(priority) {
                     if ticket.isCanceled {
                         job.discard()
                         continuation.resume(throwing: Self.canceled)
                     } else {
-                        continuation.resume(with: job.run())
+                        job.run()
+                        continuation.resume()
                     }
                 } abandon: {
                     job.discard()
@@ -104,6 +105,7 @@ final class CoreQueue: Sendable {
                 continuation.resume(throwing: Self.canceled)
             }
         }
+        return try job.takeResult()
     }
 
     static let canceled = MarfaError.canceled(message: "the call was canceled")
@@ -162,9 +164,12 @@ final class CoreQueue: Sendable {
     }
 }
 
-// Releases the work before the caller resumes, so nothing it captured still holds the core, and with it the store.
+// What the work captured, or answered, can hold the core, and with it the store, so the thread that ran it lets both
+// go before the caller resumes. The caller takes the result from here because `CheckedContinuation.resume(with:)`
+// borrows its argument (Swift 6.4), which that thread would still hold.
 private final class Job<T: Sendable>: Sendable {
     private let work: Mutex<(@Sendable () throws -> T)?>
+    private let result = Mutex<Result<T, any Error>?>(nil)
 
     init(_ work: @escaping @Sendable () throws -> T) {
         self.work = Mutex(work)
@@ -172,10 +177,18 @@ private final class Job<T: Sendable>: Sendable {
 
     func discard() { work.withLock { $0 = nil } }
 
-    func run() -> Result<T, any Error> {
+    func run() {
         guard let work = self.work.withLock({ $0.take() }) else {
             preconditionFailure("a job runs once")
         }
-        return Result { try translated(work) }
+        let result = Result { try translated(work) }
+        self.result.withLock { $0 = result }
+    }
+
+    func takeResult() throws -> T {
+        guard let result = self.result.withLock({ $0.take() }) else {
+            preconditionFailure("a job's result is taken once, after it runs")
+        }
+        return try result.get()
     }
 }
