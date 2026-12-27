@@ -15123,7 +15123,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/id`.
             public var id: Swift.String
-            /// The ID of the API key the connector registered under.
+            /// The ID of the API key the connector last registered with. It changes when a later key for the plugin registers.
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/key_id`.
             public var keyId: Swift.String
@@ -15139,7 +15139,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/description`.
             public var description: Swift.String?
-            /// When the connector first registered.
+            /// When the connector first registered. A later key keeps it.
             ///
             /// - Remark: Generated from `#/components/schemas/Connector/registered_at`.
             public var registeredAt: Swift.String
@@ -15175,11 +15175,11 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id: Unique identifier for the connector.
-            ///   - keyId: The ID of the API key the connector registered under.
+            ///   - keyId: The ID of the API key the connector last registered with. It changes when a later key for the plugin registers.
             ///   - source: The source of that key. The connector's state document and agreements belong to this source.
             ///   - name: The connector's name.
             ///   - description: What the connector does; `null` if none was given.
-            ///   - registeredAt: When the connector first registered.
+            ///   - registeredAt: When the connector first registered. A later key keeps it.
             ///   - updatedAt: When the connector's name, description or `read_only_types` was last set.
             ///   - lastHeartbeatAt: When the connector last sent a heartbeat; `null` if never.
             ///   - readOnlyTypes: The types whose items the connector holds read only, putting back any edit made in Marfa. `[]` if it declared none.
@@ -15448,7 +15448,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/ConnectorRunPage`.
         public struct ConnectorRunPage: Codable, Hashable, Sendable {
-            /// The runs, newest reported first.
+            /// The runs, last reported first.
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorRunPage/data`.
             public var data: [Components.Schemas.ConnectorRun]
@@ -15459,7 +15459,7 @@ extension Components {
             /// Creates a new `ConnectorRunPage`.
             ///
             /// - Parameters:
-            ///   - data: The runs, newest reported first.
+            ///   - data: The runs, last reported first.
             ///   - nextCursor: Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
             public init(
                 data: [Components.Schemas.ConnectorRun],
@@ -15481,7 +15481,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InboundEndpoint/id`.
             public var id: Swift.String
-            /// The ID of the current connector registration for the endpoint's source.
+            /// The ID of the registration of the endpoint's connector.
             ///
             /// - Remark: Generated from `#/components/schemas/InboundEndpoint/connector_id`.
             public var connectorId: Swift.String
@@ -15509,7 +15509,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id: Unique identifier for the inbound endpoint.
-            ///   - connectorId: The ID of the current connector registration for the endpoint's source.
+            ///   - connectorId: The ID of the registration of the endpoint's connector.
             ///   - label: A name for people to read; `null` if none was given.
             ///   - duplicateHeader: The header whose value identifies a delivery, lowercased; `null` if none was set. A delivery that repeats a value is marked as a repeat in `duplicate_of`.
             ///   - path: The address a sender posts to, a path on this instance. It is in full only in the response that created the endpoint; after that it shows `/inbound/****` and its last four characters.
@@ -16321,7 +16321,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/AttentionConcern`.
         public struct AttentionConcern: Codable, Hashable, Sendable {
-            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
@@ -16375,11 +16375,11 @@ extension Components {
                     }
                 }
             }
-            /// health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             public var kind: Components.Schemas.AttentionConcern.KindPayload
-            /// A component, job, connector, folder, key or webhook ID, an unanswered check, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, `damaged`, or `other`.
+            /// A component, job, connector, folder, key or webhook ID, a plugin's name, an unanswered check, a backup concern like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place (`database:GET /items`), `damaged`, or `other`.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/reference`.
             public var reference: Swift.String
@@ -16394,8 +16394,8 @@ extension Components {
             /// Creates a new `AttentionConcern`.
             ///
             /// - Parameters:
-            ///   - kind: health: degraded or down; job: run failed; connector: failing or quiet; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
-            ///   - reference: A component, job, connector, folder, key or webhook ID, an unanswered check, a backup concern, like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place, such as `database:POST /items/{id}`, `damaged`, or `other`.
+            ///   - kind: health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            ///   - reference: A component, job, connector, folder, key or webhook ID, a plugin's name, an unanswered check, a backup concern like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place (`database:GET /items`), `damaged`, or `other`.
             ///   - title: A short name for the concern.
             ///   - description: What needs attention or remains unknown.
             public init(
@@ -29905,7 +29905,7 @@ extension Components {
                     ///
                     /// - Remark: Generated from `#/components/schemas/PluginRemoved/removed/connector/key_id`.
                     public var keyId: Swift.String?
-                    /// The IDs of the connector registrations under the source that Marfa deleted.
+                    /// The ID of the connector's registration Marfa deleted. Empty if it had none.
                     ///
                     /// - Remark: Generated from `#/components/schemas/PluginRemoved/removed/connector/registrations`.
                     public var registrations: [Swift.String]
@@ -29914,7 +29914,7 @@ extension Components {
                     /// - Parameters:
                     ///   - source: The source the connector held.
                     ///   - keyId: The ID of the connector's key Marfa revoked, or `null` if none stood.
-                    ///   - registrations: The IDs of the connector registrations under the source that Marfa deleted.
+                    ///   - registrations: The ID of the connector's registration Marfa deleted. Empty if it had none.
                     public init(
                         source: Swift.String,
                         keyId: Swift.String? = nil,
@@ -32173,7 +32173,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/connector`.
                 public var connector: Components.Schemas.ConnectorHostSelf.ConnectorsPayloadPayload.ConnectorPayload
-                /// The ID of the registration the connector's current key made, or `null`.
+                /// The ID of the registration, once the connector's current key has registered. `null` before that.
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorHostSelf/ConnectorsPayload/registration_id`.
                 public var registrationId: Swift.String?
@@ -32208,7 +32208,7 @@ extension Components {
                 ///   - version: The plugin's installed version.
                 ///   - fingerprint: The SHA-256 of the installed bundle, which the host checks the bundle it runs against.
                 ///   - connector: The connector section of the installed bundle.
-                ///   - registrationId: The ID of the registration the connector's current key made, or `null`.
+                ///   - registrationId: The ID of the registration, once the connector's current key has registered. `null` before that.
                 ///   - keyMinted: `true` if the host minted a key for the connector that still stands.
                 ///   - keyId: The ID of the current live key the host minted for the connector, or `null` if there is none.
                 ///   - paused: `true` if the owner paused the connector, so the host does not start it.
@@ -33364,7 +33364,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/ended_at`.
             public var endedAt: Foundation.Date?
-            /// Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, or `null` while it has not. Marfa asks the provider again only after a new sign-in finishes.
+            /// Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, else `null`. Marfa asks again only after a new sign-in finishes or a plugin update clears this.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignInStatus/refused_reason`.
             public var refusedReason: Swift.String?
@@ -33382,7 +33382,7 @@ extension Components {
             ///   - startedAt: When the latest sign-in started, in UTC, or `null` if none was started.
             ///   - expiresAt: When the latest sign-in ends if the owner's browser doesn't come back, in UTC, or `null` if none was started.
             ///   - endedAt: When the owner's browser came back and ended the latest sign-in, in UTC, or `null` while it is pending, once it expired, or if none was started.
-            ///   - refusedReason: Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, or `null` while it has not. Marfa asks the provider again only after a new sign-in finishes.
+            ///   - refusedReason: Why the provider refused the stored sign-in when the connector asked for an access token: `invalid_grant`, `invalid_client` or `unauthorized_client`, else `null`. Marfa asks again only after a new sign-in finishes or a plugin update clears this.
             ///   - refusedAt: When the provider refused the stored sign-in, in UTC, or `null` while it has not.
             public init(
                 plugin: Swift.String,
@@ -34096,14 +34096,14 @@ extension Components {
         @frozen public enum ConnectorMappingField: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ConnectorMappingField/case1`.
             public struct Case1Payload: Codable, Hashable, Sendable {
-                /// A field of the kind's own type.
+                /// A field of the kind's own type. A save refuses one that holds no value the target field takes, or that declares a word the target field refuses, unless the saved mapping already fills the field from it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/ConnectorMappingField/case1/from`.
                 public var from: Swift.String
                 /// Creates a new `Case1Payload`.
                 ///
                 /// - Parameters:
-                ///   - from: A field of the kind's own type.
+                ///   - from: A field of the kind's own type. A save refuses one that holds no value the target field takes, or that declares a word the target field refuses, unless the saved mapping already fills the field from it.
                 public init(from: Swift.String) {
                     self.from = from
                 }
@@ -34218,7 +34218,7 @@ extension Components {
                 }
             }
         }
-        /// What one kind of the connector brings. An answer holds every member; a member a save leaves out takes its default, except when `target_type` is not the kind's own type: `fields` left out are the fields both types declare, each `{ "from": <field> }`, and `status_overrides` left out are none. Choosing another place for tags or turning a choice off never removes a tag already on an item.
+        /// What one kind of the connector brings. An answer holds every member; a member a save leaves out takes its default, except when `target_type` is not the kind's own type: `fields` left out are the fields both types declare, each `{ "from": <field> }`, without those that can hold a value whose type, format or words the target field refuses, and `status_overrides` left out are none. Choosing another place for tags or turning a choice off never removes a tag already on an item.
         ///
         /// - Remark: Generated from `#/components/schemas/ConnectorMappingKind`.
         public struct ConnectorMappingKind: Codable, Hashable, Sendable {
@@ -35317,7 +35317,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/host`.
             public var host: Swift.String?
-            /// The ID of the registration the connector's current key made, or `null`.
+            /// The ID of the registration, once the connector's current key has registered. `null` before that.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorControl/registration`.
             public var registration: Swift.String?
@@ -35367,7 +35367,7 @@ extension Components {
             ///   - plugin: The plugin whose connector this is.
             ///   - source: The source the connector holds.
             ///   - host: The ID of the host the connector is assigned to, or `null`.
-            ///   - registration: The ID of the registration the connector's current key made, or `null`.
+            ///   - registration: The ID of the registration, once the connector's current key has registered. `null` before that.
             ///   - paused: `true` if the owner paused the connector. The connector stops itself; Marfa still takes its writes.
             ///   - runRequestedAt: When the owner last asked the connector to run now, in UTC, until the connector reports a run that names this time as its `run_requested_at`. `null` if no run is waiting.
             ///   - mappingVersion: The version of the connector's mapping, `0` until one is saved.

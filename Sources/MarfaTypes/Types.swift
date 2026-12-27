@@ -447,7 +447,7 @@ public protocol APIProtocol: Sendable {
     func getPlugin(_ input: Operations.GetPlugin.Input) async throws -> Operations.GetPlugin.Output
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registrations; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state and agreements.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -951,7 +951,7 @@ public protocol APIProtocol: Sendable {
     func listConnectors(_ input: Operations.ListConnectors.Input) async throws -> Operations.ListConnectors.Output
     /// Register a connector
     ///
-    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. A connector has one registration: registering again, even with a later key, replaces its name, description and `read_only_types` and keeps its ID, runs and endpoints.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -1035,7 +1035,7 @@ public protocol APIProtocol: Sendable {
     func replaceConnectorState(_ input: Operations.ReplaceConnectorState.Input) async throws -> Operations.ReplaceConnectorState.Output
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which every registration of that source reads. No hold is needed.
+    /// Deletes the state document, current problems and every agreement of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
@@ -2481,7 +2481,7 @@ extension APIProtocol {
     }
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registrations; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state and agreements.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -3573,7 +3573,7 @@ extension APIProtocol {
     }
     /// Register a connector
     ///
-    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. A connector has one registration: registering again, even with a later key, replaces its name, description and `read_only_types` and keeps its ID, runs and endpoints.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -3763,7 +3763,7 @@ extension APIProtocol {
     }
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which every registration of that source reads. No hold is needed.
+    /// Deletes the state document, current problems and every agreement of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
