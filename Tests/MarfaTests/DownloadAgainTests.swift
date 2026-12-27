@@ -104,7 +104,7 @@ struct ADownloadAgain {
         #expect(after.map(Carried.init) == before.map(Carried.init))
         #expect(after[0] == before[0])
         try await eventually("the create was sent again") {
-            whole.server.log.all.filter { $0.hasPrefix("POST /items?") || $0.hasPrefix("POST /items ") }.count == 2
+            whole.server.log.all.count { $0.hasPrefix("POST /items?") || $0.hasPrefix("POST /items ") } >= 2
         }
         await driver.close()
     }

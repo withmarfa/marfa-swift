@@ -250,6 +250,7 @@ struct ACopyDriverHydrating {
         let rig = Self.rig()
         try await eventually("following") { rig.catchUps == 1 }
         rig.paths.report(Self.home, nil, Self.home, Self.cable)
+        try await eventually("the driver waits for the network to settle") { rig.clock.waiting == 1 }
         rig.clock.advance(by: .milliseconds(500))
         rig.paths.report(Self.otherWiFi, nil, Self.home)
         try await rig.settle()
@@ -302,8 +303,9 @@ struct ACopyDriverHydrating {
     }
 
     @Test func aSignaledCatchUpReadsTheSyncTimeOnlyForTheFollowers() async throws {
-        let rig = Self.rig()
-        rig.core.state.withLock { $0.pullsAt = ALifecycle.syncs[0] }
+        let core = FakeCore.writer()
+        core.state.withLock { $0.pullsAt = ALifecycle.syncs[0] }
+        let rig = Self.rig(core)
         let follower = Updates(rig.copy.updates())
         try await eventually("told the first sync") { follower.isTold(ALifecycle.syncs[0]) }
         let before = rig.core.state.withLock { $0.statuses }
@@ -340,11 +342,17 @@ struct ACopyDriverHydrating {
         let core = Self.needing()
         let copyClock = ManualClock()
         let clock = ManualClock()
-        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(copyClock))
+        var pace = Lifecycle.Pace.standard
+        pace.betweenUpdates = .seconds(3600)
+        let copy = WorkingCopy(
+            holder: CoreHolder(core), hasServer: true, syncPace: pace, refillClock: .init(copyClock))
         let driver = CopyDriver(
             copy: copy, hydrating: Self.hydration, pace: ACopyDriver.pace, clock: .init(clock), platform: .silent)
-        try await eventually("needs a hydration") { copy.lifecycle.connection == .needsHydration(nil) }
-        copyClock.advance(by: .milliseconds(100))
+        // The first update may come before the copy knows that it needs a hydration; the second then waits its hour.
+        try await eventually("the driver heard, or waits to") {
+            driver.heard == .needsHydration(nil) || copy.lifecycle.needsHydration && copyClock.waiting > 0
+        }
+        if driver.heard == .connecting { copyClock.advance(by: pace.betweenUpdates) }
         try await eventually("filled") { copy.lifecycle.connection == .following }
         try await eventually("the driver took the fill's end") { core.state.withLock { $0.drains } >= 1 }
         #expect(driver.heard == .needsHydration(nil))

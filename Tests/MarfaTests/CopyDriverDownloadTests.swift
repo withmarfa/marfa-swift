@@ -66,7 +66,13 @@ extension ACopyDriverHydrating {
         let download = Task { try await rig.driver.downloadAgain() }
         try await Task.sleep(for: .milliseconds(100))
         #expect(Self.refills(rig) == 0, "downloaded beside a fill")
+        let downloadGate = Self.gated(core)
         gate.signal()
+        try await eventually("downloading") { core.state.withLock { $0.refillGated } }
+        let drains = rig.drains
+        await rig.driver.sendNow()
+        #expect(rig.drains == drains, "the fill's end was taken for the download's")
+        downloadGate.signal()
         try await download.value
         #expect(rig.hydrations == 1 && Self.refills(rig) == 1)
         await rig.driver.close()
