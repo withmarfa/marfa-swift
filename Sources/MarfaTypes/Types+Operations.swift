@@ -19064,7 +19064,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the items found and the tombstones purges left for the keys named. A key that an item holds again has no tombstone. You get no tombstones if you can read only subtypes of `type`.
+            /// Returns the items found and the tombstones purges left for the keys named. A key that an item holds again has no tombstone. You get no tombstones if you can read only subtypes of `type`. A connector that reaches `type` only through its mapping gets only the tombstones under its own `source`, and none by `links`.
             ///
             /// - Remark: Generated from `#/paths//items/lookup/post(lookupItems)/responses/200`.
             ///
@@ -81552,7 +81552,7 @@ public enum Operations {
     }
     /// Remove a plugin
     ///
-    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registrations; its source keeps its state and agreements.
+    /// Removes a plugin's install record. Its types and edge types stay, with their items, edges and provenance. A plugin with a connector loses its key and registration; its source keeps its state and agreements.
     ///
     /// - Remark: HTTP `DELETE /plugins/{name}`.
     /// - Remark: Generated from `#/paths//plugins/{name}/delete(removePlugin)`.
@@ -88638,7 +88638,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: the mapping's shape is wrong, or its target type refuses it: not registered or not writable by you, a required field unfilled, an unknown field, a `from` the kind's type lacks, a `fixed` value the field refuses, a `template` on a field that isn't text, or an unknown status word. `details.errors` names each path.
+            /// - `validation_error`: the mapping's shape is wrong, or its target type refuses it: not registered or not writable by you, a required field unfilled, an unknown field, a `from` the kind's type lacks or the target field refuses, a `fixed` value the field refuses, a `template` on a field that isn't text, or an unknown status word. `details.errors` names each path.
             ///
             /// - Remark: Generated from `#/paths//plugins/{name}/connector/mapping/put(saveConnectorMapping)/responses/400`.
             ///
@@ -164685,7 +164685,7 @@ public enum Operations {
     }
     /// Register a connector
     ///
-    /// Registers the key a connector host minted for a plugin's connector and returns it. Repeating it replaces its name, description and `read_only_types` and keeps its ID. A later key for the plugin inherits its source's inbound endpoints and deliveries.
+    /// Registers the key a connector host minted for a plugin's connector and returns it. A connector has one registration: registering again, even with a later key, replaces its name, description and `read_only_types` and keeps its ID, runs and endpoints.
     ///
     /// - Remark: HTTP `POST /connectors`.
     /// - Remark: Generated from `#/paths//connectors/post(registerConnector)`.
@@ -164846,7 +164846,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Returns the existing connector with its name, description and `read_only_types` replaced. Its `id` and `registered_at` don't change.
+            /// Returns the existing connector with its name, description and `read_only_types` replaced. Its `id`, `registered_at`, runs, endpoints and deliveries stay. If an earlier key held it, `key_id` is now yours and that key's hold is gone.
             ///
             /// - Remark: Generated from `#/paths//connectors/post(registerConnector)/responses/200`.
             ///
@@ -174434,7 +174434,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `connector_not_found`: no connector has this ID, or its key isn't one a connector host minted for a plugin's connector.
+            /// - `connector_not_found`: no connector has this ID.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/settings/get(getConnectorSettings)/responses/404`.
             ///
@@ -175402,7 +175402,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `connector_not_found`: no connector has this ID, or its key isn't one a connector host minted for a plugin's connector.
+            /// - `connector_not_found`: no connector has this ID.
             ///
             /// - Remark: Generated from `#/paths//connectors/{id}/access-token/post(getConnectorAccessToken)/responses/404`.
             ///
@@ -178444,7 +178444,7 @@ public enum Operations {
     }
     /// Delete a connector's state
     ///
-    /// Deletes the state document, current problems and every agreement of the connector's source, which every registration of that source reads. No hold is needed.
+    /// Deletes the state document, current problems and every agreement of the connector's source, which its next key would otherwise read. No hold is needed.
     ///
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
