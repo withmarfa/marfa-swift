@@ -5784,7 +5784,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/reason`.
             public var reason: Components.Schemas.FileReading.ReasonPayload?
-            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which none of these raises.
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/limit`.
             @frozen public enum LimitPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
@@ -5814,7 +5814,7 @@ extension Components {
                     }
                 }
             }
-            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            /// With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which none of these raises.
             ///
             /// - Remark: Generated from `#/components/schemas/FileReading/limit`.
             public var limit: Components.Schemas.FileReading.LimitPayload?
@@ -5823,7 +5823,7 @@ extension Components {
             /// - Parameters:
             ///   - state: `waiting`: Marfa has yet to come to the file. `read`: Marfa read it, so with no `extracted_text` it found no text. `filled`: the item already holds all a reading gives. `not_read`: Marfa won't read it as things stand.
             ///   - reason: With `not_read`. `unsupported`: no text reader. `encrypted`: password. `over_limit`: see `limit`. `ocr`: no OCR. `missing`: bytes gone. `failed`: no tries left. `disabled`: enrichment off. `not_lent`: writer never showed they had the bytes.
-            ///   - limit: With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which no setting raises.
+            ///   - limit: With `over_limit`, the limit: `enrichment_max_blob_bytes`, `enrichment_max_inflated_bytes` or `enrichment_max_memory_bytes`, or `fixed`, which none of these raises.
             public init(
                 state: Components.Schemas.FileReading.StatePayload,
                 reason: Components.Schemas.FileReading.ReasonPayload? = nil,
@@ -7767,6 +7767,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.BulkAtomicRollbackRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal`.
+        public struct BulkAtomicRollbackOrRequestTooLargeRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case bulkAtomicRollback = "bulk_atomic_rollback"
+                    case requestTooLarge = "request_too_large"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error/code`.
+                public var code: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error/details`.
+                public var details: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BulkAtomicRollbackOrRequestTooLargeRefusal/error`.
+            public var error: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload
+            /// Creates a new `BulkAtomicRollbackOrRequestTooLargeRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.BulkAtomicRollbackOrRequestTooLargeRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -13236,23 +13319,23 @@ extension Components {
                 case replaces
             }
         }
-        /// A page holding every tag.
+        /// A page of tags with their counts, highest count first.
         ///
         /// - Remark: Generated from `#/components/schemas/TagCountPage`.
         public struct TagCountPage: Codable, Hashable, Sendable {
-            /// Every tag.
+            /// The tags on this page.
             ///
             /// - Remark: Generated from `#/components/schemas/TagCountPage/data`.
             public var data: [Components.Schemas.TagCount]
-            /// Always `null`: Marfa returns every tag in one page.
+            /// Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
             ///
             /// - Remark: Generated from `#/components/schemas/TagCountPage/next_cursor`.
             public var nextCursor: Swift.String?
             /// Creates a new `TagCountPage`.
             ///
             /// - Parameters:
-            ///   - data: Every tag.
-            ///   - nextCursor: Always `null`: Marfa returns every tag in one page.
+            ///   - data: The tags on this page.
+            ///   - nextCursor: Pass as `cursor` for the next page; `null` on the last. A page can be short, or empty, with a cursor still to follow, so a walk stops on `null` and never on a short page.
             public init(
                 data: [Components.Schemas.TagCount],
                 nextCursor: Swift.String? = nil
@@ -18871,7 +18954,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/max_request_bytes`.
             public var maxRequestBytes: Swift.Int?
-            /// The largest body the bulk operations accept, in bytes, and the largest row a restore reads. The most you can set is 33554432, half the 67108864 bytes a restore reads on one archive line.
+            /// The largest body the bulk operations accept, in bytes, the most the properties of an item or an edge can come to, and the largest row a restore reads. The most you can set is 33554432, half the 67108864 bytes a restore reads on one archive line.
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/max_bulk_request_bytes`.
             public var maxBulkRequestBytes: Swift.Int?
@@ -19039,7 +19122,7 @@ extension Components {
             ///   - secretsSet: The key of each secret setting stored with a value Marfa can read, present only while one is. Marfa never returns a secret's value.
             ///   - signInMoved: What the move did and what the owner does next. Present only in the answer to the write that moved the sign-in address.
             ///   - maxRequestBytes: The largest request body Marfa accepts, in bytes. Marfa waits 180 seconds for a body, so a body over about 21 MiB can't arrive in time over a 1 Mbit/s link.
-            ///   - maxBulkRequestBytes: The largest body the bulk operations accept, in bytes, and the largest row a restore reads. The most you can set is 33554432, half the 67108864 bytes a restore reads on one archive line.
+            ///   - maxBulkRequestBytes: The largest body the bulk operations accept, in bytes, the most the properties of an item or an edge can come to, and the largest row a restore reads. The most you can set is 33554432, half the 67108864 bytes a restore reads on one archive line.
             ///   - diskReserveBytes: Free disk space an upload must leave on the blob volume, in bytes. `0` refuses no write for room, and health still reports the disk as degraded below 64 MiB.
             ///   - blobMinCopies: The fewest live copies Marfa keeps of each blob.
             ///   - blobCleanupEnabled: `true` if the `blob-orphans` job purges blobs nothing references once they have stood in the orphan report for `blob_cleanup_grace_seconds`.

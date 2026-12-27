@@ -1183,7 +1183,7 @@ public struct Client: ClientProtocol {
     }
     /// List tags
     ///
-    /// Returns every tag in use on the active items you can read, with the number of items that carry it. Sorted by count, highest first, then by tag.
+    /// Returns the tags in use on the active items you can read, each with the number of items that carry it. Sorted by count, highest first, then by tag. A page ends only by its size, so it holds every tag unless they come to more than 4 MiB.
     ///
     /// - Remark: HTTP `GET /tags`.
     /// - Remark: Generated from `#/paths//tags/get(listTags)`.
@@ -1201,6 +1201,13 @@ public struct Client: ClientProtocol {
                     method: .get
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "cursor",
+                    value: input.query.cursor
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept

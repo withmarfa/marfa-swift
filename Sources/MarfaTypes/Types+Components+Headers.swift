@@ -28,7 +28,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/headers/X-Error-Code`.
         public typealias XErrorCode = Swift.String
-        /// Whole seconds to wait before retrying, sent with a rate limit's refusal and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. While a restore runs it is always 5.
+        /// Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
         ///
         /// - Remark: Generated from `#/components/headers/Retry-After`.
         public typealias RetryAfter = Swift.Int
