@@ -98,7 +98,7 @@ public protocol ClientProtocol: Sendable {
     func cancelTransfer(_ input: Operations.CancelTransfer.Input) async throws -> Operations.CancelTransfer.Output
     /// List tags
     ///
-    /// Returns every tag in use on the active items you can read, with the number of items that carry it. Sorted by count, highest first, then by tag.
+    /// Returns the tags in use on the active items you can read, each with the number of items that carry it. Sorted by count, highest first, then by tag. A page ends only by its size, so it holds every tag unless they come to more than 4 MiB.
     ///
     /// - Remark: HTTP `GET /tags`.
     /// - Remark: Generated from `#/paths//tags/get(listTags)`.
@@ -1137,12 +1137,18 @@ extension ClientProtocol {
     }
     /// List tags
     ///
-    /// Returns every tag in use on the active items you can read, with the number of items that carry it. Sorted by count, highest first, then by tag.
+    /// Returns the tags in use on the active items you can read, each with the number of items that carry it. Sorted by count, highest first, then by tag. A page ends only by its size, so it holds every tag unless they come to more than 4 MiB.
     ///
     /// - Remark: HTTP `GET /tags`.
     /// - Remark: Generated from `#/paths//tags/get(listTags)`.
-    public func listTags(headers: Operations.ListTags.Input.Headers = .init()) async throws -> Operations.ListTags.Output {
-        try await listTags(Operations.ListTags.Input(headers: headers))
+    public func listTags(
+        query: Operations.ListTags.Input.Query = .init(),
+        headers: Operations.ListTags.Input.Headers = .init()
+    ) async throws -> Operations.ListTags.Output {
+        try await listTags(Operations.ListTags.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Get an extension namespace
     ///

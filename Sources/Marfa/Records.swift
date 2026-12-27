@@ -675,6 +675,10 @@ public struct FileCache: Sendable, Hashable {
     public var held: UInt64?
     /// Why `held` is unknown; none when it is known.
     public var heldUnreadable: String?
+    /// The bytes ``Blobs/removeFetchedFiles()`` would remove now; none where the cache or the queue could not be read.
+    ///
+    /// Show it beside that action. `held` also counts attachments, waiting uploads, files being read and partial files.
+    public var removable: UInt64?
     /// The default budget is 2 GiB because the disk could not be read.
     public var volumeUnreadable: Bool
     /// Why the files fetched last could not be kept out of backups; none once a fetched file is marked.
@@ -684,13 +688,14 @@ public struct FileCache: Sendable, Hashable {
     public var attachments: KeptAttachments?
 
     public init(
-        setting: FileBudget, budget: UInt64?, held: UInt64?, heldUnreadable: String?, volumeUnreadable: Bool,
-        backupMarkFailure: String?, attachments: KeptAttachments?
+        setting: FileBudget, budget: UInt64?, held: UInt64?, heldUnreadable: String?, removable: UInt64? = nil,
+        volumeUnreadable: Bool, backupMarkFailure: String?, attachments: KeptAttachments?
     ) {
         self.setting = setting
         self.budget = budget
         self.held = held
         self.heldUnreadable = heldUnreadable
+        self.removable = removable
         self.volumeUnreadable = volumeUnreadable
         self.backupMarkFailure = backupMarkFailure
         self.attachments = attachments
@@ -701,6 +706,7 @@ public struct FileCache: Sendable, Hashable {
         budget = core.budget
         held = core.held
         heldUnreadable = core.heldUnreadable
+        removable = core.removable
         volumeUnreadable = core.volumeUnreadable
         backupMarkFailure = core.backupMarkFailure
         attachments = core.attachments.map(KeptAttachments.init)
@@ -712,6 +718,7 @@ public struct FileCache: Sendable, Hashable {
             budget: budget,
             held: held,
             heldUnreadable: heldUnreadable,
+            removable: removable,
             volumeUnreadable: volumeUnreadable,
             backupMarkFailure: backupMarkFailure,
             attachments: attachments.map(\.core)
@@ -871,8 +878,8 @@ public enum ItemState: Sendable, Hashable, CaseIterable {
     }
 }
 
-/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), or from one the
-/// server's event log no longer reaches (`.stale`), whose rows may have since changed or gone on the server.
+/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), or from a stale one
+/// (``Hydration/stale``), whose rows may have since changed or gone on the server.
 public enum Completeness: Sendable, Hashable, CaseIterable {
     case complete
     case partial

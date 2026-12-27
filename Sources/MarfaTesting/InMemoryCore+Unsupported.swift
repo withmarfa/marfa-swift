@@ -83,6 +83,10 @@ extension InMemoryCore {
         try unsupported("hydrate")
     }
 
+    func refill(stop: Stop?) throws -> HydrateReport {
+        try unsupported("downloadAgain")
+    }
+
     func originalOfConflictedCopy(id: String) throws -> String? {
         try unsupported("items.original")
     }

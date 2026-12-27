@@ -365,8 +365,10 @@ public enum Hydration: Sendable, Hashable, CaseIterable {
     case inProgress
     case complete
     case expired
-    /// The server's event log let the copy's cursor go. The copy answers reads with what it held, marked `.stale`,
-    /// and takes writes but edge writes, until a hydration has filled it again in place.
+    /// The server's event log let the copy's cursor go, or a ``WorkingCopy/downloadAgain()`` began and did not complete.
+    ///
+    /// The copy answers reads with what it held, marked `.stale`, and takes writes but edge writes, until a hydration
+    /// or a download has filled it again in place.
     case stale
 
     init(_ core: MarfaCore.Hydration) {
@@ -722,8 +724,8 @@ public struct HydrateReport: Sendable, Hashable {
     public var restarted: String?
     /// Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile.
     ///
-    /// That happens when the event log let the cursor go and the instance, the reach and the slice are those the copy
-    /// was built under.
+    /// ``WorkingCopy/downloadAgain()`` always does, and so does a hydration of a stale copy whose instance, reach and
+    /// slice are those it was built under.
     public var inPlace: Bool
     public var cursor: String
     public var registeredTypes: [String]

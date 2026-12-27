@@ -272,7 +272,7 @@ public protocol APIProtocol: Sendable {
     func removeItemTag(_ input: Operations.RemoveItemTag.Input) async throws -> Operations.RemoveItemTag.Output
     /// List tags
     ///
-    /// Returns every tag in use on the active items you can read, with the number of items that carry it. Sorted by count, highest first, then by tag.
+    /// Returns the tags in use on the active items you can read, each with the number of items that carry it. Sorted by count, highest first, then by tag. A page ends only by its size, so it holds every tag unless they come to more than 4 MiB.
     ///
     /// - Remark: HTTP `GET /tags`.
     /// - Remark: Generated from `#/paths//tags/get(listTags)`.
@@ -286,7 +286,7 @@ public protocol APIProtocol: Sendable {
     func getItemExtension(_ input: Operations.GetItemExtension.Input) async throws -> Operations.GetItemExtension.Output
     /// Replace an extension namespace
     ///
-    /// Replaces the data in one extension namespace on the item, and returns the namespaces you can read. Marfa announces `metadata.changed`.
+    /// Replaces the data in one extension namespace on the item, and returns the namespaces you can read. An item's extensions can come to 16 MiB together. Marfa announces `metadata.changed`.
     ///
     /// - Remark: HTTP `PUT /items/{id}/extensions/{namespace}`.
     /// - Remark: Generated from `#/paths//items/{id}/extensions/{namespace}/put(replaceItemExtension)`.
@@ -2097,12 +2097,18 @@ extension APIProtocol {
     }
     /// List tags
     ///
-    /// Returns every tag in use on the active items you can read, with the number of items that carry it. Sorted by count, highest first, then by tag.
+    /// Returns the tags in use on the active items you can read, each with the number of items that carry it. Sorted by count, highest first, then by tag. A page ends only by its size, so it holds every tag unless they come to more than 4 MiB.
     ///
     /// - Remark: HTTP `GET /tags`.
     /// - Remark: Generated from `#/paths//tags/get(listTags)`.
-    public func listTags(headers: Operations.ListTags.Input.Headers = .init()) async throws -> Operations.ListTags.Output {
-        try await listTags(Operations.ListTags.Input(headers: headers))
+    public func listTags(
+        query: Operations.ListTags.Input.Query = .init(),
+        headers: Operations.ListTags.Input.Headers = .init()
+    ) async throws -> Operations.ListTags.Output {
+        try await listTags(Operations.ListTags.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Get an extension namespace
     ///
@@ -2121,7 +2127,7 @@ extension APIProtocol {
     }
     /// Replace an extension namespace
     ///
-    /// Replaces the data in one extension namespace on the item, and returns the namespaces you can read. Marfa announces `metadata.changed`.
+    /// Replaces the data in one extension namespace on the item, and returns the namespaces you can read. An item's extensions can come to 16 MiB together. Marfa announces `metadata.changed`.
     ///
     /// - Remark: HTTP `PUT /items/{id}/extensions/{namespace}`.
     /// - Remark: Generated from `#/paths//items/{id}/extensions/{namespace}/put(replaceItemExtension)`.

@@ -1232,6 +1232,16 @@ public protocol CoreProtocol: AnyObject, Sendable {
     func queueNamed(ids: [String]) throws  -> [QueuedWrite]
     
     /**
+     * Fills the copy again in place over the slice it holds, as an app's "Download Again" does, keeping its queue, its files and its pins.
+     *
+     * It reads what it is judged by from the server first, so a server that cannot be reached or refuses it leaves a current copy as it was. From then on the copy answers marked stale until a fill completes, through a stop or a lost connection, and the next `refill` or `hydrate` carries on. A server that refuses the credential or the reach meanwhile expires the copy.
+     *
+     * It never clears the copy: where only that would do, it is refused `copy_expired` with the reason `instance_changed`, `reach_changed` or `head_past_log`.
+     * A copy that has no whole slice to fill again is refused as `catch_up` is: hydrate it.
+     */
+    func refill(stop: Stop?) throws  -> HydrateReport
+    
+    /**
      * Sends a blocked or dead write again.
      * It keeps its idempotency key unless it was blocked `key_spent`, `conflict_unresolved` or `ancestor_unavailable`, which go under a fresh one. Answers whether the row was one a release applies to.
      */
@@ -2275,6 +2285,23 @@ open func queueNamed(ids: [String])throws  -> [QueuedWrite]  {
     uniffi_marfa_core_ffi_fn_method_core_queue_named(
             self.uniffiCloneHandle(),
         FfiConverterSequenceString.lower(ids),$0
+    )
+})
+}
+    
+    /**
+     * Fills the copy again in place over the slice it holds, as an app's "Download Again" does, keeping its queue, its files and its pins.
+     *
+     * It reads what it is judged by from the server first, so a server that cannot be reached or refuses it leaves a current copy as it was. From then on the copy answers marked stale until a fill completes, through a stop or a lost connection, and the next `refill` or `hydrate` carries on. A server that refuses the credential or the reach meanwhile expires the copy.
+     *
+     * It never clears the copy: where only that would do, it is refused `copy_expired` with the reason `instance_changed`, `reach_changed` or `head_past_log`.
+     * A copy that has no whole slice to fill again is refused as `catch_up` is: hydrate it.
+     */
+open func refill(stop: Stop?)throws  -> HydrateReport  {
+    return try  FfiConverterTypeHydrateReport_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_refill(
+            self.uniffiCloneHandle(),
+        FfiConverterOptionTypeStop.lower(stop),$0
     )
 })
 }
@@ -6489,6 +6516,10 @@ public struct FileCache: Equatable, Hashable {
      */
     public var heldUnreadable: String?
     /**
+     * The bytes `remove_fetched_files` would take now; none where the cache or the queue could not be read.
+     */
+    public var removable: UInt64?
+    /**
      * The default budget is 2 GiB because the disk could not be read.
      */
     public var volumeUnreadable: Bool
@@ -6517,6 +6548,9 @@ public struct FileCache: Equatable, Hashable {
          * Why `held` is unknown; none when it is known.
          */heldUnreadable: String?, 
         /**
+         * The bytes `remove_fetched_files` would take now; none where the cache or the queue could not be read.
+         */removable: UInt64?, 
+        /**
          * The default budget is 2 GiB because the disk could not be read.
          */volumeUnreadable: Bool, 
         /**
@@ -6529,6 +6563,7 @@ public struct FileCache: Equatable, Hashable {
         self.budget = budget
         self.held = held
         self.heldUnreadable = heldUnreadable
+        self.removable = removable
         self.volumeUnreadable = volumeUnreadable
         self.backupMarkFailure = backupMarkFailure
         self.attachments = attachments
@@ -6554,6 +6589,7 @@ public struct FfiConverterTypeFileCache: FfiConverterRustBuffer {
                 budget: FfiConverterOptionUInt64.read(from: &buf), 
                 held: FfiConverterOptionUInt64.read(from: &buf), 
                 heldUnreadable: FfiConverterOptionString.read(from: &buf), 
+                removable: FfiConverterOptionUInt64.read(from: &buf), 
                 volumeUnreadable: FfiConverterBool.read(from: &buf), 
                 backupMarkFailure: FfiConverterOptionString.read(from: &buf), 
                 attachments: FfiConverterOptionTypeAttachments.read(from: &buf)
@@ -6565,6 +6601,7 @@ public struct FfiConverterTypeFileCache: FfiConverterRustBuffer {
         FfiConverterOptionUInt64.write(value.budget, into: &buf)
         FfiConverterOptionUInt64.write(value.held, into: &buf)
         FfiConverterOptionString.write(value.heldUnreadable, into: &buf)
+        FfiConverterOptionUInt64.write(value.removable, into: &buf)
         FfiConverterBool.write(value.volumeUnreadable, into: &buf)
         FfiConverterOptionString.write(value.backupMarkFailure, into: &buf)
         FfiConverterOptionTypeAttachments.write(value.attachments, into: &buf)
@@ -8797,7 +8834,7 @@ public struct HydrateReport: Equatable, Hashable {
      */
     public var restarted: String?
     /**
-     * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the copy was stale and the instance, the reach and the slice are those it was built under.
+     * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so a refill fills it, and a hydration of a stale copy whose instance, reach and slice are those it was built under.
      */
     public var inPlace: Bool
     public var cursor: String
@@ -8834,7 +8871,7 @@ public struct HydrateReport: Equatable, Hashable {
          * Why an interrupted hydration was filled again from the first page rather than resumed, such as `slice_changed` or `head_aged_out`.
          */restarted: String?, 
         /**
-         * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so it is filled when the copy was stale and the instance, the reach and the slice are those it was built under.
+         * Whether the copy was filled again over the rows it held, which it answered marked stale meanwhile, rather than cleared first: so a refill fills it, and a hydration of a stale copy whose instance, reach and slice are those it was built under.
          */inPlace: Bool, cursor: String, 
         /**
          * Types the app declared that the instance did not hold and now does.
@@ -22718,6 +22755,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_queue_named() != 64636) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_refill() != 47262) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_release() != 22939) {

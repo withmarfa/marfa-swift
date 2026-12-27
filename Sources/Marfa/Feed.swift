@@ -112,10 +112,13 @@ final class Feed: Sendable {
         let tellsSave: Bool
     }
 
+    enum Filling: Equatable {
+        case hydration(types: [String], tier: MarfaCore.SliceTier, edgeTypes: [String])
+        case again
+    }
+
     private struct Fill {
-        let types: [String]
-        let tier: MarfaCore.SliceTier
-        let edgeTypes: [String]
+        let filling: Filling
         let report: MarfaCore.HydrateReport
         let suspensions: Int
     }
@@ -400,9 +403,8 @@ final class Feed: Sendable {
         }
     }
 
-    func hydrate(
-        types: [String], tier: MarfaCore.SliceTier, edgeTypes: [String], inPlaceOnly: Bool,
-        told: (Result<MarfaCore.HydrateReport, any Error>) -> Void
+    func fill(
+        _ filling: Filling, inPlaceOnly: Bool, told: (Result<MarfaCore.HydrateReport, any Error>) -> Void
     ) async throws -> MarfaCore.HydrateReport {
         let waited = try await takeFill()
         defer { releaseFill() }
@@ -411,15 +413,12 @@ final class Feed: Sendable {
         }
         let result: Result<MarfaCore.HydrateReport, any Error>
         do {
-            if waited, let filled = locked(underThisKey),
-                filled.types == types, filled.tier == tier, filled.edgeTypes == edgeTypes,
+            if waited, let filled = locked(underThisKey), filled.filling == filling,
                 (try? await holder.run({ try $0.status() }).hydration) == .complete
             {
                 result = .success(filled.report)
             } else {
-                result = .success(
-                    try await fill(
-                        types: types, tier: tier, edgeTypes: edgeTypes, byRefill: false, inPlaceOnly: inPlaceOnly))
+                result = .success(try await run(filling, byRefill: false, inPlaceOnly: inPlaceOnly))
             }
         } catch {
             result = .failure(error)
@@ -483,9 +482,8 @@ final class Feed: Sendable {
         next?.resume()
     }
 
-    private func fill(
-        types: [String], tier: MarfaCore.SliceTier, edgeTypes: [String], byRefill: Bool, inPlaceOnly: Bool,
-        admitted: @escaping @Sendable () -> Bool = { true }
+    private func run(
+        _ filling: Filling, byRefill: Bool, inPlaceOnly: Bool, admitted: @escaping @Sendable () -> Bool = { true }
     ) async throws -> MarfaCore.HydrateReport {
         let (suspensions, observer) = locked { state in
             state.lastFill = nil
@@ -504,8 +502,12 @@ final class Feed: Sendable {
         do {
             report = try await holder.runUntilCanceled { core, stop in
                 guard admitted() else { throw KeyChanged() }
-                return try core.hydrateWith(
-                    types: types, tier: tier, edgeTypes: edgeTypes, inPlaceOnly: inPlaceOnly, stop: stop)
+                return switch filling {
+                case .hydration(let types, let tier, let edgeTypes):
+                    try core.hydrateWith(
+                        types: types, tier: tier, edgeTypes: edgeTypes, inPlaceOnly: inPlaceOnly, stop: stop)
+                case .again: try core.refill(stop: stop)
+                }
             }
         } catch let error as KeyChanged {
             throw error
@@ -517,10 +519,7 @@ final class Feed: Sendable {
             announce(Change(origin: .refreshed(.unfinished), itemId: nil, edgeId: nil))
             throw error
         }
-        locked {
-            $0.lastFill = Fill(
-                types: types, tier: tier, edgeTypes: edgeTypes, report: report, suspensions: suspensions)
-        }
+        locked { $0.lastFill = Fill(filling: filling, report: report, suspensions: suspensions) }
         end()
         announce(Change(origin: .refreshed(.hydrated), itemId: nil, edgeId: nil))
         return report
@@ -590,9 +589,9 @@ final class Feed: Sendable {
         case .stale, .inProgress:
             guard let tier = status.sliceTier, locked({ $0.refill.vouched }) else { return reason }
             do {
-                _ = try await fill(
-                    types: status.sliceTypes, tier: tier, edgeTypes: status.sliceEdgeTypes, byRefill: true,
-                    inPlaceOnly: true,
+                _ = try await run(
+                    .hydration(types: status.sliceTypes, tier: tier, edgeTypes: status.sliceEdgeTypes),
+                    byRefill: true, inPlaceOnly: true,
                     admitted: { [self] in
                         locked { $0.suspensions == suspensions && $0.refill.vouched }
                     })

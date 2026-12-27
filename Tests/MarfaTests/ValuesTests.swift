@@ -444,8 +444,8 @@ struct OwnValueTypes {
             catalogVersion: 5,
             instanceId: "instance",
             fileCache: FileCache(
-                setting: .bytes(bytes: 5), budget: 5, held: 3, heldUnreadable: nil, volumeUnreadable: true,
-                backupMarkFailure: "no",
+                setting: .bytes(bytes: 5), budget: 5, held: 3, heldUnreadable: nil, removable: 2,
+                volumeUnreadable: true, backupMarkFailure: "no",
                 attachments: KeptAttachments(
                     held: 1, heldBytes: 2, partialBytes: 3, notHeld: 4, notHeldBytes: 5,
                     notHeldByReason: [NotHeldAttachments(reason: .rateLimited, attachments: 4, bytes: 5, unstated: 1)]))

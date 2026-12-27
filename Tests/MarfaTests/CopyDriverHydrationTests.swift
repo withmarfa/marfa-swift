@@ -250,6 +250,7 @@ struct ACopyDriverHydrating {
         let rig = Self.rig()
         try await eventually("following") { rig.catchUps == 1 }
         rig.paths.report(Self.home, nil, Self.home, Self.cable)
+        try await eventually("the driver waits for the network to settle") { rig.clock.waiting == 1 }
         rig.clock.advance(by: .milliseconds(500))
         rig.paths.report(Self.otherWiFi, nil, Self.home)
         try await rig.settle()
@@ -302,8 +303,9 @@ struct ACopyDriverHydrating {
     }
 
     @Test func aSignaledCatchUpReadsTheSyncTimeOnlyForTheFollowers() async throws {
-        let rig = Self.rig()
-        rig.core.state.withLock { $0.pullsAt = ALifecycle.syncs[0] }
+        let core = FakeCore.writer()
+        core.state.withLock { $0.pullsAt = ALifecycle.syncs[0] }
+        let rig = Self.rig(core)
         let follower = Updates(rig.copy.updates())
         try await eventually("told the first sync") { follower.isTold(ALifecycle.syncs[0]) }
         let before = rig.core.state.withLock { $0.statuses }
@@ -333,6 +335,32 @@ struct ACopyDriverHydrating {
         _ = try await rig.driver.item("itm1")
         #expect(core.state.withLock { $0.pins.contains("itm1") })
         await rig.driver.close()
+    }
+
+    // The driver hears the copy only as its updates come, and an app that wakes can end the wait before the next one.
+    @Test func aDriverBehindTheCopyDoesNotEmptyTheCopyAFillJustMadeWhole() async throws {
+        let core = Self.needing()
+        let copyClock = ManualClock()
+        let clock = ManualClock()
+        var pace = Lifecycle.Pace.standard
+        pace.betweenUpdates = .seconds(3600)
+        let copy = WorkingCopy(
+            holder: CoreHolder(core), hasServer: true, syncPace: pace, refillClock: .init(copyClock))
+        let driver = CopyDriver(
+            copy: copy, hydrating: Self.hydration, pace: ACopyDriver.pace, clock: .init(clock), platform: .silent)
+        // The first update may come before the copy knows that it needs a hydration; the second then waits its hour.
+        try await eventually("the driver heard, or waits to") {
+            driver.heard == .needsHydration(nil) || copy.lifecycle.needsHydration && copyClock.waiting > 0
+        }
+        if driver.heard == .connecting { copyClock.advance(by: pace.betweenUpdates) }
+        try await eventually("filled") { copy.lifecycle.connection == .following }
+        try await eventually("the driver took the fill's end") { core.state.withLock { $0.drains } >= 1 }
+        #expect(driver.heard == .needsHydration(nil))
+        clock.advance(by: ACopyDriver.pace.firstHydrationWait)
+        // Long enough for a second hydration to begin, as the first did within it.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(core.state.withLock { $0.hydrations.count } == 1)
+        await driver.close()
     }
 
     // MARK: Draining once the copy is whole
@@ -436,6 +464,22 @@ struct ACopyDriverHydrating {
         await rig.driver.close()
     }
 
+    @Test func aSignOutThatSendsFirstWaitsForAFillAndThenSends() async throws {
+        let (core, gate) = Self.filling()
+        let rig = Self.rig(core)
+        try await eventually("filling") { core.state.withLock { $0.hydrateGated } }
+        try await rig.writeAndAwaitItsDrain()
+        try rig.driver.beginSigningOut()
+        let sending = Task { await rig.driver.drainForSignOut() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.drains == 0, "asked a copy that was being filled to drain")
+        gate.signal()
+        try await bounded("the drain") { await sending.value }
+        #expect(rig.sent == 1)
+        rig.driver.endSigningOut()
+        await rig.driver.close()
+    }
+
     @Test func aFillEndingAfterTheDriverClosedDrainsNothing() async throws {
         let (core, gate) = Self.filling()
         let rig = Self.rig(core)
@@ -452,5 +496,83 @@ struct ACopyDriverHydrating {
         try await bounded("the copy closing") { await closing.value }
         try await Task.sleep(for: .milliseconds(200))
         #expect(rig.drains == 1, "drained after closing")
+    }
+
+    // Told before a key change, the need of the copy the change opened is the same, and comes within the same wait.
+    @Test func aNeedToldAgainAfterAKeyChangeIsHeardAgain() async throws {
+        let (old, gate) = Self.filling()
+        let new = Self.refusingDrainsUntilWhole(Self.needing())
+        let pull = DispatchSemaphore(value: 0)
+        new.state.withLock {
+            $0.catchUpFails = .NoCursor(message: "no cursor")
+            $0.catchUpScript = [(pull, nil)]
+        }
+        let reopened = DispatchSemaphore(value: 0)
+        let copyClock = ManualClock()
+        let copy = WorkingCopy(
+            holder: CoreHolder(
+                old,
+                reopen: { _ in
+                    reopened.wait()
+                    return new
+                }), hasServer: true,
+            syncPace: .standard, refillClock: .init(copyClock))
+        let driver = CopyDriver(
+            copy: copy, hydrating: Self.hydration, pace: ACopyDriver.pace, clock: .init(ManualClock()),
+            platform: .silent)
+        let need = CopyConnection.needsHydration(.noCursor(message: "no cursor"))
+        let letTell = { copyClock.advance(by: Lifecycle.Pace.standard.betweenUpdates) }
+        try await eventually("filling") {
+            letTell()
+            return old.state.withLock { $0.hydrateGated }
+        }
+        await driver.sendNow()
+        try await eventually("the driver heard the need") {
+            letTell()
+            return driver.heard == need
+        }
+        old.state.withLock {
+            $0.hydrateFails = nil
+            $0.hydrateThrows = MarfaCore.MarfaError.Network(message: "offline")
+        }
+
+        let using = Task { try await driver.use(.stub("new-key")) }
+        try await eventually("the key is changing") { copy.lifecycle.keyEpoch == -1 }
+        gate.signal()
+        // What the failed fill changed is told before the new key is in place.
+        for _ in 0..<10 {
+            letTell()
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        // One more update starts the wait in which the key change and the refused pull then come.
+        copy.announce(Change(origin: .refreshed(.catalog), itemId: nil, edgeId: nil))
+        try await Task.sleep(for: .milliseconds(100))
+        reopened.signal()
+        try await using.value
+        pull.signal()
+        try await eventually("the copy needs a hydration") { copy.lifecycle.connection == need }
+        try await eventually("filled with the new key", within: 5) {
+            letTell()
+            return new.state.withLock { $0.hydrations.count } == 1
+        }
+        await driver.close()
+    }
+
+    @Test func aDownloadACopyRefusesUnaskedPutsOffNoFillOfTheDriversOwn() async throws {
+        let core = Self.needing()
+        core.state.withLock {
+            $0.hydrateFails = Self.offline
+            $0.refillFailures = Array(
+                repeating: (MarfaCore.MarfaError.HydrationIncomplete(message: "not whole"), false), count: 3)
+        }
+        let rig = Self.rig(core)
+        try await eventually("first try") { rig.hydrations == 1 }
+        try await rig.passCopyWait()
+        let wait = try await rig.nextWait()
+        for _ in 0..<3 { await #expect(throws: Marfa.MarfaError.self) { try await rig.driver.downloadAgain() } }
+        try await eventually("the driver waits again") { rig.clock.waiting > 0 }
+        rig.clock.advance(by: wait)
+        try await eventually("tried again when it would have", within: 5) { rig.hydrations == 2 }
+        await rig.driver.close()
     }
 }
