@@ -18724,7 +18724,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/object_store_prefix`.
             public var objectStorePrefix: Swift.String?
-            /// The access key ID for the object store.
+            /// The access key ID for the object store. Changing it needs a sign-in from the last fifteen minutes.
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/object_store_access_key_id`.
             public var objectStoreAccessKeyId: Swift.String?
@@ -18913,7 +18913,7 @@ extension Components {
             ///   - objectStoreEndpoint: The endpoint of the object store, an `http` or `https` URL with no user name or password. Changing it needs a sign-in from the last fifteen minutes. Absent: the store's provider chooses it.
             ///   - objectStorePathStyle: `true` if the store at `object_store_endpoint` is addressed by path. `false` puts the bucket, as lowercase host labels, before the endpoint's host, a name without the bucket. Changing it needs a sign-in from the last fifteen minutes. Absent: `true`.
             ///   - objectStorePrefix: The folder in the bucket Marfa keeps files and backups under, as `/`-joined segments. Changing it needs a sign-in from the last fifteen minutes. Absent: `marfa`.
-            ///   - objectStoreAccessKeyId: The access key ID for the object store.
+            ///   - objectStoreAccessKeyId: The access key ID for the object store. Changing it needs a sign-in from the last fifteen minutes.
             ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
             ///   - enforcementRevision: Identifies the stored `enforcement`, or that none is stored: equal enforcement has an equal value. Send it with a change to `enforcement` so a change made since you read isn't undone.
             ///   - typesWithoutWriter: Types the `source_allowlist` you sent names that no key or app may create items of under a listed source. Present only in the answer to a write that sets the list and leaves such a type.
@@ -31016,7 +31016,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/scopes`.
             public var scopes: [Swift.String]
-            /// The name of the setting that holds the OAuth client ID.
+            /// The name of the setting that holds the OAuth client ID. It can't be a secret setting, because the address a sign-in starts at shows the client ID.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/client_id_setting`.
             public var clientIdSetting: Swift.String
@@ -31024,7 +31024,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/client_secret_setting`.
             public var clientSecretSetting: Swift.String
-            /// The name of the secret setting that holds the token the sign-in gets.
+            /// The name of the secret setting that holds the token the sign-in gets. It can't be the setting `client_secret_setting` names.
             ///
             /// - Remark: Generated from `#/components/schemas/PluginConnectorSignIn/token_setting`.
             public var tokenSetting: Swift.String
@@ -31034,9 +31034,9 @@ extension Components {
             ///   - kind: How the connector signs in to its service: `oauth2`.
             ///   - provider: The service the connector signs in to.
             ///   - scopes: The scopes the sign-in asks the service for.
-            ///   - clientIdSetting: The name of the setting that holds the OAuth client ID.
+            ///   - clientIdSetting: The name of the setting that holds the OAuth client ID. It can't be a secret setting, because the address a sign-in starts at shows the client ID.
             ///   - clientSecretSetting: The name of the secret setting that holds the OAuth client secret.
-            ///   - tokenSetting: The name of the secret setting that holds the token the sign-in gets.
+            ///   - tokenSetting: The name of the secret setting that holds the token the sign-in gets. It can't be the setting `client_secret_setting` names.
             public init(
                 kind: Components.Schemas.PluginConnectorSignIn.KindPayload,
                 provider: Components.Schemas.PluginConnectorSignIn.ProviderPayload,
