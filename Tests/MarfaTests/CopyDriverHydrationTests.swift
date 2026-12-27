@@ -335,6 +335,26 @@ struct ACopyDriverHydrating {
         await rig.driver.close()
     }
 
+    // The driver hears the copy only as its updates come, and an app that wakes can end the wait before the next one.
+    @Test func aDriverBehindTheCopyDoesNotEmptyTheCopyAFillJustMadeWhole() async throws {
+        let core = Self.needing()
+        let copyClock = ManualClock()
+        let clock = ManualClock()
+        let copy = WorkingCopy(holder: CoreHolder(core), hasServer: true, refillClock: .init(copyClock))
+        let driver = CopyDriver(
+            copy: copy, hydrating: Self.hydration, pace: ACopyDriver.pace, clock: .init(clock), platform: .silent)
+        try await eventually("needs a hydration") { copy.lifecycle.connection == .needsHydration(nil) }
+        copyClock.advance(by: .milliseconds(100))
+        try await eventually("filled") { copy.lifecycle.connection == .following }
+        try await eventually("the driver took the fill's end") { core.state.withLock { $0.drains } >= 1 }
+        #expect(driver.heard == .needsHydration(nil))
+        clock.advance(by: ACopyDriver.pace.firstHydrationWait)
+        // Long enough for a second hydration to begin, as the first did within it.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(core.state.withLock { $0.hydrations.count } == 1)
+        await driver.close()
+    }
+
     // MARK: Draining once the copy is whole
 
     static func refusingDrainsUntilWhole(_ core: FakeCore) -> FakeCore {

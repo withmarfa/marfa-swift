@@ -622,7 +622,8 @@ public final class CopyDriver: Sendable {
                 return .nothing
             }
             if !retryingNow {
-                guard case .needsHydration = state.connection else { return .nothing }
+                // Not the connection the driver last heard: one behind the copy would empty a copy a fill just made whole.
+                guard case .needsHydration = copy.lifecycle.connection else { return .nothing }
             }
             if let notBefore = state.hydrating.notBefore, clock.now < notBefore {
                 if state.hydrating.retry != nil, state.hydrating.retryAt == notBefore { return .nothing }
