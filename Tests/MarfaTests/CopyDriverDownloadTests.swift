@@ -215,7 +215,7 @@ extension ACopyDriverHydrating {
             }, pace: ACopyDriver.pace, clock: .init(ManualClock()), platform: .silent)
         giving.yield(driver)
         giving.finish()
-        _ = try await bounded("the drain", within: 10) { await driver.sendNow() }
+        _ = try await bounded("the drain") { await driver.sendNow() }
         #expect(core.state.withLock { $0.refills } == 1)
         await driver.close()
     }
