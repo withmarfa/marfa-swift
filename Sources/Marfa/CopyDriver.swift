@@ -542,12 +542,12 @@ public final class CopyDriver: Sendable {
     /// goes on until each is canceled. ``hold()`` and ``close()`` wait for it to end.
     ///
     /// Throws `closed` while the driver is held, closing or closed, and what the download throws:
-    /// - ``MarfaError/isOffline``: the server can't be reached. A download that had not begun changed nothing; the driver
-    ///   carries on with one that had.
+    /// - ``MarfaError/isTransient``: the server can't be reached, or can't answer for now. A download that had not begun
+    ///   changed nothing; the driver carries on with one that had.
     /// - ``MarfaError/isKeyRefusal``: the person signs in again, and the app calls ``use(_:)``.
     /// - ``MarfaError/isHydrationNeeded``: only a fill that empties the copy first will do, such as when the key reaches
-    ///   other items now, or the server was restored or replaced. Ask the person, then call ``hydrate(_:)``. The driver
-    ///   hydrates by itself a copy whose `status().hydration` is neither `.complete` nor `.stale`.
+    ///   other items now, or the server was restored or replaced. The driver starts that fill by itself soon after, and
+    ///   keeps everything not sent. Call ``hydrate(_:)`` to start it at once.
     public func downloadAgain() async throws {
         let fromDrain = insideDrain
         var joined: Int?
@@ -621,8 +621,10 @@ public final class CopyDriver: Sendable {
             guard !state.closed, state.holds == 0, !state.hydrating.running, !state.keyRefused else {
                 return .nothing
             }
-            if !retryingNow {
-                // Not the connection the driver last heard: one behind the copy would empty a copy a fill just made whole.
+            // Not the connection the driver last heard: one behind the copy would empty a copy a fill just made whole.
+            if retryingNow {
+                guard copy.lifecycle.needsHydration else { return .nothing }
+            } else {
                 guard case .needsHydration = copy.lifecycle.connection else { return .nothing }
             }
             if let notBefore = state.hydrating.notBefore, clock.now < notBefore {
@@ -685,6 +687,12 @@ public final class CopyDriver: Sendable {
                     return state.idleWaiters
                 }
                 if case .closed? = refusal { return state.idleWaiters }
+                // A copy that is not whole refuses a download without asking the server, so a wait begun goes on.
+                if downloaded, refusal?.isHydrationNeeded == true, let until = state.hydrating.notBefore,
+                    clock.now < until
+                {
+                    return state.idleWaiters
+                }
                 state.hydrating.attempts += 1
                 let backoff = min(
                     pace.firstHydrationWait * (1 << min(state.hydrating.attempts - 1, 30)), pace.mostHydrationWait)
@@ -866,6 +874,9 @@ public final class CopyDriver: Sendable {
 
     // Sign-out drains when the app answers `sendFirst`, whatever else stops the driver draining.
     func drainForSignOut() async {
+        // The core refuses to drain a copy that is filling, and a stale one, as a canceled download leaves it.
+        await waitUntil { !$0.hydrating.running }
+        if (try? await copy.status().hydration) == .stale { try? await downloadAgain() }
         await waitUntil { state in
             guard !state.draining.running, !state.hydrating.downloading else { return false }
             state.draining.running = true
@@ -912,8 +923,8 @@ public final class CopyDriver: Sendable {
     /// Sends the queue once and answers the counts.
     ///
     /// A drain already running is not run beside: the call asks it to drain once more and waits for it. While the
-    /// driver is held it sends nothing, and from `afterDrain` it only asks for another drain, which runs only while the
-    /// driver is not closing or signing out.
+    /// driver is held or a ``downloadAgain()`` runs it sends nothing, and from `afterDrain` it only asks for another
+    /// drain, which runs only while the driver is not closing or signing out.
     @discardableResult
     public func sendNow() async -> SyncCounts {
         if insideDrain {

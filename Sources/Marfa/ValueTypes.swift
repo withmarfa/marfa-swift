@@ -365,8 +365,10 @@ public enum Hydration: Sendable, Hashable, CaseIterable {
     case inProgress
     case complete
     case expired
-    /// The server's event log let the copy's cursor go. The copy answers reads with what it held, marked `.stale`,
-    /// and takes writes but edge writes, until a hydration has filled it again in place.
+    /// The server's event log let the copy's cursor go, or a ``WorkingCopy/downloadAgain()`` began and did not complete.
+    ///
+    /// The copy answers reads with what it held, marked `.stale`, and takes writes but edge writes, until a hydration
+    /// or a download has filled it again in place.
     case stale
 
     init(_ core: MarfaCore.Hydration) {

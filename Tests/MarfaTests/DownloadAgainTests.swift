@@ -248,4 +248,21 @@ struct ADownloadAgain {
         #expect(try await whole.copy.items.get("arrived") != nil)
         await driver.close()
     }
+
+    @Test func aSignOutThatSendsFirstSendsAfterACanceledDownload() async throws {
+        let whole = try await Self.whole()
+        defer { whole.server.stop() }
+        let (gate, download, driver) = try await Self.paused(whole)
+        _ = try await driver.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
+        download.cancel()
+        gate.release()
+        await #expect(throws: Marfa.MarfaError.self) { try await download.value }
+        #expect(try await whole.copy.status().hydration == .stale)
+        whole.script.set("/items", [.page(["arrived"])])
+        try driver.beginSigningOut()
+        await driver.drainForSignOut()
+        #expect(whole.server.log.all.contains { $0.hasPrefix("PATCH /items/held?") }, "the edit was not sent")
+        driver.endSigningOut()
+        await driver.close()
+    }
 }

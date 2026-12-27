@@ -549,6 +549,9 @@ final class Lifecycle: Sendable {
         if case .needsHydration(let reason) = connection {
             state.needsHydration = true
             state.needed = reason
+            // Told even where the last update said the same: a driver that asked in between found no need, and waits to
+            // hear of one.
+            for id in state.consumers.keys { state.consumers[id]?.told = nil }
         }
         state.connection = connection
         mark(&state) { _ in }

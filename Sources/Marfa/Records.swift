@@ -677,8 +677,7 @@ public struct FileCache: Sendable, Hashable {
     public var heldUnreadable: String?
     /// The bytes ``Blobs/removeFetchedFiles()`` would remove now; none where the cache or the queue could not be read.
     ///
-    /// Show it beside that action. `held` is higher: it also counts attachments, waiting uploads, files being read and
-    /// partial files.
+    /// Show it beside that action. `held` also counts attachments, waiting uploads, files being read and partial files.
     public var removable: UInt64?
     /// The default budget is 2 GiB because the disk could not be read.
     public var volumeUnreadable: Bool
@@ -879,8 +878,8 @@ public enum ItemState: Sendable, Hashable, CaseIterable {
     }
 }
 
-/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), or from one the
-/// server's event log no longer reaches (`.stale`), whose rows may have since changed or gone on the server.
+/// Whether a read came from a whole copy, from one a hydration is still filling (`.partial`), or from a stale one
+/// (``Hydration/stale``), whose rows may have since changed or gone on the server.
 public enum Completeness: Sendable, Hashable, CaseIterable {
     case complete
     case partial

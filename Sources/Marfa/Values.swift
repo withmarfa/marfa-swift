@@ -511,8 +511,8 @@ public struct ServerAnswer: Sendable, Hashable {
 
 /// The rows a read of the copy answered, and whether the copy was whole when it answered.
 ///
-/// A read made while a hydration fills the copy says `.partial`: read again on `.refreshed(.hydrated)`. A copy whose
-/// cursor the event log let go says `.stale`.
+/// A read made while a hydration fills the copy says `.partial`: read again on `.refreshed(.hydrated)`. A read of a
+/// stale copy (``Hydration/stale``) says `.stale`.
 public struct Rows<Row: Sendable>: Sendable {
     public var rows: [Row]
     public var completeness: Completeness
