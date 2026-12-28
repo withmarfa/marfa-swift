@@ -224,6 +224,9 @@ jobs:
           MARFA_LIVE_REQUIRED: '1'
           MARFA_SERVER_BIN: ${{ runner.temp }}/marfa-release/marfa-server
           MARFA_CLI: ${{ runner.temp }}/marfa-release/marfa
+          # Swift Testing starts every test at once by default, which starves the runner's few threads: tests that wait
+          # for one another then run out of time.
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: 8
         run: |
           set -euo pipefail
           # Before the boot: one that fails partway has already started a server.

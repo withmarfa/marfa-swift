@@ -23111,7 +23111,7 @@ extension Components {
                 case head
             }
         }
-        /// The last frame of a copy stream, with no `id:`, when its reach changes, such as after a retype or a narrowed key. Rebuild the working copy.
+        /// The last frame of a copy stream, with no `id:`, when its reach changes, such as when an item moves out of what you can read, or your key is narrowed. Rebuild the working copy.
         ///
         /// - Remark: Generated from `#/components/schemas/ReachChangedFrame`.
         public struct ReachChangedFrame: Codable, Hashable, Sendable {
