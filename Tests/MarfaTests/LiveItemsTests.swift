@@ -188,17 +188,12 @@ extension LiveWorkingCopies {
 
             _ = try await copy.items.update(
                 id, Edit(properties: ["title": "a task"], baseVersion: now.version, type: "core.task", tier: .feed))
-            // A retype changes the reach, so the read after the answer expires the copy: the write is answered, then the app hydrates.
-            await #expect {
-                _ = try await copy.queue.drain()
-            } throws: { error in
-                if case MarfaError.copyExpired(reason: "reach_changed", _, _) = error { true } else { false }
-            }
-            #expect(try await copy.queue.all().map(\.verdict).allSatisfy { $0 == .accepted })
+            // The key reads both types, so the copy stays whole and lets the row go.
+            #expect(try await copy.queue.drain().verdicts.map(\.verdict) == [.accepted])
             let moved = try #require(try await Self.answered(id))
             #expect(moved["type"] == "core.task")
             #expect(moved["tier"] == "feed")
-            _ = try await copy.hydrate(types: ["core.note"], tier: .library)
+            #expect(try await copy.status().hydration == .complete)
             #expect(try await copy.items.get(id) == nil, "a row moved out of the slice was still held")
             await copy.close()
         }

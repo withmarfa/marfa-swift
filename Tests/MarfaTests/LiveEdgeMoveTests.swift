@@ -20,14 +20,13 @@ extension LiveWorkingCopies {
             return (parent, other, child, edge)
         }
 
-        // A source move changes the reach, so the read after its answer expires the copy: the write is answered, then the app hydrates.
+        // A server can give the key another reach for a source move, and the copy then expires with every write answered.
         static func drainAfterASourceMove(_ copy: WorkingCopy) async throws {
-            await #expect {
-                _ = try await copy.queue.drain()
-            } throws: { error in
-                if case MarfaError.copyExpired(reason: "reach_changed", _, _) = error { true } else { false }
+            do {
+                #expect(try await copy.queue.drain().verdicts.allSatisfy { $0.verdict == .accepted })
+            } catch MarfaError.copyExpired(reason: "reach_changed", _, _) {
+                _ = try await copy.hydrate(types: ["core.note"], tier: .feed)
             }
-            _ = try await copy.hydrate(types: ["core.note"], tier: .feed)
         }
 
         static func verdict(of write: QueuedWrite, in copy: WorkingCopy) async throws -> Verdict? {

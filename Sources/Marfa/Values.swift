@@ -564,7 +564,8 @@ extension Edge: Identifiable {}
 /// ``Edges/check(_:moving:)`` answers the same without queueing; a move the copy cannot judge, such as one that closes
 /// a cycle through edges outside its slice, is queued and refused by the server.
 ///
-/// Once the server accepts a move of the from end, the copy expires, and a move of the to end does not:
+/// Once the server accepts a move of the from end, the copy expires where the move changed what the key reaches, such as
+/// under a source filter that names a type; a move of the to end never expires it:
 /// - The drain sends the writes queued behind the move first, then throws `MarfaError.copyExpired` with the reason
 ///   `reach_changed` once, after the last; the writes are answered, and the app hydrates again.
 /// - A drain that ends with a wait, an unreachable server, a stopped credential or a write left undelivered returns its
