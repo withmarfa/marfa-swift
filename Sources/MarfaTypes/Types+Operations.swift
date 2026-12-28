@@ -195468,7 +195468,7 @@ public enum Operations {
                 }
             }
             /// - `missing_required_field`: `label` or `source` is missing, or a lever in `enforcement_override` lacks `types` or `sources`.
-            /// - `validation_error`: a field is invalid, such as an unknown permission level, over 1,000 `sources`, an `expires_at` that isn't a future time, an `owner_key` that isn't `true` or `false`, or a `source` or claim starting `oauth:`, `restored:`, `connector-host:` or `import:`.
+            /// - `validation_error`: a field is invalid, such as an unknown level, a type map name no type can have, over 1,000 `sources`, an `expires_at` that isn't a future time, or a `source` or claim starting `oauth:`, `restored:`, `connector-host:` or `import:`.
             ///
             /// - Remark: Generated from `#/paths//keys/post(createKey)/responses/400`.
             ///
@@ -195644,7 +195644,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: you lack `keys.mint` and aren't the local command; the body names a permission or map entry you don't hold, a claim, or another key's claim as `source`, that you can't grant, an own `source` a connector holds without `keys.manage`, an `expires_at` past your key's, `owner_key` from an app without `keys.manage`, or `enforcement_override` without `config.manage`. `details` names it.
+            /// - `forbidden`: you lack `keys.mint`, or the body asks for what you can't give: a permission or map entry you don't hold, a `source` or claim, an `expires_at` past yours, `owner_key` from an app without `keys.manage`, or `enforcement_override` without `config.manage`. `details.required_scope` is the scope you lack. For a map entry, `details.grant` has the map (`kind`), the `name` and the `level`.
             ///
             /// - Remark: Generated from `#/paths//keys/post(createKey)/responses/403`.
             ///
@@ -197925,7 +197925,7 @@ public enum Operations {
                 }
             }
             /// - `missing_required_field`: a lever in `enforcement_override` lacks `types` or `sources`.
-            /// - `validation_error`: `id` isn't a valid key ID, the body carries `source`, or a field is invalid, such as an `expires_at` that isn't a time or isn't in the future, or a claimed source that starts with `oauth:`.
+            /// - `validation_error`: `id` isn't a valid key ID, the body carries `source`, or a field is invalid, such as a type map name no type can have, an `expires_at` that isn't a time or isn't in the future, or a claimed source that starts with `oauth:`.
             ///
             /// - Remark: Generated from `#/paths//keys/{id}/patch(updateKey)/responses/400`.
             ///
@@ -198101,7 +198101,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: you hold neither `keys.mint` nor `keys.manage`; the update widens reach without `keys.mint`, beyond your access, or for an app's key; its expiry exceeds yours when widening or lengthening; it lengthens an app's key without `keys.manage`; `narrow_only` refuses wider reach, longer life or a changed override; or changing `enforcement_override` needs `config.manage`.
+            /// - `forbidden`: you hold neither `keys.mint` nor `keys.manage`; the update widens reach without `keys.mint`, past `narrow_only`, on an app's key or beyond yours; it sets an expiry you can't; or `enforcement_override` needs `config.manage`. `details.required_scope` is the scope that's missing. For a map entry beyond yours, `details.grant` has the map (`kind`), the `name` and the `level`.
             ///
             /// - Remark: Generated from `#/paths//keys/{id}/patch(updateKey)/responses/403`.
             ///
