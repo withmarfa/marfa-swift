@@ -3609,6 +3609,11 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     func confirmFirstSync(dir: String) throws  -> Bool
     
     /**
+     * The folder's files in conflict, in path order. Asks no watch for the folder.
+     */
+    func conflicts(dir: String) throws  -> [ConflictedFile]
+    
+    /**
      * Deletes each kept file that is unchanged since Marfa set it aside, whatever programs hold it, as `folders kept --discard` does once the person agrees.
      * One a program wrote to goes back to its path instead. Needs no server.
      */
@@ -3684,6 +3689,11 @@ public protocol FoldersProtocol: AnyObject, Sendable {
      * Answers whether it was paused.
      */
     func resume(dir: String) throws  -> Bool
+    
+    /**
+     * Settles each named file in conflict with the text the person chose, and changes no other file.
+     */
+    func settleConflicts(dir: String, paths: [String], text: ConflictText) throws  -> ConflictsSettled
     
     /**
      * Where every file stands, read from the folder's store without asking the server, and beside a watch that holds the folder.
@@ -3827,6 +3837,18 @@ open func confirm(dir: String)throws  -> ConfirmedFolder  {
 open func confirmFirstSync(dir: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_folders_confirm_first_sync(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(dir),$0
+    )
+})
+}
+    
+    /**
+     * The folder's files in conflict, in path order. Asks no watch for the folder.
+     */
+open func conflicts(dir: String)throws  -> [ConflictedFile]  {
+    return try  FfiConverterSequenceTypeConflictedFile.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_folders_conflicts(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(dir),$0
     )
@@ -4000,6 +4022,20 @@ open func resume(dir: String)throws  -> Bool  {
     uniffi_marfa_core_ffi_fn_method_folders_resume(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(dir),$0
+    )
+})
+}
+    
+    /**
+     * Settles each named file in conflict with the text the person chose, and changes no other file.
+     */
+open func settleConflicts(dir: String, paths: [String], text: ConflictText)throws  -> ConflictsSettled  {
+    return try  FfiConverterTypeConflictsSettled_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_folders_settle_conflicts(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(dir),
+        FfiConverterSequenceString.lower(paths),
+        FfiConverterTypeConflictText_lower(text),$0
     )
 })
 }
@@ -5284,6 +5320,197 @@ public func FfiConverterTypeConfirmedFolder_lift(_ buf: RustBuffer) throws -> Co
 #endif
 public func FfiConverterTypeConfirmedFolder_lower(_ value: ConfirmedFolder) -> RustBuffer {
     return FfiConverterTypeConfirmedFolder.lower(value)
+}
+
+
+public struct ConflictSettled: Equatable, Hashable {
+    public var path: String
+    /**
+     * The path that holds the file's own text, where the item's took its place.
+     */
+    public var kept: String?
+    /**
+     * What a later sync still does for the file, and why.
+     */
+    public var waits: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String, 
+        /**
+         * The path that holds the file's own text, where the item's took its place.
+         */kept: String?, 
+        /**
+         * What a later sync still does for the file, and why.
+         */waits: String?) {
+        self.path = path
+        self.kept = kept
+        self.waits = waits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConflictSettled: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConflictSettled: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConflictSettled {
+        return
+            try ConflictSettled(
+                path: FfiConverterString.read(from: &buf), 
+                kept: FfiConverterOptionString.read(from: &buf), 
+                waits: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConflictSettled, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterOptionString.write(value.kept, into: &buf)
+        FfiConverterOptionString.write(value.waits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictSettled_lift(_ buf: RustBuffer) throws -> ConflictSettled {
+    return try FfiConverterTypeConflictSettled.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictSettled_lower(_ value: ConflictSettled) -> RustBuffer {
+    return FfiConverterTypeConflictSettled.lower(value)
+}
+
+
+/**
+ * A file that holds the person's text while its item holds another, where Marfa can't keep both.
+ */
+public struct ConflictedFile: Equatable, Hashable {
+    public var path: String
+    public var item: String
+    public var reason: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(path: String, item: String, reason: String) {
+        self.path = path
+        self.item = item
+        self.reason = reason
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConflictedFile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConflictedFile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConflictedFile {
+        return
+            try ConflictedFile(
+                path: FfiConverterString.read(from: &buf), 
+                item: FfiConverterString.read(from: &buf), 
+                reason: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConflictedFile, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.path, into: &buf)
+        FfiConverterString.write(value.item, into: &buf)
+        FfiConverterString.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictedFile_lift(_ buf: RustBuffer) throws -> ConflictedFile {
+    return try FfiConverterTypeConflictedFile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictedFile_lower(_ value: ConflictedFile) -> RustBuffer {
+    return FfiConverterTypeConflictedFile.lower(value)
+}
+
+
+public struct ConflictsSettled: Equatable, Hashable {
+    public var settled: [ConflictSettled]
+    /**
+     * Named files left in conflict or never in it, each with why.
+     */
+    public var notSettled: [UnsureFile]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(settled: [ConflictSettled], 
+        /**
+         * Named files left in conflict or never in it, each with why.
+         */notSettled: [UnsureFile]) {
+        self.settled = settled
+        self.notSettled = notSettled
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConflictsSettled: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConflictsSettled: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConflictsSettled {
+        return
+            try ConflictsSettled(
+                settled: FfiConverterSequenceTypeConflictSettled.read(from: &buf), 
+                notSettled: FfiConverterSequenceTypeUnsureFile.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConflictsSettled, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeConflictSettled.write(value.settled, into: &buf)
+        FfiConverterSequenceTypeUnsureFile.write(value.notSettled, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictsSettled_lift(_ buf: RustBuffer) throws -> ConflictsSettled {
+    return try FfiConverterTypeConflictsSettled.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictsSettled_lower(_ value: ConflictsSettled) -> RustBuffer {
+    return FfiConverterTypeConflictsSettled.lower(value)
 }
 
 
@@ -15391,6 +15618,82 @@ public func FfiConverterTypeCompleteness_lower(_ value: Completeness) -> RustBuf
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * Which text settles a file in conflict.
+ */
+
+public enum ConflictText: Equatable, Hashable, CaseIterable {
+    
+    /**
+     * The item's. The file's own text is kept, and `Folders.kept` lists it.
+     */
+    case item
+    /**
+     * The file's, sent in place of the item's.
+     */
+    case file
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ConflictText: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConflictText: FfiConverterRustBuffer {
+    typealias SwiftType = ConflictText
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConflictText {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .item
+        
+        case 2: return .file
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ConflictText, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .item:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .file:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictText_lift(_ buf: RustBuffer) throws -> ConflictText {
+    return try FfiConverterTypeConflictText.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConflictText_lower(_ value: ConflictText) -> RustBuffer {
+    return FfiConverterTypeConflictText.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * What a count counts for each item.
  */
 
@@ -21114,6 +21417,56 @@ fileprivate struct FfiConverterSequenceTypeChangedTable: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeConflictSettled: FfiConverterRustBuffer {
+    typealias SwiftType = [ConflictSettled]
+
+    public static func write(_ value: [ConflictSettled], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeConflictSettled.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ConflictSettled] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ConflictSettled]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeConflictSettled.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeConflictedFile: FfiConverterRustBuffer {
+    typealias SwiftType = [ConflictedFile]
+
+    public static func write(_ value: [ConflictedFile], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeConflictedFile.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ConflictedFile] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ConflictedFile]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeConflictedFile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeDrainVerdict: FfiConverterRustBuffer {
     typealias SwiftType = [DrainVerdict]
 
@@ -22949,6 +23302,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_confirm_first_sync() != 43238) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_marfa_core_ffi_checksum_method_folders_conflicts() != 42005) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_marfa_core_ffi_checksum_method_folders_discard_kept() != 2485) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22986,6 +23342,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_resume() != 27921) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_folders_settle_conflicts() != 32480) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_status() != 16230) {
