@@ -269,8 +269,8 @@ extension Items {
     /// item. Date groups, and a relative date in the view's filter, follow the calendar of `timeZone`, or the device's
     /// when `nil`.
     ///
-    /// Refuses as ``list(inView:limit:offset:timeZone:)`` does, and throws `MarfaError.invalid` for a group by `edge[<type>]` or
-    /// `backref[<type>]` of an edge type the slice does not hold whole.
+    /// Refuses as ``list(inView:limit:offset:timeZone:)`` does, and throws `MarfaError.invalid` for a group by
+    /// `edge[<type>]` or `backref[<type>]` of an edge type the slice does not hold whole.
     public func groups(inView id: String, timeZone: TimeZone? = nil) async throws -> Rows<ViewGroup> {
         try await holder.run { core in
             let groups = try core.viewGroups(id: id, timeZone: timeZone?.identifier)

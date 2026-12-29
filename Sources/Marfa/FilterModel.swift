@@ -279,7 +279,8 @@ public enum FilterValue: Sendable, Hashable {
     case bool(Bool)
     /// A whole day, week, month or year counted from the reader's today, `offset` units on, from -9999 to 9999.
     ///
-    /// `.relative(unit: .day, offset: -7)` is the day a week ago. ``ListFilters/timeZone`` says whose today it is.
+    /// `.relative(unit: .day, offset: -7)` is the day a week ago. ``ListFilters/timeZone`` says whose today it is. The
+    /// filter of a folder or of a table's rows refuses one.
     case relative(unit: DateBucket, offset: Int = 0)
     /// The values of an ``FilterOperator/in`` condition, each text, number, boolean or relative date, never a list.
     case list([FilterValue])
