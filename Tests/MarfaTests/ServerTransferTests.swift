@@ -771,7 +771,7 @@ struct ServerTransferTests {
     }
 
     @Test func anExportSendsOnlyTheFieldsItsSelectionNames() async throws {
-        let (relative, device) = ("properties.due_at eq today", TimeZone.current.identifier)
+        let (relative, device) = ("properties.due_at eq today", try Server.deviceTimeZone)
         let selections: [(ItemSelection, [String: String])] = [
             (.filter(#"properties.title eq "Same""#), ["filter": #"properties.title eq "Same""#]),
             (.type("note"), ["type": "note"]),

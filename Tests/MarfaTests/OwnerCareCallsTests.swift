@@ -649,7 +649,7 @@ struct OwnerBlobCloudBulkTests {
                 _ = await ownerFailure { try await server.startBulkAction(archive, matching: filter) }
             }
             let zones = scripted.requests.map { ($0.json["filter"] as? [String: Any])?["time_zone"] as? String }
-            let device = TimeZone.current.identifier
+            let device = try Server.deviceTimeZone
             #expect(zones == [device, device, "Asia/Tokyo", "Asia/Tokyo", nil, nil])
         }
     }
@@ -661,7 +661,7 @@ struct OwnerBlobCloudBulkTests {
             _ = try await server.groups(ofView: view)
             _ = try await server.groups(ofView: view, timeZone: TimeZone(identifier: "Asia/Tokyo"))
             let sent = scripted.requests.map { $0.query?.removingPercentEncoding }
-            #expect(sent == ["time_zone=\(TimeZone.current.identifier)", "time_zone=Asia/Tokyo"])
+            #expect(sent == ["time_zone=\(try Server.deviceTimeZone)", "time_zone=Asia/Tokyo"])
         }
     }
 

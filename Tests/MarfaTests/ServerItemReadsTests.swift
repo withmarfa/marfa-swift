@@ -141,7 +141,7 @@ struct ServerItemReadsTests {
             _ = try await server.listItems(ListFilters(filter: filter, timeZone: zone))
             _ = try await server.searchItems("x", filters: SearchFilters(filter: filter, timeZone: zone))
             _ = try await server.itemStats(filters: ItemStatsFilters(filter: filter, timeZone: zone))
-            let expected = sends ? named ?? TimeZone.current.identifier : nil
+            let expected = try sends ? named ?? Server.deviceTimeZone : nil
             #expect(scripted.requests.map { parameters($0)["time_zone"] } == [expected, expected, expected])
             #expect(scripted.requests.map { parameters($0)["filter"] } == [filter, filter, filter])
         }
