@@ -137866,7 +137866,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/events/GET/header/Last-Event-ID`.
                 public var lastEventID: Swift.String?
-                /// The `event_fingerprint` or `cursor_fingerprint` that came with your `Last-Event-ID`, to check that the log still holds that event. Send `none` if you have none yet. Only a request with this header gets `cursor_fingerprint` on the markers.
+                /// The `event_fingerprint` or `cursor_fingerprint` that came with your `Last-Event-ID`, to check that Marfa wasn't put back to an earlier copy. Send `none` if you have none yet. Only a request with this header gets `cursor_fingerprint` on the markers.
                 ///
                 /// - Remark: Generated from `#/paths/events/GET/header/X-Marfa-Cursor-Fingerprint`.
                 public var xMarfaCursorFingerprint: Swift.String?
@@ -137876,7 +137876,7 @@ public enum Operations {
                 /// - Parameters:
                 ///   - xMarfaReach: On a copy stream, the `reach` from the last `stream_cursor` or `stream_live` you received. Send it with `Last-Event-ID` to resume, and leave both out to start a new copy.
                 ///   - lastEventID: The ID of the last event you received. Marfa replays every event after it that the log still holds, then goes live. Send it as the stream wrote it. Empty means none, except on a copy stream.
-                ///   - xMarfaCursorFingerprint: The `event_fingerprint` or `cursor_fingerprint` that came with your `Last-Event-ID`, to check that the log still holds that event. Send `none` if you have none yet. Only a request with this header gets `cursor_fingerprint` on the markers.
+                ///   - xMarfaCursorFingerprint: The `event_fingerprint` or `cursor_fingerprint` that came with your `Last-Event-ID`, to check that Marfa wasn't put back to an earlier copy. Send `none` if you have none yet. Only a request with this header gets `cursor_fingerprint` on the markers.
                 ///   - accept:
                 public init(
                     xMarfaReach: Swift.String? = nil,
@@ -138320,7 +138320,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `log_went_back`: the log holds another event at your `Last-Event-ID` than `X-Marfa-Cursor-Fingerprint` names, or none yet, as after its data directory is restored from an earlier copy. Read state again from the API. `details.head` is the latest event's ID.
+            /// - `log_went_back`: the event at your `Last-Event-ID` isn't the one `X-Marfa-Cursor-Fingerprint` names, or the log hasn't reached that ID yet, as after its data directory is restored from an earlier copy. Read state again from the API. `details.head` is the latest event's ID.
             /// - `reach_changed`: the reach in `X-Marfa-Reach` has changed. Rebuild the working copy.
             ///
             /// - Remark: Generated from `#/paths//events/get(streamEvents)/responses/409`.
