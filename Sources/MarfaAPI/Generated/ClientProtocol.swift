@@ -460,6 +460,13 @@ public protocol ClientProtocol: Sendable {
     /// - Remark: HTTP `DELETE /edge-types/{id}`.
     /// - Remark: Generated from `#/paths//edge-types/{id}/delete(deleteEdgeType)`.
     func deleteEdgeType(_ input: Operations.DeleteEdgeType.Input) async throws -> Operations.DeleteEdgeType.Output
+    /// Fetch a blob from an address
+    ///
+    /// Fetches a file from a public web address and stores it as a blob. Marfa follows up to five redirects. The `file_fetch_` settings bound the size and the time. Each credential can run two fetches at once and ask for 30 in a rate-limit window.
+    ///
+    /// - Remark: HTTP `POST /blobs/fetch`.
+    /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)`.
+    func fetchBlob(_ input: Operations.FetchBlob.Input) async throws -> Operations.FetchBlob.Output
     /// Check a blob
     ///
     /// Returns the headers `GET /blobs/{hash}` sends and no body, so you can check that you can read a blob and learn its type and size. Send one `Range` as you would to download.
@@ -1933,6 +1940,21 @@ extension ClientProtocol {
             path: path,
             query: query,
             headers: headers
+        ))
+    }
+    /// Fetch a blob from an address
+    ///
+    /// Fetches a file from a public web address and stores it as a blob. Marfa follows up to five redirects. The `file_fetch_` settings bound the size and the time. Each credential can run two fetches at once and ask for 30 in a rate-limit window.
+    ///
+    /// - Remark: HTTP `POST /blobs/fetch`.
+    /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)`.
+    public func fetchBlob(
+        headers: Operations.FetchBlob.Input.Headers = .init(),
+        body: Operations.FetchBlob.Input.Body
+    ) async throws -> Operations.FetchBlob.Output {
+        try await fetchBlob(Operations.FetchBlob.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Check a blob

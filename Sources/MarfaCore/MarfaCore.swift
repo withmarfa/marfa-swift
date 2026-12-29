@@ -1259,7 +1259,7 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     /**
      * Removes every file the cache holds that can be fetched again and answers the bytes it took, leaving the budget as it was.
-     * Keeps the files of attachments, queued uploads and reads in progress, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
+     * Keeps the files of attachments and reads in progress, the files that queued writes upload or name, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
      */
     func removeFetchedFiles() throws  -> UInt64
     
@@ -2346,7 +2346,7 @@ open func releaseReason(reason: BlockedReason)throws  -> UInt64  {
     
     /**
      * Removes every file the cache holds that can be fetched again and answers the bytes it took, leaving the budget as it was.
-     * Keeps the files of attachments, queued uploads and reads in progress, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
+     * Keeps the files of attachments and reads in progress, the files that queued writes upload or name, and the part of a file a fetch is writing. Takes nothing and fails where the cache, the queue or the attachments cannot be read; refused to a reading handle.
      */
 open func removeFetchedFiles()throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
@@ -23122,7 +23122,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_release_reason() != 2563) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_remove_fetched_files() != 10144) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_remove_fetched_files() != 28718) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_remove_tag() != 65124) {
