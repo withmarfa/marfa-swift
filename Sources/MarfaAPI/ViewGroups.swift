@@ -5,8 +5,8 @@ extension Server {
     /// The groups of the saved view `id`, as the server counts them now, for an app with no working copy.
     ///
     /// The server answers as ``Items/groups(inView:timeZone:)`` does for the items the view lists to this sign-in, with
-    /// `null` for the items that have no group. A view that groups nothing answers one `null` group. Date groups follow
-    /// the calendar of `timeZone`, or UTC when `nil`, since the server has no zone of the caller's own. Throws:
+    /// `null` for the items that have no group. A view that groups nothing answers one `null` group. Date groups, and a
+    /// relative date in the view's filter, follow the calendar of `timeZone`, or the device's when `nil`. Throws:
     /// - ``MarfaError/invalid(message:)`` before a request is sent, unless `id` is a lowercase UUIDv7.
     /// - ``MarfaError/notFound(code:message:server:)`` for a view that does not exist or that this sign-in cannot read.
     /// - ``MarfaError/forbidden(code:message:server:)`` coded `edge_type_not_permitted` for a view that groups by an
@@ -17,7 +17,7 @@ extension Server {
         guard ItemID.isValid(id) else {
             throw .invalid(message: "a view's ID is a lowercase UUIDv7")
         }
-        let query = timeZone.map { [URLQueryItem(name: "time_zone", value: $0.identifier)] } ?? []
+        let query = [URLQueryItem(name: "time_zone", value: timeZone?.identifier ?? Server.deviceTimeZone)]
         let data = try await send("GET", "/views/\(Server.segment(id))/groups", query: query, timeout: timeout)
         do {
             return try JSONDecoder().decode(ViewGroupsWire.self, from: data).groups.map {

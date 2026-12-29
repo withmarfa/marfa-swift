@@ -6,6 +6,7 @@ import SQLite3
 extension InMemoryCore {
     func search(query: String, filters: SearchFilters, limit: UInt32) throws -> Found {
         if filters.filter != nil { throw FakeCopyError.unsupported(call: "search(filter:)") }
+        _ = try Self.zone(filters.timeZone)
         let named = try Self.states(of: filters.states, allStates: filters.allStates)
         let occurredAfter = try filters.occurredAfter.map(Checks.occurred)
         let occurredBefore = try filters.occurredBefore.map(Checks.occurred)
@@ -32,8 +33,9 @@ extension InMemoryCore {
         }
     }
 
-    func searchInView(query: String, id: String, limit: UInt32) throws -> Found {
-        try state.withLock { state in
+    func searchInView(query: String, id: String, limit: UInt32, timeZone: String?) throws -> Found {
+        _ = try Self.zone(timeZone)
+        return try state.withLock { state in
             let (_, matched) = try Self.scope(id, in: state, call: "search(inView:)")
             return try Self.found(
                 query, among: Set(matched.map(\.id)), limit: limit, in: state, types: state.resolvedItemTypes())

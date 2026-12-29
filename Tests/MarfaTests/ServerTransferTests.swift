@@ -771,12 +771,16 @@ struct ServerTransferTests {
     }
 
     @Test func anExportSendsOnlyTheFieldsItsSelectionNames() async throws {
+        let (relative, device) = ("properties.due_at eq today", TimeZone.current.identifier)
         let selections: [(ItemSelection, [String: String])] = [
             (.filter(#"properties.title eq "Same""#), ["filter": #"properties.title eq "Same""#]),
             (.type("note"), ["type": "note"]),
             (.type("note", filter: "properties.year gt 1900"), ["type": "note", "filter": "properties.year gt 1900"]),
             (.view("shelf"), ["view": "shelf"]),
             (.view("shelf", type: "note"), ["view": "shelf", "type": "note"]),
+            (.filter(relative), ["filter": relative, "time_zone": device]),
+            (.type("note", filter: relative), ["type": "note", "filter": relative, "time_zone": device]),
+            (.view("due"), ["view": "due", "time_zone": device]),
         ]
         for (selection, expected) in selections {
             let data = Data("a,b\n1,2\n".utf8)
@@ -786,9 +790,36 @@ struct ServerTransferTests {
             _ = try await script.server().exportItems(selection, to: destination)
 
             let sent = try #require(script.scripted.requests(to: "/transfers").first?.json["export"] as? [String: Any])
-            let selecting = sent.filter { ["type", "filter", "view"].contains($0.key) }.mapValues { "\($0)" }
+            let selecting = sent.filter { ["type", "filter", "view", "time_zone"].contains($0.key) }.mapValues {
+                "\($0)"
+            }
             #expect(selecting == expected, "\(selection)")
         }
+    }
+
+    @Test func anExportNamesTheZoneItIsGivenAndReadsNoViewForIt() async throws {
+        let script = TransferScript(kind: "export", report: exportReport(size: 8))
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+
+        _ = try await script.server().exportItems(
+            .view("due"), to: destination, options: ExportOptions(timeZone: TimeZone(identifier: "Asia/Tokyo")))
+
+        let sent = try #require(script.scripted.requests(to: "/transfers").first?.json["export"] as? [String: Any])
+        #expect(sent["time_zone"] as? String == "Asia/Tokyo")
+        #expect(script.scripted.requests(to: "/items/due").isEmpty)
+    }
+
+    @Test func anExportOfAViewThatCannotBeReadIsNotStarted() async throws {
+        let script = TransferScript(kind: "export", report: exportReport(size: 8))
+        let destination = try transferFolder().appendingPathComponent("out.csv")
+
+        let error = await failure { try await script.server().exportItems(.view("gone"), to: destination) }
+
+        guard case .notFound? = error as? MarfaError else {
+            Issue.record("expected notFound, got \(String(describing: error))")
+            return
+        }
+        #expect(script.starts == 0)
     }
 
     @Test func aDroppedDownloadIsFetchedAgainAndTheExportIsNotStartedAgain() async throws {

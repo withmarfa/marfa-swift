@@ -4,15 +4,24 @@ import Synchronization
 
 /// What a ``LiveQuery`` reads from its working copy, and what it shows until the first read ends.
 ///
-/// `init(placeholder:_:)` makes any read the statics here do not cover.
+/// `init(placeholder:changesAt:_:)` makes any read the statics here do not cover.
 public struct Reading<Value: Sendable & Equatable>: Sendable {
     let placeholder: Value
+    let changesAt: (@Sendable (WorkingCopy) async throws -> Date?)?
     let read: @Sendable (WorkingCopy) async throws -> Value
 
     /// A reading whose `read` runs against the query's copy each time the query refreshes; it can run often and while
     /// the copy is closing, so it only reads.
-    public init(placeholder: Value, _ read: @escaping @Sendable (WorkingCopy) async throws -> Value) {
+    ///
+    /// `changesAt` says when the answer next changes by the date alone, such as ``Items/filterChangesAt(_:timeZone:)``
+    /// for a filter with a relative date. The query asks it before each read, and reads again at that time and when the
+    /// device's clock or time zone changes.
+    public init(
+        placeholder: Value, changesAt: (@Sendable (WorkingCopy) async throws -> Date?)? = nil,
+        _ read: @escaping @Sendable (WorkingCopy) async throws -> Value
+    ) {
         self.placeholder = placeholder
+        self.changesAt = changesAt
         self.read = read
     }
 }
@@ -20,7 +29,7 @@ public struct Reading<Value: Sendable & Equatable>: Sendable {
 extension Reading where Value == Rows<Item> {
     /// The items `filters` select, as `items.list(_:sort:)` answers them.
     public static func list(_ filters: ListFilters = ListFilters(), sort: Sort? = nil) -> Reading {
-        Reading(placeholder: .unread) { copy in
+        Reading(placeholder: .unread, changesAt: datesTurn(in: filters.filter, filters.timeZone)) { copy in
             try await copy.items.list(filters, sort: sort)
         }
     }
@@ -29,7 +38,7 @@ extension Reading where Value == Rows<Item> {
     ///
     /// Without a `limit` the result holds the copy's default number of hits.
     public static func search(_ text: String, filters: SearchFilters = SearchFilters(), limit: Int? = nil) -> Reading {
-        Reading(placeholder: .unread) { copy in
+        Reading(placeholder: .unread, changesAt: datesTurn(in: filters.filter, filters.timeZone)) { copy in
             let hits =
                 if let limit {
                     try await copy.search(text, filters: filters, limit: limit)
@@ -38,6 +47,13 @@ extension Reading where Value == Rows<Item> {
                 }
             return Rows(hits.map(\.item), completeness: hits.completeness)
         }
+    }
+
+    private static func datesTurn(
+        in filter: String?, _ timeZone: TimeZone?
+    ) -> (@Sendable (WorkingCopy) async throws -> Date?)? {
+        guard let filter else { return nil }
+        return { copy in try await copy.items.filterChangesAt(filter, timeZone: timeZone) }
     }
 }
 
@@ -59,6 +75,9 @@ extension Reading where Value == [QueuedWrite] {
 
 /// Rows, or one item, read from a working copy and read again whenever the copy changes, for a view to show.
 ///
+/// Where a filter holds a relative date, such as today, it also reads again when the day turns, and when the device's
+/// clock or time zone changes.
+///
 /// Create it on the main actor; it reads its copy for life, so a view for another copy makes another query. Assign
 /// ``reading`` to change what it reads.
 ///
@@ -73,7 +92,10 @@ public final class LiveQuery<Value: Sendable & Equatable> {
     ///
     /// Assigning it starts a new read at once and drops the answer of any read still running.
     public var reading: Reading<Value> {
-        didSet { startRead() }
+        didSet {
+            dates.stop()
+            startRead()
+        }
     }
 
     /// What the last successful read answered, or the reading's placeholder before one.
@@ -94,9 +116,15 @@ public final class LiveQuery<Value: Sendable & Equatable> {
     @ObservationIgnored private var schedule = ReadSchedule()
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
     nonisolated private let tasks = Tasks()
+    nonisolated private let dates: DateWatch
 
     /// Reads `copy` as `reading` says, and keeps reading as the copy changes until the query is released.
-    public init(_ copy: WorkingCopy, reading: Reading<Value>) {
+    public convenience init(_ copy: WorkingCopy, reading: Reading<Value>) {
+        self.init(copy, reading: reading, clock: ContinuousClock())
+    }
+
+    package init(_ copy: WorkingCopy, reading: Reading<Value>, clock: some Clock<Duration>) {
+        dates = DateWatch(clock: Feed.RefillClock(clock))
         self.copy = copy
         self.reading = reading
         value = reading.placeholder
@@ -135,6 +163,10 @@ public final class LiveQuery<Value: Sendable & Equatable> {
         isLoading = true
         let (reading, copy) = (reading, copy)
         let task = Task { @concurrent [weak self] in
+            // Asked before the read, or a midnight between the two would be missed.
+            if let changesAt = reading.changesAt {
+                do { await self?.watchDates(until: try await changesAt(copy), number) } catch {}
+            }
             let result: Result<Value, any Error>
             do {
                 result = .success(try await reading.read(copy))
@@ -144,6 +176,11 @@ public final class LiveQuery<Value: Sendable & Equatable> {
             await self?.finishRead(number, result)
         }
         tasks.replaceRead(task)
+    }
+
+    private func watchDates(until next: Date?, _ number: Int) {
+        guard number == schedule.current else { return }
+        dates.watch(until: next) { [weak self] in await self?.changed() }
     }
 
     private func finishRead(_ number: Int, _ result: Result<Value, any Error>) {

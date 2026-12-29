@@ -245,7 +245,8 @@ extension Items {
 
     /// The items a view lists, in the order of its ``ViewSettings/sort``, read from the copy alone.
     ///
-    /// Items that tie on every sort key follow in ascending id order.
+    /// Items that tie on every sort key follow in ascending id order. A relative date in the view's filter counts from
+    /// today in `timeZone`, or in the device's zone when `nil`.
     ///
     /// Throws:
     /// - `MarfaError.invalid`, naming the reason, where the copy cannot answer the whole view: a type or tier the query
@@ -253,9 +254,11 @@ extension Items {
     ///   edge type the slice does not hold whole, a revoked view, or an item that is not a `system.view`.
     /// - `MarfaError.hydrationIncomplete` while the copy is filling or stale.
     /// - `MarfaError.notFound` with the code `not_held` for a view the copy does not hold.
-    public func list(inView id: String, limit: UInt32? = nil, offset: UInt32? = nil) async throws -> Rows<Item> {
+    public func list(
+        inView id: String, limit: UInt32? = nil, offset: UInt32? = nil, timeZone: TimeZone? = nil
+    ) async throws -> Rows<Item> {
         try await holder.run { core in
-            try core.listInView(id: id, limit: limit, offset: offset).answer
+            try core.listInView(id: id, limit: limit, offset: offset, timeZone: timeZone?.identifier).answer
         }
     }
 
@@ -263,9 +266,10 @@ extension Items {
     ///
     /// The groups its ``ViewGrouping/order`` names come first, then the others by ascending key with the `null` group
     /// last; ``ViewGrouping/hidden`` groups are left out. A view that groups nothing answers one `null` group of every
-    /// item. Date groups follow the calendar of `timeZone`, or the device's when `nil`.
+    /// item. Date groups, and a relative date in the view's filter, follow the calendar of `timeZone`, or the device's
+    /// when `nil`.
     ///
-    /// Refuses as ``list(inView:limit:offset:)`` does, and throws `MarfaError.invalid` for a group by `edge[<type>]` or
+    /// Refuses as ``list(inView:limit:offset:timeZone:)`` does, and throws `MarfaError.invalid` for a group by `edge[<type>]` or
     /// `backref[<type>]` of an edge type the slice does not hold whole.
     public func groups(inView id: String, timeZone: TimeZone? = nil) async throws -> Rows<ViewGroup> {
         try await holder.run { core in
@@ -276,10 +280,16 @@ extension Items {
 }
 
 extension WorkingCopy {
-    /// A full-text search narrowed to what the view lists; it refuses as ``Items/list(inView:limit:offset:)`` does.
-    public func search(_ query: String, inView id: String, limit: Int = 20) async throws -> Rows<SearchHit> {
+    /// A full-text search narrowed to what the view lists.
+    ///
+    /// It counts a relative date and refuses as ``Items/list(inView:limit:offset:timeZone:)`` does.
+    public func search(
+        _ query: String, inView id: String, limit: Int = 20, timeZone: TimeZone? = nil
+    ) async throws -> Rows<SearchHit> {
         try await holder.run { core in
-            try core.searchInView(query: query, id: id, limit: UInt32(clamping: limit)).answer
+            try core.searchInView(
+                query: query, id: id, limit: UInt32(clamping: limit), timeZone: timeZone?.identifier
+            ).answer
         }
     }
 }
@@ -297,18 +307,28 @@ extension Reading where Value == SavedView? {
 }
 
 extension Reading where Value == Rows<Item> {
-    /// Reads again when an item enters or leaves the view, or changes in a way that moves it.
-    public static func list(inView id: String, limit: UInt32? = nil, offset: UInt32? = nil) -> Reading {
-        Reading(placeholder: .unread) { copy in
-            try await copy.items.list(inView: id, limit: limit, offset: offset)
+    /// Reads again when an item enters or leaves the view, or changes in a way that moves it, and when the day turns
+    /// under a relative date in the view's filter.
+    public static func list(
+        inView id: String, limit: UInt32? = nil, offset: UInt32? = nil, timeZone: TimeZone? = nil
+    ) -> Reading {
+        Reading(placeholder: .unread, changesAt: datesTurn(inView: id, timeZone)) { copy in
+            try await copy.items.list(inView: id, limit: limit, offset: offset, timeZone: timeZone)
         }
     }
 }
 
+private func datesTurn(
+    inView id: String, _ timeZone: TimeZone?
+) -> @Sendable (WorkingCopy) async throws -> Date? {
+    { copy in try await copy.items.viewChangesAt(id, timeZone: timeZone) }
+}
+
 extension Reading where Value == Rows<ViewGroup> {
-    /// Reads again when an item enters or leaves the view, or changes group.
+    /// Reads again when an item enters or leaves the view, or changes group, and when the day turns under a relative
+    /// date in the view's filter.
     public static func groups(inView id: String, timeZone: TimeZone? = nil) -> Reading {
-        Reading(placeholder: .unread) { copy in
+        Reading(placeholder: .unread, changesAt: datesTurn(inView: id, timeZone)) { copy in
             try await copy.items.groups(inView: id, timeZone: timeZone)
         }
     }

@@ -133,9 +133,15 @@ public enum ItemSelection: Sendable, Hashable {
 public struct ExportOptions: Sendable, Hashable {
     /// Puts `'` in front of each text cell a spreadsheet may run as a formula, in CSV and TSV only.
     public var guardFormulas: Bool
+    /// The zone whose today a relative date in the selection's filter, or in the view's, counts from, or the device's
+    /// when `nil`.
+    ///
+    /// The server refuses one for an export of rows.
+    public var timeZone: TimeZone?
 
-    public init(guardFormulas: Bool = false) {
+    public init(guardFormulas: Bool = false, timeZone: TimeZone? = nil) {
         self.guardFormulas = guardFormulas
+        self.timeZone = timeZone
     }
 }
 

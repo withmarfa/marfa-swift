@@ -194,14 +194,14 @@ final class FillingCore: Core, @unchecked Sendable {
         if completeness != .complete { throw MarfaCore.MarfaError.HydrationIncomplete(message: "still filling") }
     }
 
-    override func listInView(id: String, limit: UInt32?, offset: UInt32?) throws
+    override func listInView(id: String, limit: UInt32?, offset: UInt32?, timeZone: String?) throws
         -> MarfaCore.Listing
     {
         try requireWhole()
         return Listing(items: [Self.item], completeness: completeness)
     }
 
-    override func searchInView(query: String, id: String, limit: UInt32) throws -> MarfaCore.Found {
+    override func searchInView(query: String, id: String, limit: UInt32, timeZone: String?) throws -> MarfaCore.Found {
         try requireWhole()
         return Found(hits: [MarfaCore.SearchHit(item: Self.item, score: 1, snippet: "")], completeness: completeness)
     }

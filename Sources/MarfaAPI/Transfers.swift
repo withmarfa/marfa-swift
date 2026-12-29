@@ -85,7 +85,7 @@ extension Server {
         options: ExportOptions = .init(), requestTimeout: Duration = .seconds(30),
         onUpdate: TransferUpdate? = nil
     ) async throws -> Components.Schemas.TransferExportReport {
-        let wire = try exportRequest(
+        var wire = try exportRequest(
             format: format, destination: destination, options: options
         ) { format in
             switch selection {
@@ -93,6 +93,10 @@ extension Server {
             case .type(let type, let filter): .init(format: format, _type: type, filter: filter)
             case .view(let view, let type): .init(format: format, _type: type, view: view)
             }
+        }
+        if options.timeZone == nil {
+            let filter = try await filter(of: selection, requestTimeout: requestTimeout)
+            wire.timeZone = Self.timeZone(nil, for: filter)
         }
         return try await export(
             wire, to: destination, requestTimeout: requestTimeout, clock: .continuous, onUpdate: onUpdate)
@@ -254,7 +258,26 @@ extension Server {
         let chosen = try Self.format(of: destination, given: format)
         var request = make(try chosen.exportWire())
         request.guardFormulas = options.guardFormulas ? true : nil
+        request.timeZone = options.timeZone?.identifier
         return request
+    }
+
+    private func filter(of selection: ItemSelection, requestTimeout: Duration) async throws -> String? {
+        switch selection {
+        case .filter(let filter): return filter
+        case .type(_, let filter): return filter
+        case .view(let id, _):
+            let session = TransferSession(self, timeout: requestTimeout, clock: .continuous)
+            do {
+                let data = try await session.patiently { () async throws(MarfaError) -> Data in
+                    try await send("GET", "/items/\(Self.segment(id))", timeout: requestTimeout)
+                }
+                let view = try JSONDecoder().decode(JSONObject.self, from: data)
+                return view["item"]?.object?["properties"]?.object?["query"]?.object?["filter"]?.string
+            } catch {
+                throw Task.isCancelled ? CancellationError() : error
+            }
+        }
     }
 
     private static func format(of file: URL, given: TransferFormat?) throws(MarfaError) -> TransferFormat {

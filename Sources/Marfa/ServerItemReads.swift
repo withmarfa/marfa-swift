@@ -42,6 +42,9 @@ extension Server {
     /// Without `includeHidden` the server leaves out `system.*` and `app.*` items, unless `filters.types` names one.
     /// An item's `title` and `body` are `nil`, since only a copy applies a type's display hints. The server answers
     /// each item's tags with it.
+    ///
+    /// The server refuses a cursor from a page read in another time zone, so name ``ListFilters/timeZone`` where the
+    /// device's can change between pages.
     public func listItems(
         _ filters: ListFilters = ListFilters(), sort: Sort? = nil, after cursor: String? = nil,
         includeHidden: Bool = false, timeout: Duration = Server.defaultTimeout
@@ -53,7 +56,7 @@ extension Server {
             types: filters.types, states: filters.states, allStates: filters.allStates, tier: filters.tier,
             tags: filters.tags, occurredAfter: filters.occurredAfter, occurredBefore: filters.occurredBefore,
             source: filters.source, updatedAfter: filters.updatedAfter, updatedBefore: filters.updatedBefore,
-            filter: filters.filter, beneath: filters.beneath)
+            filter: filters.filter, timeZone: filters.timeZone, beneath: filters.beneath)
         Self.append(&query, "limit", filters.limit.map(String.init))
         Self.append(&query, sort: sort, cursor: cursor)
         // The item beside its tags, which a flat item does not carry.
@@ -82,7 +85,7 @@ extension Server {
             types: filters.types, states: filters.states, allStates: filters.allStates, tier: filters.tier,
             tags: filters.tags, occurredAfter: filters.occurredAfter, occurredBefore: filters.occurredBefore,
             source: filters.source, updatedAfter: filters.updatedAfter, updatedBefore: filters.updatedBefore,
-            filter: filters.filter, beneath: filters.beneath)
+            filter: filters.filter, timeZone: filters.timeZone, beneath: filters.beneath)
         Self.append(&query, "limit", limit.map(String.init))
         Self.append(&query, sort: sort, cursor: cursor)
         if includeHidden { query.append(URLQueryItem(name: "include", value: "hidden")) }
@@ -92,10 +95,25 @@ extension Server {
             hits: try page.data.map { (row) throws(MarfaError) in try hit(row) }, next: page.nextCursor)
     }
 
+    // `nil` leaves the zone out of the request, which a server that doesn't know it then still answers.
+    package static func timeZone(_ named: TimeZone?, for filter: String?) -> String? {
+        if let named { return named.identifier }
+        guard let filter, let expression = try? FilterExpression(decoding: filter), expression.holdsRelativeDate else {
+            return nil
+        }
+        return deviceTimeZone
+    }
+
+    package static var deviceTimeZone: String {
+        // Foundation in macOS 27 answers the zone it first read until it is reset, whatever the system's is now.
+        NSTimeZone.resetSystemTimeZone()
+        return TimeZone.current.identifier
+    }
+
     private static func narrowing(
         types: Set<String>?, states: Set<ItemState>?, allStates: Bool, tier: Tier?, tags: [String],
         occurredAfter: String?, occurredBefore: String?, source: String?, updatedAfter: String?,
-        updatedBefore: String?, filter: String?, beneath: String?
+        updatedBefore: String?, filter: String?, timeZone: TimeZone?, beneath: String?
     ) -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         append(&query, "type", types.map { $0.sorted().joined(separator: ",") })
@@ -110,6 +128,7 @@ extension Server {
         append(&query, "updated_after", updatedAfter)
         append(&query, "updated_before", updatedBefore)
         append(&query, "filter", filter)
+        append(&query, "time_zone", Self.timeZone(timeZone, for: filter))
         append(&query, "beneath", beneath)
         return query
     }

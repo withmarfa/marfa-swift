@@ -86,6 +86,30 @@ struct ServerItemReadsTests {
         }
     }
 
+    @Test(arguments: [
+        (#"properties.due_at eq today"#, nil, true),
+        (#"properties.a eq 1 AND (properties.b eq 2 OR properties.due_at in ["2026", this_week-1])"#, nil, true),
+        (#"properties.label eq "today""#, nil, false),
+        ("properties.due_at eq tomorrow", nil, false),
+        (nil, nil, false),
+        ("properties.due_at eq today", "Asia/Tokyo", true),
+        (nil, "Asia/Tokyo", true),
+    ])
+    func aZoneIsSentWhereOneIsNamedOrTheFilterHoldsARelativeDate(filter: String?, named: String?, sends: Bool)
+        async throws
+    {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer { _ in answer(200, page([], next: nil)) }
+            let server = try signedIn(scripted, keychain)
+            let zone = named.flatMap(TimeZone.init(identifier:))
+            _ = try await server.listItems(ListFilters(filter: filter, timeZone: zone))
+            _ = try await server.searchItems("x", filters: SearchFilters(filter: filter, timeZone: zone))
+            let expected = sends ? named ?? TimeZone.current.identifier : nil
+            #expect(scripted.requests.map { parameters($0)["time_zone"] } == [expected, expected])
+            #expect(scripted.requests.map { parameters($0)["filter"] } == [filter, filter])
+        }
+    }
+
     @Test func aListWithNothingSetAsksOnlyForTheTags() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in
             let scripted = ScriptedAuthServer { _ in answer(200, page([], next: nil)) }

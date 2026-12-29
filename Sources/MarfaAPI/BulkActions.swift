@@ -14,10 +14,13 @@ public struct BulkFilter: Sendable, Hashable {
     public var occurredBefore: Date?
     /// A filter expression, as `GET /items` takes in `filter`.
     public var expression: String?
+    /// The zone whose today a relative date in `expression` counts from, or the device's when `nil`.
+    public var timeZone: TimeZone?
 
     public init(
         type: String? = nil, state: ItemState? = nil, source: String? = nil, tier: Tier? = nil, tags: [String] = [],
-        occurredAfter: Date? = nil, occurredBefore: Date? = nil, expression: String? = nil
+        occurredAfter: Date? = nil, occurredBefore: Date? = nil, expression: String? = nil,
+        timeZone: TimeZone? = nil
     ) {
         self.type = type
         self.state = state
@@ -27,6 +30,7 @@ public struct BulkFilter: Sendable, Hashable {
         self.occurredAfter = occurredAfter
         self.occurredBefore = occurredBefore
         self.expression = expression
+        self.timeZone = timeZone
     }
 }
 
@@ -267,6 +271,7 @@ extension Server {
         if let after = filter.occurredAfter { matching["occurred_after"] = .string(ServerDates.text(after)) }
         if let before = filter.occurredBefore { matching["occurred_before"] = .string(ServerDates.text(before)) }
         if let expression = filter.expression { matching["filter"] = .string(expression) }
+        if let zone = timeZone(filter.timeZone, for: filter.expression) { matching["time_zone"] = .string(zone) }
         body["filter"] = .object(matching)
         if dryRun { body["dry_run"] = .bool(true) }
         if let maxItems {

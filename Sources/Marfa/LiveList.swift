@@ -5,11 +5,16 @@ package struct LiveListReads: Sendable {
     package var ids: @Sendable (ListFilters, Sort?) async throws -> Rows<String>
     package var among: @Sendable ([String], ListFilters, Sort?) async throws -> ListedAmong
     package var rows: @Sendable ([String]) async throws -> Rows<Item>
+    package var changesAt: @Sendable (ListFilters) async throws -> Date?
 
     package init(copy: WorkingCopy) {
         ids = { filters, sort in try await copy.items.listIDs(filters, sort: sort) }
         among = { ids, filters, sort in try await copy.items.listIDs(among: ids, filters, sort: sort) }
         rows = { ids in try await copy.items.get(ids, includingBin: true) }
+        changesAt = { filters in
+            guard let filter = filters.filter else { return nil }
+            return try await copy.items.filterChangesAt(filter, timeZone: filters.timeZone)
+        }
     }
 }
 
@@ -27,6 +32,8 @@ package struct LiveListReads: Sendable {
 /// It reads every ID again where that can't settle the list: an item lands past the first 100 IDs, other than at the
 /// end or where it was; more than about 300 items changed at once; one item's change can move another, as a parent's can
 /// under `beneath`; the types changed; ``filters`` has a `limit` or an `offset`; or ``completeness`` is `.partial`.
+/// Where the filter holds a relative date, such as today, it also does so when the day turns, and when the device's
+/// clock or time zone changes.
 /// After ``Reread/everything`` it also drops the rows it held, and reads those around the window.
 ///
 /// When changes follow one another, the list rests between its reads: at least 100 milliseconds, and longer when a read
@@ -84,6 +91,7 @@ public final class LiveList {
     @ObservationIgnored private var fetchRequested = false
     @ObservationIgnored private var restUntil = Duration.zero
     nonisolated private let tasks = Tasks()
+    nonisolated private let dates: DateWatch
     private let reads: LiveListReads
     private let clock: Feed.RefillClock
 
@@ -121,6 +129,7 @@ public final class LiveList {
         self.sort = sort
         self.reads = reads
         self.clock = Feed.RefillClock(clock)
+        dates = DateWatch(clock: self.clock)
         start()
     }
 
@@ -177,6 +186,7 @@ public final class LiveList {
     }
 
     private func restart() {
+        dates.stop()
         ids = []
         rows = [:]
         absent = []
@@ -294,6 +304,10 @@ public final class LiveList {
         if isLoading != plan.relist { isLoading = plan.relist }
         let (reads, filters, sort) = (reads, filters, sort)
         let task = Task { @concurrent [weak self] in
+            // Asked before the read, or a midnight between the two would be missed.
+            if plan.relist {
+                do { await self?.watchDates(until: try await reads.changesAt(filters), number) } catch {}
+            }
             let result: Result<Outcome?, any Error>
             do {
                 result = .success(try await Self.read(plan, reads, filters, sort))
@@ -304,6 +318,16 @@ public final class LiveList {
         }
         tasks.replaceRead(task)
         return true
+    }
+
+    private func watchDates(until next: Date?, _ number: Int) {
+        guard number == schedule.current else { return }
+        dates.watch(until: next) { [weak self] in await self?.dateChanged() }
+    }
+
+    private func dateChanged() {
+        readEveryIDAtOnce()
+        changed()
     }
 
     private func wait(until due: Duration) -> Task<Void, Never> {
