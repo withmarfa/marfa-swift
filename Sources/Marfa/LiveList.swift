@@ -32,9 +32,10 @@ package struct LiveListReads: Sendable {
 /// It reads every ID again where that can't settle the list: an item lands past the first 100 IDs, other than at the
 /// end or where it was; more than about 300 items changed at once; one item's change can move another, as a parent's can
 /// under `beneath`; the types changed; ``filters`` has a `limit` or an `offset`; or ``completeness`` is `.partial`.
-/// Where the filter holds a relative date, such as today, it also does so when the day turns, and when the device's
-/// clock or time zone changes.
 /// After ``Reread/everything`` it also drops the rows it held, and reads those around the window.
+///
+/// Where the filter holds a relative date, such as today, it also reads every ID again when the day turns, and when the
+/// device's clock or time zone changes.
 ///
 /// When changes follow one another, the list rests between its reads: at least 100 milliseconds, and longer when a read
 /// takes longer, but never more than two seconds after a change. A change after a quiet spell is read at once.

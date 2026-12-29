@@ -42,7 +42,7 @@ extension LiveWorkingCopies {
                 let exported = try await server.exportItems(
                     .view(view), to: file, options: ExportOptions(timeZone: RelativeDateReads.ahead))
                 #expect(exported.records >= 1)
-                _ = try await server.exportItems(.view(view), to: file)
+                _ = try await server.exportItems(.view(view, type: "core.task"), to: file)
 
                 let query = LiveQuery(copy, reading: .list(inView: view, timeZone: RelativeDateReads.ahead))
                 try await eventually("the view shows the item") { query.value.contains { $0.id == id } }
