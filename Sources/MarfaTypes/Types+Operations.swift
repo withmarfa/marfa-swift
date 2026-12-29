@@ -13,7 +13,7 @@ public import struct Foundation.Date
 public enum Operations {
     /// List items
     ///
-    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add edges, metadata or extensions to each item.
+    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add more to each item, such as its edges or metadata.
     ///
     /// - Remark: HTTP `GET /items`.
     /// - Remark: Generated from `#/paths//items/get(listItems)`.
@@ -133,7 +133,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/cursor`.
                 public var cursor: Swift.String?
-                /// Comma-separated extras. `edges`, `metadata` and `extensions` add that data to each item. `hidden` also returns `system.*` and `app.*` items, which are left out by default; a type filter naming one does the same.
+                /// Comma-separated extras. `edges`, `metadata` and `extensions` add that data to each item, and `display` its name and preview. `hidden` also returns `system.*` and `app.*` items, as does a type filter naming one.
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/include`.
                 public var include: Swift.String?
@@ -155,7 +155,7 @@ public enum Operations {
                 ///   - updatedBefore: Only return items changed before this time. It doesn't change the ordering, so it works with any `sort`.
                 ///   - limit: The maximum number of results to return. Up to 500; a larger value is read as 500.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
-                ///   - include: Comma-separated extras. `edges`, `metadata` and `extensions` add that data to each item. `hidden` also returns `system.*` and `app.*` items, which are left out by default; a type filter naming one does the same.
+                ///   - include: Comma-separated extras. `edges`, `metadata` and `extensions` add that data to each item, and `display` its name and preview. `hidden` also returns `system.*` and `app.*` items, as does a type filter naming one.
                 public init(
                     _type: Swift.String? = nil,
                     state: Swift.String? = nil,
@@ -3290,7 +3290,7 @@ public enum Operations {
             public var path: Operations.GetItem.Input.Path
             /// - Remark: Generated from `#/paths/items/{id}/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// Comma-separated extras. `backrefs` adds inbound edges. `neighbors` adds items at edges' other ends. `reading` says what became of a file. `versions` adds a first page of readable snapshots, oldest first. `writer` adds `writer` and `state_writer`.
+                /// Comma-separated extras: `backrefs` (inbound edges), `display` (name and preview), `neighbors` (items at edges' other ends), `reading` (what became of a file), `versions` (first page, oldest first) and `writer` (`writer` and `state_writer`).
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/GET/query/include`.
                 public var include: Swift.String?
@@ -3301,7 +3301,7 @@ public enum Operations {
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - include: Comma-separated extras. `backrefs` adds inbound edges. `neighbors` adds items at edges' other ends. `reading` says what became of a file. `versions` adds a first page of readable snapshots, oldest first. `writer` adds `writer` and `state_writer`.
+                ///   - include: Comma-separated extras: `backrefs` (inbound edges), `display` (name and preview), `neighbors` (items at edges' other ends), `reading` (what became of a file), `versions` (first page, oldest first) and `writer` (`writer` and `state_writer`).
                 ///   - state: Read the item only if it is in one of these lifecycle states: one state or a comma-separated list, such as `active,trashed`. Send `any` on its own for every state, the trash included. Without it, you get an item in any state but `trashed`.
                 public init(
                     include: Swift.String? = nil,
@@ -18869,27 +18869,30 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/items/lookup/POST/requestBody/json/IncludePayload`.
                     @frozen public enum IncludePayloadPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
                         case edges
+                        case display
                         /// A value this build does not know, as the server names it.
                         case other(Swift.String)
-                        public static var allCases: [Self] { [.edges] }
+                        public static var allCases: [Self] { [.edges, .display] }
                         public init(rawValue: Swift.String) {
                             switch rawValue {
                             case "edges": self = .edges
+                            case "display": self = .display
                             default: self = .other(rawValue)
                             }
                         }
                         public var rawValue: Swift.String {
                             switch self {
                             case .edges: "edges"
+                            case .display: "display"
                             case .other(let word): word
                             }
                         }
                     }
-                    /// `edges` adds each item's outbound edges, as `GET /items?include=edges` does.
+                    /// `edges` adds each item's outbound edges, as `GET /items?include=edges` does. `display` adds its name and preview.
                     ///
                     /// - Remark: Generated from `#/paths/items/lookup/POST/requestBody/json/include`.
                     public typealias IncludePayload = [Operations.LookupItems.Input.Body.JsonPayload.IncludePayloadPayload]
-                    /// `edges` adds each item's outbound edges, as `GET /items?include=edges` does.
+                    /// `edges` adds each item's outbound edges, as `GET /items?include=edges` does. `display` adds its name and preview.
                     ///
                     /// - Remark: Generated from `#/paths/items/lookup/POST/requestBody/json/include`.
                     public var include: Operations.LookupItems.Input.Body.JsonPayload.IncludePayload?
@@ -18901,7 +18904,7 @@ public enum Operations {
                     ///   - source: The source the `source_ids` are natural keys under.
                     ///   - sourceIds: The `source_id` values to name under `source`.
                     ///   - ids: Item IDs to look up, whatever their types.
-                    ///   - include: `edges` adds each item's outbound edges, as `GET /items?include=edges` does.
+                    ///   - include: `edges` adds each item's outbound edges, as `GET /items?include=edges` does. `display` adds its name and preview.
                     public init(
                         _type: Swift.String,
                         links: [Swift.String]? = nil,
@@ -19153,7 +19156,7 @@ public enum Operations {
                 }
             }
             /// - `missing_required_field`: `type` is missing.
-            /// - `validation_error`: `type` is malformed, or the body doesn't name exactly one selector, or has more than 500 values, an empty value, an undeclared key, or `links` for a type with no `link_field`.
+            /// - `validation_error`: `type` or `include` is invalid, or the body doesn't name exactly one selector, or has more than 500 values, an empty value, an undeclared key, or `links` for a type with no `link_field`.
             /// - `unknown_type`: `type` isn't registered.
             /// - `invalid_id`: an ID in `ids` is malformed.
             ///
@@ -23949,9 +23952,10 @@ public enum Operations {
                         case extensions
                         case writer
                         case hidden
+                        case display
                         /// A value this build does not know, as the server names it.
                         case other(Swift.String)
-                        public static var allCases: [Self] { [.edges, .metadata, .extensions, .writer, .hidden] }
+                        public static var allCases: [Self] { [.edges, .metadata, .extensions, .writer, .hidden, .display] }
                         public init(rawValue: Swift.String) {
                             switch rawValue {
                             case "edges": self = .edges
@@ -23959,6 +23963,7 @@ public enum Operations {
                             case "extensions": self = .extensions
                             case "writer": self = .writer
                             case "hidden": self = .hidden
+                            case "display": self = .display
                             default: self = .other(rawValue)
                             }
                         }
@@ -23969,15 +23974,16 @@ public enum Operations {
                             case .extensions: "extensions"
                             case .writer: "writer"
                             case .hidden: "hidden"
+                            case .display: "display"
                             case .other(let word): word
                             }
                         }
                     }
-                    /// `edges`, `metadata` and `extensions` add that data to each item. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items, which are left out by default.
+                    /// `edges`, `metadata` and `extensions` add that data to each item, and `display` its name and preview. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items.
                     ///
                     /// - Remark: Generated from `#/paths/items/bulk-get/POST/requestBody/json/include`.
                     public typealias IncludePayload = [Operations.BulkGetItems.Input.Body.JsonPayload.IncludePayloadPayload]
-                    /// `edges`, `metadata` and `extensions` add that data to each item. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items, which are left out by default.
+                    /// `edges`, `metadata` and `extensions` add that data to each item, and `display` its name and preview. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items.
                     ///
                     /// - Remark: Generated from `#/paths/items/bulk-get/POST/requestBody/json/include`.
                     public var include: Operations.BulkGetItems.Input.Body.JsonPayload.IncludePayload?
@@ -23985,7 +23991,7 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - ids: The IDs of the items to read, at most 100.
-                    ///   - include: `edges`, `metadata` and `extensions` add that data to each item. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items, which are left out by default.
+                    ///   - include: `edges`, `metadata` and `extensions` add that data to each item, and `display` its name and preview. `writer` adds each item's current version `writer` and `state_writer`. `hidden` also returns `system.*` and `app.*` items.
                     public init(
                         ids: [Swift.String],
                         include: Operations.BulkGetItems.Input.Body.JsonPayload.IncludePayload? = nil
@@ -30534,20 +30540,27 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/occurrences/GET/query/type`.
                 public var _type: Swift.String?
+                /// Comma-separated extras. `display` adds each item's name and preview.
+                ///
+                /// - Remark: Generated from `#/paths/occurrences/GET/query/include`.
+                public var include: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - from: A date-time needs seconds and a zone or offset; a date is UTC midnight. An event overlaps if it starts before `to` and ends after this. Its end is `ends_at`, else start plus `duration`. A whole-day event fills whole days of its `timezone` or UTC.
                 ///   - to: Window end, read as `from` is. The window can span at most 400 days. An event with no length is in the window if it starts at or after `from` and before this time.
                 ///   - _type: Only return events of this type, or of the event types a wildcard matches. Names one type.
+                ///   - include: Comma-separated extras. `display` adds each item's name and preview.
                 public init(
                     from: Swift.String,
                     to: Swift.String,
-                    _type: Swift.String? = nil
+                    _type: Swift.String? = nil,
+                    include: Swift.String? = nil
                 ) {
                     self.from = from
                     self.to = to
                     self._type = _type
+                    self.include = include
                 }
             }
             public var query: Operations.ListOccurrences.Input.Query
@@ -30725,7 +30738,7 @@ public enum Operations {
             }
             /// - `missing_required_field`: `from` or `to` is missing.
             /// - `unknown_type`: `type` isn't registered.
-            /// - `validation_error`: a time is unreadable, `to` isn't after `from`, the window is over 400 days, `type` is malformed, or the window holds more than 5,000 occurrences. Then `details` has `max_occurrences`, or `max_days` for the window.
+            /// - `validation_error`: a time is unreadable, `to` isn't after `from`, the window is over 400 days, `type` or `include` is invalid, or the window holds more than 5,000 occurrences. Then `details` has `max_occurrences`, or `max_days` for the window.
             ///
             /// - Remark: Generated from `#/paths//occurrences/get(listOccurrences)/responses/400`.
             ///
@@ -77517,7 +77530,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/tier`.
                 public var tier: Operations.SearchItems.Input.Query.TierPayload?
-                /// Comma-separated extras. `hidden` also returns `system.*` and `app.*` items, which are left out by default. A type filter naming one does the same.
+                /// Comma-separated extras. `display` adds each item's name and preview. `hidden` also returns `system.*` and `app.*` items, which are left out by default. A type filter naming one does the same.
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/include`.
                 public var include: Swift.String?
@@ -77593,7 +77606,7 @@ public enum Operations {
                 ///   - state: Only return items in these lifecycle states: one state or a comma-separated list, such as `active,archived`. Without it, you get `active` items. `any` on its own searches every state. Trashed items are never searchable.
                 ///   - source: Only return items stamped with this source.
                 ///   - tier: Only return items in this tier. Omit it or send `all` for both tiers.
-                ///   - include: Comma-separated extras. `hidden` also returns `system.*` and `app.*` items, which are left out by default. A type filter naming one does the same.
+                ///   - include: Comma-separated extras. `display` adds each item's name and preview. `hidden` also returns `system.*` and `app.*` items, which are left out by default. A type filter naming one does the same.
                 ///   - tags: Comma-separated tags. Only return items that carry all of them. At most 100 distinct tags, each at most 128 characters.
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
@@ -129585,6 +129598,1223 @@ public enum Operations {
             }
         }
     }
+    /// Fetch a blob from an address
+    ///
+    /// Fetches a file from a public web address and stores it as a blob. Marfa follows up to five redirects. The `file_fetch_` settings bound the size and the time. Each credential can run two fetches at once and ask for 30 in a rate-limit window.
+    ///
+    /// - Remark: HTTP `POST /blobs/fetch`.
+    /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)`.
+    public enum FetchBlob {
+        public static let id: Swift.String = "fetchBlob"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/blobs/fetch/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FetchBlob.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///   - accept:
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FetchBlob.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.FetchBlob.Input.Headers
+            /// - Remark: Generated from `#/paths/blobs/fetch/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/requestBody/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// The address of the file: an absolute `http` or `https` URL on the public internet, with no user name or password, and at most 65,000 characters.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/requestBody/json/url`.
+                    public var url: Swift.String
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - url: The address of the file: an absolute `http` or `https` URL on the public internet, with no user name or password, and at most 65,000 characters.
+                    public init(url: Swift.String) {
+                        self.url = url
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case url
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.url = try container.decode(
+                            Swift.String.self,
+                            forKey: .url
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "url"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/requestBody/content/application\/json`.
+                case json(Operations.FetchBlob.Input.Body.JsonPayload)
+            }
+            public var body: Operations.FetchBlob.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.FetchBlob.Input.Headers = .init(),
+                body: Operations.FetchBlob.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.Created.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// The blob's hash: `sha256:` and 64 hexadecimal characters.
+                        ///
+                        /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/json/hash`.
+                        public var hash: Swift.String
+                        /// The MIME type Marfa serves the blob with: the host's `Content-Type` without parameters, or `application/octet-stream` if it sends none. If Marfa already held these bytes, the type of their first upload.
+                        ///
+                        /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/json/mime_type`.
+                        public var mimeType: Swift.String
+                        /// The blob's size in bytes.
+                        ///
+                        /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/json/size_bytes`.
+                        public var sizeBytes: Swift.Double
+                        /// The name the host gives the file in `Content-Disposition`, without any folder. Absent if the host names none.
+                        ///
+                        /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/json/filename`.
+                        public var filename: Swift.String?
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - hash: The blob's hash: `sha256:` and 64 hexadecimal characters.
+                        ///   - mimeType: The MIME type Marfa serves the blob with: the host's `Content-Type` without parameters, or `application/octet-stream` if it sends none. If Marfa already held these bytes, the type of their first upload.
+                        ///   - sizeBytes: The blob's size in bytes.
+                        ///   - filename: The name the host gives the file in `Content-Disposition`, without any folder. Absent if the host names none.
+                        public init(
+                            hash: Swift.String,
+                            mimeType: Swift.String,
+                            sizeBytes: Swift.Double,
+                            filename: Swift.String? = nil
+                        ) {
+                            self.hash = hash
+                            self.mimeType = mimeType
+                            self.sizeBytes = sizeBytes
+                            self.filename = filename
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case hash
+                            case mimeType = "mime_type"
+                            case sizeBytes = "size_bytes"
+                            case filename
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/201/content/application\/json`.
+                    case json(Operations.FetchBlob.Output.Created.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.FetchBlob.Output.Created.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.Created.Headers = .init(),
+                    body: Operations.FetchBlob.Output.Created.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// Returns the blob's `hash`, `mime_type` and `size_bytes`, and `filename` if the host names the file.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.FetchBlob.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.FetchBlob.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.BadRequest.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas.MissingRequiredFieldOrValidationErrorRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.MissingRequiredFieldOrValidationErrorRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.BadRequest.Headers = .init(),
+                    body: Operations.FetchBlob.Output.BadRequest.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `missing_required_field`: `url` is missing.
+            /// - `validation_error`: `url` is not an absolute `http` or `https` URL, has a user name or password, or is longer than 65,000 characters (`details.field` is `url`), or the body has a field this endpoint doesn't take.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.FetchBlob.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.FetchBlob.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.Unauthorized.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/401/content/application\/json`.
+                    case json(Components.Schemas.UnauthorizedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.UnauthorizedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.Unauthorized.Headers = .init(),
+                    body: Operations.FetchBlob.Output.Unauthorized.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `unauthorized`: the request has no credential, or its credential is not valid. For a key that has expired, `details.expired_at` says when it expired.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.FetchBlob.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.FetchBlob.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.Forbidden.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/403/content/application\/json`.
+                    case json(Components.Schemas.TypeNotPermittedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.TypeNotPermittedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.Forbidden.Headers = .init(),
+                    body: Operations.FetchBlob.Output.Forbidden.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `type_not_permitted`: your credential has no write on any registered type. Marfa refuses the request before it connects to the address.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.FetchBlob.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.FetchBlob.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct RequestTimeout: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.RequestTimeout.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/408/content/application\/json`.
+                    case json(Components.Schemas.RequestTimeoutRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RequestTimeoutRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.RequestTimeout.Body
+                /// Creates a new `RequestTimeout`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.RequestTimeout.Headers = .init(),
+                    body: Operations.FetchBlob.Output.RequestTimeout.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `request_timeout`: the request body didn't arrive whole within 180 seconds. Nothing changed, and Marfa closed the connection. Send the request again. A body larger than about 21 MiB can't arrive in that time over a 1 Mbit/s link, so send it in smaller requests.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/408`.
+            ///
+            /// HTTP response code: `408 requestTimeout`.
+            case requestTimeout(Operations.FetchBlob.Output.RequestTimeout)
+            /// The associated value of the enum case if `self` is `.requestTimeout`.
+            ///
+            /// - Throws: An error if `self` is not `.requestTimeout`.
+            /// - SeeAlso: `.requestTimeout`.
+            public var requestTimeout: Operations.FetchBlob.Output.RequestTimeout {
+                get throws {
+                    switch self {
+                    case let .requestTimeout(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "requestTimeout",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.Conflict.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/409/content/application\/json`.
+                    case json(Components.Schemas.FileNotFetchedOrInstanceChangedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.Conflict.Headers = .init(),
+                    body: Operations.FetchBlob.Output.Conflict.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `file_not_fetched`: Marfa didn't get the file and stores nothing. `details.reason` says why: `not_public`, `redirect`, `timeout`, `unreachable`, `too_large`, `encoded`, `empty`, `status` (with `details.status`), `busy`, `disabled` or `stopped`.
+            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.FetchBlob.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.FetchBlob.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct PreconditionFailed: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.PreconditionFailed.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/412/content/application\/json`.
+                    case json(Components.Schemas.ContractMismatchRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ContractMismatchRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.PreconditionFailed.Body
+                /// Creates a new `PreconditionFailed`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.PreconditionFailed.Headers = .init(),
+                    body: Operations.FetchBlob.Output.PreconditionFailed.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `contract_mismatch`: `X-Marfa-Contract` names another contract version than this instance speaks, or is not a whole number. Nothing was done.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/412`.
+            ///
+            /// HTTP response code: `412 preconditionFailed`.
+            case preconditionFailed(Operations.FetchBlob.Output.PreconditionFailed)
+            /// The associated value of the enum case if `self` is `.preconditionFailed`.
+            ///
+            /// - Throws: An error if `self` is not `.preconditionFailed`.
+            /// - SeeAlso: `.preconditionFailed`.
+            public var preconditionFailed: Operations.FetchBlob.Output.PreconditionFailed {
+                get throws {
+                    switch self {
+                    case let .preconditionFailed(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "preconditionFailed",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.ContentTooLarge.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/413/content/application\/json`.
+                    case json(Components.Schemas.RequestTooLargeRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RequestTooLargeRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.ContentTooLarge.Body
+                /// Creates a new `ContentTooLarge`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.ContentTooLarge.Headers = .init(),
+                    body: Operations.FetchBlob.Output.ContentTooLarge.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `request_too_large`: the request body is larger than this instance accepts.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/413`.
+            ///
+            /// HTTP response code: `413 contentTooLarge`.
+            case contentTooLarge(Operations.FetchBlob.Output.ContentTooLarge)
+            /// The associated value of the enum case if `self` is `.contentTooLarge`.
+            ///
+            /// - Throws: An error if `self` is not `.contentTooLarge`.
+            /// - SeeAlso: `.contentTooLarge`.
+            public var contentTooLarge: Operations.FetchBlob.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/headers/Retry-After`.
+                    public var retryAfter: Components.Headers.RetryAfter?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - retryAfter: Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        retryAfter: Components.Headers.RetryAfter? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.TooManyRequests.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/429/content/application\/json`.
+                    case json(Components.Schemas.RateLimitedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RateLimitedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.TooManyRequests.Headers = .init(),
+                    body: Operations.FetchBlob.Output.TooManyRequests.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `rate_limited`: you sent too many requests. Wait for the number of seconds in `Retry-After`, then try again.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.FetchBlob.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.FetchBlob.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.InternalServerError.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/500/content/application\/json`.
+                    case json(Components.Schemas.InternalErrorRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.InternalErrorRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.InternalServerError.Headers = .init(),
+                    body: Operations.FetchBlob.Output.InternalServerError.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `internal_error`: Marfa failed in a way it didn't expect, and the request may not have completed. Read what you changed before you repeat a write.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.FetchBlob.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Operations.FetchBlob.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/headers/Retry-After`.
+                    public var retryAfter: Components.Headers.RetryAfter?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - retryAfter: Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        retryAfter: Components.Headers.RetryAfter? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                        self.retryAfter = retryAfter
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.ServiceUnavailable.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/503/content/application\/json`.
+                    case json(Components.Schemas.BlobStoreUnavailableOrWriteContentionRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.BlobStoreUnavailableOrWriteContentionRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.ServiceUnavailable.Headers = .init(),
+                    body: Operations.FetchBlob.Output.ServiceUnavailable.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `blob_store_unavailable`: a store hasn't finished an earlier write or delete of these bytes, so Marfa can't place them yet. Marfa stores nothing. Try again later.
+            /// - `write_contention`: the database was busy, and Marfa couldn't complete the request in time. Nothing changed. Try the request again.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.FetchBlob.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.FetchBlob.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Code507: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.FetchBlob.Output.Code507.Headers
+                /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/blobs/fetch/POST/responses/507/content/application\/json`.
+                    case json(Components.Schemas.InsufficientStorageRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.InsufficientStorageRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.FetchBlob.Output.Code507.Body
+                /// Creates a new `Code507`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.FetchBlob.Output.Code507.Headers = .init(),
+                    body: Operations.FetchBlob.Output.Code507.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// `insufficient_storage`: the disk that holds the instance's data has no room for the request, or the request would leave less free than the instance keeps in reserve. Nothing changed, unless `details.write_outcome` is `unknown`, which means the write may have landed: read what you changed before you repeat it. Free space on the disk, then try the request again.
+            ///
+            /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)/responses/507`.
+            ///
+            /// HTTP response code: `507 code507`.
+            case code507(Operations.FetchBlob.Output.Code507)
+            /// The associated value of the enum case if `self` is `.code507`.
+            ///
+            /// - Throws: An error if `self` is not `.code507`.
+            /// - SeeAlso: `.code507`.
+            public var code507: Operations.FetchBlob.Output.Code507 {
+                get throws {
+                    switch self {
+                    case let .code507(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "code507",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Download a blob
     ///
     /// Returns the bytes of a blob, from whichever store holds them, as a download. Send one `Range` to get part of it.
@@ -158701,17 +159931,24 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/views/{id}/items/GET/query/cursor`.
                 public var cursor: Swift.String?
+                /// Comma-separated extras. `display` adds each item's name and preview.
+                ///
+                /// - Remark: Generated from `#/paths/views/{id}/items/GET/query/include`.
+                public var include: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
+                ///   - include: Comma-separated extras. `display` adds each item's name and preview.
                 public init(
                     limit: Swift.Int? = nil,
-                    cursor: Swift.String? = nil
+                    cursor: Swift.String? = nil,
+                    include: Swift.String? = nil
                 ) {
                     self.limit = limit
                     self.cursor = cursor
+                    self.include = include
                 }
             }
             public var query: Operations.ListViewItems.Input.Query
@@ -158890,7 +160127,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: `limit` is out of range, `cursor` came from another view or an earlier version of it, or the view holds a setting that can't be listed.
+            /// - `validation_error`: `limit` is out of range, `include` names an unknown extra, `cursor` came from another view or an earlier version of it, or the view holds a setting that can't be listed.
             /// - `invalid_id`: the ID is invalid.
             /// - `invalid_transition`: the view is revoked.
             ///
@@ -229480,7 +230717,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/object_store_access_key_id`.
                     public var objectStoreAccessKeyId: Components.Schemas.MarfaNullableMarfaInlinef9d1ebbef8c9bb54?
-                    /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`. `null` removes it, so the server's default applies.
+                    /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`. `null` removes it, so the server's default applies.
                     ///
                     /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/allow_private_addresses`.
                     public var allowPrivateAddresses: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754?
@@ -229636,18 +230873,18 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/event_stream_max_viewers`.
                     public var eventStreamMaxViewers: Components.Schemas.MarfaNullableMarfaInlinefba6ed0c457db5a5?
-                    /// `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused. `null` removes it, so the server's default applies.
+                    /// `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to. `null` removes it, so the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/mcp_fetch_enabled`.
-                    public var mcpFetchEnabled: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754?
-                    /// The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing. `null` removes it, so the server's default applies.
+                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/file_fetch_enabled`.
+                    public var fileFetchEnabled: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754?
+                    /// The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit. `null` removes it, so the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/mcp_fetch_max_bytes`.
-                    public var mcpFetchMaxBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d?
-                    /// How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds. `null` removes it, so the server's default applies.
+                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/file_fetch_max_bytes`.
+                    public var fileFetchMaxBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d?
+                    /// How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds. `null` removes it, so the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/mcp_fetch_timeout_seconds`.
-                    public var mcpFetchTimeoutSeconds: Components.Schemas.MarfaNullableMarfaInline44fbb8f844b56845?
+                    /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/file_fetch_timeout_seconds`.
+                    public var fileFetchTimeoutSeconds: Components.Schemas.MarfaNullableMarfaInline44fbb8f844b56845?
                     /// The largest inbound webhook delivery Marfa stores, in bytes. `null` removes it, so the server's default applies.
                     ///
                     /// - Remark: Generated from `#/paths/config/PATCH/requestBody/json/inbound_max_bytes`.
@@ -229720,7 +230957,7 @@ public enum Operations {
                     ///   - objectStorePathStyle: `true` if the store at `object_store_endpoint` is addressed by path. `false` puts the bucket, as lowercase host labels, before the endpoint's host, a name without the bucket. Changing it needs a sign-in from the last fifteen minutes. Absent: `true`. `null` removes it, so the server's default applies.
                     ///   - objectStorePrefix: The folder in the bucket Marfa keeps files and backups under, as `/`-joined segments. Changing it needs a sign-in from the last fifteen minutes. Absent: `marfa`. `null` removes it, so the server's default applies.
                     ///   - objectStoreAccessKeyId: The access key ID for the object store. Changing it needs a sign-in from the last fifteen minutes. `null` removes it, so the server's default applies.
-                    ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`. `null` removes it, so the server's default applies.
+                    ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`. `null` removes it, so the server's default applies.
                     ///   - objectStoreSecretAccessKey: The secret access key for the object store, with no whitespace around it. Marfa never returns it. `null` or an empty string removes it, and so does a change to `object_store_bucket` or `object_store_endpoint` that doesn't set it.
                     ///   - heartbeatUrl: The `http` or `https` URL Marfa requests on a schedule, so that something else can notice when the requests stop. Marfa never returns it. `null` or an empty string removes it.
                     ///   - posthogHost: The PostHog host Marfa sends a report of each of its own faults to, for PostHog's error tracking. It must be an `https` URL, or an `http` URL on this machine, with no user name or password, and it needs `posthog_project_token` set too, in the same request when its scheme, host or port changes. Marfa never returns it. `null` or an empty string removes it.
@@ -229759,9 +230996,9 @@ public enum Operations {
                     ///   - enrichmentMaxAttempts: How many times Marfa tries to read a file that fails, or that stops the server, before it stops trying. `null` removes it, so the server's default applies.
                     ///   - updateCheckEnabled: `true` if Marfa checks GitHub for new releases every few hours. When `false`, it makes no request for them and reports no release as newer. `null` removes it, so the server's default applies.
                     ///   - eventStreamMaxViewers: The most event-stream viewers one server serves at once. `0` sets no limit. `null` removes it, so the server's default applies.
-                    ///   - mcpFetchEnabled: `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused. `null` removes it, so the server's default applies.
-                    ///   - mcpFetchMaxBytes: The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing. `null` removes it, so the server's default applies.
-                    ///   - mcpFetchTimeoutSeconds: How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds. `null` removes it, so the server's default applies.
+                    ///   - fileFetchEnabled: `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to. `null` removes it, so the server's default applies.
+                    ///   - fileFetchMaxBytes: The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit. `null` removes it, so the server's default applies.
+                    ///   - fileFetchTimeoutSeconds: How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds. `null` removes it, so the server's default applies.
                     ///   - inboundMaxBytes: The largest inbound webhook delivery Marfa stores, in bytes. `null` removes it, so the server's default applies.
                     ///   - rateLimitInboundRequests: How many requests one inbound endpoint's address takes in each rate-limit window, whatever each is answered. `null` removes it, so the server's default applies.
                     ///   - inboundInFlightBytes: The most bytes of inbound webhook deliveries Marfa holds in memory at once. One source holds at most half. `null` removes it, so the server's default applies.
@@ -229841,9 +231078,9 @@ public enum Operations {
                         enrichmentMaxAttempts: Components.Schemas.MarfaNullableMarfaInlinee238f277e0a04179? = nil,
                         updateCheckEnabled: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754? = nil,
                         eventStreamMaxViewers: Components.Schemas.MarfaNullableMarfaInlinefba6ed0c457db5a5? = nil,
-                        mcpFetchEnabled: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754? = nil,
-                        mcpFetchMaxBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d? = nil,
-                        mcpFetchTimeoutSeconds: Components.Schemas.MarfaNullableMarfaInline44fbb8f844b56845? = nil,
+                        fileFetchEnabled: Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754? = nil,
+                        fileFetchMaxBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d? = nil,
+                        fileFetchTimeoutSeconds: Components.Schemas.MarfaNullableMarfaInline44fbb8f844b56845? = nil,
                         inboundMaxBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d? = nil,
                         rateLimitInboundRequests: Components.Schemas.MarfaNullableMarfaInline700693241c848bce? = nil,
                         inboundInFlightBytes: Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d? = nil,
@@ -229923,9 +231160,9 @@ public enum Operations {
                         self.enrichmentMaxAttempts = enrichmentMaxAttempts
                         self.updateCheckEnabled = updateCheckEnabled
                         self.eventStreamMaxViewers = eventStreamMaxViewers
-                        self.mcpFetchEnabled = mcpFetchEnabled
-                        self.mcpFetchMaxBytes = mcpFetchMaxBytes
-                        self.mcpFetchTimeoutSeconds = mcpFetchTimeoutSeconds
+                        self.fileFetchEnabled = fileFetchEnabled
+                        self.fileFetchMaxBytes = fileFetchMaxBytes
+                        self.fileFetchTimeoutSeconds = fileFetchTimeoutSeconds
                         self.inboundMaxBytes = inboundMaxBytes
                         self.rateLimitInboundRequests = rateLimitInboundRequests
                         self.inboundInFlightBytes = inboundInFlightBytes
@@ -230006,9 +231243,9 @@ public enum Operations {
                         case enrichmentMaxAttempts = "enrichment_max_attempts"
                         case updateCheckEnabled = "update_check_enabled"
                         case eventStreamMaxViewers = "event_stream_max_viewers"
-                        case mcpFetchEnabled = "mcp_fetch_enabled"
-                        case mcpFetchMaxBytes = "mcp_fetch_max_bytes"
-                        case mcpFetchTimeoutSeconds = "mcp_fetch_timeout_seconds"
+                        case fileFetchEnabled = "file_fetch_enabled"
+                        case fileFetchMaxBytes = "file_fetch_max_bytes"
+                        case fileFetchTimeoutSeconds = "file_fetch_timeout_seconds"
                         case inboundMaxBytes = "inbound_max_bytes"
                         case rateLimitInboundRequests = "rate_limit_inbound_requests"
                         case inboundInFlightBytes = "inbound_in_flight_bytes"
@@ -230294,17 +231531,17 @@ public enum Operations {
                             Components.Schemas.MarfaNullableMarfaInlinefba6ed0c457db5a5.self,
                             forKey: .eventStreamMaxViewers
                         )
-                        self.mcpFetchEnabled = try container.decodeIfPresent(
+                        self.fileFetchEnabled = try container.decodeIfPresent(
                             Components.Schemas.MarfaNullableMarfaInline7cb541e84f226754.self,
-                            forKey: .mcpFetchEnabled
+                            forKey: .fileFetchEnabled
                         )
-                        self.mcpFetchMaxBytes = try container.decodeIfPresent(
+                        self.fileFetchMaxBytes = try container.decodeIfPresent(
                             Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d.self,
-                            forKey: .mcpFetchMaxBytes
+                            forKey: .fileFetchMaxBytes
                         )
-                        self.mcpFetchTimeoutSeconds = try container.decodeIfPresent(
+                        self.fileFetchTimeoutSeconds = try container.decodeIfPresent(
                             Components.Schemas.MarfaNullableMarfaInline44fbb8f844b56845.self,
-                            forKey: .mcpFetchTimeoutSeconds
+                            forKey: .fileFetchTimeoutSeconds
                         )
                         self.inboundMaxBytes = try container.decodeIfPresent(
                             Components.Schemas.MarfaNullableMarfaInline85c0b849645b528d.self,
@@ -230415,9 +231652,9 @@ public enum Operations {
                             "enrichment_max_attempts",
                             "update_check_enabled",
                             "event_stream_max_viewers",
-                            "mcp_fetch_enabled",
-                            "mcp_fetch_max_bytes",
-                            "mcp_fetch_timeout_seconds",
+                            "file_fetch_enabled",
+                            "file_fetch_max_bytes",
+                            "file_fetch_timeout_seconds",
                             "inbound_max_bytes",
                             "rate_limit_inbound_requests",
                             "inbound_in_flight_bytes",
@@ -231764,7 +233001,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/object_store_access_key_id`.
                     public var objectStoreAccessKeyId: Swift.String?
-                    /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
+                    /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
                     ///
                     /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/allow_private_addresses`.
                     public var allowPrivateAddresses: Swift.Bool?
@@ -231920,18 +233157,18 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/event_stream_max_viewers`.
                     public var eventStreamMaxViewers: Swift.Int?
-                    /// `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused. Absent: the server's default applies.
+                    /// `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to. Absent: the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/mcp_fetch_enabled`.
-                    public var mcpFetchEnabled: Swift.Bool?
-                    /// The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing. Absent: the server's default applies.
+                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/file_fetch_enabled`.
+                    public var fileFetchEnabled: Swift.Bool?
+                    /// The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit. Absent: the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/mcp_fetch_max_bytes`.
-                    public var mcpFetchMaxBytes: Swift.Int?
-                    /// How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds. Absent: the server's default applies.
+                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/file_fetch_max_bytes`.
+                    public var fileFetchMaxBytes: Swift.Int?
+                    /// How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds. Absent: the server's default applies.
                     ///
-                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/mcp_fetch_timeout_seconds`.
-                    public var mcpFetchTimeoutSeconds: Swift.Int?
+                    /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/file_fetch_timeout_seconds`.
+                    public var fileFetchTimeoutSeconds: Swift.Int?
                     /// The largest inbound webhook delivery Marfa stores, in bytes. Absent: the server's default applies.
                     ///
                     /// - Remark: Generated from `#/paths/config/PUT/requestBody/json/inbound_max_bytes`.
@@ -232004,7 +233241,7 @@ public enum Operations {
                     ///   - objectStorePathStyle: `true` if the store at `object_store_endpoint` is addressed by path. `false` puts the bucket, as lowercase host labels, before the endpoint's host, a name without the bucket. Changing it needs a sign-in from the last fifteen minutes. Absent: `true`.
                     ///   - objectStorePrefix: The folder in the bucket Marfa keeps files and backups under, as `/`-joined segments. Changing it needs a sign-in from the last fifteen minutes. Absent: `marfa`.
                     ///   - objectStoreAccessKeyId: The access key ID for the object store. Changing it needs a sign-in from the last fifteen minutes.
-                    ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
+                    ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
                     ///   - objectStoreSecretAccessKey: The secret access key for the object store, with no whitespace around it. Marfa never returns it. A `PUT` that leaves it out keeps it, unless the `PUT` changes `object_store_bucket` or `object_store_endpoint`; `PATCH` with `null` removes it.
                     ///   - heartbeatUrl: The `http` or `https` URL Marfa requests on a schedule, so that something else can notice when the requests stop. Marfa never returns it. A `PUT` that leaves it out keeps it; `PATCH` with `null` removes it.
                     ///   - posthogHost: The PostHog host Marfa sends a report of each of its own faults to, for PostHog's error tracking. It must be an `https` URL, or an `http` URL on this machine, with no user name or password, and it needs `posthog_project_token` set too, in the same request when its scheme, host or port changes. Marfa never returns it. A `PUT` that leaves it out keeps it; `PATCH` with `null` removes it.
@@ -232043,9 +233280,9 @@ public enum Operations {
                     ///   - enrichmentMaxAttempts: How many times Marfa tries to read a file that fails, or that stops the server, before it stops trying. Absent: the server's default applies.
                     ///   - updateCheckEnabled: `true` if Marfa checks GitHub for new releases every few hours. When `false`, it makes no request for them and reports no release as newer. Absent: the server's default applies.
                     ///   - eventStreamMaxViewers: The most event-stream viewers one server serves at once. `0` sets no limit. Absent: the server's default applies.
-                    ///   - mcpFetchEnabled: `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused. Absent: the server's default applies.
-                    ///   - mcpFetchMaxBytes: The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing. Absent: the server's default applies.
-                    ///   - mcpFetchTimeoutSeconds: How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds. Absent: the server's default applies.
+                    ///   - fileFetchEnabled: `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to. Absent: the server's default applies.
+                    ///   - fileFetchMaxBytes: The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit. Absent: the server's default applies.
+                    ///   - fileFetchTimeoutSeconds: How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds. Absent: the server's default applies.
                     ///   - inboundMaxBytes: The largest inbound webhook delivery Marfa stores, in bytes. Absent: the server's default applies.
                     ///   - rateLimitInboundRequests: How many requests one inbound endpoint's address takes in each rate-limit window, whatever each is answered. Absent: the server's default applies.
                     ///   - inboundInFlightBytes: The most bytes of inbound webhook deliveries Marfa holds in memory at once. One source holds at most half. Absent: the server's default applies.
@@ -232125,9 +233362,9 @@ public enum Operations {
                         enrichmentMaxAttempts: Swift.Int? = nil,
                         updateCheckEnabled: Swift.Bool? = nil,
                         eventStreamMaxViewers: Swift.Int? = nil,
-                        mcpFetchEnabled: Swift.Bool? = nil,
-                        mcpFetchMaxBytes: Swift.Int? = nil,
-                        mcpFetchTimeoutSeconds: Swift.Int? = nil,
+                        fileFetchEnabled: Swift.Bool? = nil,
+                        fileFetchMaxBytes: Swift.Int? = nil,
+                        fileFetchTimeoutSeconds: Swift.Int? = nil,
                         inboundMaxBytes: Swift.Int? = nil,
                         rateLimitInboundRequests: Swift.Int? = nil,
                         inboundInFlightBytes: Swift.Int? = nil,
@@ -232207,9 +233444,9 @@ public enum Operations {
                         self.enrichmentMaxAttempts = enrichmentMaxAttempts
                         self.updateCheckEnabled = updateCheckEnabled
                         self.eventStreamMaxViewers = eventStreamMaxViewers
-                        self.mcpFetchEnabled = mcpFetchEnabled
-                        self.mcpFetchMaxBytes = mcpFetchMaxBytes
-                        self.mcpFetchTimeoutSeconds = mcpFetchTimeoutSeconds
+                        self.fileFetchEnabled = fileFetchEnabled
+                        self.fileFetchMaxBytes = fileFetchMaxBytes
+                        self.fileFetchTimeoutSeconds = fileFetchTimeoutSeconds
                         self.inboundMaxBytes = inboundMaxBytes
                         self.rateLimitInboundRequests = rateLimitInboundRequests
                         self.inboundInFlightBytes = inboundInFlightBytes
@@ -232290,9 +233527,9 @@ public enum Operations {
                         case enrichmentMaxAttempts = "enrichment_max_attempts"
                         case updateCheckEnabled = "update_check_enabled"
                         case eventStreamMaxViewers = "event_stream_max_viewers"
-                        case mcpFetchEnabled = "mcp_fetch_enabled"
-                        case mcpFetchMaxBytes = "mcp_fetch_max_bytes"
-                        case mcpFetchTimeoutSeconds = "mcp_fetch_timeout_seconds"
+                        case fileFetchEnabled = "file_fetch_enabled"
+                        case fileFetchMaxBytes = "file_fetch_max_bytes"
+                        case fileFetchTimeoutSeconds = "file_fetch_timeout_seconds"
                         case inboundMaxBytes = "inbound_max_bytes"
                         case rateLimitInboundRequests = "rate_limit_inbound_requests"
                         case inboundInFlightBytes = "inbound_in_flight_bytes"
@@ -232578,17 +233815,17 @@ public enum Operations {
                             Swift.Int.self,
                             forKey: .eventStreamMaxViewers
                         )
-                        self.mcpFetchEnabled = try container.decodeIfPresent(
+                        self.fileFetchEnabled = try container.decodeIfPresent(
                             Swift.Bool.self,
-                            forKey: .mcpFetchEnabled
+                            forKey: .fileFetchEnabled
                         )
-                        self.mcpFetchMaxBytes = try container.decodeIfPresent(
+                        self.fileFetchMaxBytes = try container.decodeIfPresent(
                             Swift.Int.self,
-                            forKey: .mcpFetchMaxBytes
+                            forKey: .fileFetchMaxBytes
                         )
-                        self.mcpFetchTimeoutSeconds = try container.decodeIfPresent(
+                        self.fileFetchTimeoutSeconds = try container.decodeIfPresent(
                             Swift.Int.self,
-                            forKey: .mcpFetchTimeoutSeconds
+                            forKey: .fileFetchTimeoutSeconds
                         )
                         self.inboundMaxBytes = try container.decodeIfPresent(
                             Swift.Int.self,
@@ -232699,9 +233936,9 @@ public enum Operations {
                             "enrichment_max_attempts",
                             "update_check_enabled",
                             "event_stream_max_viewers",
-                            "mcp_fetch_enabled",
-                            "mcp_fetch_max_bytes",
-                            "mcp_fetch_timeout_seconds",
+                            "file_fetch_enabled",
+                            "file_fetch_max_bytes",
+                            "file_fetch_timeout_seconds",
                             "inbound_max_bytes",
                             "rate_limit_inbound_requests",
                             "inbound_in_flight_bytes",

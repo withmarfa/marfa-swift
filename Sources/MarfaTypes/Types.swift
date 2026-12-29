@@ -13,7 +13,7 @@ public import struct Foundation.Date
 public protocol APIProtocol: Sendable {
     /// List items
     ///
-    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add edges, metadata or extensions to each item.
+    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add more to each item, such as its edges or metadata.
     ///
     /// - Remark: HTTP `GET /items`.
     /// - Remark: Generated from `#/paths//items/get(listItems)`.
@@ -739,6 +739,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /blobs`.
     /// - Remark: Generated from `#/paths//blobs/post(uploadBlob)`.
     func uploadBlob(_ input: Operations.UploadBlob.Input) async throws -> Operations.UploadBlob.Output
+    /// Fetch a blob from an address
+    ///
+    /// Fetches a file from a public web address and stores it as a blob. Marfa follows up to five redirects. The `file_fetch_` settings bound the size and the time. Each credential can run two fetches at once and ask for 30 in a rate-limit window.
+    ///
+    /// - Remark: HTTP `POST /blobs/fetch`.
+    /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)`.
+    func fetchBlob(_ input: Operations.FetchBlob.Input) async throws -> Operations.FetchBlob.Output
     /// Download a blob
     ///
     /// Returns the bytes of a blob, from whichever store holds them, as a download. Send one `Range` to get part of it.
@@ -1522,7 +1529,7 @@ public protocol APIProtocol: Sendable {
 extension APIProtocol {
     /// List items
     ///
-    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add edges, metadata or extensions to each item.
+    /// Returns a page of the items you can read that match the filters. Hidden items (`system.*` and `app.*`) are left out unless you ask for them with `include=hidden`. Use `include` to add more to each item, such as its edges or metadata.
     ///
     /// - Remark: HTTP `GET /items`.
     /// - Remark: Generated from `#/paths//items/get(listItems)`.
@@ -3134,6 +3141,21 @@ extension APIProtocol {
         body: Operations.UploadBlob.Input.Body
     ) async throws -> Operations.UploadBlob.Output {
         try await uploadBlob(Operations.UploadBlob.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Fetch a blob from an address
+    ///
+    /// Fetches a file from a public web address and stores it as a blob. Marfa follows up to five redirects. The `file_fetch_` settings bound the size and the time. Each credential can run two fetches at once and ask for 30 in a rate-limit window.
+    ///
+    /// - Remark: HTTP `POST /blobs/fetch`.
+    /// - Remark: Generated from `#/paths//blobs/fetch/post(fetchBlob)`.
+    public func fetchBlob(
+        headers: Operations.FetchBlob.Input.Headers = .init(),
+        body: Operations.FetchBlob.Input.Body
+    ) async throws -> Operations.FetchBlob.Output {
+        try await fetchBlob(Operations.FetchBlob.Input(
             headers: headers,
             body: body
         ))

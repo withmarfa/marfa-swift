@@ -1199,6 +1199,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Item/state_writer`.
             public var stateWriter: Components.Schemas.MarfaNullableWriter?
+            /// The item's name and preview, worked out when Marfa answers. Present only where `include` names `display`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Item/display`.
+            public var display: Components.Schemas.ItemDisplay?
             /// Creates a new `Item`.
             ///
             /// - Parameters:
@@ -1231,6 +1235,7 @@ extension Components {
             ///   - extensions: The item's extension namespaces that you can read, each mapped to its data. Present only where `include` names `extensions`.
             ///   - writer: The sign-in that wrote the item's current version, named as it was then, even after it ends. `null` if no sign-in wrote it, such as when Marfa reads a file's text. Present only where `include` names `writer`.
             ///   - stateWriter: The sign-in that last changed the item's lifecycle state, named as it was then. `null` if the item has never moved, a server job moved it, or its last move predates this field. Present only where `include` names `writer`.
+            ///   - display: The item's name and preview, worked out when Marfa answers. Present only where `include` names `display`.
             public init(
                 id: Swift.String,
                 _type: Swift.String,
@@ -1260,7 +1265,8 @@ extension Components {
                 edges: Components.Schemas.Item.EdgesPayload? = nil,
                 extensions: Components.Schemas.Item.ExtensionsPayload? = nil,
                 writer: Components.Schemas.MarfaNullableWriter? = nil,
-                stateWriter: Components.Schemas.MarfaNullableWriter? = nil
+                stateWriter: Components.Schemas.MarfaNullableWriter? = nil,
+                display: Components.Schemas.ItemDisplay? = nil
             ) {
                 self.id = id
                 self._type = _type
@@ -1291,6 +1297,7 @@ extension Components {
                 self.extensions = extensions
                 self.writer = writer
                 self.stateWriter = stateWriter
+                self.display = display
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -1322,6 +1329,7 @@ extension Components {
                 case extensions
                 case writer
                 case stateWriter = "state_writer"
+                case display
             }
         }
         /// A page of edges.
@@ -1994,7 +2002,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/DisplayHints/body_field`.
             public var bodyField: Swift.String?
-            /// Whether an item with no title is named by the first line of its body. `false` where the body is not a name, such as a highlight's passage: such an item is named after what it comes from, or `Untitled`. Defaults to `true`.
+            /// Whether an item with no title is named by the first line of its body. `false` where the body is not a name, such as a highlight's passage: such an item is named after what it comes from, or not at all. Defaults to `true`.
             ///
             /// - Remark: Generated from `#/components/schemas/DisplayHints/name_from_body`.
             public var nameFromBody: Swift.Bool?
@@ -2009,7 +2017,7 @@ extension Components {
             /// - Parameters:
             ///   - titleField: The field that holds an item's title for display.
             ///   - bodyField: The field that holds an item's body for display. The field holds Markdown, and a `string` field named here holds up to 1,000,000 Unicode characters unless its `max_length` says otherwise.
-            ///   - nameFromBody: Whether an item with no title is named by the first line of its body. `false` where the body is not a name, such as a highlight's passage: such an item is named after what it comes from, or `Untitled`. Defaults to `true`.
+            ///   - nameFromBody: Whether an item with no title is named by the first line of its body. `false` where the body is not a name, such as a highlight's passage: such an item is named after what it comes from, or not at all. Defaults to `true`.
             ///   - icon: The type's icon, as an Iconify ID, `<set>:<name>`, from a pinned version of `lucide` or `simple-icons`, such as `lucide:calendar-days`. On a type read back, the owner's own choice replaces the author's.
             ///   - additionalProperties: A container of undocumented properties.
             public init(
@@ -4192,6 +4200,35 @@ extension Components {
             public func encode(to encoder: any Swift.Encoder) throws {
                 try self.value1.encode(to: encoder)
                 try self.value2.encode(to: encoder)
+            }
+        }
+        /// An item's display is the name and preview to show for it in a list.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ItemDisplay`.
+        public struct ItemDisplay: Codable, Hashable, Sendable {
+            /// The item's name as plain text: its title, else the item it comments on, is attached to or is an excerpt of, else the first line of its text, else its filename or address. `null` if nothing names it, so choose your own placeholder.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ItemDisplay/name`.
+            public var name: Swift.String?
+            /// The start of the item's text without its Markdown, leaving out the headings it starts with and the line `name` came from. `null` if nothing is left.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ItemDisplay/preview`.
+            public var preview: Swift.String?
+            /// Creates a new `ItemDisplay`.
+            ///
+            /// - Parameters:
+            ///   - name: The item's name as plain text: its title, else the item it comments on, is attached to or is an excerpt of, else the first line of its text, else its filename or address. `null` if nothing names it, so choose your own placeholder.
+            ///   - preview: The start of the item's text without its Markdown, leaving out the headings it starts with and the line `name` came from. `null` if nothing is left.
+            public init(
+                name: Swift.String? = nil,
+                preview: Swift.String? = nil
+            ) {
+                self.name = name
+                self.preview = preview
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case preview
             }
         }
         /// An item's name, source and creation time, without its content.
@@ -18930,7 +18967,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/object_store_access_key_id`.
             public var objectStoreAccessKeyId: Swift.String?
-            /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
+            /// `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/allow_private_addresses`.
             public var allowPrivateAddresses: Swift.Bool?
@@ -19030,18 +19067,18 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/event_stream_max_viewers`.
             public var eventStreamMaxViewers: Swift.Int?
-            /// `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused.
+            /// `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to.
             ///
-            /// - Remark: Generated from `#/components/schemas/InstanceConfig/mcp_fetch_enabled`.
-            public var mcpFetchEnabled: Swift.Bool?
-            /// The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing.
+            /// - Remark: Generated from `#/components/schemas/InstanceConfig/file_fetch_enabled`.
+            public var fileFetchEnabled: Swift.Bool?
+            /// The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit.
             ///
-            /// - Remark: Generated from `#/components/schemas/InstanceConfig/mcp_fetch_max_bytes`.
-            public var mcpFetchMaxBytes: Swift.Int?
-            /// How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds.
+            /// - Remark: Generated from `#/components/schemas/InstanceConfig/file_fetch_max_bytes`.
+            public var fileFetchMaxBytes: Swift.Int?
+            /// How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds.
             ///
-            /// - Remark: Generated from `#/components/schemas/InstanceConfig/mcp_fetch_timeout_seconds`.
-            public var mcpFetchTimeoutSeconds: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/InstanceConfig/file_fetch_timeout_seconds`.
+            public var fileFetchTimeoutSeconds: Swift.Int?
             /// The largest inbound webhook delivery Marfa stores, in bytes.
             ///
             /// - Remark: Generated from `#/components/schemas/InstanceConfig/inbound_max_bytes`.
@@ -19116,7 +19153,7 @@ extension Components {
             ///   - objectStorePathStyle: `true` if the store at `object_store_endpoint` is addressed by path. `false` puts the bucket, as lowercase host labels, before the endpoint's host, a name without the bucket. Changing it needs a sign-in from the last fifteen minutes. Absent: `true`.
             ///   - objectStorePrefix: The folder in the bucket Marfa keeps files and backups under, as `/`-joined segments. Changing it needs a sign-in from the last fifteen minutes. Absent: `marfa`.
             ///   - objectStoreAccessKeyId: The access key ID for the object store. Changing it needs a sign-in from the last fifteen minutes.
-            ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to loopback, private and other addresses that aren't public. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
+            ///   - allowPrivateAddresses: `true` if Marfa may send webhooks, the heartbeat, exception reports and object store requests to private addresses, including loopback and its machine's own IPv6 network. Changing it needs a sign-in from the last fifteen minutes. Absent: `false`.
             ///   - enforcementRevision: Identifies the stored `enforcement`, or that none is stored: equal enforcement has an equal value. Send it with a change to `enforcement` so a change made since you read isn't undone.
             ///   - typesWithoutWriter: Types the `source_allowlist` you sent names that no key or app may create items of under a listed source. Present only in the answer to a write that sets the list and leaves such a type.
             ///   - secretsSet: The key of each secret setting stored with a value Marfa can read, present only while one is. Marfa never returns a secret's value.
@@ -19141,9 +19178,9 @@ extension Components {
             ///   - enrichmentMaxAttempts: How many times Marfa tries to read a file that fails, or that stops the server, before it stops trying.
             ///   - updateCheckEnabled: `true` if Marfa checks GitHub for new releases every few hours. When `false`, it makes no request for them and reports no release as newer.
             ///   - eventStreamMaxViewers: The most event-stream viewers one server serves at once. `0` sets no limit.
-            ///   - mcpFetchEnabled: `true` if MCP tools fetch a file from a web address, or a file a chat attached, to save it. When `false`, a tool asked to fetch one is refused.
-            ///   - mcpFetchMaxBytes: The largest file an MCP tool fetches from a web address to save, in bytes. Marfa refuses a larger file and stores nothing.
-            ///   - mcpFetchTimeoutSeconds: How long an MCP tool's fetch of a file from a web address may take, from connecting to the last byte, in seconds.
+            ///   - fileFetchEnabled: `true` if Marfa fetches a file from a web address to save it, for `POST /blobs/fetch` or an MCP tool. When `false`, it refuses to.
+            ///   - fileFetchMaxBytes: The largest file Marfa fetches from a web address, in bytes. It refuses a larger file and stores nothing. A file you upload has no such limit.
+            ///   - fileFetchTimeoutSeconds: How long Marfa's fetch of a file from a web address may take, from the first lookup to the last byte, in seconds.
             ///   - inboundMaxBytes: The largest inbound webhook delivery Marfa stores, in bytes.
             ///   - rateLimitInboundRequests: How many requests one inbound endpoint's address takes in each rate-limit window, whatever each is answered.
             ///   - inboundInFlightBytes: The most bytes of inbound webhook deliveries Marfa holds in memory at once. One source holds at most half.
@@ -19211,9 +19248,9 @@ extension Components {
                 enrichmentMaxAttempts: Swift.Int? = nil,
                 updateCheckEnabled: Swift.Bool? = nil,
                 eventStreamMaxViewers: Swift.Int? = nil,
-                mcpFetchEnabled: Swift.Bool? = nil,
-                mcpFetchMaxBytes: Swift.Int? = nil,
-                mcpFetchTimeoutSeconds: Swift.Int? = nil,
+                fileFetchEnabled: Swift.Bool? = nil,
+                fileFetchMaxBytes: Swift.Int? = nil,
+                fileFetchTimeoutSeconds: Swift.Int? = nil,
                 inboundMaxBytes: Swift.Int? = nil,
                 rateLimitInboundRequests: Swift.Int? = nil,
                 inboundInFlightBytes: Swift.Int? = nil,
@@ -19281,9 +19318,9 @@ extension Components {
                 self.enrichmentMaxAttempts = enrichmentMaxAttempts
                 self.updateCheckEnabled = updateCheckEnabled
                 self.eventStreamMaxViewers = eventStreamMaxViewers
-                self.mcpFetchEnabled = mcpFetchEnabled
-                self.mcpFetchMaxBytes = mcpFetchMaxBytes
-                self.mcpFetchTimeoutSeconds = mcpFetchTimeoutSeconds
+                self.fileFetchEnabled = fileFetchEnabled
+                self.fileFetchMaxBytes = fileFetchMaxBytes
+                self.fileFetchTimeoutSeconds = fileFetchTimeoutSeconds
                 self.inboundMaxBytes = inboundMaxBytes
                 self.rateLimitInboundRequests = rateLimitInboundRequests
                 self.inboundInFlightBytes = inboundInFlightBytes
@@ -19352,9 +19389,9 @@ extension Components {
                 case enrichmentMaxAttempts = "enrichment_max_attempts"
                 case updateCheckEnabled = "update_check_enabled"
                 case eventStreamMaxViewers = "event_stream_max_viewers"
-                case mcpFetchEnabled = "mcp_fetch_enabled"
-                case mcpFetchMaxBytes = "mcp_fetch_max_bytes"
-                case mcpFetchTimeoutSeconds = "mcp_fetch_timeout_seconds"
+                case fileFetchEnabled = "file_fetch_enabled"
+                case fileFetchMaxBytes = "file_fetch_max_bytes"
+                case fileFetchTimeoutSeconds = "file_fetch_timeout_seconds"
                 case inboundMaxBytes = "inbound_max_bytes"
                 case rateLimitInboundRequests = "rate_limit_inbound_requests"
                 case inboundInFlightBytes = "inbound_in_flight_bytes"
@@ -24060,11 +24097,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AddressCheck/sign_in_address_check`.
             public struct SignInAddressCheckPayload: Codable, Hashable, Sendable {
-                /// `true` if the new sign-in address answered `GET /` as this instance, `false` if it didn't, and `null` if Marfa didn't ask it.
+                /// `true` if the new sign-in address answered `GET /` as this instance, `false` if it didn't, and `null` if Marfa can't tell.
                 ///
                 /// - Remark: Generated from `#/components/schemas/AddressCheck/sign_in_address_check/passed`.
                 public var passed: Swift.Bool?
-                /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, the address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
+                /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, an address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
                 ///
                 /// - Remark: Generated from `#/components/schemas/AddressCheck/sign_in_address_check/reason`.
                 @frozen public enum ReasonPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
@@ -24094,15 +24131,15 @@ extension Components {
                         }
                     }
                 }
-                /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, the address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
+                /// Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, an address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
                 ///
                 /// - Remark: Generated from `#/components/schemas/AddressCheck/sign_in_address_check/reason`.
                 public var reason: Components.Schemas.AddressCheck.SignInAddressCheckPayload.ReasonPayload?
                 /// Creates a new `SignInAddressCheckPayload`.
                 ///
                 /// - Parameters:
-                ///   - passed: `true` if the new sign-in address answered `GET /` as this instance, `false` if it didn't, and `null` if Marfa didn't ask it.
-                ///   - reason: Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, the address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
+                ///   - passed: `true` if the new sign-in address answered `GET /` as this instance, `false` if it didn't, and `null` if Marfa can't tell.
+                ///   - reason: Why it didn't pass: `unreachable`, nothing answered; `timed_out`, no answer in 5 seconds; `not_this_instance`, something else answered; `needs_recent_sign_in`, an address isn't public and you couldn't make the move. Present if `passed` isn't `true`.
                 public init(
                     passed: Swift.Bool? = nil,
                     reason: Components.Schemas.AddressCheck.SignInAddressCheckPayload.ReasonPayload? = nil
@@ -41394,6 +41431,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.FolderCopyNotFoundOrItemNotFoundRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal`.
+        public struct FileNotFetchedOrInstanceChangedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case fileNotFetched = "file_not_fetched"
+                    case instanceChanged = "instance_changed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error/code`.
+                public var code: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error/details`.
+                public var details: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/FileNotFetchedOrInstanceChangedRefusal/error`.
+            public var error: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload
+            /// Creates a new `FileNotFetchedOrInstanceChangedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.FileNotFetchedOrInstanceChangedRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
