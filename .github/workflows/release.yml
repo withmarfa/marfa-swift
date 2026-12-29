@@ -209,7 +209,7 @@ jobs:
     name: Build an app on the release, without Rust
     needs: [build, publish]
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
