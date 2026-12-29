@@ -8112,10 +8112,14 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionFilter/occurred_before`.
             public var occurredBefore: Swift.String?
-            /// A filter expression, in the grammar `filter` takes on `GET /items`.
+            /// A filter expression, in the grammar `filter` takes on `GET /items`. A date relative to today, such as `today-7`, counts from the day you send the request.
             ///
             /// - Remark: Generated from `#/components/schemas/BulkActionFilter/filter`.
             public var filter: Swift.String?
+            /// The IANA time zone that sets which day is today for a date relative to today in `filter`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/BulkActionFilter/time_zone`.
+            public var timeZone: Swift.String?
             /// Creates a new `BulkActionFilter`.
             ///
             /// - Parameters:
@@ -8126,7 +8130,8 @@ extension Components {
             ///   - tags: Only items that carry all of these tags.
             ///   - occurredAfter: Lower bound on the item's own time (`occurred_at`, falling back to `created_at`) strictly after this. Exclusive, as every bound but `updated_after` is.
             ///   - occurredBefore: Upper bound on the same expression, strictly before this. Exclusive, matching its lower twin.
-            ///   - filter: A filter expression, in the grammar `filter` takes on `GET /items`.
+            ///   - filter: A filter expression, in the grammar `filter` takes on `GET /items`. A date relative to today, such as `today-7`, counts from the day you send the request.
+            ///   - timeZone: The IANA time zone that sets which day is today for a date relative to today in `filter`.
             public init(
                 _type: Swift.String? = nil,
                 state: Components.Schemas.ItemState? = nil,
@@ -8135,7 +8140,8 @@ extension Components {
                 tags: [Swift.String]? = nil,
                 occurredAfter: Swift.String? = nil,
                 occurredBefore: Swift.String? = nil,
-                filter: Swift.String? = nil
+                filter: Swift.String? = nil,
+                timeZone: Swift.String? = nil
             ) {
                 self._type = _type
                 self.state = state
@@ -8145,6 +8151,7 @@ extension Components {
                 self.occurredAfter = occurredAfter
                 self.occurredBefore = occurredBefore
                 self.filter = filter
+                self.timeZone = timeZone
             }
             public enum CodingKeys: String, CodingKey {
                 case _type = "type"
@@ -8155,6 +8162,7 @@ extension Components {
                 case occurredAfter = "occurred_after"
                 case occurredBefore = "occurred_before"
                 case filter
+                case timeZone = "time_zone"
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -8190,6 +8198,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .filter
                 )
+                self.timeZone = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .timeZone
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "type",
                     "state",
@@ -8198,7 +8210,8 @@ extension Components {
                     "tags",
                     "occurred_after",
                     "occurred_before",
-                    "filter"
+                    "filter",
+                    "time_zone"
                 ])
             }
         }
@@ -16809,7 +16822,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/FolderQuery/state`.
             public var state: Components.Schemas.FolderQuery.StatePayload?
-            /// A filter expression, as on `GET /items`, that narrows what the folder holds.
+            /// A filter expression, as on `GET /items`, that narrows what the folder holds. It takes no `backref` term and no date relative to today.
             ///
             /// - Remark: Generated from `#/components/schemas/FolderQuery/filter`.
             public var filter: Swift.String?
@@ -16823,7 +16836,7 @@ extension Components {
             ///   - types: The types the folder holds, each with its subtypes. Empty or absent holds every type the machine's key can read, except `system.*` and `app.*`.
             ///   - tier: The tiers the folder holds: `library`, `feed`, or `all` for both. Absent means `library`.
             ///   - state: The states the folder holds. Absent means both.
-            ///   - filter: A filter expression, as on `GET /items`, that narrows what the folder holds.
+            ///   - filter: A filter expression, as on `GET /items`, that narrows what the folder holds. It takes no `backref` term and no date relative to today.
             ///   - beneath: An item ID, or the path of one of the folder's own files, relative to its root, with `/`. The folder holds that item and everything beneath it by `parent-of`. A device replaces a path with its file's item ID once it has sent the file.
             public init(
                 types: [Swift.String]? = nil,
@@ -40876,6 +40889,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TransferExport/filter`.
             public var filter: Swift.String?
+            /// The IANA time zone that sets which day is today for a date relative to today in `filter` or in the view's filter, counted when you send the request. Defaults to UTC. Not for a selection of rows.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TransferExport/time_zone`.
+            public var timeZone: Swift.String?
             /// The ID of a saved view. Its items are written in the view's order, and they must all be of one type unless `type` names it.
             ///
             /// - Remark: Generated from `#/components/schemas/TransferExport/view`.
@@ -40898,6 +40915,7 @@ extension Components {
             ///   - format: The format of the file: `csv`, `tsv`, `json` or `jsonl`. A workbook can't be written.
             ///   - _type: The ID of the type whose items to write. Items of its subtypes are left out and counted in the report. Alone or with `filter`, it selects items; with `view`, it names the type of the view's items.
             ///   - filter: A filter expression, as `GET /items` takes. Only the items it matches are written. Archived items are written and items in the bin are left out. Send it with `type` or alone, when every item it matches is of one type, and not with `view`.
+            ///   - timeZone: The IANA time zone that sets which day is today for a date relative to today in `filter` or in the view's filter, counted when you send the request. Defaults to UTC. Not for a selection of rows.
             ///   - view: The ID of a saved view. Its items are written in the view's order, and they must all be of one type unless `type` names it.
             ///   - item: The ID of an item that holds a table. Send it with `table`, and with no other selection.
             ///   - table: The name of the table whose rows to write, in the item `item`.
@@ -40906,6 +40924,7 @@ extension Components {
                 format: Components.Schemas.TransferExport.FormatPayload,
                 _type: Swift.String? = nil,
                 filter: Swift.String? = nil,
+                timeZone: Swift.String? = nil,
                 view: Swift.String? = nil,
                 item: Swift.String? = nil,
                 table: Swift.String? = nil,
@@ -40914,6 +40933,7 @@ extension Components {
                 self.format = format
                 self._type = _type
                 self.filter = filter
+                self.timeZone = timeZone
                 self.view = view
                 self.item = item
                 self.table = table
@@ -40923,6 +40943,7 @@ extension Components {
                 case format
                 case _type = "type"
                 case filter
+                case timeZone = "time_zone"
                 case view
                 case item
                 case table
@@ -40941,6 +40962,10 @@ extension Components {
                 self.filter = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .filter
+                )
+                self.timeZone = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .timeZone
                 )
                 self.view = try container.decodeIfPresent(
                     Swift.String.self,
@@ -40962,6 +40987,7 @@ extension Components {
                     "format",
                     "type",
                     "filter",
+                    "time_zone",
                     "view",
                     "item",
                     "table",
