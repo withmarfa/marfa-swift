@@ -155,7 +155,7 @@ struct TransferSession: Sendable {
         }
     }
 
-    private func patiently<T>(
+    func patiently<T>(
         retryingInFlight: Bool = false, _ send: () async throws(MarfaError) -> T
     ) async throws -> T {
         var patience = Patience(clock: clock, retryingInFlight: retryingInFlight)

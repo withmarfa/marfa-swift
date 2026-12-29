@@ -3,6 +3,7 @@ import MarfaTypes
 import Testing
 
 @testable import Marfa
+@testable import MarfaAPI
 
 private let service = "com.withmarfa.marfa-swift.tests"
 private let contract = ["X-Marfa-Contract": String(marfaContractVersion), "Content-Type": "application/json"]
@@ -47,6 +48,39 @@ private func parameters(_ request: ScriptedAuthServer.Request) -> [String: Strin
 private let first = "01939b7a-5c3e-7d2f-8a41-0123456789ab"
 private let second = "01939b7a-5c3e-7d2f-8a41-0123456789ac"
 
+private func askingFromAZoneWithNoName() async throws {
+    setenv("TZ", "EST5", 1)
+    let scripted = ScriptedAuthServer { _ in ownerRefused(400, "validation_error") }
+    try await withOwnerServer(scripted) { server in
+        let relative = "properties.due_at lt today"
+        let file = try transferFolder().appendingPathComponent("out.csv")
+        let asks: [@Sendable () async throws -> Void] = [
+            { _ = try await server.listItems(ListFilters(filter: relative)) },
+            { _ = try await server.searchItems("x", filters: SearchFilters(filter: relative)) },
+            { _ = try await server.itemStats(filters: ItemStatsFilters(filter: relative)) },
+            {
+                _ = try await server.previewBulkAction(
+                    .transition(to: .archived), matching: BulkFilter(expression: relative))
+            },
+            { _ = try await server.exportItems(.filter(relative), to: file) },
+            { _ = try await server.groups(ofView: ItemID.make()) },
+        ]
+        for ask in asks {
+            guard case .invalid(let message)? = await ownerFailure(ask) else {
+                Issue.record("a request went without the reader's zone")
+                continue
+            }
+            #expect(message.contains("timeZone"))
+        }
+        try #require(scripted.requests.isEmpty)
+
+        _ = await ownerFailure { try await server.listItems(ListFilters(filter: "properties.done eq true")) }
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")
+        _ = await ownerFailure { try await server.listItems(ListFilters(filter: relative, timeZone: tokyo)) }
+        #expect(scripted.requests.map { parameters($0)["time_zone"] } == [nil, "Asia/Tokyo"])
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct ServerItemReadsTests {
     @Test func aListMapsEveryFilterAndTheSortToItsParameter() async throws {
@@ -85,6 +119,40 @@ struct ServerItemReadsTests {
             #expect(parameters(try #require(scripted.requests.first))["direction"] == "desc")
         }
     }
+
+    @Test(arguments: [
+        (#"properties.due_at eq today"#, nil, true),
+        (#"properties.a eq 1 AND (properties.b eq 2 OR properties.due_at in ["2026", this_week-1])"#, nil, true),
+        (#"properties.label eq "today""#, nil, false),
+        ("properties.due_at eq tomorrow", nil, false),
+        (nil, nil, false),
+        ("properties.due_at eq today", "Asia/Tokyo", true),
+        (nil, "Asia/Tokyo", true),
+    ])
+    func aZoneIsSentWhereOneIsNamedOrTheFilterHoldsARelativeDate(filter: String?, named: String?, sends: Bool)
+        async throws
+    {
+        try await inIsolatedKeychainAsync { keychain, _ async throws in
+            let scripted = ScriptedAuthServer { request in
+                answer(200, request.path.hasSuffix("/stats") ? "{}" : page([], next: nil))
+            }
+            let server = try signedIn(scripted, keychain)
+            let zone = named.flatMap(TimeZone.init(identifier:))
+            _ = try await server.listItems(ListFilters(filter: filter, timeZone: zone))
+            _ = try await server.searchItems("x", filters: SearchFilters(filter: filter, timeZone: zone))
+            _ = try await server.itemStats(filters: ItemStatsFilters(filter: filter, timeZone: zone))
+            let expected = try sends ? named ?? Server.deviceTimeZone : nil
+            #expect(scripted.requests.map { parameters($0)["time_zone"] } == [expected, expected, expected])
+            #expect(scripted.requests.map { parameters($0)["filter"] } == [filter, filter, filter])
+        }
+    }
+
+    #if os(macOS)
+    // `TZ` is the whole process's, so a zone with no name is set in a process of its own.
+    @Test func aDeviceZoneWithNoNameIsNeitherSentNorReplaced() async {
+        await #expect(processExitsWith: .success) { try await askingFromAZoneWithNoName() }
+    }
+    #endif
 
     @Test func aListWithNothingSetAsksOnlyForTheTags() async throws {
         try await inIsolatedKeychainAsync { keychain, _ async throws in

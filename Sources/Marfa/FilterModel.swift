@@ -34,6 +34,15 @@ public struct FilterExpression: Sendable, Hashable {
         try translated { try MarfaCore.encodeFilter(expression: core) }
     }
 
+    package var holdsRelativeDate: Bool {
+        conditions.contains { node in
+            switch node {
+            case .condition(let condition): condition.value?.holdsRelativeDate == true
+            case .group(let group): group.holdsRelativeDate
+            }
+        }
+    }
+
     init(_ core: MarfaCore.FilterExpression) {
         self.init(join: FilterJoin(core.join), conditions: core.conditions.map(FilterNode.init))
     }
@@ -268,7 +277,12 @@ public enum FilterValue: Sendable, Hashable {
     case text(String)
     case number(Double)
     case bool(Bool)
-    /// The values of an ``FilterOperator/in`` condition, each text, number or boolean, never a list.
+    /// A whole day, week, month or year counted from the reader's today, `offset` units on, from -9999 to 9999.
+    ///
+    /// `.relative(unit: .day, offset: -7)` is the day a week ago. ``ListFilters/timeZone`` says whose today it is. The
+    /// filter of a folder or of a table's rows refuses one.
+    case relative(unit: DateBucket, offset: Int = 0)
+    /// The values of an ``FilterOperator/in`` condition, each text, number, boolean or relative date, never a list.
     case list([FilterValue])
 
     init(_ core: MarfaCore.FilterValue) {
@@ -276,6 +290,7 @@ public enum FilterValue: Sendable, Hashable {
         case .text(let value): self = .text(value)
         case .number(let value): self = .number(value)
         case .bool(let value): self = .bool(value)
+        case .relative(let unit, let offset): self = .relative(unit: DateBucket(unit), offset: Int(offset))
         case .list(let values): self = .list(values.map(FilterValue.init))
         }
     }
@@ -285,7 +300,16 @@ public enum FilterValue: Sendable, Hashable {
         case .text(let value): .text(value: value)
         case .number(let value): .number(value: value)
         case .bool(let value): .bool(value: value)
+        case .relative(let unit, let offset): .relative(unit: unit.core, offset: Int32(clamping: offset))
         case .list(let values): .list(values: values.map(\.core))
+        }
+    }
+
+    fileprivate var holdsRelativeDate: Bool {
+        switch self {
+        case .relative: true
+        case .list(let values): values.contains(where: \.holdsRelativeDate)
+        case .text, .number, .bool: false
         }
     }
 }

@@ -238,13 +238,22 @@ public struct TableTotals: Sendable, Hashable {
     }
 }
 
-/// The span of dates a grouping of a date or datetime column counts as one.
+/// The span of dates that a grouping of a date or datetime column, or a relative date in a filter, counts as one.
 public enum DateBucket: Sendable, Hashable, CaseIterable {
     case day
     /// Weeks start on Monday.
     case week
     case month
     case year
+
+    init(_ core: MarfaCore.DateBucket) {
+        switch core {
+        case .day: self = .day
+        case .week: self = .week
+        case .month: self = .month
+        case .year: self = .year
+        }
+    }
 
     var core: MarfaCore.DateBucket {
         switch self {

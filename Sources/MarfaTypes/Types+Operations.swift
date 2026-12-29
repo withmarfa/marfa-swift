@@ -73,6 +73,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/filter`.
                 public var filter: Swift.String?
+                /// The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
+                ///
+                /// - Remark: Generated from `#/paths/items/GET/query/time_zone`.
+                public var timeZone: Swift.String?
                 /// An item ID. Only return that item and the items under it by `parent-of` edges, at any depth, walking only through items you can read. Needs read on `parent-of` edges.
                 ///
                 /// - Remark: Generated from `#/paths/items/GET/query/beneath`.
@@ -146,6 +150,7 @@ public enum Operations {
                 ///   - tier: Only return items in this tier. Omit it or send `all` for both tiers.
                 ///   - tags: Comma-separated tags. Only return items that carry all of them. At most 100 distinct tags, each at most 128 characters.
                 ///   - filter: A filter expression. A term naming an edge type, `edge[<type>]` or `backref[<type>]`, needs read on it; `edge[<type>]=<id>` also works as a query parameter. `status_group` matches by status group; `properties.<field>.<member>`, by a list entry.
+                ///   - timeZone: The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
                 ///   - beneath: An item ID. Only return that item and the items under it by `parent-of` edges, at any depth, walking only through items you can read. Needs read on `parent-of` edges.
                 ///   - sort: Field to sort by: `created_at`, `updated_at`, `occurred_at`, `last_activity_at` or `properties.<field>`. Properties sort by stored value: an enum sorts alphabetically. Defaults to `created_at`, or the trash time for `state=trashed` alone.
                 ///   - direction: Sort direction. Defaults to `desc`.
@@ -163,6 +168,7 @@ public enum Operations {
                     tier: Operations.ListItems.Input.Query.TierPayload? = nil,
                     tags: Swift.String? = nil,
                     filter: Swift.String? = nil,
+                    timeZone: Swift.String? = nil,
                     beneath: Swift.String? = nil,
                     sort: Swift.String? = nil,
                     direction: Operations.ListItems.Input.Query.DirectionPayload? = nil,
@@ -180,6 +186,7 @@ public enum Operations {
                     self.tier = tier
                     self.tags = tags
                     self.filter = filter
+                    self.timeZone = timeZone
                     self.beneath = beneath
                     self.sort = sort
                     self.direction = direction
@@ -381,7 +388,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: a query parameter is unknown or invalid, `updated_after` comes with a different `sort` or `direction`, `cursor` came from another ordering or listing, or `X-Marfa-Reach` comes without `include=metadata`.
+            /// - `validation_error`: a query parameter is unknown or invalid, `updated_after` comes with a different `sort` or `direction`, `cursor` came from another ordering, listing or time zone, or `X-Marfa-Reach` comes without `include=metadata`.
             /// - `unknown_type`: `type` is a concrete type that nothing registers.
             ///
             /// - Remark: Generated from `#/paths//items/get(listItems)/responses/400`.
@@ -28646,6 +28653,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/stats/GET/query/filter`.
                 public var filter: Swift.String?
+                /// The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
+                ///
+                /// - Remark: Generated from `#/paths/items/stats/GET/query/time_zone`.
+                public var timeZone: Swift.String?
                 /// An item ID. Only return that item and the items under it by `parent-of` edges, at any depth, walking only through items you can read. Needs read on `parent-of` edges.
                 ///
                 /// - Remark: Generated from `#/paths/items/stats/GET/query/beneath`.
@@ -28701,6 +28712,7 @@ public enum Operations {
                 ///   - tier: Only return items in this tier. Omit it or send `all` for both tiers.
                 ///   - tags: Comma-separated tags. Only return items that carry all of them. At most 100 distinct tags, each at most 128 characters.
                 ///   - filter: A filter expression. A term naming an edge type, `edge[<type>]` or `backref[<type>]`, needs read on it; `edge[<type>]=<id>` also works as a query parameter. `status_group` matches by status group; `properties.<field>.<member>`, by a list entry.
+                ///   - timeZone: The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
                 ///   - beneath: An item ID. Only return that item and the items under it by `parent-of` edges, at any depth, walking only through items you can read. Needs read on `parent-of` edges.
                 ///   - occurredAfter: Only return items whose own time (`occurred_at`, else `created_at`) is after this time. For the modification time, use `updated_after`.
                 ///   - occurredBefore: Only return items whose own time (`occurred_at`, else `created_at`) is before this time.
@@ -28715,6 +28727,7 @@ public enum Operations {
                     tier: Operations.GetItemStats.Input.Query.TierPayload? = nil,
                     tags: Swift.String? = nil,
                     filter: Swift.String? = nil,
+                    timeZone: Swift.String? = nil,
                     beneath: Swift.String? = nil,
                     occurredAfter: Swift.String? = nil,
                     occurredBefore: Swift.String? = nil,
@@ -28729,6 +28742,7 @@ public enum Operations {
                     self.tier = tier
                     self.tags = tags
                     self.filter = filter
+                    self.timeZone = timeZone
                     self.beneath = beneath
                     self.occurredAfter = occurredAfter
                     self.occurredBefore = occurredBefore
@@ -56776,7 +56790,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/GET/query/cursor`.
                 public var cursor: Swift.String?
-                /// Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                /// Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/GET/query/filter`.
                 public var filter: Swift.String?
@@ -56821,7 +56835,7 @@ public enum Operations {
                 /// - Parameters:
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
-                ///   - filter: Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                ///   - filter: Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                 ///   - sort: What to sort by: `id`, `updated_at` or `values.<column>`. Defaults to the table's `order` column, or `id` when it names none. Sorting by the `order` column reads only the rows a page answers; another column reads every row.
                 ///   - direction: The order of the sort: `asc` or `desc`.
                 ///   - columns: The columns to return, as a comma-separated list of up to 64 names the table declares, such as `amount,memo`. Each row's `values` and `withheld` then hold only these columns. `filter` and `sort` may name any column, and a cursor works either way.
@@ -61710,14 +61724,14 @@ public enum Operations {
             public var path: Operations.GetTableTotals.Input.Path
             /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/totals/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                /// Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/totals/GET/query/filter`.
                 public var filter: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - filter: Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                ///   - filter: Only return rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                 public init(filter: Swift.String? = nil) {
                     self.filter = filter
                 }
@@ -62805,7 +62819,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/groups/POST/requestBody/json/group`.
                     public var group: Operations.GetTableGroups.Input.Body.JsonPayload.GroupPayload
-                    /// Only group rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                    /// Only group rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                     ///
                     /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/groups/POST/requestBody/json/filter`.
                     public var filter: Swift.String?
@@ -62817,7 +62831,7 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - group: One or two groupings. The second groups the rows of each group of the first.
-                    ///   - filter: Only group rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own.
+                    ///   - filter: Only group rows that match this expression, in the item filter grammar, where `values.<column>` names a column and `id` and `updated_at` are the row's own. It takes no date relative to today.
                     ///   - timeZone: The IANA time zone in which a `datetime` falls on a date, for a `bucket`. Defaults to UTC.
                     public init(
                         group: Operations.GetTableGroups.Input.Body.JsonPayload.GroupPayload,
@@ -77550,6 +77564,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/filter`.
                 public var filter: Swift.String?
+                /// The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
+                ///
+                /// - Remark: Generated from `#/paths/search/GET/query/time_zone`.
+                public var timeZone: Swift.String?
                 /// How to order the results: `relevance` (the default), `created_at`, `updated_at`, `occurred_at`, `last_activity_at` or `properties.<field>`, such as `properties.due_at`. Items without a value for a property come last.
                 ///
                 /// - Remark: Generated from `#/paths/search/GET/query/sort`.
@@ -77611,6 +77629,7 @@ public enum Operations {
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
                 ///   - filter: A filter expression, as on `GET /items`. A term naming an edge type, `edge[<type>]` or `backref[<type>]`, matches by relationship and needs read on that edge type.
+                ///   - timeZone: The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in `filter`, such as `today-7`.
                 ///   - sort: How to order the results: `relevance` (the default), `created_at`, `updated_at`, `occurred_at`, `last_activity_at` or `properties.<field>`, such as `properties.due_at`. Items without a value for a property come last.
                 ///   - direction: Sort direction. Defaults to `desc`: best match first under `relevance`, newest or largest first otherwise. Under `relevance`, `asc` puts the worst match first.
                 ///   - occurredAfter: Only return items whose own time (`occurred_at`, else `created_at`) is after this time. For the modification time, use `updated_after`.
@@ -77628,6 +77647,7 @@ public enum Operations {
                     limit: Swift.Int? = nil,
                     cursor: Swift.String? = nil,
                     filter: Swift.String? = nil,
+                    timeZone: Swift.String? = nil,
                     sort: Swift.String? = nil,
                     direction: Operations.SearchItems.Input.Query.DirectionPayload? = nil,
                     occurredAfter: Swift.String? = nil,
@@ -77645,6 +77665,7 @@ public enum Operations {
                     self.limit = limit
                     self.cursor = cursor
                     self.filter = filter
+                    self.timeZone = timeZone
                     self.sort = sort
                     self.direction = direction
                     self.occurredAfter = occurredAfter
@@ -159935,20 +159956,27 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/views/{id}/items/GET/query/include`.
                 public var include: Swift.String?
+                /// The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in the view's filter, such as `today-7`.
+                ///
+                /// - Remark: Generated from `#/paths/views/{id}/items/GET/query/time_zone`.
+                public var timeZone: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - limit: The maximum number of results to return.
                 ///   - cursor: The `next_cursor` from the previous page. Leave it out to get the first page.
                 ///   - include: Comma-separated extras. `display` adds each item's name and preview.
+                ///   - timeZone: The IANA time zone, such as `Europe/Paris`, that sets which day is today for a date relative to today in the view's filter, such as `today-7`.
                 public init(
                     limit: Swift.Int? = nil,
                     cursor: Swift.String? = nil,
-                    include: Swift.String? = nil
+                    include: Swift.String? = nil,
+                    timeZone: Swift.String? = nil
                 ) {
                     self.limit = limit
                     self.cursor = cursor
                     self.include = include
+                    self.timeZone = timeZone
                 }
             }
             public var query: Operations.ListViewItems.Input.Query
@@ -160127,7 +160155,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `validation_error`: `limit` is out of range, `include` names an unknown extra, `cursor` came from another view or an earlier version of it, or the view holds a setting that can't be listed.
+            /// - `validation_error`: `limit` is out of range, `include` names an unknown extra, `time_zone` isn't an IANA time zone, `cursor` came from another view, time zone or version of the view, or the view holds a setting that can't be listed.
             /// - `invalid_id`: the ID is invalid.
             /// - `invalid_transition`: the view is revoked.
             ///
@@ -160928,14 +160956,14 @@ public enum Operations {
             public var path: Operations.ListViewGroups.Input.Path
             /// - Remark: Generated from `#/paths/views/{id}/groups/GET/query`.
             public struct Query: Sendable, Hashable {
-                /// The IANA time zone to bucket dates in, such as `Europe/Paris`.
+                /// The IANA time zone, such as `Europe/Paris`, to bucket dates in. It also sets which day is today for a date relative to today in the view's filter.
                 ///
                 /// - Remark: Generated from `#/paths/views/{id}/groups/GET/query/time_zone`.
                 public var timeZone: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
-                ///   - timeZone: The IANA time zone to bucket dates in, such as `Europe/Paris`.
+                ///   - timeZone: The IANA time zone, such as `Europe/Paris`, to bucket dates in. It also sets which day is today for a date relative to today in the view's filter.
                 public init(timeZone: Swift.String? = nil) {
                     self.timeZone = timeZone
                 }

@@ -636,6 +636,35 @@ struct OwnerBlobCloudBulkTests {
         }
     }
 
+    @Test func aBulkActionSendsAZoneOnlyForARelativeDateOrANamedOne() async throws {
+        let scripted = ScriptedAuthServer { _ in ownerRefused(400, "validation_error") }
+        try await withOwnerServer(scripted) { server in
+            for filter in [
+                BulkFilter(expression: "properties.due_at lt today"),
+                BulkFilter(expression: "properties.due_at lt today", timeZone: TimeZone(identifier: "Asia/Tokyo")),
+                BulkFilter(expression: "properties.done eq true"),
+            ] {
+                let archive = BulkAction.transition(to: .archived)
+                _ = await ownerFailure { try await server.previewBulkAction(archive, matching: filter) }
+                _ = await ownerFailure { try await server.startBulkAction(archive, matching: filter) }
+            }
+            let zones = scripted.requests.map { ($0.json["filter"] as? [String: Any])?["time_zone"] as? String }
+            let device = try Server.deviceTimeZone
+            #expect(zones == [device, device, "Asia/Tokyo", "Asia/Tokyo", nil, nil])
+        }
+    }
+
+    @Test func aServerCountsAViewsGroupsInTheDevicesZoneUnlessOneIsNamed() async throws {
+        let scripted = ScriptedAuthServer { _ in ownerOK(#"{"groups":[]}"#) }
+        try await withOwnerServer(scripted) { server in
+            let view = ItemID.make()
+            _ = try await server.groups(ofView: view)
+            _ = try await server.groups(ofView: view, timeZone: TimeZone(identifier: "Asia/Tokyo"))
+            let sent = scripted.requests.map { $0.query?.removingPercentEncoding }
+            #expect(sent == ["time_zone=\(try Server.deviceTimeZone)", "time_zone=Asia/Tokyo"])
+        }
+    }
+
     @Test func bulkRefusalsAreTyped() async throws {
         let scripted = ScriptedAuthServer { request in
             switch request.json["max_items"] as? Int {

@@ -213,6 +213,11 @@ final class TransferScript: Sendable {
                 return state.starts
             }
             return startOverride(starts) ?? answered(202, body(phase: "queued"))
+        case ("GET", "/items/shelf"):
+            return answered(200, #"{"item":{"id":"shelf","properties":{"title":"Shelf"}}}"#)
+        case ("GET", "/items/due"):
+            return answered(
+                200, #"{"item":{"id":"due","properties":{"query":{"filter":"properties.due_at eq today"}}}}"#)
         case ("GET", transfer):
             let (reads, confirmed, afterCancel) = state.withLock { state -> (Int, Bool, String?) in
                 state.reads += 1

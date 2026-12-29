@@ -420,6 +420,11 @@ public struct ListFilters: Sendable, Hashable {
     /// A `backref` condition is answered where the copy holds that edge type whole, and refused `invalid` where it
     /// does not.
     public var filter: String?
+    /// The zone whose today a relative date in `filter` counts from, or the device's when `nil`.
+    ///
+    /// A zone with no IANA name, such as one made from an offset, is refused `invalid`. So is a server read of a
+    /// relative date where this is `nil` and the device's zone has none.
+    public var timeZone: TimeZone?
     /// An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
     public var beneath: String?
     public var limit: UInt32?
@@ -429,8 +434,8 @@ public struct ListFilters: Sendable, Hashable {
         types: Set<String>? = nil, states: Set<ItemState>? = nil, allStates: Bool = false, tier: Tier? = nil,
         tags: [String] = [],
         occurredAfter: String? = nil, occurredBefore: String? = nil, source: String? = nil, updatedAfter: String? = nil,
-        updatedBefore: String? = nil, filter: String? = nil, beneath: String? = nil, limit: UInt32? = nil,
-        offset: UInt32? = nil
+        updatedBefore: String? = nil, filter: String? = nil, timeZone: TimeZone? = nil, beneath: String? = nil,
+        limit: UInt32? = nil, offset: UInt32? = nil
     ) {
         self.types = types
         self.states = states
@@ -443,6 +448,7 @@ public struct ListFilters: Sendable, Hashable {
         self.updatedAfter = updatedAfter
         self.updatedBefore = updatedBefore
         self.filter = filter
+        self.timeZone = timeZone
         self.beneath = beneath
         self.limit = limit
         self.offset = offset
@@ -460,6 +466,7 @@ public struct ListFilters: Sendable, Hashable {
         updatedAfter = core.updatedAfter
         updatedBefore = core.updatedBefore
         filter = core.filter
+        timeZone = core.timeZone.flatMap(TimeZone.init(identifier:))
         beneath = core.beneath
         limit = core.limit
         offset = core.offset
@@ -478,6 +485,7 @@ public struct ListFilters: Sendable, Hashable {
             updatedAfter: updatedAfter,
             updatedBefore: updatedBefore,
             filter: filter,
+            timeZone: timeZone?.identifier,
             beneath: beneath,
             limit: limit,
             offset: offset
@@ -512,6 +520,8 @@ public struct SearchFilters: Sendable, Hashable {
     public var updatedBefore: String?
     /// As in ``ListFilters/filter``.
     public var filter: String?
+    /// As in ``ListFilters/timeZone``.
+    public var timeZone: TimeZone?
     /// As in ``ListFilters/beneath``.
     public var beneath: String?
 
@@ -519,7 +529,8 @@ public struct SearchFilters: Sendable, Hashable {
         types: Set<String>? = nil, states: Set<ItemState>? = nil, allStates: Bool = false, tier: Tier? = nil,
         tags: [String] = [],
         occurredAfter: String? = nil, occurredBefore: String? = nil, source: String? = nil,
-        updatedAfter: String? = nil, updatedBefore: String? = nil, filter: String? = nil, beneath: String? = nil
+        updatedAfter: String? = nil, updatedBefore: String? = nil, filter: String? = nil, timeZone: TimeZone? = nil,
+        beneath: String? = nil
     ) {
         self.types = types
         self.states = states
@@ -532,6 +543,7 @@ public struct SearchFilters: Sendable, Hashable {
         self.updatedAfter = updatedAfter
         self.updatedBefore = updatedBefore
         self.filter = filter
+        self.timeZone = timeZone
         self.beneath = beneath
     }
 
@@ -547,6 +559,7 @@ public struct SearchFilters: Sendable, Hashable {
         updatedAfter = core.updatedAfter
         updatedBefore = core.updatedBefore
         filter = core.filter
+        timeZone = core.timeZone.flatMap(TimeZone.init(identifier:))
         beneath = core.beneath
     }
 
@@ -563,6 +576,7 @@ public struct SearchFilters: Sendable, Hashable {
             updatedAfter: updatedAfter,
             updatedBefore: updatedBefore,
             filter: filter,
+            timeZone: timeZone?.identifier,
             beneath: beneath
         )
     }

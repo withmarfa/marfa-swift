@@ -1,3 +1,4 @@
+import Foundation
 internal import MarfaCore
 
 extension Items {
@@ -21,6 +22,28 @@ extension Items {
     {
         try await holder.run { core in
             ListedAmong(try core.listIdsAmong(ids: ids, filters: filters.core, sort: sort?.core))
+        }
+    }
+
+    /// When a list or a search with `filter` next answers differently by the date alone: the next start of a day in
+    /// `timeZone`, or in the device's zone when `nil`. `nil` where the filter holds no relative date.
+    ///
+    /// Ask before you read the list, so that a midnight between the two isn't missed, and again when the device's clock
+    /// or time zone changes. A ``LiveList`` and a ``LiveQuery`` do both.
+    public func filterChangesAt(_ filter: String, timeZone: TimeZone? = nil) async throws -> Date? {
+        try await holder.run { core in
+            let next = try core.filterChangesAt(filter: filter, timeZone: timeZone?.identifier)
+            return next.flatMap { ItemDate.parse($0)?.date }
+        }
+    }
+
+    /// As ``filterChangesAt(_:timeZone:)``, for the items and groups of a view.
+    ///
+    /// Throws `MarfaError.notFound` with the code `not_held` for a view the copy does not hold.
+    public func viewChangesAt(_ id: String, timeZone: TimeZone? = nil) async throws -> Date? {
+        try await holder.run { core in
+            let next = try core.viewChangesAt(id: id, timeZone: timeZone?.identifier)
+            return next.flatMap { ItemDate.parse($0)?.date }
         }
     }
 

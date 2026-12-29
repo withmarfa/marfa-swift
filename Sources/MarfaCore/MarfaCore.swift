@@ -457,6 +457,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
     typealias FfiType = UInt64
     typealias SwiftType = UInt64
@@ -1518,13 +1534,24 @@ public protocol CoreProtocol: AnyObject, Sendable {
     
     func deleteView(id: String, idempotencyKey: String?) throws 
     
-    func listInView(id: String, limit: UInt32?, offset: UInt32?) throws  -> Listing
+    /**
+     * When a list or a search with this filter next answers differently by the date alone, as RFC 3339 in UTC: the next start of a day in `time_zone`, or in the device's zone where none is named.
+     * `nil` where the filter holds no date relative to today. Ask before you read the list, so that a midnight between the two is not missed.
+     */
+    func filterChangesAt(filter: String, timeZone: String?) throws  -> String?
+    
+    func listInView(id: String, limit: UInt32?, offset: UInt32?, timeZone: String?) throws  -> Listing
     
     func listViews() throws  -> Views
     
-    func searchInView(query: String, id: String, limit: UInt32) throws  -> Found
+    func searchInView(query: String, id: String, limit: UInt32, timeZone: String?) throws  -> Found
     
     func view(id: String) throws  -> ViewRow?
+    
+    /**
+     * As `filter_changes_at`, for the items and groups of a held view.
+     */
+    func viewChangesAt(id: String, timeZone: String?) throws  -> String?
     
     func viewGroups(id: String, timeZone: String?) throws  -> ViewGroups
     
@@ -2983,13 +3010,28 @@ open func deleteView(id: String, idempotencyKey: String?)throws   {try rustCallW
 }
 }
     
-open func listInView(id: String, limit: UInt32?, offset: UInt32?)throws  -> Listing  {
+    /**
+     * When a list or a search with this filter next answers differently by the date alone, as RFC 3339 in UTC: the next start of a day in `time_zone`, or in the device's zone where none is named.
+     * `nil` where the filter holds no date relative to today. Ask before you read the list, so that a midnight between the two is not missed.
+     */
+open func filterChangesAt(filter: String, timeZone: String?)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_filter_changes_at(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(filter),
+        FfiConverterOptionString.lower(timeZone),$0
+    )
+})
+}
+    
+open func listInView(id: String, limit: UInt32?, offset: UInt32?, timeZone: String?)throws  -> Listing  {
     return try  FfiConverterTypeListing_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_list_in_view(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(id),
         FfiConverterOptionUInt32.lower(limit),
-        FfiConverterOptionUInt32.lower(offset),$0
+        FfiConverterOptionUInt32.lower(offset),
+        FfiConverterOptionString.lower(timeZone),$0
     )
 })
 }
@@ -3002,13 +3044,14 @@ open func listViews()throws  -> Views  {
 })
 }
     
-open func searchInView(query: String, id: String, limit: UInt32)throws  -> Found  {
+open func searchInView(query: String, id: String, limit: UInt32, timeZone: String?)throws  -> Found  {
     return try  FfiConverterTypeFound_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_core_search_in_view(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(query),
         FfiConverterString.lower(id),
-        FfiConverterUInt32.lower(limit),$0
+        FfiConverterUInt32.lower(limit),
+        FfiConverterOptionString.lower(timeZone),$0
     )
 })
 }
@@ -3018,6 +3061,19 @@ open func view(id: String)throws  -> ViewRow?  {
     uniffi_marfa_core_ffi_fn_method_core_view(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(id),$0
+    )
+})
+}
+    
+    /**
+     * As `filter_changes_at`, for the items and groups of a held view.
+     */
+open func viewChangesAt(id: String, timeZone: String?)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
+    uniffi_marfa_core_ffi_fn_method_core_view_changes_at(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),
+        FfiConverterOptionString.lower(timeZone),$0
     )
 })
 }
@@ -10744,6 +10800,10 @@ public struct ListFilters: Equatable, Hashable {
      */
     public var filter: String?
     /**
+     * The IANA time zone in which the filter's relative dates count from today; none is the device's own, and an unknown one is refused `invalid`.
+     */
+    public var timeZone: String?
+    /**
      * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
      */
     public var beneath: String?
@@ -10768,6 +10828,9 @@ public struct ListFilters: Equatable, Hashable {
          * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
          */filter: String? = nil, 
         /**
+         * The IANA time zone in which the filter's relative dates count from today; none is the device's own, and an unknown one is refused `invalid`.
+         */timeZone: String? = nil, 
+        /**
          * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
          */beneath: String? = nil, limit: UInt32? = nil, offset: UInt32? = nil) {
         self.types = types
@@ -10781,6 +10844,7 @@ public struct ListFilters: Equatable, Hashable {
         self.updatedAfter = updatedAfter
         self.updatedBefore = updatedBefore
         self.filter = filter
+        self.timeZone = timeZone
         self.beneath = beneath
         self.limit = limit
         self.offset = offset
@@ -10813,6 +10877,7 @@ public struct FfiConverterTypeListFilters: FfiConverterRustBuffer {
                 updatedAfter: FfiConverterOptionString.read(from: &buf), 
                 updatedBefore: FfiConverterOptionString.read(from: &buf), 
                 filter: FfiConverterOptionString.read(from: &buf), 
+                timeZone: FfiConverterOptionString.read(from: &buf), 
                 beneath: FfiConverterOptionString.read(from: &buf), 
                 limit: FfiConverterOptionUInt32.read(from: &buf), 
                 offset: FfiConverterOptionUInt32.read(from: &buf)
@@ -10831,6 +10896,7 @@ public struct FfiConverterTypeListFilters: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.updatedAfter, into: &buf)
         FfiConverterOptionString.write(value.updatedBefore, into: &buf)
         FfiConverterOptionString.write(value.filter, into: &buf)
+        FfiConverterOptionString.write(value.timeZone, into: &buf)
         FfiConverterOptionString.write(value.beneath, into: &buf)
         FfiConverterOptionUInt32.write(value.limit, into: &buf)
         FfiConverterOptionUInt32.write(value.offset, into: &buf)
@@ -12370,6 +12436,10 @@ public struct SearchFilters: Equatable, Hashable {
      */
     public var filter: String?
     /**
+     * The IANA time zone in which the filter's relative dates count from today; none is the device's own, and an unknown one is refused `invalid`.
+     */
+    public var timeZone: String?
+    /**
      * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
      */
     public var beneath: String?
@@ -12408,6 +12478,9 @@ public struct SearchFilters: Equatable, Hashable {
          * A `backref` condition is answered only on an edge type the copy holds whole, and refused `invalid` otherwise.
          */filter: String? = nil, 
         /**
+         * The IANA time zone in which the filter's relative dates count from today; none is the device's own, and an unknown one is refused `invalid`.
+         */timeZone: String? = nil, 
+        /**
          * An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
          */beneath: String? = nil) {
         self.types = types
@@ -12421,6 +12494,7 @@ public struct SearchFilters: Equatable, Hashable {
         self.updatedAfter = updatedAfter
         self.updatedBefore = updatedBefore
         self.filter = filter
+        self.timeZone = timeZone
         self.beneath = beneath
     }
 
@@ -12451,6 +12525,7 @@ public struct FfiConverterTypeSearchFilters: FfiConverterRustBuffer {
                 updatedAfter: FfiConverterOptionString.read(from: &buf), 
                 updatedBefore: FfiConverterOptionString.read(from: &buf), 
                 filter: FfiConverterOptionString.read(from: &buf), 
+                timeZone: FfiConverterOptionString.read(from: &buf), 
                 beneath: FfiConverterOptionString.read(from: &buf)
         )
     }
@@ -12467,6 +12542,7 @@ public struct FfiConverterTypeSearchFilters: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.updatedAfter, into: &buf)
         FfiConverterOptionString.write(value.updatedBefore, into: &buf)
         FfiConverterOptionString.write(value.filter, into: &buf)
+        FfiConverterOptionString.write(value.timeZone, into: &buf)
         FfiConverterOptionString.write(value.beneath, into: &buf)
     }
 }
@@ -15789,7 +15865,7 @@ public func FfiConverterTypeCounted_lower(_ value: Counted) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * The span of dates a grouping of a date or datetime column counts as one.
+ * The span of dates that a grouping of a date column, or a date relative to today in a filter, counts as one.
  */
 
 public enum DateBucket: Equatable, Hashable, CaseIterable {
@@ -16708,7 +16784,12 @@ public enum FilterValue: Equatable, Hashable {
     case bool(value: Bool
     )
     /**
-     * The values of an `in` condition, each text, number or boolean.
+     * A whole day, week, month or year counted from the reader's today, `offset` units on, from -9999 to 9999.
+     */
+    case relative(unit: DateBucket, offset: Int32
+    )
+    /**
+     * The values of an `in` condition, none of them a list.
      */
     case list(values: [FilterValue]
     )
@@ -16742,7 +16823,10 @@ public struct FfiConverterTypeFilterValue: FfiConverterRustBuffer {
         case 3: return .bool(value: try FfiConverterBool.read(from: &buf)
         )
         
-        case 4: return .list(values: try FfiConverterSequenceTypeFilterValue.read(from: &buf)
+        case 4: return .relative(unit: try FfiConverterTypeDateBucket.read(from: &buf), offset: try FfiConverterInt32.read(from: &buf)
+        )
+        
+        case 5: return .list(values: try FfiConverterSequenceTypeFilterValue.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -16768,8 +16852,14 @@ public struct FfiConverterTypeFilterValue: FfiConverterRustBuffer {
             FfiConverterBool.write(value, into: &buf)
             
         
-        case let .list(values):
+        case let .relative(unit,offset):
             writeInt(&buf, Int32(4))
+            FfiConverterTypeDateBucket.write(unit, into: &buf)
+            FfiConverterInt32.write(offset, into: &buf)
+            
+        
+        case let .list(values):
+            writeInt(&buf, Int32(5))
             FfiConverterSequenceTypeFilterValue.write(values, into: &buf)
             
         }
@@ -22859,6 +22949,15 @@ public func decodeFilter(text: String)throws  -> FilterExpression  {
 })
 }
 /**
+ * The IANA name of the zone a local read counts its days in, for a request to a server to carry. None where the zone has no IANA name.
+ */
+public func deviceZoneName() -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_marfa_core_ffi_fn_func_device_zone_name($0
+    )
+})
+}
+/**
  * The expression's text in the listing grammar, refused with the server's `validation_error` where the server would refuse it.
  */
 public func encodeFilter(expression: FilterExpression)throws  -> String  {
@@ -22931,6 +23030,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_decode_filter() != 24197) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_func_device_zone_name() != 8680) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_func_encode_filter() != 15497) {
@@ -23266,16 +23368,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_core_delete_view() != 58151) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_list_in_view() != 42555) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_filter_changes_at() != 28548) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_list_in_view() != 36551) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_list_views() != 21095) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_core_search_in_view() != 16726) {
+    if (uniffi_marfa_core_ffi_checksum_method_core_search_in_view() != 49643) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_view() != 43776) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_marfa_core_ffi_checksum_method_core_view_changes_at() != 7586) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_core_view_groups() != 52650) {

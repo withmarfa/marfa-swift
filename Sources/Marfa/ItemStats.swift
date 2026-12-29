@@ -34,6 +34,8 @@ public struct ItemStatsFilters: Sendable, Hashable {
     /// An expression in the server's listing grammar; an `edge` or `backref` term requires read access to the edge type
     /// it names.
     public var filter: String?
+    /// As in ``ListFilters/timeZone``.
+    public var timeZone: TimeZone?
     /// The ID of an item to count along with its readable descendants; requires read access to `parent-of` edges.
     public var beneath: String?
     /// Whether to count readable hidden items; an exact hidden type filter also opts in to that type.
@@ -42,7 +44,8 @@ public struct ItemStatsFilters: Sendable, Hashable {
     public init(
         types: Set<String>? = nil, states: Set<ItemState>? = nil, tier: Tier? = nil,
         occurredAfter: String? = nil, occurredBefore: String? = nil, source: String? = nil, updatedAfter: String? = nil,
-        updatedBefore: String? = nil, filter: String? = nil, beneath: String? = nil, includeHidden: Bool = false
+        updatedBefore: String? = nil, filter: String? = nil, timeZone: TimeZone? = nil, beneath: String? = nil,
+        includeHidden: Bool = false
     ) {
         self.types = types
         self.states = states
@@ -53,6 +56,7 @@ public struct ItemStatsFilters: Sendable, Hashable {
         self.updatedAfter = updatedAfter
         self.updatedBefore = updatedBefore
         self.filter = filter
+        self.timeZone = timeZone
         self.beneath = beneath
         self.includeHidden = includeHidden
     }
@@ -99,6 +103,7 @@ extension Server {
             ("updated_after", filters.updatedAfter),
             ("updated_before", filters.updatedBefore),
             ("filter", filters.filter),
+            ("time_zone", try Server.timeZone(filters.timeZone, for: filters.filter)),
             ("beneath", filters.beneath),
             ("include", filters.includeHidden ? "hidden" : nil),
         ]

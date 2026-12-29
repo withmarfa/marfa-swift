@@ -159,6 +159,35 @@ struct FilterModel {
         #expect(try FilterExpression(decoding: single.encoded()) == single)
     }
 
+    @Test(arguments: [
+        (DateBucket.day, 0, "today"), (.day, -7, "today-7"), (.week, 1, "this_week+1"),
+        (.month, 9999, "this_month+9999"), (.year, -9999, "this_year-9999"),
+    ])
+    func aRelativeDateRoundTripsAloneInAListAndInAGroup(unit: DateBucket, offset: Int, word: String) throws {
+        let date = FilterValue.relative(unit: unit, offset: offset)
+        let expression = FilterExpression(conditions: [
+            Self.condition(.property("due_at"), .lte, date),
+            Self.condition(.property("due_at"), .in, .list([date, .text("2026-12-28")])),
+            .group(FilterExpression(join: .any, conditions: [Self.condition(.system(.createdAt), .neq, date)])),
+        ])
+        let text = try expression.encoded()
+        #expect(text.hasPrefix("properties.due_at lte \(word) AND"))
+        #expect(try FilterExpression(decoding: text).conditions.prefix(2) == expression.conditions.prefix(2))
+        for node in expression.conditions {
+            #expect(try FilterExpression(decoding: FilterExpression(conditions: [node]).encoded()).holdsRelativeDate)
+        }
+        let quoted = FilterExpression(conditions: [Self.condition(.property("label"), .eq, .text(word))])
+        #expect(try !FilterExpression(decoding: quoted.encoded()).holdsRelativeDate)
+    }
+
+    @Test(arguments: [-10_000, 10_000, Int.min, .max])
+    func aRelativeDateTooFarFromTodayIsRefused(offset: Int) {
+        let far = FilterExpression(conditions: [
+            Self.condition(.property("due_at"), .eq, .relative(unit: .day, offset: offset))
+        ])
+        #expect { try far.encoded() } throws: { refusal($0)?.code == "validation_error" }
+    }
+
     @Test func anInListOfFiftyIsTakenAndOfNoneOrFiftyOneIsRefused() throws {
         func expression(count: Int) -> FilterExpression {
             FilterExpression(

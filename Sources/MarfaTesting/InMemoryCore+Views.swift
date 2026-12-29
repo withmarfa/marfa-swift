@@ -246,8 +246,9 @@ extension InMemoryCore {
         ViewRow(id: item.id, version: item.version, state: item.state, settings: item.properties)
     }
 
-    func listInView(id: String, limit: UInt32?, offset: UInt32?) throws -> Listing {
-        try state.withLock { state in
+    func listInView(id: String, limit: UInt32?, offset: UInt32?, timeZone: String?) throws -> Listing {
+        _ = try Self.zone(timeZone)
+        return try state.withLock { state in
             let (view, matched) = try Self.scope(id, in: state, call: "items.list(inView:)")
             let types = state.resolvedItemTypes()
             let keys = try Self.sortKeys(view.settings)
@@ -263,10 +264,14 @@ extension InMemoryCore {
 
     // MARK: Scope
 
+    private static func notHeld(_ id: String) -> any Error {
+        Refuse.notFound(
+            "not_held", "view \(id) is not held in this working copy: pin it or hydrate with \(viewType)")
+    }
+
     static func scope(_ id: String, in state: State, call: String) throws -> (ViewRow, [Item]) {
         guard let held = state.items[id], held.state != .trashed else {
-            throw Refuse.notFound(
-                "not_held", "view \(id) is not held in this working copy: pin it or hydrate with \(viewType)")
+            throw notHeld(id)
         }
         guard held.type == viewType else { throw Refuse.invalid("\(id) is a \(held.type), not a \(viewType)") }
         let view = row(held)
@@ -371,16 +376,8 @@ extension InMemoryCore {
     // MARK: Groups
 
     func viewGroups(id: String, timeZone: String?) throws -> ViewGroups {
-        try state.withLock { state in
-            let zone: TimeZone?
-            if let timeZone {
-                guard let found = TimeZone(identifier: timeZone) else {
-                    throw Refuse.invalid("unknown time zone \"\(timeZone)\"")
-                }
-                zone = found
-            } else {
-                zone = nil
-            }
+        let zone = try Self.zone(timeZone)
+        return try state.withLock { state in
             let (view, matched) = try Self.scope(id, in: state, call: "items.groups(inView:)")
             let group = Properties.object(view.settings, "group")
             let by = group.flatMap { Properties.string($0, "by") }
@@ -413,6 +410,32 @@ extension InMemoryCore {
             }
             return ViewGroups(groups: groups, completeness: .complete)
         }
+    }
+
+    static func zone(_ name: String?) throws -> TimeZone? {
+        guard let name else { return nil }
+        // Foundation also takes names no IANA zone has, such as `PST` and `GMT+0100`, and the system's zone files lack them.
+        guard let zone = TimeZone(identifier: name),
+            FileManager.default.fileExists(atPath: "/usr/share/zoneinfo/\(name)")
+        else {
+            throw Refuse.invalid("unknown time zone \"\(name)\"")
+        }
+        return zone
+    }
+
+    func filterChangesAt(filter: String, timeZone: String?) throws -> String? {
+        throw FakeCopyError.unsupported(call: "items.filterChangesAt")
+    }
+
+    func viewChangesAt(id: String, timeZone: String?) throws -> String? {
+        guard let view = try view(id: id) else {
+            throw Self.notHeld(id)
+        }
+        if let query = Properties.object(view.settings, "query"), Properties.value(query, "filter") != nil {
+            throw FakeCopyError.unsupported(call: "items.viewChangesAt with a filter")
+        }
+        _ = try Self.zone(timeZone)
+        return nil
     }
 
     private static func values(_ group: JsonObject?, _ name: String) -> [JsonValue] {

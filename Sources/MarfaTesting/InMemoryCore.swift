@@ -157,6 +157,7 @@ final class InMemoryCore: CoreProtocol, Sendable {
 
     private func selected(_ filters: ListFilters, _ sort: Sort?) throws -> [Item] {
         if filters.filter != nil { throw FakeCopyError.unsupported(call: "items.list(filter:)") }
+        _ = try Self.zone(filters.timeZone)
         let order = try Self.order(filters, sort)
         let occurredAfter = try filters.occurredAfter.map(Checks.occurred)
         let occurredBefore = try filters.occurredBefore.map(Checks.occurred)
