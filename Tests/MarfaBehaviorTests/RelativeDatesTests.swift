@@ -205,14 +205,18 @@ struct RelativeDates {
     func aZoneWithNoIANANameIsRefused(kind: CopyKind) async throws {
         let copy = try await kind.open()
         let offset = try #require(TimeZone(secondsFromGMT: 3600))
-        let reads: [@Sendable () async throws -> Void] = [
-            { _ = try await copy.items.list(ListFilters(timeZone: offset)) },
-            { _ = try await copy.items.listIDs(ListFilters(timeZone: offset)) },
-            { _ = try await copy.search("x", filters: SearchFilters(timeZone: offset)) },
-        ]
-        for read in reads {
-            await #expect { try await read() } throws: { error in
-                if case MarfaError.invalid? = error as? MarfaError { true } else { false }
+        // Foundation takes the abbreviation, and the IANA database holds no zone of that name.
+        let abbreviation = try #require(TimeZone(identifier: "PST"))
+        for zone in [offset, abbreviation] {
+            let reads: [@Sendable () async throws -> Void] = [
+                { _ = try await copy.items.list(ListFilters(timeZone: zone)) },
+                { _ = try await copy.items.listIDs(ListFilters(timeZone: zone)) },
+                { _ = try await copy.search("x", filters: SearchFilters(timeZone: zone)) },
+            ]
+            for read in reads {
+                await #expect { try await read() } throws: { error in
+                    if case MarfaError.invalid? = error as? MarfaError { true } else { false }
+                }
             }
         }
         #expect(try await copy.items.list(ListFilters(timeZone: TimeZone(identifier: "Asia/Tokyo"))).isEmpty)

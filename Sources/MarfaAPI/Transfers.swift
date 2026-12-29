@@ -96,7 +96,7 @@ extension Server {
         }
         if options.timeZone == nil {
             let filter = try await filter(of: selection, requestTimeout: requestTimeout)
-            wire.timeZone = Self.timeZone(nil, for: filter)
+            wire.timeZone = try Self.timeZone(nil, for: filter)
         }
         return try await export(
             wire, to: destination, requestTimeout: requestTimeout, clock: .continuous, onUpdate: onUpdate)

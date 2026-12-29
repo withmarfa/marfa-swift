@@ -422,7 +422,8 @@ public struct ListFilters: Sendable, Hashable {
     public var filter: String?
     /// The zone whose today a relative date in `filter` counts from, or the device's when `nil`.
     ///
-    /// A zone with no IANA name, such as one made from an offset, is refused `invalid`.
+    /// A zone with no IANA name, such as one made from an offset, is refused `invalid`. So is a server read of a
+    /// relative date where this is `nil` and the device's zone has none.
     public var timeZone: TimeZone?
     /// An item id: that item and every item it reaches along `parent-of` edges, as far as the copy holds them.
     public var beneath: String?

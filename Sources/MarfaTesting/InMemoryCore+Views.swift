@@ -414,8 +414,10 @@ extension InMemoryCore {
 
     static func zone(_ name: String?) throws -> TimeZone? {
         guard let name else { return nil }
-        // Foundation takes the names it gives a fixed offset, such as `GMT+0100`, which no IANA zone has.
-        guard let zone = TimeZone(identifier: name), name.wholeMatch(of: /GMT[+-]\d{4,}/) == nil else {
+        // Foundation also takes names no IANA zone has, such as `PST` and `GMT+0100`, and the system's zone files lack them.
+        guard let zone = TimeZone(identifier: name),
+            FileManager.default.fileExists(atPath: "/usr/share/zoneinfo/\(name)")
+        else {
             throw Refuse.invalid("unknown time zone \"\(name)\"")
         }
         return zone
