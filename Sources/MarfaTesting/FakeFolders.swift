@@ -24,6 +24,12 @@ private struct ScriptedDirectories: FolderDirectoryReading {
 extension FakeCopy {
     /// Scripts local folder operations without opening a directory or the folder registry.
     public func folders(
+        status: @escaping @Sendable (URL) throws -> FolderStatus = { _ in
+            throw FakeCopyError.unsupported(call: "folders.status")
+        },
+        confirm: @escaping @Sendable (URL, ConfirmKind, String?) throws -> ConfirmedFolder = { _, _, _ in
+            throw FakeCopyError.unsupported(call: "folders.confirm")
+        },
         removeUnmatched: @escaping @Sendable (URL, [String]) throws -> UnmatchedRemoved = { _, _ in
             throw FakeCopyError.unsupported(call: "folders.removeUnmatched")
         },
@@ -53,12 +59,15 @@ extension FakeCopy {
         }
     ) -> some FolderFileManaging {
         ScriptedFolderFiles(
-            remove: removeUnmatched, list: keptFiles, discard: discardKept, clear: forgetKept, held: heldFiles,
-            trash: trashHeld, keep: keepHeld, recall: remembering, forgetting: forget)
+            stand: status, answer: confirm, remove: removeUnmatched, list: keptFiles, discard: discardKept,
+            clear: forgetKept, held: heldFiles, trash: trashHeld, keep: keepHeld, recall: remembering,
+            forgetting: forget)
     }
 }
 
 private struct ScriptedFolderFiles: FolderFileManaging {
+    let stand: @Sendable (URL) throws -> FolderStatus
+    let answer: @Sendable (URL, ConfirmKind, String?) throws -> ConfirmedFolder
     let remove: @Sendable (URL, [String]) throws -> UnmatchedRemoved
     let list: @Sendable (URL) throws -> [KeptFile]
     let discard: @Sendable (URL) throws -> KeptDiscarded
@@ -68,6 +77,12 @@ private struct ScriptedFolderFiles: FolderFileManaging {
     let keep: @Sendable (URL, [String], Bool) throws -> SettledHeld
     let recall: @Sendable (URL) throws -> Remembered
     let forgetting: @Sendable (Remembered) throws -> Forgotten
+
+    func status(of directory: URL) async throws -> FolderStatus { try stand(directory) }
+
+    func confirm(_ kind: ConfirmKind, shown digest: String?, in directory: URL) async throws -> ConfirmedFolder {
+        try answer(directory, kind, digest)
+    }
 
     func removeUnmatched(in directory: URL, paths: [String]) async throws -> UnmatchedRemoved {
         try remove(directory, paths)

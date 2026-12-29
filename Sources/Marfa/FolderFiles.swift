@@ -2,8 +2,10 @@
 import Foundation
 internal import MarfaCore
 
-/// The local operations on unmatched, kept and held files, and on the directories folders remember.
+/// The local operations on paused, unmatched, kept and held files, and on the directories folders remember.
 public protocol FolderFileManaging: Sendable {
+    func status(of directory: URL) async throws -> FolderStatus
+    func confirm(_ kind: ConfirmKind, shown digest: String?, in directory: URL) async throws -> ConfirmedFolder
     func removeUnmatched(in directory: URL, paths: [String]) async throws -> UnmatchedRemoved
     func keptFiles(in directory: URL) async throws -> [KeptFile]
     func discardKept(in directory: URL) async throws -> KeptDiscarded

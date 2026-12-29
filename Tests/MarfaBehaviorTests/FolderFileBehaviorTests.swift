@@ -60,6 +60,32 @@ struct FolderFileBehaviorTests {
         #expect(page.folderId == "folder" && page.under == "notes" && page.directFiles == 1 && page.totalFiles == 2)
     }
 
+    @Test func aScriptedConfirmTakesTheKindAndWhatWasShown() async throws {
+        let directory = URL(filePath: "/example")
+        let waits = Mutex(ToConfirm(kind: .removals, count: 12, digest: "twelve"))
+        let folders = WorkingCopy.fake().folders(
+            status: { dir in
+                #expect(dir == directory)
+                return FolderStatus(files: [], toConfirm: [waits.withLock { $0 }])
+            },
+            confirm: { dir, kind, digest in
+                let now = waits.withLock { $0 }
+                #expect(dir == directory && kind == now.kind)
+                guard digest == now.digest else {
+                    throw MarfaError.validation(
+                        code: "pause_changed", message: "other files wait", details: nil, server: nil)
+                }
+                return ConfirmedFolder(deleted: now.count)
+            })
+        let shown = try #require(try await folders.status(of: directory).toConfirm.first)
+        waits.withLock { $0 = ToConfirm(kind: .removals, count: 32, digest: "thirty-two") }
+        await #expect(throws: MarfaError.self) {
+            try await folders.confirm(shown.kind, shown: shown.digest, in: directory)
+        }
+        let now = try #require(try await folders.status(of: directory).toConfirm.first)
+        #expect(try await folders.confirm(now.kind, shown: now.digest, in: directory).deleted == 32)
+    }
+
     @Test(arguments: [(["stopped"], ["stopped"]), (["other"], []), ([], [])])
     func aScriptedForgetKeptAnswersForListedUnlistedAndNoPaths(paths: [String], cleared: [String]) async throws {
         let folders = WorkingCopy.fake().folders(forgetKept: { _, paths in
@@ -89,6 +115,14 @@ struct FolderFileBehaviorTests {
             #expect(FolderRegistry.isNamed)
         case .fake:
             folders = WorkingCopy.fake().folders(
+                status: { dir in
+                    #expect(dir == directory)
+                    throw MarfaError.invalid(message: "unregistered directory")
+                },
+                confirm: { dir, kind, digest in
+                    #expect(dir == directory && kind == .every && digest == nil)
+                    throw MarfaError.invalid(message: "unregistered directory")
+                },
                 removeUnmatched: { dir, paths in
                     #expect(dir == directory && paths == ["edited.md"])
                     throw MarfaError.invalid(message: "unregistered directory")
@@ -106,6 +140,12 @@ struct FolderFileBehaviorTests {
                     throw MarfaError.invalid(message: "unregistered directory")
                 })
         }
+        let read = await #expect(throws: MarfaError.self) { try await folders.status(of: directory) }
+        #expect(refusesAsNotAFolder(read))
+        let confirmed = await #expect(throws: MarfaError.self) {
+            try await folders.confirm(.every, shown: nil, in: directory)
+        }
+        #expect(refusesAsNotAFolder(confirmed))
         let removed = await #expect(throws: MarfaError.self) {
             try await folders.removeUnmatched(in: directory, paths: ["edited.md"])
         }
@@ -373,7 +413,7 @@ struct FolderFileBehaviorTests {
             ("discardKept", { _ = try await folders.discardKept(in: directory) }),
             ("forgetKept", { _ = try await folders.forgetKept(in: directory, paths: ["a.md"]) }),
             ("confirmFirstSync", { _ = try await folders.confirmFirstSync(in: directory) }),
-            ("confirmRemoval", { _ = try await folders.confirmRemoval(in: directory) }),
+            ("confirm", { _ = try await folders.confirm(.every, shown: nil, in: directory) }),
         ]
         for (call, work) in local {
             let refused = await #expect(throws: MarfaError.self, "\(call)") { try await work() }

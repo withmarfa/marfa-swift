@@ -178,13 +178,31 @@ public struct Folders: FolderFileManaging {
         return try await run(reaching: .never) { folders in try folders.confirmFirstSync(dir: dir) }
     }
 
-    /// Lets a paused large removal and a paused drop of new files go.
-    public func confirmRemoval(in directory: URL) async throws -> ConfirmedFolder {
+    /// Confirms the paused files of one kind, and leaves the other kind paused.
+    ///
+    /// Confirming a removal queues the deletes for the next sync and takes away the files whose items left elsewhere.
+    /// Confirming held new files queues them as new items.
+    ///
+    /// Pass the ``ToConfirm/digest`` of what the person saw. If other files wait by then, this changes nothing and
+    /// throws `MarfaError.validation` with the code `pause_changed`: read ``status(of:)`` and ask the person again.
+    /// Without a digest, or with ``ConfirmKind/every``, whatever waits is confirmed.
+    ///
+    /// Throws `MarfaError.firstSyncWaiting` while the first sync waits, and ``MarfaError/syncPaused(message:)`` while
+    /// the folder's sync is paused.
+    public func confirm(
+        _ kind: ConfirmKind, shown digest: String?, in directory: URL
+    ) async throws -> ConfirmedFolder {
         let dir = directory.path(percentEncoded: false)
-        return ConfirmedFolder(try await run(reaching: .never) { folders in try folders.confirm(dir: dir) })
+        return ConfirmedFolder(
+            try await run(reaching: .never) { folders in
+                try folders.confirm(dir: dir, kind: kind.core, digest: digest)
+            })
     }
 
     /// Cancels a paused large removal: files gone from the disk are written back.
+    ///
+    /// Reads the directory first, so a file that is already back keeps its item. A file that moved to another folder on
+    /// this Mac is left out until that folder has taken it.
     public func restoreRemoval(in directory: URL) async throws -> RestoredRemoval {
         let dir = directory.path(percentEncoded: false)
         return RestoredRemoval(try await run { folders in try folders.restore(dir: dir) })
@@ -550,8 +568,12 @@ public enum StorageCause: Sendable, Hashable {
 public struct FolderStatus: Sendable, Hashable {
     public var directories: [FlaggedFile]
     public var files: [FileStatus]
-    /// A large removal or drop of new files waiting for `confirmRemoval(in:)`.
+    /// A large removal or drop of new files, held until the person confirms it.
     public var paused: FolderPaused
+    /// What waits for ``Folders/confirm(_:shown:in:)``, with one entry for each kind.
+    ///
+    /// Files a confirm could not decide yet are in ``paused`` alone, and the next sync decides them.
+    public var toConfirm: [ToConfirm]
     /// Set while the first sync waits for `confirmFirstSync(in:)`.
     public var firstSync: WaitingFirstSync?
     /// Paused with ``Folders/pause(_:)``, which is not `paused`.
@@ -566,12 +588,14 @@ public struct FolderStatus: Sendable, Hashable {
     public var fingerprintsWithheld: Bool
 
     public init(
-        files: [FileStatus], directories: [FlaggedFile] = [], paused: FolderPaused = FolderPaused(),
+        files: [FileStatus], directories: [FlaggedFile] = [], toConfirm: [ToConfirm] = [],
+        paused: FolderPaused = FolderPaused(),
         firstSync: WaitingFirstSync? = nil, syncPaused: Bool = false, unwatched: UInt64 = 0,
         unavailable: Bool = false, fingerprintsWithheld: Bool = false
     ) {
         self.directories = directories
         self.files = files
+        self.toConfirm = toConfirm
         self.paused = paused
         self.firstSync = firstSync
         self.syncPaused = syncPaused
@@ -583,6 +607,7 @@ public struct FolderStatus: Sendable, Hashable {
     init(_ core: MarfaCore.FolderStatus) {
         self.init(
             files: core.files.map(FileStatus.init), directories: core.directories.map(FlaggedFile.init),
+            toConfirm: core.toConfirm.map(ToConfirm.init),
             paused: FolderPaused(core.paused), firstSync: core.firstSync.map(WaitingFirstSync.init),
             syncPaused: core.syncPaused, unwatched: core.unwatched, unavailable: core.unavailable,
             fingerprintsWithheld: core.fingerprintsWithheld)
@@ -677,6 +702,52 @@ public struct FolderPaused: Sendable, Hashable {
     init(_ core: MarfaCore.FolderPaused) {
         self.init(
             disk: core.disk, pull: core.pull, additions: core.additions, outsideQuery: core.outsideQuery)
+    }
+}
+
+/// Which paused files ``Folders/confirm(_:shown:in:)`` confirms.
+public enum ConfirmKind: Sendable, Hashable {
+    /// Files gone from the disk, and files left in place whose items left the folder's query elsewhere.
+    case removals
+    /// New files held back for exceeding the addition threshold.
+    case additions
+    /// Both. No ``ToConfirm`` has it.
+    case every
+
+    init(_ core: MarfaCore.ConfirmKind) {
+        switch core {
+        case .removals: self = .removals
+        case .additions: self = .additions
+        case .every: self = .every
+        }
+    }
+
+    var core: MarfaCore.ConfirmKind {
+        switch self {
+        case .removals: .removals
+        case .additions: .additions
+        case .every: .every
+        }
+    }
+}
+
+/// The paused files of one kind that wait for the person to confirm them.
+public struct ToConfirm: Sendable, Hashable {
+    public var kind: ConfirmKind
+    public var count: UInt64
+    /// Stands for exactly these files.
+    ///
+    /// Opaque: pass it to ``Folders/confirm(_:shown:in:)`` unchanged.
+    public var digest: String
+
+    public init(kind: ConfirmKind, count: UInt64, digest: String) {
+        self.kind = kind
+        self.count = count
+        self.digest = digest
+    }
+
+    init(_ core: MarfaCore.ToConfirm) {
+        self.init(kind: ConfirmKind(core.kind), count: core.count, digest: core.digest)
     }
 }
 
@@ -919,7 +990,7 @@ public struct FlaggedFile: Sendable, Hashable {
     }
 }
 
-/// What confirming a paused removal and a paused drop of new files did.
+/// What confirming paused files did.
 public struct ConfirmedFolder: Sendable, Hashable {
     /// Deletes queued for the next sync.
     public let deleted: UInt64
@@ -934,13 +1005,22 @@ public struct ConfirmedFolder: Sendable, Hashable {
     /// Paused files the volume could not take away safely; they stay paused.
     public let refused: [UnsureFile]
 
+    public init(
+        deleted: UInt64 = 0, moved: UInt64 = 0, removed: UInt64 = 0, added: UInt64 = 0, unsure: [UnsureFile] = [],
+        refused: [UnsureFile] = []
+    ) {
+        self.deleted = deleted
+        self.moved = moved
+        self.removed = removed
+        self.added = added
+        self.unsure = unsure
+        self.refused = refused
+    }
+
     init(_ core: MarfaCore.ConfirmedFolder) {
-        deleted = core.deleted
-        moved = core.moved
-        removed = core.removed
-        added = core.added
-        unsure = core.unsure.map(UnsureFile.init)
-        refused = core.refused.map(UnsureFile.init)
+        self.init(
+            deleted: core.deleted, moved: core.moved, removed: core.removed, added: core.added,
+            unsure: core.unsure.map(UnsureFile.init), refused: core.refused.map(UnsureFile.init))
     }
 }
 
