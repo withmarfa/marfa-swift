@@ -1053,6 +1053,10 @@ public struct UnsureFile: Sendable, Hashable {
 /// What cancelling a paused removal did.
 public struct RestoredRemoval: Sendable, Hashable {
     public let putBack: UInt64
+    /// Files that could not be written back, each with the reason.
+    ///
+    /// Every later sync tries each again.
+    public let notWrittenBack: [FlaggedFile]
     /// Files that moved to another folder on this Mac, which has yet to take them.
     ///
     /// Each reason names that folder. A later sync writes each here once that folder has taken it.
@@ -1067,6 +1071,7 @@ public struct RestoredRemoval: Sendable, Hashable {
 
     init(_ core: MarfaCore.RestoredRemoval) {
         putBack = core.putBack
+        notWrittenBack = core.notWrittenBack.map(FlaggedFile.init)
         moved = core.moved.map(UnsureFile.init)
         unsure = core.unsure.map(UnsureFile.init)
         restored = core.restored
