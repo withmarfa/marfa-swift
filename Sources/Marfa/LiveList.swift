@@ -27,7 +27,7 @@ package struct LiveListReads: Sendable {
 ///
 /// On a copy update it asks the copy only about the items the update names, however long the list is: whether the list
 /// holds each one now, and beside which IDs. It then reads again the held rows among them. An update that names only
-/// items the list neither held nor gains reads no row and redraws nothing.
+/// items the list neither held nor gains reads no row and redraws nothing, unless the types changed.
 ///
 /// It reads every ID again where that can't settle the list: an item lands past the first 100 IDs, other than at the
 /// end or where it was; more than about 300 items changed at once; one item's change can move another, as a parent's can

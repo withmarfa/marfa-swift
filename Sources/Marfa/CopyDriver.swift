@@ -963,7 +963,7 @@ public final class CopyDriver: Sendable {
     ///
     /// Writes through the driver still queue. ``sendNow()`` and ``catchUpNow()`` do nothing meanwhile, and platform
     /// signals are ignored. ``close()`` and signing out still work, and a sign-out the app answers `sendFirst` drains,
-    /// after finishing a copy that a stopped download left stale.
+    /// after downloading a stale copy again.
     ///
     /// Holds nest: each call needs its own ``resume()``. Called from `afterDrain`, it does not wait for that drain.
     public func hold() async {
