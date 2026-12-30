@@ -33,7 +33,8 @@ extension CopyDriver {
     public enum SignOutDecision: Sendable, Hashable {
         /// Send them now, then ask again about any the server did not take.
         ///
-        /// The drain runs even while the driver is held, and `afterDrain` gets its report.
+        /// A copy that is not whole is filled first, since only a whole one sends; cancel the sign-out's task to stop
+        /// that. The drain runs even while the driver is held, and `afterDrain` gets its report.
         case sendFirst
         /// Take the named writes out of the queue and keep the rest in the store.
         ///
@@ -106,6 +107,9 @@ extension CopyDriver {
     /// The driver takes no write from the app meanwhile, except while `savingText` runs, which is where an app saves
     /// text a person is still typing through ``update(_:_:)``. A `savingText` that throws stops the sign-out with the
     /// driver still running.
+    ///
+    /// The driver starts no fill by itself meanwhile and stops one it had started, which goes on if the person stays
+    /// signed in.
     ///
     /// After ``SignOutDecision/keepStore`` or ``SignOutDecision/removeStore`` another round runs, and the app is asked
     /// again if any write stands differently from what it was shown. Then the copy closes and `authorization` signs out,

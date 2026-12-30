@@ -78,7 +78,8 @@ struct ADownloadAgain {
         let made = try #require(created.itemId)
         let edited = try await copy.items.updateAsRead(made, Edit(properties: ["title": "edited here"], baseVersion: 0))
         whole.script.set("/items/held", [.invalid])
-        whole.script.set("/items", [.refused])
+        // Refused each time, so each write shows what was carried through.
+        whole.script.set("POST /items", [.refused])
         _ = try await copy.queue.drain()
         let before = try await copy.queue.all()
         #expect(before.map(\.id) == [refused.id, created.id, edited.id])
@@ -91,9 +92,8 @@ struct ADownloadAgain {
         #expect(standings[created.id] == .waitsForSignIn)
 
         let (gate, download, driver) = try await Self.paused(whole)
-        #expect(try await copy.queue.all() == before, "a download that has begun changed the queue")
-        // The server refuses the key again once the download is over, so each write shows what was carried through.
-        whole.script.set("/items", [.page(["arrived"]), .refused])
+        let begun = try await copy.queue.all().map(Carried.init)
+        #expect(begun == before.map(Carried.init), "a download that has begun changed the queue")
         gate.release()
         try await bounded("the download") { try await download.value }
 
@@ -157,12 +157,12 @@ struct ADownloadAgain {
         let clock = ManualClock()
         let (gate, download, driver) = try await Self.paused(whole, clock: clock)
         download.cancel()
-        gate.release()
         await #expect {
             try await bounded("the canceled download") { try await download.value }
         } throws: { error in
             if case .canceled? = error as? MarfaError { true } else { false }
         }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .stale)
         #expect(try await whole.copy.items.get("gone") != nil)
 
@@ -187,8 +187,8 @@ struct ADownloadAgain {
             try await $0.hydrate(CopyHydration(types: ["*"], tier: .library))
         }
         fill.cancel()
-        gate.release()
         await #expect(throws: MarfaError.self) { try await bounded("the canceled fill") { try await fill.value } }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .inProgress)
         whole.script.set("/items", [.page(["arrived"])])
         try await eventually("the driver waits to carry on") { clock.waiting > 0 }
@@ -255,8 +255,8 @@ struct ADownloadAgain {
         let (gate, download, driver) = try await paused(whole)
         _ = try await driver.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
         download.cancel()
-        gate.release()
         await #expect(throws: Marfa.MarfaError.self) { try await download.value }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .stale)
         if held { await driver.hold() }
         return driver
@@ -281,7 +281,7 @@ struct ADownloadAgain {
         defer { whole.server.stop() }
         let driver = try await Self.stale(whole, held: true)
         let count = { (request: String) in whole.server.log.all.count { $0.hasPrefix(request) } }
-        let pages = count("GET /items?")
+        let pages = count("GET /items?tier=")
         let gate = HydrationScript.Gate()
         whole.script.set("/items", [.page(["arrived"]).waiting(on: gate)])
         try driver.beginSigningOut()
@@ -298,11 +298,12 @@ struct ADownloadAgain {
             if case .closed? = $0 as? Marfa.MarfaError { true } else { false }
         }
         driver.resume()
+        whole.script.set("/items", [.page(["arrived"])])
         gate.release()
         try await bounded("the sending") { await sending.value }
 
         #expect(try await whole.copy.status().hydration == .complete)
-        #expect(count("GET /items?") == pages + 1)
+        #expect(count("GET /items?tier=") == pages + 1)
         #expect(count("PATCH /items/held?") == 1)
         driver.endSigningOut()
         await driver.close()

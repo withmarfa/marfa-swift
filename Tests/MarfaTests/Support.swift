@@ -731,7 +731,7 @@ struct LocalServer: Sendable {
         return (200, "application/json", #"{"data":[],"next_cursor":null}"#)
     }
 
-    // `headers` go with a read only: a write's answer carries no proof of reach.
+    // `headers` go with a read only, the bulk read by POST included: a write's answer carries no proof of reach.
     static func start(
         contract: Int,
         headers: String = "x-marfa-reach: \(LocalServer.reach)\r\ncache-control: no-store\r\n",
@@ -778,7 +778,7 @@ struct LocalServer: Sendable {
                     let redirect = redirects[path].map { "location: \($0.absoluteString)\r\n" } ?? ""
                     let response = Data(
                         ("HTTP/1.1 \(status) Answered\r\ncontent-type: \(type)\r\nx-marfa-contract: \(contract)\r\n"
-                            + redirect + (method == "GET" ? headers : "")
+                            + redirect + (method == "GET" || path == "/items/bulk-get" ? headers : "")
                             + "content-length: \(body.utf8.count)\r\nconnection: close\r\n\r\n\(body)").utf8)
                     connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
                 }

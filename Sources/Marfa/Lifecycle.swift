@@ -269,6 +269,7 @@ final class Lifecycle: Sendable {
     private let pace: Pace
     private let clock: Feed.RefillClock
     private let state = Mutex(State())
+    private let keyChanging = Mutex<(@Sendable () -> Void)?>(nil)
 
     #if DEBUG
     // Hooks that let a test hold the moment named: after a run starts, when a drain's result arrives, and when a
@@ -1029,6 +1030,9 @@ final class Lifecycle: Sendable {
 
     // MARK: Key changes and closing
 
+    // Run once the copy refuses calls for a new key, which waits for the calls already running.
+    func onKeyChange(_ hook: @escaping @Sendable () -> Void) { keyChanging.withLock { $0 = hook } }
+
     func keyWillChange() {
         locked { state in
             state.keyChanging = true
@@ -1036,6 +1040,7 @@ final class Lifecycle: Sendable {
             cancelRetry(&state)
             cancelDrain(&state)
         }
+        keyChanging.withLock { $0 }?()
     }
 
     func keyReplaced() {
