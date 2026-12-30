@@ -157,12 +157,12 @@ struct ADownloadAgain {
         let clock = ManualClock()
         let (gate, download, driver) = try await Self.paused(whole, clock: clock)
         download.cancel()
-        gate.release()
         await #expect {
             try await bounded("the canceled download") { try await download.value }
         } throws: { error in
             if case .canceled? = error as? MarfaError { true } else { false }
         }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .stale)
         #expect(try await whole.copy.items.get("gone") != nil)
 
@@ -187,8 +187,8 @@ struct ADownloadAgain {
             try await $0.hydrate(CopyHydration(types: ["*"], tier: .library))
         }
         fill.cancel()
-        gate.release()
         await #expect(throws: MarfaError.self) { try await bounded("the canceled fill") { try await fill.value } }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .inProgress)
         whole.script.set("/items", [.page(["arrived"])])
         try await eventually("the driver waits to carry on") { clock.waiting > 0 }
@@ -255,8 +255,8 @@ struct ADownloadAgain {
         let (gate, download, driver) = try await paused(whole)
         _ = try await driver.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
         download.cancel()
-        gate.release()
         await #expect(throws: Marfa.MarfaError.self) { try await download.value }
+        gate.release()
         #expect(try await whole.copy.status().hydration == .stale)
         if held { await driver.hold() }
         return driver
@@ -281,7 +281,7 @@ struct ADownloadAgain {
         defer { whole.server.stop() }
         let driver = try await Self.stale(whole, held: true)
         let count = { (request: String) in whole.server.log.all.count { $0.hasPrefix(request) } }
-        let pages = count("GET /items?")
+        let pages = count("GET /items?tier=")
         let gate = HydrationScript.Gate()
         whole.script.set("/items", [.page(["arrived"]).waiting(on: gate)])
         try driver.beginSigningOut()
@@ -298,11 +298,12 @@ struct ADownloadAgain {
             if case .closed? = $0 as? Marfa.MarfaError { true } else { false }
         }
         driver.resume()
+        whole.script.set("/items", [.page(["arrived"])])
         gate.release()
         try await bounded("the sending") { await sending.value }
 
         #expect(try await whole.copy.status().hydration == .complete)
-        #expect(count("GET /items?") == pages + 1)
+        #expect(count("GET /items?tier=") == pages + 1)
         #expect(count("PATCH /items/held?") == 1)
         driver.endSigningOut()
         await driver.close()

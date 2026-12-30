@@ -5,16 +5,17 @@ import Testing
 
 @testable import Marfa
 
-@Suite(.timeLimit(.minutes(1)))
+// One at a time: each holds a server thread at its gate for as long as it runs.
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct ACopyDriversOwnFill {
     typealias Gate = HydrationScript.Gate
     typealias Carried = ADownloadAgain.Carried
 
     enum Kind: CaseIterable { case first, refill }
 
-    // A driver that fills its copy by itself, held open by the server at a page after `held`, with writes waiting. The
-    // copy is empty before a `first` fill. Before a `refill` it is stale from a canceled download, with an item pinned
-    // and an upload waiting.
+    // A driver that fills its copy by itself, held open by the server at a page after `held`, with an edit and an upload
+    // waiting. The copy is empty before a `first` fill. Before a `refill` it is stale from a canceled download, with an
+    // item pinned.
     struct Filling {
         let kind: Kind
         let script = HydrationScript()
@@ -38,47 +39,58 @@ struct ACopyDriversOwnFill {
         init(_ kind: Kind) async throws {
             self.kind = kind
             server = try await script.start()
+            script.set(
+                "/types",
+                [
+                    .json(
+                        #"{"data":[{"id":"core.note","display_hints":{"title_field":"title"},"fields":{"title":{"type":"string"}}},{"id":"core.file","display_hints":{},"fields":{"blob_ref":{"type":"string"},"title":{"type":"string"},"filename":{"type":"string"},"mime_type":{"type":"string"},"size_bytes":{"type":"number"}}}],"next_cursor":null}"#
+                    )
+                ])
             copy = try await WorkingCopy.open(store: store, server: try Server(url: server.url, key: "test"))
             switch kind {
             case .first:
                 script.set("/items", [.page(["held"], next: "next"), .page(["arrived"]).waiting(on: gate)])
                 driver = ADownloadAgain.driver(copy, clock: clock)
             case .refill:
-                script.set(
-                    "/types",
-                    [
-                        .json(
-                            #"{"data":[{"id":"core.note","display_hints":{"title_field":"title"},"fields":{"title":{"type":"string"}}},{"id":"core.file","display_hints":{},"fields":{"blob_ref":{"type":"string"},"title":{"type":"string"},"filename":{"type":"string"},"mime_type":{"type":"string"},"size_bytes":{"type":"number"}}}],"next_cursor":null}"#
-                        )
-                    ])
                 script.set("/items", [.page(["held", "gone"])])
                 _ = try await copy.hydrate(types: ["*"], tier: .library)
                 script.set("/items/pinned", [.item("pinned")])
                 script.set("/items/bulk-get", [.bulk("pinned")])
                 _ = try await copy.pin("pinned")
-                let file = TestRun.folder.appending(path: "upload-\(UUID()).txt")
-                try Data("waiting".utf8).write(to: file)
-                _ = try await copy.items.addFile(file)
                 let whole = ADownloadAgain.Whole(script: script, server: server, copy: copy)
                 let (downloading, download, driver) = try await ADownloadAgain.paused(whole, clock: clock)
                 self.driver = driver
                 download.cancel()
-                downloading.release()
                 await #expect(throws: MarfaError.self) { try await download.value }
+                downloading.release()
                 script.set("/items", [.page(["more"], next: "later"), .page(["arrived"]).waiting(on: gate)])
-                try await eventually("the driver waits to carry on") { [clock] in clock.waiting > 0 }
-                clock.advance(by: ACopyDriver.pace.firstHydrationWait)
             }
-            for await _ in gate.entries { break }
+            try await Self.waitedOut(clock, until: "the page is asked for") { [gate] in gate.entered.withLock { $0 } }
             // The page after is asked for before the one that came is written.
             let arrived = kind == .first ? "held" : "more"
             try await eventually("the page before is held") { [copy] in
                 (try? await copy.items.get(arrived)) != nil
             }
             _ = try await driver.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
-            _ = try await driver.write { try await $0.items.create(Draft(type: "core.note")) }
+            let file = TestRun.folder.appending(path: "upload-\(UUID()).txt")
+            try Data("waiting".utf8).write(to: file)
+            _ = try await driver.write { try await $0.items.addFile(file) }
             queued = try await copy.queue.all().map(Carried.init)
-            try #require(queued.count == (kind == .first ? 2 : 4))
+            try #require(queued.count == 3)
+        }
+
+        // Moves the clock at every look, since a waiting drain and a waiting fill look the same to it.
+        static func waitedOut(
+            _ clock: ManualClock, until what: String, _ condition: () async throws -> Bool
+        ) async throws {
+            try await eventually(what) {
+                clock.advance(by: ACopyDriver.pace.firstHydrationWait)
+                return try await condition()
+            }
+        }
+
+        func waitedOutUntilWhole() async throws {
+            try await Self.waitedOut(clock, until: "whole") { try await copy.status().hydration == .complete }
         }
 
         func reopened() async throws -> WorkingCopy {
@@ -131,7 +143,8 @@ struct ACopyDriversOwnFill {
         let result = try await bounded("the sign-out", within: 5) {
             try await filling.driver.signOut(store: filling.store, using: nil) { _ in .keepStore }
         }
-        #expect(result == .signedOut(unsent: filling.queued.count, discarded: 0, storeRemoved: false, authorization: nil))
+        let unsent = filling.queued.count
+        #expect(result == .signedOut(unsent: unsent, discarded: 0, storeRemoved: false, authorization: nil))
         let copy = try await filling.reopened()
         try await filling.expectNothingLost(in: copy)
         await copy.close()
@@ -170,9 +183,9 @@ struct ACopyDriversOwnFill {
         let copy = try await WorkingCopy.open(store: store, server: try Server(url: server.url, key: "test"))
         let clock = ManualClock()
         let driver = ADownloadAgain.driver(copy, clock: clock)
-        try await eventually("a retry is armed") { clock.waiting > 0 }
-        _ = try await driver.write { try await $0.items.create(Draft(type: "core.note")) }
         let pages = { @Sendable in server.log.all.count { $0.hasPrefix("GET /items?") } }
+        try await eventually("a retry is armed") { pages() > 0 && clock.waiting > 0 }
+        _ = try await driver.write { try await $0.items.create(Draft(type: "core.note")) }
         let before = pages()
         script.set("/items", [.page(["held"])])
         let result = try await driver.signOut(store: store, using: nil) { _ in
@@ -217,6 +230,7 @@ struct ACopyDriversOwnFill {
         await #expect(throws: MarfaError.self) {
             try await filling.driver.use(try Server(url: #require(URL(string: "http://127.0.0.1:1")), key: "new"))
         }
+        filling.script.set("/items", [.page(["arrived"])])
         filling.gate.release()
         try await eventually("whole") { try await filling.copy.status().hydration == .complete }
         #expect(filling.pages.count == pages)
@@ -233,10 +247,7 @@ struct ACopyDriversOwnFill {
         let server = try Server(url: filling.server.url, key: "new")
         try await bounded("the new sign-in", within: 5) { try await filling.driver.use(server) }
         // The refused fill is a failure, which the driver waits out.
-        try await eventually("whole") {
-            filling.clock.advance(by: ACopyDriver.pace.firstHydrationWait)
-            return try await filling.copy.status().hydration == .complete
-        }
+        try await filling.waitedOutUntilWhole()
         #expect(!filling.pages.dropFirst(pages).contains { $0.contains("cursor=") })
         #expect(try await filling.copy.items.get("other") != nil)
         #expect(try await filling.copy.items.get("gone") == nil)
@@ -285,9 +296,7 @@ struct ACopyDriversOwnFill {
         try await filling.expectNothingLost(in: filling.copy)
 
         filling.script.set("/items", [.page(["arrived"])])
-        try await eventually("the driver waits to carry on") { filling.clock.waiting > 0 }
-        filling.clock.advance(by: ACopyDriver.pace.firstHydrationWait)
-        try await eventually("whole") { try await filling.copy.status().hydration == .complete }
+        try await filling.waitedOutUntilWhole()
         await filling.driver.close()
     }
 
@@ -295,13 +304,13 @@ struct ACopyDriversOwnFill {
         for _ in 0..<5 {
             let filling = try await Filling(.first)
             defer { filling.end() }
+            filling.script.set("/items", [.page(["arrived"])])
             async let closed: Void = filling.driver.close()
             filling.gate.release()
             await closed
 
             let copy = try await filling.reopened()
             #expect(try await copy.queue.all().map(\.id) == filling.queued.map(\.id))
-            filling.script.set("/items", [.page(["arrived"])])
             let driver = ADownloadAgain.driver(copy)
             try await eventually("whole") { try await copy.status().hydration == .complete }
             #expect(try await copy.items.get("arrived") != nil)

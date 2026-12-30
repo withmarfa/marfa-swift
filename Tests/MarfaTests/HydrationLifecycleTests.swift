@@ -349,7 +349,6 @@ final class HydrationScript: Sendable {
             case "/keys/current": return Response.json(#"{"type_permissions":{"*":"write"}}"#).answer
             case "/items/stats": return Response.json(#"{"core.note":2}"#).answer
             case "/events": return Response.stream(cursor: "10").answer
-            case "/items/bulk-get": return Response.json(#"{"data":[],"metadata":[],"listed":[]}"#).answer
             case "/edge-types": return Response.json(#"{"data":[],"next_cursor":null}"#).answer
             default: return (404, "application/json", #"{"error":{"code":"not_found","message":"unscripted"}}"#)
             }
