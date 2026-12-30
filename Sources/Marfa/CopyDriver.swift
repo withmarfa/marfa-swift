@@ -678,8 +678,8 @@ public final class CopyDriver: Sendable {
                 if let hydration { state.hydration = hydration }
                 state.hydrating.attempts = 0
                 state.hydrating.notBefore = clock.now + pace.firstHydrationWait
-            // Stopped by the driver, which carries on from there without a wait.
-            case .failure where own && canceled: break
+            // Stopped by the driver, or with the sign-out it ran for: the driver carries on from there without a wait.
+            case .failure where canceled && (own || state.signingOut): break
             case .failure(let error):
                 let refusal = error as? MarfaError
                 if refusal?.isKeyRefusal == true {
@@ -714,8 +714,8 @@ public final class CopyDriver: Sendable {
 
     /// Gives the copy a new sign-in or key, as ``WorkingCopy/use(_:)`` does, and starts hydrating and draining again.
     ///
-    /// A fill the driver started by itself stops and goes on with the new key. One the app called ends first, unless
-    /// its task is canceled.
+    /// A fill the driver started by itself stops, as ``close()`` says, and goes on with the new key. One the app called,
+    /// or a sign-out that sends first, ends first, unless its task is canceled.
     public func use(_ server: Server) async throws {
         try await copy.use(server)
         let refusalMoved = state.withLock { state -> Bool in
@@ -879,7 +879,9 @@ public final class CopyDriver: Sendable {
     func drainForSignOut() async {
         // The core refuses to drain a copy that is not whole, and the driver fills none by itself meanwhile.
         await waitUntil { !$0.hydrating.running }
-        if (try? await copy.status().hydration) != .complete { try? await hydrate(adopting: nil, evenHeld: true) }
+        if let held = try? await copy.status().hydration, held != .complete {
+            try? await hydrate(adopting: nil, evenHeld: true)
+        }
         await waitUntil { state in
             guard !state.draining.running, !state.hydrating.downloading else { return false }
             state.draining.running = true
@@ -962,13 +964,16 @@ public final class CopyDriver: Sendable {
     /// It returns once a running drain, with its `afterDrain`, and a running fill have ended, and the driver's
     /// ``WorkingCopy/updates()`` sequence is released; the copy stops following once the app releases its own too.
     ///
+    /// A fill the driver started by itself stops, as ``close()`` says, and ``resume()`` carries it on. Until then a copy
+    /// that was filling is not whole. One the app called ends first, unless its task is canceled.
+    ///
     /// Writes through the driver still queue. ``sendNow()`` and ``catchUpNow()`` do nothing meanwhile, and platform
     /// signals are ignored. ``close()`` and signing out still work, and a sign-out the app answers `sendFirst` drains,
     /// after finishing a copy that is not whole.
     ///
     /// Holds nest: each call needs its own ``resume()``. Called from `afterDrain`, it does not wait for that drain.
     public func hold() async {
-        let (following, retry) = state.withLock { state -> (Task<Void, Never>?, Task<Void, Never>?) in
+        let (following, retry, own) = state.withLock { state in
             state.holds += 1
             state.draining.timer?.cancel()
             state.draining.timer = nil
@@ -977,8 +982,9 @@ public final class CopyDriver: Sendable {
                 state.hydrating.retry = nil
                 state.hydrating.retryAt = nil
             }
-            return (state.following, state.hydrating.retry)
+            return (state.following, state.hydrating.retry, state.hydrating.own)
         }
+        own?.cancel()
         retry?.cancel()
         following?.cancel()
         await following?.value
@@ -1077,8 +1083,9 @@ public final class CopyDriver: Sendable {
     /// A drain already running ends first, running again only for writes made through the driver meanwhile. A call made
     /// while another is closing waits for it.
     ///
-    /// A fill the driver started by itself stops, and the next driver over the store carries it on. One the app called
-    /// ends first, unless its task is canceled.
+    /// A fill the driver started by itself stops, and the next driver over the store carries it on. It stops once the
+    /// server has answered the requests under way, which are several as a fill starts; canceling this call does not
+    /// shorten that. A fill the app called, or a sign-out that sends first, ends first, unless its task is canceled.
     ///
     /// Called from `afterDrain`, it starts the close and returns before the copy is closed, since the close waits for
     /// the drain running the hook.

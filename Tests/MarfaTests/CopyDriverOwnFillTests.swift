@@ -137,6 +137,23 @@ struct ACopyDriversOwnFill {
     }
 
     @Test(arguments: Kind.allCases)
+    func holdingStopsItAndResumingCarriesItOnAtOnce(_ kind: Kind) async throws {
+        let filling = try await Filling(kind)
+        defer { filling.end() }
+        try await bounded("the hold", within: 5) { await filling.driver.hold() }
+        try await filling.expectNothingLost(in: filling.copy)
+        let pages = filling.pages.count
+        filling.script.set("/items", [.page(["arrived"])])
+        filling.clock.advance(by: .seconds(600))
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(filling.pages.count == pages, "filled while held")
+
+        filling.driver.resume()
+        try await filling.expectCarriedOn(in: filling.copy, after: pages)
+        await filling.driver.close()
+    }
+
+    @Test(arguments: Kind.allCases)
     func signingOutStopsItAndKeepsTheStore(_ kind: Kind) async throws {
         let filling = try await Filling(kind)
         defer { filling.end() }
@@ -300,7 +317,8 @@ struct ACopyDriversOwnFill {
         try await filling.expectNothingLost(in: filling.copy)
 
         filling.script.set("/items", [.page(["arrived"])])
-        try await filling.waitedOutUntilWhole()
+        // No clock moves here, so the driver carries on at once.
+        try await eventually("whole") { try await filling.copy.status().hydration == .complete }
         await filling.driver.close()
     }
 
