@@ -17041,7 +17041,7 @@ extension Components {
                 ])
             }
         }
-        /// A removal waits to be confirmed when it takes more than `files` files and more than `fraction` of the folder's files, or more than `ceiling` files. Each scan or pull is judged on the files it removes.
+        /// A removal waits to be confirmed when it takes more than `files` files and more than `fraction` of the folder's files, or more than `ceiling` files. Each scan or pull is judged on the files it removes. While a removal waits, each later one waits with it, and raising the threshold doesn't release it.
         ///
         /// - Remark: Generated from `#/components/schemas/FolderRemovalThreshold`.
         public struct FolderRemovalThreshold: Codable, Hashable, Sendable {
@@ -22901,7 +22901,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/cursor_fingerprint`.
             public var cursorFingerprint: Components.Schemas.MarfaNullableMarfaInline102ad6a91c271012?
-            /// Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if you sent `none` or the log no longer holds that event, so Marfa compared nothing.
+            /// Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if Marfa compared nothing, because you sent `none` or it no longer has that event's fingerprint.
             ///
             /// - Remark: Generated from `#/components/schemas/StreamCursorFrame/resume_checked`.
             public var resumeChecked: Swift.Bool?
@@ -22919,7 +22919,7 @@ extension Components {
             ///   - eventType: The frame's name, which is also its `event:`.
             ///   - cursor: The ID of the latest event in the log, or `0` if it's empty. Read state after this frame, and you can resume from this ID without missing a change.
             ///   - cursorFingerprint: Only if you sent `X-Marfa-Cursor-Fingerprint`: the `event_fingerprint` of the event at `cursor`, or `null` if the log holds none there. To resume from `cursor`, send it as `X-Marfa-Cursor-Fingerprint`.
-            ///   - resumeChecked: Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if you sent `none` or the log no longer holds that event, so Marfa compared nothing.
+            ///   - resumeChecked: Only on a stream resumed with `X-Marfa-Cursor-Fingerprint`: `true` if Marfa compared the fingerprint with the event at your cursor, and `false` if Marfa compared nothing, because you sent `none` or it no longer has that event's fingerprint.
             ///   - instanceId: Only on a copy stream: the instance's ID, as `GET /` returns it.
             ///   - reach: Only on a copy stream: the reach to send as `X-Marfa-Reach`, to resume or to read the working copy's data.
             public init(
