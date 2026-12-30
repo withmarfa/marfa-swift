@@ -349,7 +349,7 @@ final class HydrationScript: Sendable {
             case "/keys/current": return Response.json(#"{"type_permissions":{"*":"write"}}"#).answer
             case "/items/stats": return Response.json(#"{"core.note":2}"#).answer
             case "/events": return Response.stream(cursor: "10").answer
-            case "/items/bulk-get": return Response.json(#"{"items":[],"metadata":[],"listed":[]}"#).answer
+            case "/items/bulk-get": return Response.json(#"{"data":[],"metadata":[],"listed":[]}"#).answer
             case "/edge-types": return Response.json(#"{"data":[],"next_cursor":null}"#).answer
             default: return (404, "application/json", #"{"error":{"code":"not_found","message":"unscripted"}}"#)
             }
@@ -364,10 +364,20 @@ final class HydrationScript: Sendable {
 
         static func json(_ body: String) -> Self { Self(answer: (200, "application/json", body)) }
 
+        private static func row(_ id: String) -> String {
+            #"{"id":"\#(id)","type":"core.note","properties":{"title":"\#(id)"},"state":"active","tier":"library","version":1,"schema_version":1,"source":"test","occurred_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","last_activity_at":"2026-01-01T00:00:00Z"}"#
+        }
+
+        static func item(_ id: String) -> Self {
+            .json(#"{"item":\#(row(id)),"metadata":{"tags":[]},"listed":true}"#)
+        }
+
+        static func bulk(_ id: String) -> Self {
+            .json(#"{"data":[\#(row(id))],"metadata":[{"item_id":"\#(id)","tags":[]}],"listed":[true]}"#)
+        }
+
         static func page(_ ids: [String], next: String? = nil) -> Self {
-            let rows = ids.map { id in
-                #"{"item":{"id":"\#(id)","type":"core.note","properties":{"title":"\#(id)"},"state":"active","tier":"library","version":1,"schema_version":1,"source":"test","occurred_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","last_activity_at":"2026-01-01T00:00:00Z"},"metadata":{"tags":[]},"listed":true}"#
-            }
+            let rows = ids.map { item($0).answer.body }
             let cursor = next.map { "\"\($0)\"" } ?? "null"
             return .json(#"{"data":[\#(rows.joined(separator: ","))],"next_cursor":\#(cursor)}"#)
         }
