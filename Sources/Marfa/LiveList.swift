@@ -32,7 +32,9 @@ package struct LiveListReads: Sendable {
 /// It reads every ID again where that can't settle the list: an item lands past the first 100 IDs, other than at the
 /// end or where it was; more than about 300 items changed at once; one item's change can move another, as a parent's can
 /// under `beneath`; the types changed; ``filters`` has a `limit` or an `offset`; or ``completeness`` is `.partial`.
-/// After ``Reread/everything`` it also drops the rows it held, and reads those around the window.
+///
+/// When the types changed it also reads every row it holds again, since their titles can change, and keeps the old rows
+/// until then. After ``Reread/everything`` it drops the rows it held, and reads those around the window.
 ///
 /// Where the filter holds a relative date, such as today, it also reads every ID again when the day turns, and when the
 /// device's clock or time zone changes.
@@ -108,6 +110,7 @@ public final class LiveList {
     private struct Pending {
         var readBy: Duration? = atOnce
         var everyID = true
+        var everyHeldRow = false
         var everything = true
         var changed: Set<String> = []
 
@@ -237,7 +240,7 @@ public final class LiveList {
         case .parts(let parts):
             pending.changed.formUnion(parts.rows.items)
             pending.changed.formUnion(parts.rows.removedItems)
-            if parts.catalog { pending.everyID = true }
+            if parts.catalog { (pending.everyID, pending.everyHeldRow) = (true, true) }
             if pending.changed.count > Pending.limit { pending.everything = true }
         }
         if pending.everything { pending.everyID = true }
@@ -265,6 +268,7 @@ public final class LiveList {
         var takesChanges: Bool
         var relist: Bool
         var headOnly: Bool
+        var everyHeldRow: Bool
         var dropAll: Bool
         var changed: Set<String>
         var windows: [Range<Int>]
@@ -299,9 +303,9 @@ public final class LiveList {
         let plan = Plan(
             began: now, takesChanges: takesChanges,
             relist: taken.everyID || !taken.changed.isEmpty && !canPlaceChanges,
-            headOnly: ids.isEmpty && filters.limit == nil && filters.offset == nil, dropAll: taken.everything,
-            changed: taken.changed, windows: windows, listed: ids, completeness: completeness, rows: rows,
-            absent: absent)
+            headOnly: ids.isEmpty && filters.limit == nil && filters.offset == nil, everyHeldRow: taken.everyHeldRow,
+            dropAll: taken.everything, changed: taken.changed, windows: windows, listed: ids,
+            completeness: completeness, rows: rows, absent: absent)
         if isLoading != plan.relist { isLoading = plan.relist }
         let (reads, filters, sort) = (reads, filters, sort)
         let task = Task { @concurrent [weak self] in
@@ -361,7 +365,7 @@ public final class LiveList {
             for id in placed.left { rows[id] = nil }
             absent.subtract(plan.changed)
         }
-        var fetching = plan.changed.filter { rows[$0] != nil }
+        var fetching = plan.everyHeldRow ? Set(rows.keys) : plan.changed.filter { rows[$0] != nil }
         for window in plan.windows {
             for id in listed[near(window).clamped(to: listed.indices)] where rows[id] == nil && !absent.contains(id) {
                 fetching.insert(id)
@@ -415,7 +419,7 @@ public final class LiveList {
             if completeness != outcome.completeness { completeness = outcome.completeness }
             absent = outcome.absent
             if plan.dropAll || !outcome.fresh.isEmpty || outcome.rows.count != rows.count {
-                for id in outcome.fresh { lastUse[id] = readsStarted }
+                for id in outcome.fresh where rows[id] == nil { lastUse[id] = readsStarted }
                 rows = trimmed(outcome.rows)
                 lastUse = lastUse.filter { rows[$0.key] != nil }
             }
@@ -427,6 +431,7 @@ public final class LiveList {
             readEveryIDAtOnce()
         case .failure(let failure):
             pending.everyID = pending.everyID || plan.relist
+            pending.everyHeldRow = pending.everyHeldRow || plan.everyHeldRow
             pending.everything = pending.everything || plan.dropAll
             pending.changed.formUnion(plan.changed)
             error = failure
