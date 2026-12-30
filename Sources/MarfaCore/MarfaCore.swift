@@ -8445,6 +8445,10 @@ public struct FolderStatus: Equatable, Hashable {
      */
     public var unwatched: UInt64
     /**
+     * The last sync got no usable answer from the folder's server.
+     */
+    public var unavailable: Bool
+    /**
      * The server gives no fingerprints, so the folder is not protected against a restore of the server.
      */
     public var fingerprintsWithheld: Bool
@@ -8462,6 +8466,9 @@ public struct FolderStatus: Equatable, Hashable {
          * How many directories a watch last found it could not watch, from the folder's last health report.
          */unwatched: UInt64, 
         /**
+         * The last sync got no usable answer from the folder's server.
+         */unavailable: Bool, 
+        /**
          * The server gives no fingerprints, so the folder is not protected against a restore of the server.
          */fingerprintsWithheld: Bool) {
         self.directories = directories
@@ -8470,6 +8477,7 @@ public struct FolderStatus: Equatable, Hashable {
         self.firstSync = firstSync
         self.syncPaused = syncPaused
         self.unwatched = unwatched
+        self.unavailable = unavailable
         self.fingerprintsWithheld = fingerprintsWithheld
     }
 
@@ -8495,6 +8503,7 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
                 firstSync: FfiConverterOptionTypeWaitingFirstSync.read(from: &buf), 
                 syncPaused: FfiConverterBool.read(from: &buf), 
                 unwatched: FfiConverterUInt64.read(from: &buf), 
+                unavailable: FfiConverterBool.read(from: &buf), 
                 fingerprintsWithheld: FfiConverterBool.read(from: &buf)
         )
     }
@@ -8506,6 +8515,7 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
         FfiConverterOptionTypeWaitingFirstSync.write(value.firstSync, into: &buf)
         FfiConverterBool.write(value.syncPaused, into: &buf)
         FfiConverterUInt64.write(value.unwatched, into: &buf)
+        FfiConverterBool.write(value.unavailable, into: &buf)
         FfiConverterBool.write(value.fingerprintsWithheld, into: &buf)
     }
 }
@@ -16901,7 +16911,7 @@ public enum FolderEvent: Equatable, Hashable {
     case watcherFailed(message: String
     )
     /**
-     * A hydration failed, and is tried again after `wait_ms`; or a pull met the copy changing under it, with the error `StreamIncomplete` and the reason `local_copy_changed`, and the next pass pulls again.
+     * A hydration failed, and is tried again after `wait_ms`; or a pull met the copy changing under it, with the error `StreamIncomplete` and the reason `local_copy_changed`, and the next pass pulls again; or two passes in a row were refused a read, with the error `CopyExpired`.
      * Told once for each run of failures.
      */
     case retrying(error: MarfaError, waitMs: UInt64
