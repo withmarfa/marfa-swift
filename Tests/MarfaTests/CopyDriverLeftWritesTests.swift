@@ -84,7 +84,7 @@ extension ACopyDriverHydrating {
 }
 
 extension ACopyDriver {
-    @Test(arguments: [Marfa.Verdict.blocked(reason: .keySpent), nil])
+    @Test(arguments: [Marfa.Verdict.blocked(reason: .keySpent), .blocked(reason: .credentialRefused), nil])
     func aNewDriverSendsAndReleasesWhatItFindsWithNoOtherCall(left: Marfa.Verdict?) async throws {
         let fake = WorkingCopy.fake(itemTypes: [Self.noteType])
         fake.verdict = { _ in left }
@@ -103,6 +103,78 @@ extension ACopyDriver {
         try await eventually("sent") { try await fake.copy.queue.all().isEmpty }
         #expect(fake.writes.map(\.verdict) == [.accepted])
         updates.cancel()
+        await driver.close()
+    }
+
+    // A store with one edit the server answered `401`, though it takes the key for every read.
+    struct LeftForASignIn {
+        let script = HydrationScript()
+        let server: LocalServer
+        let store = temporaryStore()
+
+        var sends: Int { server.log.all.count { $0.hasPrefix("PATCH /items/held?") } }
+
+        init() async throws {
+            server = try await script.start()
+            script.set("/items", [.page(["held"])])
+            script.set("/items/held", [.refused])
+            let copy = try await open(key: "old")
+            _ = try await copy.hydrate(types: ["*"], tier: .library)
+            _ = try await copy.items.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
+            _ = try await copy.queue.drain()
+            guard case .blocked(.credentialRefused, _)? = try await copy.queue.all().first?.verdict else {
+                throw Unfinished(what: "the refusal of the edit")
+            }
+            await copy.close()
+        }
+
+        func open(key: String) async throws -> WorkingCopy {
+            try await WorkingCopy.open(store: store, server: try Server(url: server.url, key: key))
+        }
+    }
+
+    static func isRefused(_ driver: CopyDriver) -> Bool {
+        if case .keyRefused = driver.heard { true } else { false }
+    }
+
+    @Test func anotherKeyGivenToTheCopyAloneSendsWhatTheRefusedOneLeft() async throws {
+        let left = try await LeftForASignIn()
+        defer { left.server.stop() }
+        let copy = try await left.open(key: "old")
+        let driver = ADownloadAgain.driver(copy)
+        try await eventually("sent once more, and refused") { left.sends == 2 && Self.isRefused(driver) }
+
+        left.script.set("/items/held", [.invalid])
+        try await copy.use(try Server(url: left.server.url, key: "new"))
+
+        try await eventually("answered") {
+            if case .refused? = try await copy.queue.all().first?.verdict { true } else { false }
+        }
+        #expect(left.sends == 3)
+        await driver.close()
+    }
+
+    @Test func aKeyTheServerTakesForReadsAloneSendsAWriteOnceEachTimeTheCopyFollows() async throws {
+        let left = try await LeftForASignIn()
+        defer { left.server.stop() }
+        let copy = try await left.open(key: "old")
+        let driver = ADownloadAgain.driver(copy)
+        func settles(at sends: Int) async throws {
+            try await eventually("\(sends) sends, the last refused") { left.sends >= sends && Self.isRefused(driver) }
+            // Time for a loop to show itself.
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(left.sends == sends && Self.isRefused(driver))
+        }
+        try await settles(at: 2)
+
+        for _ in 0..<3 { await driver.hear(.reachable) }
+        try await settles(at: 2)
+
+        // The app's own call is what finds the copy following again.
+        for sends in 3...5 {
+            _ = try await copy.catchUp()
+            try await settles(at: sends)
+        }
         await driver.close()
     }
 }

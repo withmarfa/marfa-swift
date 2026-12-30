@@ -279,6 +279,27 @@ struct LiveLists {
     }
 
     @Test(arguments: CopyKind.allCases)
+    func readingEveryHeldRowAgainIsNoUseOfOneSoTheRowsViewsAskForAreKept(kind: CopyKind) async throws {
+        let copy = try await kind.open()
+        _ = try await Self.notes(900, in: copy)
+        let log = ReadLog()
+        let list = Self.open(copy, log)
+        try await Self.settled(list, rows: 0..<20)
+        try await Self.readFarRowsPastTheLimit(list, log)
+        let used = stride(from: 400, to: 880, by: 10)
+        try await eventually("the rows views ask for are held") { used.allSatisfy { list.item(at: $0) != nil } }
+
+        let lists = log.lists
+        list.heard(LiveListPace.change())
+        try await eventually("the list read again") { log.lists == lists + 1 && !list.isLoading }
+        list.prefetch(100..<120)
+        try await eventually("the new window was read") { (100..<120).allSatisfy { list.item(at: $0) != nil } }
+
+        #expect(used.allSatisfy { list.item(at: $0) != nil })
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases)
     func aWindowPrefetchedDuringTheRelistIsReadWithoutAsking(kind: CopyKind) async throws {
         let copy = try await kind.open()
         _ = try await Self.notes(400, in: copy)
@@ -566,6 +587,49 @@ struct LiveLists {
         await copy.close()
     }
 
+    static func entry(titled field: String) -> JSONObject {
+        [
+            "id": "app.review.entry", "fields": ["one": ["type": "string"], "two": ["type": "string"]],
+            "display_hints": ["title_field": .string(field)],
+        ]
+    }
+
+    @Test(arguments: CopyKind.allCases)
+    func aNewTitleFieldShowsInEveryHeldRowAndTheOldTitlesStayUntilThen(kind: CopyKind) async throws {
+        let copy = try await kind.open(declaring: [Self.entry(titled: "one")])
+        for index in 0..<300 {
+            let properties: JSONObject = ["one": .string("one \(index)"), "two": .string("two \(index)")]
+            _ = try await copy.items.create(Draft(type: "app.review.entry", properties: properties))
+        }
+        let log = ReadLog()
+        let list = Self.open(copy, log, filters: ListFilters(types: ["app.review.entry"]))
+        try await Self.settled(list, rows: 0..<20)
+        // Rows off screen are held too, more of them in all than one page reads.
+        list.prefetch(200..<220)
+        try await Self.settled(list, rows: 200..<220)
+        try await Self.quiet(log, list)
+        let shown = Array(0..<20) + Array(200..<220)
+        let titles = { shown.map { list.item(at: $0)?.title } }
+        let (old, held) = (titles(), log.fetched)
+        #expect(held.count > 100 && Set(held).count == held.count)
+        #expect(old.allSatisfy { $0?.hasPrefix("one ") == true })
+
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        log.hold(rowReadsUntil: gate)
+        try await copy.declareTypes([Self.entry(titled: "two")])
+        try await eventually("the rows are read again") { log.fetched.count > held.count }
+        #expect(titles() == old)
+
+        release.yield()
+        try await eventually("the new titles show") { titles().allSatisfy { $0?.hasPrefix("two ") == true } }
+        try await Self.quiet(log, list)
+        let fresh = try await copy.items.get(shown.compactMap(list.id(at:))).rows
+        #expect(titles() == fresh.map(\.title))
+        let again = log.fetched[held.count...]
+        #expect(again.count == held.count && Set(again) == Set(held))
+        await copy.close()
+    }
+
     @Test(arguments: ["attached-to", "comments-on"])
     func aListFilteredByPartFollowsAnEdgeAloneThroughTheRealCore(edgeType: String) async throws {
         let copy = try await CopyKind.real.open()
@@ -837,7 +901,7 @@ struct LiveListPace {
     @Test(arguments: CopyKind.allCases)
     func aBurstDuringAndAfterAReadOfEveryIDCostsOneMoreReadAfterThePace(kind: CopyKind) async throws {
         let (copy, list, log, clock) = try await Self.opened(kind)
-        let before = log.lists
+        let (before, fetched) = (log.lists, log.fetched.count)
         try await Self.readEveryID(of: list, log, clock) {
             for _ in 0..<50 { list.heard(Self.change()) }
         }
@@ -853,6 +917,7 @@ struct LiveListPace {
         clock.advance(by: .seconds(60))
         try await LiveLists.quiet(log, list)
         #expect(log.lists == before + 2)
+        #expect(log.fetched.count == fetched + 2 * LiveList.head, "each read takes the held rows, and no others")
         #expect(clock.waiting == 0)
         await copy.close()
     }
@@ -977,11 +1042,12 @@ struct LiveListPace {
         try await Self.readEveryID(of: list, log, clock)
         #expect(list.error != nil && clock.waiting == 0)
         clock.advance(by: Self.took * 10)
-        let before = log.lists
+        let (before, fetched) = (log.lists, log.fetched.count)
 
         list.heard(CopyUpdate(reread: .parts(.init(queue: true)), connection: .local, lastSynced: nil))
         try await eventually("every ID was read") { log.lists == before + 1 && !list.isLoading }
         #expect(list.error == nil)
+        #expect(log.fetched.count == fetched + LiveList.head, "the held rows were not read again")
         await copy.close()
     }
 

@@ -291,8 +291,8 @@ public final class CopyDriver: Sendable {
     ///
     /// The same read gives both, classified with the writes the driver had released once or was named never to release,
     /// and the connection it had when the read came back. Once the server has refused the copy's key, a write the driver
-    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new
-    /// key. After the driver is closed it holds the last one it read.
+    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until the copy follows its server again.
+    /// After the driver is closed it holds the last one it read.
     public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
 
     /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
@@ -499,9 +499,7 @@ public final class CopyDriver: Sendable {
         // The core drains by itself only after its server was lost or a drain left a write undelivered. Judged on the
         // writes just read: `standings` is older while a drain runs, one that found the key refused included.
         guard arrived, let writes else { return }
-        if standings(of: writes).values.contains(where: { $0 == .willSend || $0 == .willRelease }) {
-            scheduleDrain(after: .zero)
-        }
+        if standings(of: writes).values.contains(where: \.willBeSent) { scheduleDrain(after: .zero) }
     }
 
     // MARK: Hydrating
@@ -549,10 +547,14 @@ public final class CopyDriver: Sendable {
     ///   other items now, or the server was restored or replaced. The driver starts that fill by itself soon after, and
     ///   keeps everything not sent. Call ``hydrate(_:)`` to start it at once.
     public func downloadAgain() async throws {
+        try await downloadAgain(evenHeld: false)
+    }
+
+    private func downloadAgain(evenHeld: Bool) async throws {
         let fromDrain = insideDrain
         var joined: Int?
         var shared: Result<Void, any Error>?
-        try await waitToFill { state in
+        try await waitToFill(evenHeld: evenHeld) { state in
             let first = joined ?? state.hydrating.downloads + (state.hydrating.downloading ? 0 : 1)
             joined = first
             if let ended = state.hydrating.downloaded, ended.download >= first {
@@ -570,13 +572,13 @@ public final class CopyDriver: Sendable {
     }
 
     // `claim` takes what it waited for in the step that finds it free.
-    private func waitToFill(_ claim: (inout State) -> Bool) async throws {
+    private func waitToFill(evenHeld: Bool = false, _ claim: (inout State) -> Bool) async throws {
         var refusal: MarfaError?
         await withTaskCancellationHandler {
             await waitUntil { state in
                 if state.closing || state.closed {
                     refusal = .closed(message: "the driver is closed")
-                } else if state.holds > 0 {
+                } else if state.holds > 0, !evenHeld {
                     refusal = .closed(message: "the driver is held")
                 } else if Task.isCancelled {
                     refusal = .canceled(message: "the call was canceled")
@@ -876,7 +878,7 @@ public final class CopyDriver: Sendable {
     func drainForSignOut() async {
         // The core refuses to drain a copy that is filling, and a stale one, as a canceled download leaves it.
         await waitUntil { !$0.hydrating.running }
-        if (try? await copy.status().hydration) == .stale { try? await downloadAgain() }
+        if (try? await copy.status().hydration) == .stale { try? await downloadAgain(evenHeld: true) }
         await waitUntil { state in
             guard !state.draining.running, !state.hydrating.downloading else { return false }
             state.draining.running = true
@@ -958,8 +960,10 @@ public final class CopyDriver: Sendable {
     ///
     /// It returns once a running drain, with its `afterDrain`, and a running fill have ended, and the driver's
     /// ``WorkingCopy/updates()`` sequence is released; the copy stops following once the app releases its own too.
+    ///
     /// Writes through the driver still queue. ``sendNow()`` and ``catchUpNow()`` do nothing meanwhile, and platform
-    /// signals are ignored. ``close()`` and signing out still work, and a sign-out the app answers `sendFirst` drains.
+    /// signals are ignored. ``close()`` and signing out still work, and a sign-out the app answers `sendFirst` drains,
+    /// after downloading a stale copy again.
     ///
     /// Holds nest: each call needs its own ``resume()``. Called from `afterDrain`, it does not wait for that drain.
     public func hold() async {

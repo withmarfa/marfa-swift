@@ -1,5 +1,6 @@
 import Foundation
 import MarfaTestSupport
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -249,20 +250,80 @@ struct ADownloadAgain {
         await driver.close()
     }
 
-    @Test func aSignOutThatSendsFirstSendsAfterACanceledDownload() async throws {
-        let whole = try await Self.whole()
-        defer { whole.server.stop() }
-        let (gate, download, driver) = try await Self.paused(whole)
+    // A driver whose copy a canceled download left stale, with an edit waiting.
+    static func stale(_ whole: Whole, held: Bool) async throws -> CopyDriver {
+        let (gate, download, driver) = try await paused(whole)
         _ = try await driver.updateAsRead("held", Edit(properties: ["title": "mine"], baseVersion: 1))
         download.cancel()
         gate.release()
         await #expect(throws: Marfa.MarfaError.self) { try await download.value }
         #expect(try await whole.copy.status().hydration == .stale)
+        if held { await driver.hold() }
+        return driver
+    }
+
+    @Test(arguments: [false, true])
+    func aSignOutThatSendsFirstSendsAfterACanceledDownload(held: Bool) async throws {
+        let whole = try await Self.whole()
+        defer { whole.server.stop() }
+        let driver = try await Self.stale(whole, held: held)
         whole.script.set("/items", [.page(["arrived"])])
         try driver.beginSigningOut()
         await driver.drainForSignOut()
         #expect(whole.server.log.all.contains { $0.hasPrefix("PATCH /items/held?") }, "the edit was not sent")
+        #expect(try await whole.copy.status().hydration == .complete)
         driver.endSigningOut()
+        await driver.close()
+    }
+
+    @Test func aSignOutsDownloadRefusesTheAppsOwnWhileHeldAndIsNotRepeatedWhenTheHoldEnds() async throws {
+        let whole = try await Self.whole()
+        defer { whole.server.stop() }
+        let driver = try await Self.stale(whole, held: true)
+        let count = { (request: String) in whole.server.log.all.count { $0.hasPrefix(request) } }
+        let pages = count("GET /items?")
+        let gate = HydrationScript.Gate()
+        whole.script.set("/items", [.page(["arrived"]).waiting(on: gate)])
+        try driver.beginSigningOut()
+        let sending = Task {
+            defer { gate.finishEntries() }
+            await driver.drainForSignOut()
+        }
+        for await _ in gate.entries { break }
+        try #require(gate.entered.withLock { $0 }, "the sign-out asked for no page")
+
+        await #expect {
+            try await driver.downloadAgain()
+        } throws: {
+            if case .closed? = $0 as? Marfa.MarfaError { true } else { false }
+        }
+        driver.resume()
+        gate.release()
+        try await bounded("the sending") { await sending.value }
+
+        #expect(try await whole.copy.status().hydration == .complete)
+        #expect(count("GET /items?") == pages + 1)
+        #expect(count("PATCH /items/held?") == 1)
+        driver.endSigningOut()
+        await driver.close()
+    }
+
+    @Test(arguments: [false, true])
+    func aSignOutWhoseDownloadFailsKeepsTheWriteAndAsksAgain(held: Bool) async throws {
+        let whole = try await Self.whole()
+        let driver = try await Self.stale(whole, held: held)
+        let before = try await whole.copy.queue.all()
+        whole.server.stop()
+        let asked = Mutex<[[QueuedWrite]]>([])
+        let result = try await driver.signOut(store: temporaryStore(), using: nil) { question in
+            asked.withLock {
+                $0.append(question.writes)
+                return $0.count == 1 ? .sendFirst : .cancel
+            }
+        }
+        #expect(result == .canceled)
+        #expect(asked.withLock { $0 } == [before, before])
+        #expect(try await whole.copy.queue.all() == before)
         await driver.close()
     }
 }

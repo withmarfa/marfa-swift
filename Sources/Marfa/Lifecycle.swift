@@ -63,7 +63,7 @@ public struct FillProgress: Sendable, Hashable {
 public enum Reread: Sendable, Hashable {
     /// Read the whole copy again, the type catalog included.
     case everything
-    /// Read these parts again; any part not named is unchanged.
+    /// Read these parts again; any part not named is unchanged, except for what ``Parts/catalog`` says of items.
     case parts(Parts)
 
     public struct Parts: Sendable, Hashable {
@@ -74,7 +74,10 @@ public enum Reread: Sendable, Hashable {
         /// Read ``Items/views()`` again, set when this copy writes a view; a view another device writes arrives in
         /// `rows`.
         public var views: Bool
-        /// Read ``WorkingCopy/catalog`` again.
+        /// Read ``WorkingCopy/catalog`` again, and the items you show.
+        ///
+        /// A type says which of its fields are an item's ``Item/title`` and ``Item/body``, so a change to the catalog can
+        /// change them on items that `rows` doesn't name.
         public var catalog: Bool
 
         public init(rows: ChangedRows = ChangedRows(), queue: Bool = false, views: Bool = false, catalog: Bool = false)
