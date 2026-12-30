@@ -171,9 +171,9 @@ func aKeptFileCarriesTheCoresStoppedDiscardFlag(stopped: Bool) {
 @Test(arguments: [
     (MarfaCore.ConfirmKind.removals, Marfa.ConfirmKind.removals), (.additions, .additions), (.every, .every),
 ])
-func whatWaitsToBeConfirmedKeepsItsKindCountAndDigest(core: MarfaCore.ConfirmKind, kind: Marfa.ConfirmKind) {
-    let waits = Marfa.ToConfirm(MarfaCore.ToConfirm(kind: core, count: 12, digest: "d"))
-    #expect(waits == Marfa.ToConfirm(kind: kind, count: 12, digest: "d"))
+func whatWaitsToBeConfirmedKeepsItsKindCountsAndDigest(core: MarfaCore.ConfirmKind, kind: Marfa.ConfirmKind) {
+    let waits = Marfa.ToConfirm(MarfaCore.ToConfirm(kind: core, count: 12, gone: 5, takenAway: 7, digest: "d"))
+    #expect(waits == Marfa.ToConfirm(kind: kind, count: 12, gone: 5, takenAway: 7, digest: "d"))
     #expect(kind.core == core)
 }
 

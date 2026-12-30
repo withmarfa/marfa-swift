@@ -468,7 +468,7 @@ extension LiveWorkingCopies {
             #expect(try await removeAll().pass.scan.paused == 3)
             let asked = try await folders.status(of: directory)
             #expect(asked.paused == FolderPaused(disk: 3))
-            #expect(asked.toConfirm.map(\.kind) == [.removals] && asked.toConfirm.first?.count == 3)
+            #expect(asked.toConfirm.map(\.kind) == [.removals] && asked.toConfirm.first?.gone == 3)
             let restored = try await folders.restoreRemoval(in: directory)
             #expect(restored.putBack == 3)
             for name in names {

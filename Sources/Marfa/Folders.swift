@@ -185,7 +185,8 @@ public struct Folders: FolderFileManaging {
     ///
     /// Pass the ``ToConfirm/digest`` of what the person saw. If other files wait by then, this changes nothing and
     /// throws `MarfaError.validation` with the code `pause_changed`: read ``status(of:)`` and ask the person again.
-    /// Without a digest, or with ``ConfirmKind/every``, whatever waits is confirmed.
+    /// Without a digest, whatever waits of that kind is confirmed. A digest is of one kind, so pass `nil` with
+    /// ``ConfirmKind/every``.
     ///
     /// Throws `MarfaError.firstSyncWaiting` while the first sync waits, and ``MarfaError/syncPaused(message:)`` while
     /// the folder's sync is paused.
@@ -201,8 +202,8 @@ public struct Folders: FolderFileManaging {
 
     /// Cancels a paused large removal: files gone from the disk are written back.
     ///
-    /// Reads the directory first, so a file that is already back keeps its item. A file that moved to another folder on
-    /// this Mac is left out until that folder has taken it.
+    /// Reads the directory first, so a file that is already back keeps its item. ``RestoredRemoval/moved`` and
+    /// ``RestoredRemoval/unsure`` name the files it left out.
     public func restoreRemoval(in directory: URL) async throws -> RestoredRemoval {
         let dir = directory.path(percentEncoded: false)
         return RestoredRemoval(try await run { folders in try folders.restore(dir: dir) })
@@ -735,19 +736,29 @@ public enum ConfirmKind: Sendable, Hashable {
 public struct ToConfirm: Sendable, Hashable {
     public var kind: ConfirmKind
     public var count: UInt64
+    /// Of a removal, the files gone from the disk.
+    ///
+    /// Confirming moves the item of each to the bin, unless the file moved or may have moved to another folder.
+    public var gone: UInt64
+    /// Of a removal, the files that confirming takes off the disk, because their items left the query elsewhere.
+    public var takenAway: UInt64
     /// Stands for exactly these files.
     ///
     /// Opaque: pass it to ``Folders/confirm(_:shown:in:)`` unchanged.
     public var digest: String
 
-    public init(kind: ConfirmKind, count: UInt64, digest: String) {
+    public init(kind: ConfirmKind, count: UInt64, gone: UInt64 = 0, takenAway: UInt64 = 0, digest: String) {
         self.kind = kind
         self.count = count
+        self.gone = gone
+        self.takenAway = takenAway
         self.digest = digest
     }
 
     init(_ core: MarfaCore.ToConfirm) {
-        self.init(kind: ConfirmKind(core.kind), count: core.count, digest: core.digest)
+        self.init(
+            kind: ConfirmKind(core.kind), count: core.count, gone: core.gone, takenAway: core.takenAway,
+            digest: core.digest)
     }
 }
 
@@ -1042,12 +1053,22 @@ public struct UnsureFile: Sendable, Hashable {
 /// What cancelling a paused removal did.
 public struct RestoredRemoval: Sendable, Hashable {
     public let putBack: UInt64
+    /// Files that moved to another folder on this Mac, which has yet to take them.
+    ///
+    /// Each reason names that folder. A later sync writes each here once that folder has taken it.
+    public let moved: [UnsureFile]
+    /// Files that may be back in a part of the directory that can't be read.
+    ///
+    /// Each stays paused: restore again once the directory can be read.
+    public let unsure: [UnsureFile]
     /// Items that left elsewhere, restored at the next sync.
     public let restored: UInt64
     public let pull: FolderPull
 
     init(_ core: MarfaCore.RestoredRemoval) {
         putBack = core.putBack
+        moved = core.moved.map(UnsureFile.init)
+        unsure = core.unsure.map(UnsureFile.init)
         restored = core.restored
         pull = FolderPull(core.pull)
     }
