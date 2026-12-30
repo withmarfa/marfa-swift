@@ -78,7 +78,8 @@ struct ADownloadAgain {
         let made = try #require(created.itemId)
         let edited = try await copy.items.updateAsRead(made, Edit(properties: ["title": "edited here"], baseVersion: 0))
         whole.script.set("/items/held", [.invalid])
-        whole.script.set("/items", [.refused])
+        // Refused each time, so each write shows what was carried through.
+        whole.script.set("POST /items", [.refused])
         _ = try await copy.queue.drain()
         let before = try await copy.queue.all()
         #expect(before.map(\.id) == [refused.id, created.id, edited.id])
@@ -91,9 +92,8 @@ struct ADownloadAgain {
         #expect(standings[created.id] == .waitsForSignIn)
 
         let (gate, download, driver) = try await Self.paused(whole)
-        #expect(try await copy.queue.all() == before, "a download that has begun changed the queue")
-        // The server refuses the key again once the download is over, so each write shows what was carried through.
-        whole.script.set("/items", [.page(["arrived"]), .refused])
+        let begun = try await copy.queue.all().map(Carried.init)
+        #expect(begun == before.map(Carried.init), "a download that has begun changed the queue")
         gate.release()
         try await bounded("the download") { try await download.value }
 

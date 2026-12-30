@@ -162,6 +162,10 @@ struct ACopyDriversOwnFill {
                 filling.clock.advance(by: .seconds(600))
                 await filling.driver.catchUpNow()
                 try? await Task.sleep(for: .milliseconds(200))
+                // The stopped fill has ended, so the driver hears the last reason now, and the drain after the question,
+                // refused for the same one, tells it nothing.
+                await #expect(throws: MarfaError.self) { try await filling.copy.queue.drain() }
+                try? await Task.sleep(for: .milliseconds(200))
                 #expect(filling.pages.count == pages, "filled while the question was open")
                 asked.withLock { $0 = pages }
                 return .cancel

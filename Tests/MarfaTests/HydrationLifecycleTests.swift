@@ -327,10 +327,11 @@ final class HydrationScript: Sendable {
     }
 
     func start() async throws -> LocalServer {
-        try await LocalServer.start(contract: marfaContractVersion) { [self] _, path in
+        try await LocalServer.start(contract: marfaContractVersion) { [self] method, path in
             let response = answers.withLock { scripts -> Response? in
-                guard let first = scripts[path]?.first else { return nil }
-                if scripts[path]!.count > 1 { scripts[path]!.removeFirst() }
+                let key = scripts["\(method) \(path)"] == nil ? path : "\(method) \(path)"
+                guard let first = scripts[key]?.first else { return nil }
+                if scripts[key]!.count > 1 { scripts[key]!.removeFirst() }
                 return first
             }
             if let response {
