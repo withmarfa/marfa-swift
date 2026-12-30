@@ -1,11 +1,23 @@
 # marfa-swift
 
-The Swift SDK for Marfa, as the Swift package `Marfa`: Swift types, `async` calls, change streams and errors over `MarfaCore`, the Rust engine from `withmarfa/marfa` that every native client embeds. The core does the networking, storage and syncing.
+The Swift SDK for Marfa: Swift types, `async` calls, change streams and typed errors over `MarfaCore`, the Rust engine from `withmarfa/marfa` that every native client embeds. The core does the networking, storage and syncing.
 
-- **The package exposes every operation an app may be granted,** owner tasks included. No app holds a power another app lacks, so an app built on this package can do anything the server lets an owner's app do.
-- **Marfa sends nothing about itself until its owner sets where.** Shipped code here carries no vendor token, name or dependency, and sends nothing by default. `scripts/check-vendor.sh` enforces it; an exception is an exact path in `scripts/vendor-allowlist.txt` with its reason.
+- **The package exposes every operation an app may be granted,** owner tasks included, because no app may hold a power that another app lacks.
+- **Marfa sends nothing about itself until its owner sets where.** Shipped code here carries no vendor token, name or dependency, and no reporting code. `scripts/check-vendor.sh` fails on a vendor's name. An exception is an exact path in `scripts/vendor-allowlist.txt`, with its reason.
 
-## Build and test
+## Where things are
+
+- `Sources/Marfa/`: the main product, which holds the connection, the working copy, the queue of writes, sign-in and folders.
+- `Sources/MarfaAPI/`: calls the server directly, only for what the core cannot do, such as registering a type.
+- `Sources/MarfaTesting/`: the in-memory copy that apps and this package test against.
+- `Sources/MarfaInstall/`: installs and runs Marfa and the connector host on a Mac.
+- `Sources/MarfaIcons/` and `Sources/MarfaBrandIcons/`: the artwork for type icons, and for brand icons.
+- `Sources/MarfaCore/`, `Sources/MarfaTypes/` and `Sources/MarfaAPI/Generated/`: generated from the pinned marfa commit.
+- `generator/`: makes the wire types and the API client from marfa's `openapi.json`.
+- `Examples/MarfaSample/`: the sample app. Run `xcodegen generate` in that folder to make its project, which Git ignores.
+- `.agents/skills/`: the procedures, which are `land-a-pull-request`, `move-the-core-pin` and `test-against-a-live-server`.
+
+## Commands
 
 Build the core first. It needs the Rust toolchain and Node.js 22 or later.
 
@@ -17,74 +29,82 @@ scripts/lint.sh                               # before every push
 ```
 
 - Without `--disable-keychain`, SwiftPM reads github.com credentials from the login keychain and can raise a dialog.
-- `scripts/core.sh` fetches the pinned commit into `.build/marfa`. That folder is a build input: never edit, branch or commit there. `MARFA_MONOREPO=<checkout>` builds from a clean marfa checkout already at the pin instead.
-- **To build against unreleased marfa work,** run `MARFA_CORE_LOCAL=<marfa checkout> scripts/core.sh`, on any branch and with changes. Never commit what that run regenerates. Run `scripts/core.sh` without the variable to put the sources back.
-- Tests that need a server are skipped by name without one. The `test-against-a-live-server` skill boots the release at the pin and runs them.
-- `Examples/MarfaSample` is the sample app. `xcodegen generate` in that folder makes its project, which Git ignores.
+- `scripts/core.sh` fetches the pinned commit into `.build/marfa`. That folder is a build input: never edit, branch or commit there. To build from a clean marfa checkout that is already at the pin, set `MARFA_MONOREPO=<checkout>`.
+- **To build against unreleased marfa work,** run `MARFA_CORE_LOCAL=<marfa checkout> scripts/core.sh`, on any branch and with uncommitted changes. Never commit what that run regenerates. Run `scripts/core.sh` without the variable to put the sources back.
+- Tests that need a server are skipped by name without one. To run them, use the `test-against-a-live-server` skill.
+- No pull request builds the package in Release, so a fault that only Release shows stops a release. To check first, run `swift build --disable-keychain -c release --product Marfa`.
 
 ## Generated sources and the pin
 
-- **Never edit generated sources by hand:** `Sources/MarfaCore`, `Sources/MarfaTypes`, `Sources/MarfaAPI/Generated`, and the icon lists and catalogs in `MarfaIcons` and `MarfaBrandIcons`. CI fails when the first three differ from what the pin generates.
-- **A list of words in the generated types is open:** a word the server adds decodes as `.other`. `generator/lists.mjs` leaves two kinds closed: a refusal's `error.code`, and a list of one word that tells the members of a union apart. A longer list that tells them apart refuses its siblings' words.
-- **`core.pin` names the commit of a published marfa release,** never a commit between releases, and stays a full commit SHA because the scripts and workflows read it as one.
-- A workflow moves the pin after each marfa release and releases the package when that merges. To move it by hand, or when a bump fails, use the `move-the-core-pin` skill.
+- **Never edit generated sources by hand:** the three folders above, and the icon lists and catalogs in `MarfaIcons` and `MarfaBrandIcons`. CI fails when the three folders differ from what the pin generates.
+- **`core.pin` names the commit of a published marfa release,** never a commit between releases. It stays a full commit SHA, because the scripts and workflows read it as one.
+- A workflow moves the pin after each marfa release, and releases the package when that merges. To move it by hand, or when a bump fails, use the `move-the-core-pin` skill.
+- **A list of words in the generated types is open:** a word that the server adds decodes as `.other`. Two kinds stay closed, and `generator/lists.mjs` says why: a refusal's `error.code`, and a one-word list that tells the members of a union apart.
 - After a change to `LucideSymbols.swift`, run `scripts/icons.mjs`.
 
-## Rules for each product
+## Rules for the products
 
-- **`MarfaAPI`** calls the server directly, only for what the core cannot do, such as registering a type.
-- **`MarfaTesting` is not a second engine.** A call or an input that the fake cannot match exactly and cheaply throws `FakeCopyError.unsupported`.
-  - An offline test of a supported public call goes in `Tests/MarfaBehaviorTests` with `@Test(arguments: CopyKind.allCases)` and passes on both copies. If the fake cannot match, narrow what it supports rather than weaken the test.
-  - A test that needs a reopened store, a damaged file, hydration or a server goes in `Tests/MarfaTests`.
-  - Each source is one `#if DEBUG` block with no code outside it, because an app's Release build compiles the product.
-- **`MarfaIcons` never depends on `MarfaBrandIcons`,** so an app that leaves the brand artwork out ships none. An app hands it over with `MarfaBrandIcons.register()`; without that call a brand ID draws the fallback.
-- **`MarfaInstall`** is macOS only: every source sits inside `#if os(macOS)`, so the product builds to nothing for iOS.
-  - It runs the install scripts that marfa and withmarfa/plugins publish, and their command lines. It never reimplements them.
-  - Before a script runs, the package checks the release's Sigstore proof, the checksum file and the script. Every download goes through `FileFetcher`, which caps its size.
-  - `LocalConnectorHost.install` runs only a `ConnectorHostRelease`, which only `checkRelease` makes outside a Debug build, so an app can check before it makes the one-time link.
-  - `requireReleaseProof` is about Marfa's own install only. `checkRelease` always stops when the proof cannot be fetched, because without a checked digest `install-host.sh` downloads the same proof from the same address, and refuses without it.
-  - Every path, the install name and the port come from `InstallConfiguration`.
-  - A cancel or a time limit signals the process group the package started, never a process by name.
-- **`MarfaError.fixedText`** is what an app may send to its own reporting tool. Its type and sentence never include a value the error carries, and a server code passes only through `FixedErrorText.isCode`. The package itself sends nothing and carries no reporting code.
-- **`Server.install(pluginBundle:)` sends the bundle's bytes unchanged,** because the server records their SHA-256 as the plugin's `fingerprint`. The generated `installPlugin` encodes the bundle again, so do not use it for this.
-- **`PluginRelease` keeps the rules of `marfa plugins install`:** `cli/plugins-install-name`, `cli/plugins-install-tag`, `cli/plugins-install-untagged`, `cli/plugins-install-proof`, `cli/plugins-install-proof-absent`, `cli/plugins-install-unreachable`, `cli/plugins-address-credential` and `cli/plugins-address-unread` in marfa's `conformance/spec/cli.md`.
-- **`ProofDownload` in `Marfa` is the one policy for downloading a release's proof,** for `MarfaInstall` and `PluginRelease` alike: its tries, waits and budget, and which failures are tried again.
-- Swift 6 language mode, except the generated glue, which is not Swift 6 clean.
+- **Swift 6 language mode everywhere but `MarfaCore`,** because the generated glue is not Swift 6 clean.
+- **`MarfaError.fixedText` never includes a value that the error carries,** because an app may send it to its own reporting tool, and a value can hold a person's words. Give a new case a fixed type and sentence. A server code passes only through `FixedErrorText.isCode`.
+- **Install a plugin with `Server.install(pluginBundle:)`,** never the generated `installPlugin`, which encodes the bundle again and so changes the SHA-256 that the server records as the plugin's `fingerprint`.
+- **`PluginRelease` reads a release the way `marfa plugins install` does.** Hold a change to the statements `cli/plugins-install-*` and `cli/plugins-address-*` in marfa's `conformance/spec/cli.md`.
+- **`ProofDownload` is the only code that downloads a release's proof,** for `PluginRelease` and `MarfaInstall` alike, so both try again after the same failures and within the same limits.
+- **`MarfaIcons` never depends on `MarfaBrandIcons`,** so an app that leaves the brand artwork out ships none. An app hands it over with `MarfaBrandIcons.register()`.
 
-## Rules for tests
+### `MarfaInstall`
 
-- Swift Testing only, not XCTest: CI reads its verdict from Swift Testing's event stream.
+- It is macOS only: every source sits inside `#if os(macOS)`, so the product builds to nothing for iOS.
+- It runs the install scripts and the command lines that marfa and withmarfa/plugins publish, and never reimplements them.
+- **Nothing runs before its release is checked.** The DocC on `InstallConfiguration.requireReleaseProof` states what is checked and what is trusted. Turning that setting off covers Marfa's own install only. The connector host has no way past a proof that cannot be fetched, because its script downloads the same proof itself and refuses without it.
+- Every download goes through `FileFetcher`, which caps its size.
+- Every path, the install name and the port come from `InstallConfiguration`, so that a test or a Debug build never touches a Marfa that the person runs.
+
+### `MarfaTesting`
+
+- **It is not a second engine.** A call or an input that the fake cannot match exactly and cheaply throws `FakeCopyError.unsupported`.
+- Each source is one `#if DEBUG` block with no code outside it, because an app's Release build compiles the product.
+
+## Tests
+
+- Use Swift Testing, not XCTest: CI reads its verdict from Swift Testing's event stream.
+- **An offline test of a supported public call** goes in `Tests/MarfaBehaviorTests` with `@Test(arguments: CopyKind.allCases)`, and passes on both the real copy and the fake. If the fake cannot match, narrow what it supports rather than weaken the test.
+- **A test that needs a reopened store, a damaged file, hydration or a server** goes in `Tests/MarfaTests`.
 - **No test reads or writes the login keychain or raises a dialog.** A test that keeps a key uses `inIsolatedKeychain`, or `MemoryKeychain` from `MarfaTesting`. CI compares the login keychain only under the tests' own service, and nothing checks a local run.
-- **Every file a test makes goes in `TestRun.folder`,** never straight in the temporary directory: a killed run's folder is swept by the next run. A test that needs a short path for a socket makes its own folder in `/private/tmp` and removes it.
+- **Every file a test makes goes in `TestRun.folder`,** never straight in the temporary directory, because the next run sweeps the folder of a run that was killed. A test that needs a short path for a socket makes its own folder in `/private/tmp` and removes it.
 - **Folder tests never touch the Mac's own folder registry.** They set `MARFA_FOLDER_REGISTRY` before any folder call reads it, as `FolderFixture` does.
 - **`LiveLocalMarfaTests` installs for real.** It runs only when `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` are set. Never point them at `~/.local/bin` or `~/marfa-server`.
 
-## CI
-
-- A draft runs only the quick Linux jobs. Marking a pull request ready, and every push after, runs everything the change can affect.
-- The required checks are `Full CI` and `Pull request description`. On a draft the roll-up job is named `Draft CI`, so `Full CI` stays expected and blocks a merge. Keep that name: skipped jobs count as passed.
-- `scripts/ci-changes.sh` decides whether a change runs `Build + test`, the only macOS job. A path it does not name runs the job.
-- A test that fails is run once more. One that then passes does not fail the run, and the job summary names it as flaky: fix it.
-- **No pull request builds the package in Release.** `release.yml` does, so a fault that only Release shows stops a release. To check first, run `swift build --disable-keychain -c release --product Marfa`.
-- Never cache a Cargo build folder: it evicts the small entries a run needs. `ci.yml` and `codeql-swift.yml` share the `core-output` cache, so change its paths or key in both.
-- Workflows use standard GitHub-hosted runners only, and `xcode-27` is one. Never hold back a push or a check to ration runners. The one exception is the hold on runs that Dependabot starts.
-
 ## Working here
 
-- American English in code, comments and commits. Scoped Conventional Commits (`feat(package):`, `fix(ci):`).
-- Make worktrees in `.claude/worktrees/` (`git worktree add .claude/worktrees/<name> -b <branch> origin/main`).
-- Work reaches `main` only through a pull request from a feature branch. Never push `main`.
-- Open a pull request as a draft. Its body carries the sections **Summary**, **Changes**, **Testing**, **Notes for reviewers** and **Checklist**, with every box ticked honestly; a required check reads them.
-- A session merges its own pull request once the review its risk calls for is done, with that depth stated on the pull request: squash, branch deleted. It waits for the required checks, except in the five admin-merge cases the `land-a-pull-request` skill lists. A change to data, access, the core pin, a migration or a release always waits for `Full CI`.
-- Getting finished work to `main` comes first. Update a branch only for a conflict or for something on `main` it needs. When `main` is red, fix it first, in one small pull request.
-- No personal details of any machine or person: no absolute paths, hostnames, account names or credentials.
+- American English in code, comments, commits and prose.
 - Removed means gone: no shims, aliases or compatibility paths.
+- No personal details of any machine or person: no absolute paths, hostnames, account names or credentials.
+
+## Getting work to `main`
+
+- Make worktrees in `.claude/worktrees/`: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
+- Use scoped Conventional Commits, such as `feat(package):` or `fix(ci):`.
+- Work reaches `main` only through a pull request from a feature branch. Never push `main`.
+- Open a pull request as a draft, with the sections **Summary**, **Changes**, **Testing**, **Notes for reviewers** and **Checklist**. Fill in the first three and tick every box honestly, or the required check `Pull request description` fails.
+- A draft runs only the quick Linux jobs. Marking it ready, and every push after, runs everything the change can affect. The required checks are `Full CI` and `Pull request description`.
+- Getting finished work to `main` comes first. Update a branch only for a conflict or for something on `main` it needs.
+- When `main` is red, fix it first, in one small pull request: a red `main` fails the checks of every open pull request.
+- A session merges its own pull request once the review its risk calls for is done, with that depth stated on the pull request: squash, branch deleted. It waits for the required checks, except in the five admin-merge cases the `land-a-pull-request` skill lists. A change to data, access, the core pin, a migration or a release waits for `Full CI`, except for a clean update from `main` of a head that already passed it.
+
+## CI
+
+- `scripts/ci-changes.sh` decides whether a change runs `Build + test`, the only macOS job on a pull request. A path it does not name runs the job.
+- **Keep the roll-up job's name `Draft CI` on a draft,** so that `Full CI` stays expected and blocks a merge. A skipped job counts as passed.
+- A test that fails is run once more. One that then passes does not fail the run, and the job summary names it as flaky: fix it.
+- `CodeQL` is not a required check, so auto-merge does not wait for it. Unless the change is documentation alone, wait until it is green before you merge.
+- Never cache a Cargo build folder: it evicts the small entries that a run needs. `ci.yml` and `codeql-swift.yml` share the `core-output` cache, so change its paths or key in both.
+- Workflows use standard GitHub-hosted runners only, and `xcode-27` is one. Never hold back a push or a check to ration runners. The one exception is the hold on runs that Dependabot starts.
 
 ## Versions
 
 - A version is a tag on this repository, where SwiftPM reads it. Each is the previous plus 0.0.1, whatever the change. No one writes a version into a file.
-- The session that finishes a logical set of merged work releases it, unless its brief says not to: `gh workflow run release.yml --ref main -f dry_run=false`. Without that input the run is a dry run that builds and checks the release and publishes nothing.
-- The tag points at a commit on top of `main`, on no branch, that only points the binary target at the release's archive. `main` keeps the local path.
+- The session that finishes a logical set of merged work releases it, unless its brief says not to: `gh workflow run release.yml --ref main -f dry_run=false`. Without that input, the run builds and checks the release and publishes nothing.
+- The tag points at a commit on top of `main`, on no branch, whose only change points the binary target at the release's archive. `main` keeps the local path.
 
 ## Writing
 

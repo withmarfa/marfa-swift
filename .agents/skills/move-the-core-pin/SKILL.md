@@ -29,7 +29,7 @@ Look for an open pull request that changes `core.pin`. An open one stops the nex
 2. Run `scripts/core.sh`, and commit everything it regenerates.
 3. If the release changed marfa's icon lists or the icon releases they name, run `scripts/icons.mjs` and commit what it writes. `MarfaIconTests` and `MarfaBrandIconTests` fail until you do.
 4. Run `swift build --disable-keychain` and `swift test --disable-keychain`. A new core call stops the build until `InMemoryCore` implements it, and a new `MarfaError` case until `fixedText` names it.
-5. Open the pull request as `chore(package): move to marfa v<version>`. It always waits for `Full CI`.
+5. Open the pull request as `chore(package): move to marfa v<version>`. It waits for `Full CI`.
 6. If it merged from any branch but `automation/core-pin`, start the release yourself: `gh workflow run release.yml --ref main -f dry_run=false`.
 
 ## If you change the workflows

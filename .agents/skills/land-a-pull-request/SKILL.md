@@ -26,7 +26,7 @@ In these five cases, merge with `gh pr merge <number> --squash --admin --delete-
 
 GitHub merges no draft, so mark a draft ready and cancel the run that starts (`gh run cancel <run>`) first. Afterward, watch the merged commit's runs on `main`, and fix `main` forward if one fails.
 
-**A change to data, access, the core pin, a migration or a release always waits for `Full CI` to pass.**
+**A change to data, access, the core pin, a migration or a release waits for `Full CI` to pass,** except for a clean update from `main` of a head that already passed it.
 
 ## A pull request Dependabot opened
 
