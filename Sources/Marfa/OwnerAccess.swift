@@ -7,14 +7,17 @@ import Foundation
 /// ``Credential/grants(_:)`` for a permission, and look in ``Credential/scopes`` for a scope.
 ///
 /// To ask for what a kept sign-in lacks, sign in again. An owner who then turns down everything new has declined: the
-/// sign-in throws ``SignInError/denied``, and the kept one stands.
+/// sign-in throws ``SignInError/denied``, and a kept sign-in stands. With none kept, such as after it expired, the app
+/// stays signed out until the owner allows something new or disconnects it, while the server holds its approval.
 public enum OwnerAccess {
     /// Read and write on every type but those under `system.`, `marfa.` and `app.`, plus `system.view` and `app.*`;
     /// every edge type; the details apps keep on items; the metadata of types and edge types; and the owner's profile.
     ///
     /// `extension.*` reaches the details any app or plugin keeps on an item, now or later: a read needs read access to
-    /// the item's type too, and a change or a delete needs write access. A device sign-in that asks for it needs Marfa
-    /// 0.0.183 or later.
+    /// the item's type too, and a change or a delete needs write access.
+    ///
+    /// Marfa before 0.0.183 refuses a device sign-in that asks for it, and leaves it out of a browser sign-in without
+    /// asking the owner, so signing in again there does not give it.
     public static let scopes = [
         "content:read", "content:write",
         "system.view:read", "system.view:write",

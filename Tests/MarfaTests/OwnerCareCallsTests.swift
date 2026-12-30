@@ -235,7 +235,7 @@ struct OwnerConfigTests {
          "telemetry_enabled":false,"addresses":["https://a.example"]}
         """
 
-    @Test func theServerTakesAChangeOfEverySettingWithAKey() {
+    @Test func theServerTakesAChangeOfEveryKnownSetting() {
         let unknown = KnownSettings.names.filter {
             Operations.UpdateConfig.Input.Body.JsonPayload.CodingKeys(rawValue: $0) == nil
         }
