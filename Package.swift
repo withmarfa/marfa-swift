@@ -15,9 +15,9 @@ let package = Package(
         .library(name: "MarfaInstall", targets: ["MarfaInstall"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.11.0"),
-        .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.3.2"),
-        .package(url: "https://github.com/apple/swift-http-types", from: "1.0.0"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
+        .package(url: "https://github.com/apple/swift-http-types", from: "1.9.0"),
     ],
     targets: [
         // Not a product: the folder every test process puts its files in.

@@ -101,7 +101,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: ${{ steps.decide.outputs.bump == 'true' }}
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Check out the core at the release
         if: ${{ steps.decide.outputs.bump == 'true' }}

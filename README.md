@@ -65,7 +65,7 @@ The server, the core and the contract are in [withmarfa/marfa](https://github.co
 
 ## Work on the SDK
 
-Build the pinned core first. It needs the Rust toolchain and Node.js 22 or later.
+Build the pinned core first. It needs the Rust toolchain and Node.js 26 or later.
 
 ```sh
 scripts/core.sh

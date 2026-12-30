@@ -192,7 +192,7 @@ jobs:
           key: generator-${{ runner.os }}-${{ hashFiles('generator/Package.resolved') }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Build the core at the pin
         if: ${{ steps.core.outputs.cache-hit != 'true' }}
         run: scripts/core.sh
