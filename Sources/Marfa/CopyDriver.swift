@@ -291,8 +291,8 @@ public final class CopyDriver: Sendable {
     ///
     /// The same read gives both, classified with the writes the driver had released once or was named never to release,
     /// and the connection it had when the read came back. Once the server has refused the copy's key, a write the driver
-    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until ``use(_:)`` gives the copy a new
-    /// key. After the driver is closed it holds the last one it read.
+    /// would send reads ``WriteStanding/waitsForSignIn``, since it sends nothing until the copy follows its server again.
+    /// After the driver is closed it holds the last one it read.
     public var standings: [String: WriteStanding] { state.withLock { $0.standings } }
 
     /// Where each unsent write in `writes` stands, keyed by its ID, for a queue the app read itself.
@@ -499,9 +499,7 @@ public final class CopyDriver: Sendable {
         // The core drains by itself only after its server was lost or a drain left a write undelivered. Judged on the
         // writes just read: `standings` is older while a drain runs, one that found the key refused included.
         guard arrived, let writes else { return }
-        if standings(of: writes).values.contains(where: { $0 == .willSend || $0 == .willRelease }) {
-            scheduleDrain(after: .zero)
-        }
+        if standings(of: writes).values.contains(where: \.willBeSent) { scheduleDrain(after: .zero) }
     }
 
     // MARK: Hydrating

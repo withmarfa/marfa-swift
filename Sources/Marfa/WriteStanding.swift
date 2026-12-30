@@ -13,7 +13,8 @@ public enum WriteStanding: Sendable, Hashable {
     /// Not once the server has refused the copy's key, whichever call it refused: then it is `waitsForSignIn`.
     case willRelease
     /// The server did not accept the sign-in, whether it answered a write or the copy's own follow. The write, and any
-    /// write behind it, goes once ``CopyDriver/use(_:)`` gives the copy a sign-in the server accepts.
+    /// write behind it, goes once the copy follows its server again, as it does after ``CopyDriver/use(_:)`` gives it a
+    /// sign-in the server accepts.
     case waitsForSignIn
     /// The server accepted the sign-in but it lacks this permission, so the server refuses the write on every send until
     /// it holds the permission.
