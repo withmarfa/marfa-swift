@@ -2,16 +2,25 @@ import Foundation
 
 /// The access an app that looks after its owner's Marfa asks for at sign-in.
 ///
-/// Every such app then asks for the same, so the approval page shows one request. The owner may approve fewer:
-/// ask the ``Credential`` with ``Credential/grants(_:)``.
+/// Every such app then asks for the same, so the approval page shows one request. The owner may approve fewer, and a
+/// sign-in kept from an earlier version of the app holds only what that version asked for: ask the ``Credential`` with
+/// ``Credential/grants(_:)`` for a permission, and look in ``Credential/scopes`` for a scope.
+///
+/// To ask for what a kept sign-in lacks, sign in again. An owner who then turns down everything new has declined: the
+/// sign-in throws ``SignInError/denied``, and the kept one stands.
 public enum OwnerAccess {
     /// Read and write on every type but those under `system.`, `marfa.` and `app.`, plus `system.view` and `app.*`;
-    /// every edge type; the metadata of types and edge types; and the owner's profile.
+    /// every edge type; the details apps keep on items; the metadata of types and edge types; and the owner's profile.
+    ///
+    /// `extension.*` reaches the details any app or plugin keeps on an item, now or later: a read needs read access to
+    /// the item's type too, and a change or a delete needs write access. A device sign-in that asks for it needs Marfa
+    /// 0.0.183 or later.
     public static let scopes = [
         "content:read", "content:write",
         "system.view:read", "system.view:write",
         "app.*:read", "app.*:write",
         "edge.*:read", "edge.*:write",
+        "extension.*:read", "extension.*:write",
         "metadata:write",
         "profile:write",
     ]

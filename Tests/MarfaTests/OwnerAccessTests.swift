@@ -3,14 +3,15 @@ import Testing
 @testable import Marfa
 
 @Suite struct OwnerAccessTests {
-    // The server's scope grammar (`/catalog/permissions`): a content or type scope, an edge scope, a metadata or profile
-    // level, a permission, or `offline_access`.
+    // The server's scope grammar (`/catalog/permissions`): a content or type scope, an edge or extension scope, a metadata
+    // or profile level, a permission, or `offline_access`.
     private static let level = "(read|write)"
     private static func grammar() -> [Regex<AnyRegexOutput>] {
         [
             "content:\(level)",
             "[a-z][a-z0-9_]*(\\.([a-z][a-z0-9_]*|\\*))*:\(level)",
             "edge\\.([a-z][a-z0-9_.]*|\\*):\(level)",
+            "extension\\.([A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*|\\*):\(level)",
             "metadata(\\.(types|edge_types))?:\(level)",
             "profile(\\.(username|name|email|avatar))?:\(level)",
             "offline_access",
@@ -29,7 +30,7 @@ import Testing
         let scopes = Set(OwnerAccess.scopes)
         for needed in [
             "content:read", "content:write", "edge.*:read", "edge.*:write", "system.view:read", "system.view:write",
-            "app.*:read", "app.*:write", "metadata:write", "profile:write",
+            "app.*:read", "app.*:write", "extension.*:read", "extension.*:write", "metadata:write", "profile:write",
         ] {
             #expect(scopes.contains(needed), "\(needed)")
         }

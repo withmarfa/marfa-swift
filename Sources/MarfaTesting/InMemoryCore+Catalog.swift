@@ -79,8 +79,9 @@ enum Declaring {
     private static let shippedRoots = ["core", "system", "marfa"]
 
     private static let reservedRoots = [
-        "app", "audit", "backups", "blobs", "config", "connectors", "content", "core", "edge", "grants", "instance",
-        "items", "keys", "marfa", "metadata", "profile", "schema", "sign_ins", "space", "system", "user", "webhooks",
+        "app", "audit", "backups", "blobs", "common", "config", "connectors", "content", "core", "edge", "extension",
+        "grants", "instance", "items", "keys", "marfa", "metadata", "profile", "schema", "sign_ins", "space", "system",
+        "user", "webhooks",
     ]
 
     private static let fieldTypes = [
@@ -109,7 +110,7 @@ enum Declaring {
         guard segments.count >= 2, segments.allSatisfy(segment) else { return false }
         switch segments[0] {
         case "app": return segments.count == 3
-        case "core", "system", "user", "marfa": return true
+        case "common", "core", "system", "user", "marfa": return true
         case let root: return !reservedRoots.contains(String(root))
         }
     }

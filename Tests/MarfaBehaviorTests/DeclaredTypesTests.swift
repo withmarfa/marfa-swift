@@ -114,6 +114,50 @@ struct DeclaredTypesOffline {
         await copy.close()
     }
 
+    @Test(
+        arguments: CopyKind.allCases,
+        [
+            "audit", "backups", "blobs", "config", "connectors", "content", "edge", "extension", "grants", "instance",
+            "items", "keys", "metadata", "profile", "schema", "sign_ins", "space", "webhooks",
+        ])
+    func aRootMarfaReservesHoldsNoTypeToDeclareOrToFilterBy(kind: CopyKind, root: String) async throws {
+        let copy = try await kind.open()
+        let id = "\(root).entry"
+        await #expect {
+            try await copy.declareTypes([["id": .string(id)]])
+        } throws: { error in
+            guard case MarfaError.invalid(let message) = error else { return false }
+            return message.hasPrefix("not a type to declare: \"\(id)\"")
+        }
+        await #expect {
+            _ = try await copy.items.list(ListFilters(types: [id]))
+        } throws: { error in
+            guard case MarfaError.validation(_, let message, _, _) = error else { return false }
+            return message.hasSuffix("Invalid type identifier: \(id)")
+        }
+        #expect(try await copy.items.list(ListFilters(types: ["\(root).*"])).isEmpty)
+        await copy.close()
+    }
+
+    @Test(arguments: CopyKind.allCases, ["common.entry", "common.entry.deep"])
+    func aSharedTypeIsATypeToFilterByAndNeverOneToDeclare(kind: CopyKind, id: String) async throws {
+        let copy = try await kind.open()
+        await #expect {
+            try await copy.declareTypes([["id": .string(id)]])
+        } throws: { error in
+            guard case MarfaError.invalid(let message) = error else { return false }
+            return message.contains("\(id) is not an app type")
+        }
+        await #expect {
+            _ = try await copy.items.list(ListFilters(types: [id]))
+        } throws: { error in
+            guard case MarfaError.unknownType(let message, _) = error else { return false }
+            return message == "Unknown type: \(id)"
+        }
+        #expect(try await copy.items.list(ListFilters(types: ["common.*"])).isEmpty)
+        await copy.close()
+    }
+
     @Test(arguments: CopyKind.allCases)
     func aDeclaredTypeInheritsItsParentsFieldsAndHints(kind: CopyKind) async throws {
         let copy = try await kind.open()
