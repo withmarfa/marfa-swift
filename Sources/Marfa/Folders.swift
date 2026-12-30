@@ -558,13 +558,17 @@ public struct FolderStatus: Sendable, Hashable {
     public var syncPaused: Bool
     /// The directories a watch last found it could not watch.
     public var unwatched: UInt64
+    /// The last sync, or a running watch, got no usable answer from the folder's server.
+    ///
+    /// Edits can still wait here, and changes made elsewhere can be missing.
+    public var unavailable: Bool
     /// The server gives no fingerprints, so the folder is not protected against a restore of the server.
     public var fingerprintsWithheld: Bool
 
     public init(
         files: [FileStatus], directories: [FlaggedFile] = [], paused: FolderPaused = FolderPaused(),
         firstSync: WaitingFirstSync? = nil, syncPaused: Bool = false, unwatched: UInt64 = 0,
-        fingerprintsWithheld: Bool = false
+        unavailable: Bool = false, fingerprintsWithheld: Bool = false
     ) {
         self.directories = directories
         self.files = files
@@ -572,6 +576,7 @@ public struct FolderStatus: Sendable, Hashable {
         self.firstSync = firstSync
         self.syncPaused = syncPaused
         self.unwatched = unwatched
+        self.unavailable = unavailable
         self.fingerprintsWithheld = fingerprintsWithheld
     }
 
@@ -579,7 +584,8 @@ public struct FolderStatus: Sendable, Hashable {
         self.init(
             files: core.files.map(FileStatus.init), directories: core.directories.map(FlaggedFile.init),
             paused: FolderPaused(core.paused), firstSync: core.firstSync.map(WaitingFirstSync.init),
-            syncPaused: core.syncPaused, unwatched: core.unwatched, fingerprintsWithheld: core.fingerprintsWithheld)
+            syncPaused: core.syncPaused, unwatched: core.unwatched, unavailable: core.unavailable,
+            fingerprintsWithheld: core.fingerprintsWithheld)
     }
 }
 
