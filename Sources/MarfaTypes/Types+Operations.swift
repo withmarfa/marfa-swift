@@ -178508,25 +178508,41 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/connectors/{id}/state/PUT/responses/200/content/json/updated_at`.
                         public var updatedAt: Swift.String
+                        /// When the restore that brought the document ran, or `null` if no restore brought it.
+                        ///
+                        /// - Remark: Generated from `#/paths/connectors/{id}/state/PUT/responses/200/content/json/restored_at`.
+                        public var restoredAt: Swift.String?
+                        /// The ID of the latest event in the log when that restore ended, or `null` if no restore brought the document. Send it as `Last-Event-ID` on `GET /events` to read what changed since.
+                        ///
+                        /// - Remark: Generated from `#/paths/connectors/{id}/state/PUT/responses/200/content/json/restored_event_id`.
+                        public var restoredEventId: Swift.String?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - problems: The source's current problems, by opaque key; `{}` if there are none.
                         ///   - state: The document as written.
                         ///   - updatedAt: When it was written.
+                        ///   - restoredAt: When the restore that brought the document ran, or `null` if no restore brought it.
+                        ///   - restoredEventId: The ID of the latest event in the log when that restore ended, or `null` if no restore brought the document. Send it as `Last-Event-ID` on `GET /events` to read what changed since.
                         public init(
                             problems: Components.Schemas.ConnectorProblems,
                             state: Operations.ReplaceConnectorState.Output.Ok.Body.JsonPayload.StatePayload,
-                            updatedAt: Swift.String
+                            updatedAt: Swift.String,
+                            restoredAt: Swift.String? = nil,
+                            restoredEventId: Swift.String? = nil
                         ) {
                             self.problems = problems
                             self.state = state
                             self.updatedAt = updatedAt
+                            self.restoredAt = restoredAt
+                            self.restoredEventId = restoredEventId
                         }
                         public enum CodingKeys: String, CodingKey {
                             case problems
                             case state
                             case updatedAt = "updated_at"
+                            case restoredAt = "restored_at"
+                            case restoredEventId = "restored_event_id"
                         }
                     }
                     /// - Remark: Generated from `#/paths/connectors/{id}/state/PUT/responses/200/content/application\/json`.

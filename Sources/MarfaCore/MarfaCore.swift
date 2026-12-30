@@ -3653,10 +3653,10 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     func add(dir: String, folder: String) throws  -> AddedFolder
     
     /**
-     * Lets a paused large removal go: its deletes are queued, and files whose items left elsewhere are taken away.
-     * Refused while the first sync waits.
+     * Answers for the paused files of `kind`, and leaves any other kind paused. For a removal, deletes are queued and files whose items left elsewhere are taken away; held new files are queued as new items.
+     * With the `digest` that `status` gave for the kind, throws `Validation` with the code `pause_changed`, changing nothing, where other files wait now. Refused while the first sync waits.
      */
-    func confirm(dir: String) throws  -> ConfirmedFolder
+    func confirm(dir: String, kind: ConfirmKind, digest: String?) throws  -> ConfirmedFolder
     
     /**
      * Lets a folder's first sync go, at the next sync or watch.
@@ -3874,14 +3874,16 @@ open func add(dir: String, folder: String)throws  -> AddedFolder  {
 }
     
     /**
-     * Lets a paused large removal go: its deletes are queued, and files whose items left elsewhere are taken away.
-     * Refused while the first sync waits.
+     * Answers for the paused files of `kind`, and leaves any other kind paused. For a removal, deletes are queued and files whose items left elsewhere are taken away; held new files are queued as new items.
+     * With the `digest` that `status` gave for the kind, throws `Validation` with the code `pause_changed`, changing nothing, where other files wait now. Refused while the first sync waits.
      */
-open func confirm(dir: String)throws  -> ConfirmedFolder  {
+open func confirm(dir: String, kind: ConfirmKind, digest: String?)throws  -> ConfirmedFolder  {
     return try  FfiConverterTypeConfirmedFolder_lift(try rustCallWithError(FfiConverterTypeMarfaError_lift) {
     uniffi_marfa_core_ffi_fn_method_folders_confirm(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(dir),$0
+        FfiConverterString.lower(dir),
+        FfiConverterTypeConfirmKind_lower(kind),
+        FfiConverterOptionString.lower(digest),$0
     )
 })
 }
@@ -8433,6 +8435,10 @@ public struct FolderStatus: Equatable, Hashable {
     public var files: [FileStatus]
     public var paused: FolderPaused
     /**
+     * One entry for each kind that waits for `Folders.confirm`. A removal that a confirm answered for and left paused is in `paused` alone.
+     */
+    public var toConfirm: [ToConfirm]
+    /**
      * Set while the folder's first sync waits to be confirmed.
      */
     public var firstSync: WaitingFirstSync?
@@ -8457,6 +8463,9 @@ public struct FolderStatus: Equatable, Hashable {
     // declare one manually.
     public init(directories: [FlaggedFile], files: [FileStatus], paused: FolderPaused, 
         /**
+         * One entry for each kind that waits for `Folders.confirm`. A removal that a confirm answered for and left paused is in `paused` alone.
+         */toConfirm: [ToConfirm] = [], 
+        /**
          * Set while the folder's first sync waits to be confirmed.
          */firstSync: WaitingFirstSync?, 
         /**
@@ -8474,6 +8483,7 @@ public struct FolderStatus: Equatable, Hashable {
         self.directories = directories
         self.files = files
         self.paused = paused
+        self.toConfirm = toConfirm
         self.firstSync = firstSync
         self.syncPaused = syncPaused
         self.unwatched = unwatched
@@ -8500,6 +8510,7 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
                 directories: FfiConverterSequenceTypeFlaggedFile.read(from: &buf), 
                 files: FfiConverterSequenceTypeFileStatus.read(from: &buf), 
                 paused: FfiConverterTypeFolderPaused.read(from: &buf), 
+                toConfirm: FfiConverterSequenceTypeToConfirm.read(from: &buf), 
                 firstSync: FfiConverterOptionTypeWaitingFirstSync.read(from: &buf), 
                 syncPaused: FfiConverterBool.read(from: &buf), 
                 unwatched: FfiConverterUInt64.read(from: &buf), 
@@ -8512,6 +8523,7 @@ public struct FfiConverterTypeFolderStatus: FfiConverterRustBuffer {
         FfiConverterSequenceTypeFlaggedFile.write(value.directories, into: &buf)
         FfiConverterSequenceTypeFileStatus.write(value.files, into: &buf)
         FfiConverterTypeFolderPaused.write(value.paused, into: &buf)
+        FfiConverterSequenceTypeToConfirm.write(value.toConfirm, into: &buf)
         FfiConverterOptionTypeWaitingFirstSync.write(value.firstSync, into: &buf)
         FfiConverterBool.write(value.syncPaused, into: &buf)
         FfiConverterUInt64.write(value.unwatched, into: &buf)
@@ -12124,6 +12136,14 @@ public struct RestoredRemoval: Equatable, Hashable {
      */
     public var notWrittenBack: [FlaggedFile]
     /**
+     * Files gone from the disk that moved to another folder on this machine, which has yet to take them, each with where. A later sync writes each here once it has.
+     */
+    public var moved: [UnsureFile]
+    /**
+     * Files gone from the disk that may be back where the folder could not be read, each with why. Each stays paused.
+     */
+    public var unsure: [UnsureFile]
+    /**
      * Items that left elsewhere, restored at the next sync.
      */
     public var restored: UInt64
@@ -12140,10 +12160,18 @@ public struct RestoredRemoval: Equatable, Hashable {
          * Every later sync tries each again.
          */notWrittenBack: [FlaggedFile], 
         /**
+         * Files gone from the disk that moved to another folder on this machine, which has yet to take them, each with where. A later sync writes each here once it has.
+         */moved: [UnsureFile], 
+        /**
+         * Files gone from the disk that may be back where the folder could not be read, each with why. Each stays paused.
+         */unsure: [UnsureFile], 
+        /**
          * Items that left elsewhere, restored at the next sync.
          */restored: UInt64, pull: FolderPull) {
         self.putBack = putBack
         self.notWrittenBack = notWrittenBack
+        self.moved = moved
+        self.unsure = unsure
         self.restored = restored
         self.pull = pull
     }
@@ -12166,6 +12194,8 @@ public struct FfiConverterTypeRestoredRemoval: FfiConverterRustBuffer {
             try RestoredRemoval(
                 putBack: FfiConverterUInt64.read(from: &buf), 
                 notWrittenBack: FfiConverterSequenceTypeFlaggedFile.read(from: &buf), 
+                moved: FfiConverterSequenceTypeUnsureFile.read(from: &buf), 
+                unsure: FfiConverterSequenceTypeUnsureFile.read(from: &buf), 
                 restored: FfiConverterUInt64.read(from: &buf), 
                 pull: FfiConverterTypeFolderPull.read(from: &buf)
         )
@@ -12174,6 +12204,8 @@ public struct FfiConverterTypeRestoredRemoval: FfiConverterRustBuffer {
     public static func write(_ value: RestoredRemoval, into buf: inout [UInt8]) {
         FfiConverterUInt64.write(value.putBack, into: &buf)
         FfiConverterSequenceTypeFlaggedFile.write(value.notWrittenBack, into: &buf)
+        FfiConverterSequenceTypeUnsureFile.write(value.moved, into: &buf)
+        FfiConverterSequenceTypeUnsureFile.write(value.unsure, into: &buf)
         FfiConverterUInt64.write(value.restored, into: &buf)
         FfiConverterTypeFolderPull.write(value.pull, into: &buf)
     }
@@ -13827,6 +13859,93 @@ public func FfiConverterTypeThumbnail_lift(_ buf: RustBuffer) throws -> Thumbnai
 #endif
 public func FfiConverterTypeThumbnail_lower(_ value: Thumbnail) -> RustBuffer {
     return FfiConverterTypeThumbnail.lower(value)
+}
+
+
+/**
+ * The paused files of one kind that wait for the person's answer.
+ */
+public struct ToConfirm: Equatable, Hashable {
+    public var kind: ConfirmKind
+    public var count: UInt64
+    /**
+     * Of a removal, the files gone from the disk. A confirm moves the item of each to the bin, unless the file moved or may have moved to another folder.
+     */
+    public var gone: UInt64
+    /**
+     * Of a removal, the files a confirm takes off the disk because their items left the query elsewhere.
+     */
+    public var takenAway: UInt64
+    /**
+     * Opaque. Pass it to `Folders.confirm` with `kind`, so that it answers only for these files.
+     */
+    public var digest: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: ConfirmKind, count: UInt64, 
+        /**
+         * Of a removal, the files gone from the disk. A confirm moves the item of each to the bin, unless the file moved or may have moved to another folder.
+         */gone: UInt64, 
+        /**
+         * Of a removal, the files a confirm takes off the disk because their items left the query elsewhere.
+         */takenAway: UInt64, 
+        /**
+         * Opaque. Pass it to `Folders.confirm` with `kind`, so that it answers only for these files.
+         */digest: String) {
+        self.kind = kind
+        self.count = count
+        self.gone = gone
+        self.takenAway = takenAway
+        self.digest = digest
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ToConfirm: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeToConfirm: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ToConfirm {
+        return
+            try ToConfirm(
+                kind: FfiConverterTypeConfirmKind.read(from: &buf), 
+                count: FfiConverterUInt64.read(from: &buf), 
+                gone: FfiConverterUInt64.read(from: &buf), 
+                takenAway: FfiConverterUInt64.read(from: &buf), 
+                digest: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ToConfirm, into buf: inout [UInt8]) {
+        FfiConverterTypeConfirmKind.write(value.kind, into: &buf)
+        FfiConverterUInt64.write(value.count, into: &buf)
+        FfiConverterUInt64.write(value.gone, into: &buf)
+        FfiConverterUInt64.write(value.takenAway, into: &buf)
+        FfiConverterString.write(value.digest, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeToConfirm_lift(_ buf: RustBuffer) throws -> ToConfirm {
+    return try FfiConverterTypeToConfirm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeToConfirm_lower(_ value: ToConfirm) -> RustBuffer {
+    return FfiConverterTypeToConfirm.lower(value)
 }
 
 
@@ -15698,6 +15817,92 @@ public func FfiConverterTypeCompleteness_lift(_ buf: RustBuffer) throws -> Compl
 #endif
 public func FfiConverterTypeCompleteness_lower(_ value: Completeness) -> RustBuffer {
     return FfiConverterTypeCompleteness.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Which paused files `Folders.confirm` answers for.
+ */
+
+public enum ConfirmKind: Equatable, Hashable, CaseIterable {
+    
+    /**
+     * Files gone from the disk, and files left in place whose items left the query elsewhere.
+     */
+    case removals
+    /**
+     * New files held back by the addition threshold.
+     */
+    case additions
+    /**
+     * Both. `FolderStatus` never reports it.
+     */
+    case every
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ConfirmKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmKind: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .removals
+        
+        case 2: return .additions
+        
+        case 3: return .every
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ConfirmKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .removals:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .additions:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .every:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmKind_lift(_ buf: RustBuffer) throws -> ConfirmKind {
+    return try FfiConverterTypeConfirmKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmKind_lower(_ value: ConfirmKind) -> RustBuffer {
+    return FfiConverterTypeConfirmKind.lower(value)
 }
 
 
@@ -22392,6 +22597,31 @@ fileprivate struct FfiConverterSequenceTypeTagCount: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeToConfirm: FfiConverterRustBuffer {
+    typealias SwiftType = [ToConfirm]
+
+    public static func write(_ value: [ToConfirm], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeToConfirm.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ToConfirm] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ToConfirm]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeToConfirm.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeTrashPreviewItem: FfiConverterRustBuffer {
     typealias SwiftType = [TrashPreviewItem]
 
@@ -23414,7 +23644,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_add() != 431) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm() != 19871) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_confirm() != 11250) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_confirm_first_sync() != 43238) {

@@ -16250,25 +16250,41 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/ConnectorState/updated_at`.
             public var updatedAt: Swift.String?
+            /// When the restore that brought the document ran, or `null` if no restore brought it.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorState/restored_at`.
+            public var restoredAt: Swift.String?
+            /// The ID of the latest event in the log when that restore ended, or `null` if no restore brought the document. Send it as `Last-Event-ID` on `GET /events` to read what changed since.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorState/restored_event_id`.
+            public var restoredEventId: Swift.String?
             /// Creates a new `ConnectorState`.
             ///
             /// - Parameters:
             ///   - problems: The source's current problems, by opaque key; `{}` if there are none.
             ///   - state: The document as last written; `{}` if none was.
             ///   - updatedAt: When it was last written; `null` if it never was.
+            ///   - restoredAt: When the restore that brought the document ran, or `null` if no restore brought it.
+            ///   - restoredEventId: The ID of the latest event in the log when that restore ended, or `null` if no restore brought the document. Send it as `Last-Event-ID` on `GET /events` to read what changed since.
             public init(
                 problems: Components.Schemas.ConnectorProblems,
                 state: Components.Schemas.ConnectorState.StatePayload,
-                updatedAt: Swift.String? = nil
+                updatedAt: Swift.String? = nil,
+                restoredAt: Swift.String? = nil,
+                restoredEventId: Swift.String? = nil
             ) {
                 self.problems = problems
                 self.state = state
                 self.updatedAt = updatedAt
+                self.restoredAt = restoredAt
+                self.restoredEventId = restoredEventId
             }
             public enum CodingKeys: String, CodingKey {
                 case problems
                 case state
                 case updatedAt = "updated_at"
+                case restoredAt = "restored_at"
+                case restoredEventId = "restored_event_id"
             }
         }
         /// An agreement is a connector's record of what it and its vendor last agreed about one item.
