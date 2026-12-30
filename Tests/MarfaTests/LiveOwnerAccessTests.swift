@@ -257,6 +257,97 @@ struct LiveOwnerAccess {
         }
     }
 
+    @Test func anOwnerAppSignedInOnADeviceMakesAKeyThatKeepsDetailsOnItems() async throws {
+        try await Self.against { own in
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                let authorization = try Self.ownerApp(own, keychain)
+                let credential = try await LiveSignIn.deviceSignIn(authorization, own)
+                #expect(credential.scopesLeftOut.isEmpty, "\(credential.scopesLeftOut)")
+                try await Self.makeAKeyThatKeepsDetails(try Server(url: own.url, credential: credential), own)
+                _ = try await authorization.signOut()
+            }
+        }
+    }
+
+    @Test func anOwnerWhoTurnsDownTheDetailsAppsKeepIsSignedInWithTheRest() async throws {
+        try await Self.against { own in
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                let authorization = try Self.ownerApp(own, keychain)
+                let less = try await authorization.signIn(
+                    browser: LiveSignIn.browserApproval(on: own, turningDown: Self.details))
+                #expect(less.scopesLeftOut == Self.details)
+                try await Self.makeNoKeyThatKeepsDetails(try Server(url: own.url, credential: less))
+                _ = try await authorization.signOut()
+            }
+        }
+    }
+
+    @Test func aSignInKeptFromBeforeTheDetailsAppsKeepWorksAsItIsUntilTheOwnerApprovesThem() async throws {
+        try await Self.against { own in
+            try await inIsolatedKeychainAsync { keychain, _ async throws in
+                _ = try await Self.ownerApp(own, keychain, without: Self.details)
+                    .signIn(browser: LiveSignIn.browserApproval(on: own))
+                let authorization = try Self.ownerApp(own, keychain)
+                let kept = try #require(try authorization.credential())
+                #expect(Set(kept.scopes).isDisjoint(with: Self.details) && kept.grants(.keysMint))
+                let app = try Server(url: own.url, credential: kept)
+                try await Self.makeNoKeyThatKeepsDetails(app)
+
+                await #expect(throws: SignInError.denied) {
+                    try await authorization.signIn(
+                        browser: LiveSignIn.browserApproval(on: own, turningDown: Self.details))
+                }
+                try await Self.makeNoKeyThatKeepsDetails(app)
+
+                let all = try await authorization.signIn(browser: LiveSignIn.browserApproval(on: own))
+                #expect(all.scopesLeftOut.isEmpty && Set(all.scopes).isSuperset(of: Self.details), "\(all.scopes)")
+                try await Self.makeAKeyThatKeepsDetails(try Server(url: own.url, credential: all), own)
+                _ = try await authorization.signOut()
+            }
+        }
+    }
+
+    private static let details = ["extension.*:read", "extension.*:write"]
+
+    private static func ownerApp(_ own: OwnServer, _ keychain: Keychain, without left: [String] = []) throws
+        -> Authorization
+    {
+        var client = Authorization.Client.owner(
+            name: "marfa-swift owner access live tests",
+            redirect: URL(string: "com.withmarfa.marfa-swift.tests:/signed-in"))
+        client.scopes.removeAll { left.contains($0) }
+        return try Authorization(server: own.url, client: client, keychain: keychain, service: LiveSignIn.service)
+    }
+
+    private static let detailsKey = NewAPIKey(
+        label: "Keeps details", source: "live-details", permissions: [], typePermissions: ["core.note": .write],
+        extensionPermissions: ["*": .write])
+
+    private static func makeAKeyThatKeepsDetails(_ app: Server, _ own: OwnServer) async throws {
+        let made = try await app.createKey(detailsKey)
+        #expect(made.key.extensionPermissions == ["*": .write])
+        let keyed = try Server(url: own.url, key: made.secret)
+        let note = try await keyed.send(
+            "POST", "/items", body: Data(#"{"type":"core.note","properties":{"title":"Kept"}}"#.utf8),
+            timeout: .seconds(30))
+        let answer = try JSONDecoder().decode(JSONValue.self, from: note)
+        let id = try #require(answer.object?["item"]?.object?["id"]?.string)
+        _ = try await keyed.send(
+            "PUT", "/items/\(id)/extensions/app.live", body: Data(#"{"pinned":true}"#.utf8), timeout: .seconds(30))
+        let kept = try await Client(keyed).getItemExtension(path: .init(id: id, namespace: "app.live")).ok.body.json
+        #expect(kept.document?.additionalProperties["pinned"]?.value as? Bool == true)
+    }
+
+    private static func makeNoKeyThatKeepsDetails(_ app: Server) async throws {
+        let refused = await failure { try await app.createKey(detailsKey) }
+        guard case .forbidden(_, _, let answer)? = refused else {
+            Issue.record("a key reaching details was not refused: \(String(describing: refused))")
+            return
+        }
+        #expect(answer?.details?.object?["required_scope"]?.string == "extension.*:write")
+        #expect(try await app.apiKeys().allSatisfy { $0.label != detailsKey.label })
+    }
+
     private static func post(_ own: OwnServer, _ path: String, _ body: [String: String], key: String?) async throws
         -> [String: Any]
     {

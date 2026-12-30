@@ -1,5 +1,6 @@
 import Foundation
 import MarfaTestSupport
+import MarfaTypes
 import Synchronization
 import Testing
 
@@ -233,6 +234,13 @@ struct OwnerConfigTests {
          "enforcement":{"strict_mode":{"types":["x.a"]}},"secrets_set":["heartbeat_url"],"future_setting":{"a":1},
          "telemetry_enabled":false,"addresses":["https://a.example"]}
         """
+
+    @Test func theServerTakesAChangeOfEveryKnownSetting() {
+        let unknown = KnownSettings.names.filter {
+            Operations.UpdateConfig.Input.Body.JsonPayload.CodingKeys(rawValue: $0) == nil
+        }
+        #expect(unknown.isEmpty)
+    }
 
     @Test func aConfigReadsTypedAndKeepsWhatItDoesNotKnow() async throws {
         let scripted = ScriptedAuthServer { _ in ownerOK(config) }

@@ -195,7 +195,9 @@ struct LiveSignIn {
         return (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 
-    static func browserApproval(on own: OwnServer) -> @MainActor @Sendable (URL, String) async throws -> URL {
+    static func browserApproval(
+        on own: OwnServer, turningDown refused: [String] = []
+    ) -> @MainActor @Sendable (URL, String) async throws -> URL {
         { authorize, scheme in
             let origin = own.url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             let session = URLSession(configuration: .ephemeral)
@@ -214,7 +216,7 @@ struct LiveSignIn {
                     [
                         URLQueryItem(name: "decision", value: "approve"),
                         URLQueryItem(name: "authorization_request", value: landed.query()),
-                    ] + asDrawn(String(decoding: html, as: UTF8.self))
+                    ] + asDrawn(String(decoding: html, as: UTF8.self)).filter { !refused.contains($0.value ?? "") }
                 var decision = URLRequest(url: try #require(URL(string: "\(origin)/auth/consent")))
                 decision.httpMethod = "POST"
                 decision.setValue(cookie, forHTTPHeaderField: "Cookie")

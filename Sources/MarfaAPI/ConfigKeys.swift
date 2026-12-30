@@ -9,8 +9,8 @@ extension ConfigKey where Value == Bool {
     public static var enrichmentEnabled: ConfigKey<Bool> { ConfigKey<Bool>("enrichment_enabled") }
     public static var enrichmentOcrEnabled: ConfigKey<Bool> { ConfigKey<Bool>("enrichment_ocr_enabled") }
     public static var errorReportingEnabled: ConfigKey<Bool> { ConfigKey<Bool>("error_reporting_enabled") }
+    public static var fileFetchEnabled: ConfigKey<Bool> { ConfigKey<Bool>("file_fetch_enabled") }
     public static var heartbeatEnabled: ConfigKey<Bool> { ConfigKey<Bool>("heartbeat_enabled") }
-    public static var mcpFetchEnabled: ConfigKey<Bool> { ConfigKey<Bool>("mcp_fetch_enabled") }
     public static var objectStorePathStyle: ConfigKey<Bool> {
         ConfigKey<Bool>("object_store_path_style")
     }
@@ -36,6 +36,8 @@ extension ConfigKey where Value == Int {
     public static var enrichmentMaxTextChars: ConfigKey<Int> { ConfigKey<Int>("enrichment_max_text_chars") }
     public static var eventLogRetentionDays: ConfigKey<Int> { ConfigKey<Int>("event_log_retention_days") }
     public static var eventStreamMaxViewers: ConfigKey<Int> { ConfigKey<Int>("event_stream_max_viewers") }
+    public static var fileFetchMaxBytes: ConfigKey<Int> { ConfigKey<Int>("file_fetch_max_bytes") }
+    public static var fileFetchTimeoutSeconds: ConfigKey<Int> { ConfigKey<Int>("file_fetch_timeout_seconds") }
     public static var grantInactivityDays: ConfigKey<Int> { ConfigKey<Int>("grant_inactivity_days") }
     public static var inboundBacklogBytes: ConfigKey<Int> { ConfigKey<Int>("inbound_backlog_bytes") }
     public static var inboundBacklogDeliveries: ConfigKey<Int> { ConfigKey<Int>("inbound_backlog_deliveries") }
@@ -47,8 +49,6 @@ extension ConfigKey where Value == Int {
     public static var inboundRetainedDeliveries: ConfigKey<Int> { ConfigKey<Int>("inbound_retained_deliveries") }
     public static var maxBulkRequestBytes: ConfigKey<Int> { ConfigKey<Int>("max_bulk_request_bytes") }
     public static var maxRequestBytes: ConfigKey<Int> { ConfigKey<Int>("max_request_bytes") }
-    public static var mcpFetchMaxBytes: ConfigKey<Int> { ConfigKey<Int>("mcp_fetch_max_bytes") }
-    public static var mcpFetchTimeoutSeconds: ConfigKey<Int> { ConfigKey<Int>("mcp_fetch_timeout_seconds") }
     public static var rateLimitInboundRequests: ConfigKey<Int> { ConfigKey<Int>("rate_limit_inbound_requests") }
     public static var rateLimitKeysRequests: ConfigKey<Int> { ConfigKey<Int>("rate_limit_keys_requests") }
     public static var rateLimitRequests: ConfigKey<Int> { ConfigKey<Int>("rate_limit_requests") }
@@ -154,6 +154,9 @@ enum KnownSettings {
         "error_reporting_enabled",
         "event_log_retention_days",
         "event_stream_max_viewers",
+        "file_fetch_enabled",
+        "file_fetch_max_bytes",
+        "file_fetch_timeout_seconds",
         "grant_inactivity_days",
         "heartbeat_enabled",
         "heartbeat_url",
@@ -167,9 +170,6 @@ enum KnownSettings {
         "inbound_retained_deliveries",
         "max_bulk_request_bytes",
         "max_request_bytes",
-        "mcp_fetch_enabled",
-        "mcp_fetch_max_bytes",
-        "mcp_fetch_timeout_seconds",
         "name",
         "object_store_access_key_id",
         "object_store_bucket",
