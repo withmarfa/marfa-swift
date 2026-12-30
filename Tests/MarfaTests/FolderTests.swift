@@ -269,7 +269,7 @@ extension LiveWorkingCopies {
                 _ = try await folders.heldFiles(in: directory)
                 _ = try await folders.trashHeld(in: directory, paths: [])
                 _ = try await folders.keepHeld(in: directory, paths: [])
-                _ = try await folders.confirmRemoval(in: directory)
+                _ = try await folders.confirm(.every, shown: nil, in: directory)
                 _ = try await folders.restoreRemoval(in: directory)
                 #expect(try await folders.pause(directory))
                 #expect(try await folders.resume(directory))
@@ -466,7 +466,9 @@ extension LiveWorkingCopies {
                 return try await FolderFixture.sync(directory)
             }
             #expect(try await removeAll().pass.scan.paused == 3)
-            #expect(try await folders.status(of: directory).paused == FolderPaused(disk: 3))
+            let asked = try await folders.status(of: directory)
+            #expect(asked.paused == FolderPaused(disk: 3))
+            #expect(asked.toConfirm.map(\.kind) == [.removals] && asked.toConfirm.first?.gone == 3)
             let restored = try await folders.restoreRemoval(in: directory)
             #expect(restored.putBack == 3)
             for name in names {
@@ -478,11 +480,22 @@ extension LiveWorkingCopies {
             // A confirm inside the rename grace keeps each file paused, since a rename may not show yet.
             // Past it, the outcome depends on the other folders this suite's shared registry lists.
             #expect(try await removeAll().pass.scan.paused == 3)
-            let confirmed = try await folders.confirmRemoval(in: directory)
+            let waits = try #require(try await folders.status(of: directory).toConfirm.first)
+            let refused = await #expect(throws: MarfaError.self) {
+                try await folders.confirm(waits.kind, shown: "not \(waits.digest)", in: directory)
+            }
+            guard case .validation("pause_changed", _, _, nil)? = refused else {
+                Issue.record("a confirm of other files than those shown threw \(String(describing: refused))")
+                return
+            }
+            #expect(try await folders.confirm(.additions, shown: nil, in: directory) == ConfirmedFolder())
+            #expect(try await folders.status(of: directory).toConfirm == [waits], "the refused confirms let nothing go")
+            let confirmed = try await folders.confirm(waits.kind, shown: waits.digest, in: directory)
             #expect(confirmed.deleted == 0)
             #expect(confirmed.unsure.map(\.path).sorted() == names.map { "\($0).md" }.sorted())
             #expect(confirmed.unsure.allSatisfy { $0.reason.contains("rename grace") })
-            #expect(try await folders.status(of: directory).paused == FolderPaused(disk: 3))
+            let left = try await folders.status(of: directory)
+            #expect(left.paused == FolderPaused(disk: 3) && left.toConfirm.isEmpty)
         }
 
         @Test func aWatchKeepsTheFolderInStepHoldsItAndLetsItGoWhenStopped() async throws {
@@ -574,7 +587,7 @@ extension LiveWorkingCopies {
             #expect(try await locked.list().contains { FolderFixture.listed(directory, in: [$0]) })
             #expect(try await !locked.status(of: directory).syncPaused)
             #expect(try await !locked.confirmFirstSync(in: directory), "its first sync was confirmed")
-            #expect(try await locked.confirmRemoval(in: directory).deleted == 0)
+            #expect(try await locked.confirm(.removals, shown: nil, in: directory).deleted == 0)
             #expect(try await locked.removeUnmatched(in: directory, paths: ["missing.md"]).removed.isEmpty)
             #expect(try await locked.keptFiles(in: directory).isEmpty)
             #expect(try await locked.discardKept(in: directory).discarded.isEmpty)

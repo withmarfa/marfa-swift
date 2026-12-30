@@ -177,6 +177,7 @@ import Testing
     #expect(!status.syncPaused && status.unwatched == 0 && status.directories.isEmpty)
     #expect(FolderStatus(files: [], syncPaused: true, unwatched: 2).unwatched == 2)
     #expect(status.paused.isPaused)
+    #expect(status.toConfirm.isEmpty, "a removal a confirm answered for is paused and asks nothing")
     #expect(!FolderPaused().isPaused)
     #expect(FolderPaused(additions: 1).isPaused, "held new files wait for confirmation")
     #expect(!FolderPaused(outsideQuery: 1).isPaused, "confirming does not release files held outside the query")

@@ -168,6 +168,15 @@ func aKeptFileCarriesTheCoresStoppedDiscardFlag(stopped: Bool) {
     #expect(Marfa.KeptFile(core).stoppedDiscard == stopped)
 }
 
+@Test(arguments: [
+    (MarfaCore.ConfirmKind.removals, Marfa.ConfirmKind.removals), (.additions, .additions), (.every, .every),
+])
+func whatWaitsToBeConfirmedKeepsItsKindCountsAndDigest(core: MarfaCore.ConfirmKind, kind: Marfa.ConfirmKind) {
+    let waits = Marfa.ToConfirm(MarfaCore.ToConfirm(kind: core, count: 12, gone: 5, takenAway: 7, digest: "d"))
+    #expect(waits == Marfa.ToConfirm(kind: kind, count: 12, gone: 5, takenAway: 7, digest: "d"))
+    #expect(kind.core == core)
+}
+
 @Test func aForgetKeptResultCarriesBothListsInOrder() {
     let refused = [Marfa.NotForgotten(path: "c", reason: "a file is at this path"), .init(path: "d", reason: "none")]
     let core = MarfaCore.KeptForgotten(
