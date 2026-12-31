@@ -19,7 +19,7 @@ The Swift SDK for Marfa: Swift types, `async` calls, change streams and typed er
 
 ## Commands
 
-Build the core first. It needs the Rust toolchain and Node.js 22 or later.
+Build the core first. It needs the Rust toolchain and Node.js 26 or later.
 
 ```sh
 scripts/core.sh                               # the core at core.pin, and every generated source
