@@ -26,7 +26,7 @@ let package = Package(
             path: "Tests/MarfaTestSupport",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        .binaryTarget(name: "MarfaCoreFFI", path: "Frameworks/MarfaCoreFFI.xcframework"),
+        .binaryTarget(name: "MarfaCoreFFI", url: "https://github.com/withmarfa/marfa-swift/releases/download/v0.0.192/MarfaCoreFFI.xcframework.zip", checksum: "8041e2dec01b74bef55ab4135361e26c843efcf0c0fd90a8b908081076cbc1bb"),
         // Swift 5, because the generated glue is not Swift 6 clean.
         .target(
             name: "MarfaCore",
