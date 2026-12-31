@@ -206872,7 +206872,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/revoke_keys`.
                 public var revokeKeys: Swift.Bool?
-                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`, `schema.write` and write on those types. `false` or omitted keeps them.
                 ///
                 /// - Remark: Generated from `#/paths/grants/{id}/DELETE/query/remove_data`.
                 public var removeData: Swift.Bool?
@@ -206888,7 +206888,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - revokeKeys: Also revoke every key the app minted, and every key those keys minted, but an owner's key (`owner_key`). Omitting it, or `false`, leaves them working.
-                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`, `schema.write` and write on those types. `false` or omitted keeps them.
                 ///   - dryRun: With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
                 ///   - confirm: The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
                 public init(
@@ -207310,8 +207310,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: the credential lacks `grants.manage`, or with `remove_data` `items.purge` or `schema.write` (`details.required_scope`), or with `remove_data` it is an app's sign-in or a key an app made and the grant is another app's.
-            /// - `type_not_permitted`: a key or an app's sign-in lacks write on a type under the app's namespaces with `remove_data`. `details.grant` names `<vendor>.*`.
+            /// - `forbidden`: you don't have `grants.manage`, or with `remove_data` `items.purge` or `schema.write` (`details.required_scope`); or with `remove_data`, the app holds a namespace and Marfa has no record of who made your key.
+            /// - `type_not_permitted`: with `remove_data`, you don't have write on every type under the app's namespaces. `details.grant` names `<vendor>.*`.
             ///
             /// - Remark: Generated from `#/paths//grants/{id}/delete(revokeAppGrant)/responses/403`.
             ///
@@ -210273,7 +210273,7 @@ public enum Operations {
     }
     /// List an app's data
     ///
-    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage`; a key also needs read on those types.
+    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage` with read on every type there.
     ///
     /// - Remark: HTTP `GET /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/get(listAppVendorData)`.
@@ -210670,8 +210670,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: the credential lacks `grants.manage`, and `details.required_scope` names it, or it is an app's sign-in or a key an app made and another app or the owner holds the namespace.
-            /// - `type_not_permitted`: a key or an app's sign-in lacks read on a type under the namespace. `details.grant` names `<vendor>.*`.
+            /// - `forbidden`: you don't have `grants.manage`, and `details.required_scope` names it; or an app holds the namespace and Marfa has no record of who made your key.
+            /// - `type_not_permitted`: you don't have read on every type under the namespace. An app gets it from access to every app's own data or this app's. `details.grant` names `<vendor>.*`.
             ///
             /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/get(listAppVendorData)/responses/403`.
             ///
@@ -211269,7 +211269,7 @@ public enum Operations {
     }
     /// Delete an app's data
     ///
-    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage` and `items.purge` with write on its types and `schema.write`.
+    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage`, `items.purge`, `schema.write` and write on every type there.
     ///
     /// - Remark: HTTP `DELETE /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/delete(deleteAppVendorData)`.
@@ -211648,8 +211648,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: the credential lacks `grants.manage`, `items.purge`, or `schema.write` while types are registered there (`details.required_scope`), or it is an app's sign-in or a key an app made and another app or the owner holds the namespace.
-            /// - `type_not_permitted`: a key or an app's sign-in lacks write on a type under the namespace. `details.grant` names `<vendor>.*`.
+            /// - `forbidden`: you don't have `grants.manage`, `items.purge`, or `schema.write` while types are registered there (`details.required_scope`); or an app holds the namespace and Marfa has no record of who made your key.
+            /// - `type_not_permitted`: you don't have write on every type under the namespace. `details.grant` names `<vendor>.*`.
             ///
             /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/delete(deleteAppVendorData)/responses/403`.
             ///
@@ -224075,7 +224075,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/revoke_keys`.
                 public var revokeKeys: Swift.Bool?
-                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                /// For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`, `schema.write` and write on those types. `false` or omitted keeps them.
                 ///
                 /// - Remark: Generated from `#/paths/owner/sign-ins/{id}/DELETE/query/remove_data`.
                 public var removeData: Swift.Bool?
@@ -224091,7 +224091,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - revokeKeys: For an app, also revoke every key it minted but an owner's key (`owner_key`), as its `minted_by` entries show. Only an app takes it.
-                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`; a key also needs write on those types and `schema.write`. `false` or omitted keeps them.
+                ///   - removeData: For an app, also delete for good the items and types of every `app.<vendor>` namespace it holds, and every webhook naming those types. Needs `items.purge`, `schema.write` and write on those types. `false` or omitted keeps them.
                 ///   - dryRun: With `true`, returns what ending would end and delete and ends nothing. It refuses as the call without it would. Not with `confirm`. Omitting it, or `false`, ends the sign-in.
                 ///   - confirm: The `confirm` a dry run returned, sent with the same `revoke_keys` and `remove_data`. If what it showed has changed, nothing ends and the answer is `409 confirmation_stale`. Not with `dry_run`.
                 public init(
@@ -224513,8 +224513,8 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `forbidden`: the credential lacks `sign_ins.manage`, or with `remove_data` `items.purge` or `schema.write` (`details.required_scope`), or with `remove_data` it is an app's sign-in or a key an app made and the ID names another app.
-            /// - `type_not_permitted`: a key or an app's sign-in lacks write on a type under the app's namespaces with `remove_data`. `details.grant` names `<vendor>.*`.
+            /// - `forbidden`: you don't have `sign_ins.manage`, or with `remove_data` `items.purge` or `schema.write` (`details.required_scope`); or with `remove_data`, the app holds a namespace and Marfa has no record of who made your key.
+            /// - `type_not_permitted`: with `remove_data`, you don't have write on every type under the app's namespaces. `details.grant` names `<vendor>.*`.
             ///
             /// - Remark: Generated from `#/paths//owner/sign-ins/{id}/delete(endSignIn)/responses/403`.
             ///
