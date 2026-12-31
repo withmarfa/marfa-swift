@@ -90,6 +90,7 @@ scripts/lint.sh                               # before every push
 - Getting finished work to `main` comes first. Update a branch only for a conflict or for something on `main` it needs.
 - When `main` is red, fix it first, in one small pull request: a red `main` fails the checks of every open pull request.
 - A session merges its own pull request once the review its risk calls for is done, with that depth stated on the pull request: squash, branch deleted. It waits for the required checks, except in the five admin-merge cases the `land-a-pull-request` skill lists. A change to data, access, the core pin, a migration or a release waits for `Full CI`, except for a clean update from `main` of a head that already passed it.
+- **Never merge a change to `.github/workflows` while a release runs.** Look first with `gh run list --workflow release.yml --limit 3`; a pin bump that merges starts a release within a minute. GitHub refuses the release's tag when a workflow file on `main` no longer matches the release commit's, and it refuses only at the end, more than an hour in.
 
 ## CI
 
