@@ -46,4 +46,20 @@ check "another tag's line is not used" \
 check "a tag the remote does not have is refused" "$(printf '' | peel v1.2.3)" refused
 check "a tag whose line is not a commit is refused" "$(printf 'nope\trefs/tags/v1.2.3\n' | peel v1.2.3)" refused
 
+touching() {
+  if printf '%s\0' "$@" | "${bump}" check >/dev/null 2>&1; then echo accepted; else echo refused; fi
+}
+
+check "a change to the pin and every generated path is accepted" "$(touching core.pin \
+  Sources/MarfaCore/MarfaCore.swift Sources/MarfaTypes/Item.swift Sources/MarfaAPI/Generated/Client.swift \
+  Sources/MarfaIcons/LucideIconSet.swift Sources/MarfaIcons/Lucide.xcassets/lucide-a.imageset/a.svg \
+  Sources/MarfaBrandIcons/SimpleIconsIconSet.swift \
+  Sources/MarfaBrandIcons/SimpleIcons.xcassets/simple-icons-a.imageset/a.svg)" accepted
+for path in Sources/MarfaIcons/LucideSymbols.swift Sources/MarfaIcons/TypeIcon.swift \
+  Sources/MarfaBrandIcons/MarfaBrandIcons.swift Sources/MarfaAPI/Client.swift Package.swift scripts/icons.mjs \
+  .github/workflows/ci.yml core.pins; do
+  check "a change that also touches ${path} is refused" "$(touching core.pin "${path}")" refused
+done
+check "no change at all is refused" "$("${bump}" check </dev/null 2>/dev/null || echo refused)" refused
+
 exit "${failed}"

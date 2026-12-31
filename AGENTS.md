@@ -36,7 +36,7 @@ scripts/lint.sh                               # before every push
 
 ## Generated sources and the pin
 
-- **Never edit generated sources by hand:** the three folders above, and the icon lists and catalogs in `MarfaIcons` and `MarfaBrandIcons`. CI fails when the three folders differ from what the pin generates.
+- **Never edit generated sources by hand:** the three folders above, and the icon lists and catalogs in `MarfaIcons` and `MarfaBrandIcons`. CI fails when any of them differs from what the pin generates.
 - **`core.pin` names the commit of a published marfa release,** never a commit between releases. It stays a full commit SHA, because the scripts and workflows read it as one.
 - A workflow moves the pin after each marfa release, and releases the package when that merges. To move it by hand, or when a bump fails, use the `move-the-core-pin` skill.
 - **A list of words in the generated types is open:** a word that the server adds decodes as `.other`. Two kinds stay closed, and `generator/lists.mjs` says why: a refusal's `error.code`, and a one-word list that tells the members of a union apart.

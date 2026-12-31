@@ -70,8 +70,10 @@ jobs:
           # An annotated tag points at a tag object, so the commit is the peeled line.
           commit="$(git ls-remote https://github.com/withmarfa/marfa "refs/tags/${tag}" "refs/tags/${tag}^{}" |
             scripts/pin-bump.sh peel "${tag}")"
-          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1000 --json files \
-            --jq '[.[] | select(any(.files[]; .path == "core.pin"))] | length')"
+          # GitHub lists a pull request's first 100 files, and one that moves the icons changes thousands, so the
+          # bump's own is known by its branch as well.
+          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1000 --json files,headRefName \
+            --jq '[.[] | select(.headRefName == env.BRANCH or any(.files[]; .path == "core.pin"))] | length')"
           result="$(scripts/pin-bump.sh decide "${current}" "${commit}" "${open}")"
           echo "marfa's newest release is ${tag}, at ${commit}: ${result}"
           {
@@ -122,15 +124,21 @@ jobs:
         if: ${{ steps.decide.outputs.bump == 'true' }}
         run: scripts/core.sh
 
+      - name: Regenerate the icons
+        if: ${{ steps.decide.outputs.bump == 'true' }}
+        run: node scripts/icons.mjs
+
       - name: Build
         if: ${{ steps.decide.outputs.bump == 'true' }}
         run: swift build
 
-      - name: Hand over the change
-        if: ${{ steps.decide.outputs.bump == 'true' && env.REAL_RUN == 'true' }}
+      - name: Write the patch
+        if: ${{ steps.decide.outputs.bump == 'true' }}
         run: |
           git add -A -- core.pin Sources
           git diff --cached --binary --no-renames > "${RUNNER_TEMP}/bump.patch"
+          git diff --cached --no-renames --name-only | cut -d/ -f1-3 | sort | uniq -c
+          git diff --cached --no-renames --name-only -z | scripts/pin-bump.sh check
 
       - uses: actions/upload-artifact@v7
         if: ${{ steps.decide.outputs.bump == 'true' && env.REAL_RUN == 'true' }}
@@ -164,17 +172,11 @@ jobs:
           path: ${{ runner.temp }}/bump
 
       # The patch came from a build of code this repository does not control: the pin and the generated sources only.
+      # `--cached` leaves the working tree, and so the script that checks the patch, as main has it.
       - name: Apply the patch
         run: |
-          patch="${RUNNER_TEMP}/bump/bump.patch"
-          outside="$(git apply --numstat -z "${patch}" | tr '\0' '\n' | awk -F'\t' 'NF >= 3 { print $3 }' |
-            grep -Ev '^(core\.pin|Sources/MarfaCore/.*|Sources/MarfaTypes/.*|Sources/MarfaAPI/Generated/.*)$' || true)"
-          if [[ -n "${outside}" ]]; then
-            echo "::error::The bump changes paths other than the pin and the generated sources:"
-            echo "${outside}"
-            exit 1
-          fi
-          git apply --index "${patch}"
+          git apply --cached "${RUNNER_TEMP}/bump/bump.patch"
+          git diff --cached --no-renames --name-only -z | scripts/pin-bump.sh check
 
       # Made only now: contents write reaches every branch and tag, and nothing else in this job runs
       # code this repository does not control.
@@ -208,12 +210,13 @@ jobs:
           {
             echo "## Summary"
             echo
-            echo "Moves \`core.pin\` to marfa ${TAG}, the newest published release, and regenerates the glue, the wire types and the client it generates. Release notes: https://github.com/withmarfa/marfa/releases/tag/${TAG}"
+            echo "Moves \`core.pin\` to marfa ${TAG}, the newest published release, and regenerates the glue, the wire types, the client and the icons from it. Release notes: https://github.com/withmarfa/marfa/releases/tag/${TAG}"
             echo
             echo "## Changes"
             echo
             echo "- \`core.pin\` names \`${COMMIT}\`, the commit that ${TAG} points at."
             echo "- \`Sources/MarfaCore\`, \`Sources/MarfaTypes\` and \`Sources/MarfaAPI/Generated\` are what that commit generates."
+            echo "- The icon lists and artwork in \`Sources/MarfaIcons\` and \`Sources/MarfaBrandIcons\` are what \`scripts/icons.mjs\` writes for that commit. They change only when marfa's icon lists do."
             echo
             echo "## Testing"
             echo
@@ -236,8 +239,8 @@ jobs:
   # A failed bump opens no pull request, so without this the only sign is a red run.
   report-failure:
     name: Report the failure
-    needs: bump
-    if: ${{ always() && needs.bump.result == 'failure' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+    needs: [bump, open]
+    if: ${{ always() && contains(needs.*.result, 'failure') && (github.event_name == 'schedule' || !inputs.dry_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
