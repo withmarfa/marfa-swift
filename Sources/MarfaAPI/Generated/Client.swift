@@ -9084,7 +9084,7 @@ public struct Client: ClientProtocol {
     }
     /// List an app's data
     ///
-    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage`; a key also needs read on those types.
+    /// Returns each type under an `app.<vendor>` namespace with its items counted by state, and a page of those items. Requires a browser session signed in within fifteen minutes, or `grants.manage` with read on every type there.
     ///
     /// - Remark: HTTP `GET /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/get(listAppVendorData)`.
@@ -9177,7 +9177,7 @@ public struct Client: ClientProtocol {
     }
     /// Delete an app's data
     ///
-    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage` and `items.purge` with write on its types and `schema.write`.
+    /// Deletes for good up to 1,000 items under an `app.<vendor>` namespace, then its types once none is left. Needs a browser session signed in within fifteen minutes, or `grants.manage`, `items.purge`, `schema.write` and write on every type there.
     ///
     /// - Remark: HTTP `DELETE /app-vendors/{vendor}/data`.
     /// - Remark: Generated from `#/paths//app-vendors/{vendor}/data/delete(deleteAppVendorData)`.
