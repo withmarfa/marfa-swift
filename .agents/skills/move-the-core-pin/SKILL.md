@@ -15,8 +15,8 @@ Look for an open pull request that changes `core.pin`. An open one stops the nex
 
 ## When a bump is stuck
 
-- **The pull request is open and its checks fail.** Fix it on `automation/core-pin`, so that merging it still starts the release. The automatic bump does not run `scripts/icons.mjs`, so failing icon tests mean step 3 below.
-- **No pull request, and the issue `Nightly failed: Bump the core pin` is open or has a new comment.** The package did not build against the new core. Move the pin by hand and fix the package in the same change.
+- **The pull request is open and its checks fail.** Fix it on `automation/core-pin`, so that merging it still starts the release.
+- **No pull request, and the issue `Nightly failed: Bump the core pin` is open or has a new comment.** The run's log says which step failed. If the package did not build against the new core, move the pin by hand and fix the package in the same change. If `scripts/icons.mjs` says that the table names icons the release does not have, move the pin by hand and correct `Sources/MarfaIcons/LucideSymbols.swift` in the same change.
 
 ## Move it by hand
 
@@ -35,4 +35,4 @@ Look for an open pull request that changes `core.pin`. An open one stops the nex
 ## If you change the workflows
 
 - The job that builds runs code this repository does not control. It holds no secret, saves nothing to the Actions cache, and hands its change on as a patch.
-- The job that opens the pull request refuses a patch that touches anything but the pin and the generated sources. It uses the WithMarfa Bot app's token, because the checks on a pull request that the GitHub token opens wait for approval.
+- The job that opens the pull request refuses a patch that touches anything but the pin and the generated sources, which `scripts/pin-bump.sh check` lists. It uses the WithMarfa Bot app's token, because the checks on a pull request that the GitHub token opens wait for approval.

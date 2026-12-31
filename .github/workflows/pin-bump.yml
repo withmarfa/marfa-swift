@@ -122,15 +122,21 @@ jobs:
         if: ${{ steps.decide.outputs.bump == 'true' }}
         run: scripts/core.sh
 
+      - name: Regenerate the icons
+        if: ${{ steps.decide.outputs.bump == 'true' }}
+        run: node scripts/icons.mjs
+
       - name: Build
         if: ${{ steps.decide.outputs.bump == 'true' }}
         run: swift build
 
-      - name: Hand over the change
-        if: ${{ steps.decide.outputs.bump == 'true' && env.REAL_RUN == 'true' }}
+      - name: Write the patch
+        if: ${{ steps.decide.outputs.bump == 'true' }}
         run: |
           git add -A -- core.pin Sources
           git diff --cached --binary --no-renames > "${RUNNER_TEMP}/bump.patch"
+          git diff --cached --no-renames --name-only | cut -d/ -f1-3 | sort | uniq -c
+          scripts/pin-bump.sh check "${RUNNER_TEMP}/bump.patch"
 
       - uses: actions/upload-artifact@v7
         if: ${{ steps.decide.outputs.bump == 'true' && env.REAL_RUN == 'true' }}
@@ -167,13 +173,7 @@ jobs:
       - name: Apply the patch
         run: |
           patch="${RUNNER_TEMP}/bump/bump.patch"
-          outside="$(git apply --numstat -z "${patch}" | tr '\0' '\n' | awk -F'\t' 'NF >= 3 { print $3 }' |
-            grep -Ev '^(core\.pin|Sources/MarfaCore/.*|Sources/MarfaTypes/.*|Sources/MarfaAPI/Generated/.*)$' || true)"
-          if [[ -n "${outside}" ]]; then
-            echo "::error::The bump changes paths other than the pin and the generated sources:"
-            echo "${outside}"
-            exit 1
-          fi
+          scripts/pin-bump.sh check "${patch}"
           git apply --index "${patch}"
 
       # Made only now: contents write reaches every branch and tag, and nothing else in this job runs
@@ -208,12 +208,13 @@ jobs:
           {
             echo "## Summary"
             echo
-            echo "Moves \`core.pin\` to marfa ${TAG}, the newest published release, and regenerates the glue, the wire types and the client it generates. Release notes: https://github.com/withmarfa/marfa/releases/tag/${TAG}"
+            echo "Moves \`core.pin\` to marfa ${TAG}, the newest published release, and regenerates the glue, the wire types, the client and the icons from it. Release notes: https://github.com/withmarfa/marfa/releases/tag/${TAG}"
             echo
             echo "## Changes"
             echo
             echo "- \`core.pin\` names \`${COMMIT}\`, the commit that ${TAG} points at."
             echo "- \`Sources/MarfaCore\`, \`Sources/MarfaTypes\` and \`Sources/MarfaAPI/Generated\` are what that commit generates."
+            echo "- The icon lists and artwork in \`Sources/MarfaIcons\` and \`Sources/MarfaBrandIcons\` are what \`scripts/icons.mjs\` writes for that commit. They change only when marfa's icon lists do."
             echo
             echo "## Testing"
             echo
