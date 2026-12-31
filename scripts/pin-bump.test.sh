@@ -46,17 +46,11 @@ check "another tag's line is not used" \
 check "a tag the remote does not have is refused" "$(printf '' | peel v1.2.3)" refused
 check "a tag whose line is not a commit is refused" "$(printf 'nope\trefs/tags/v1.2.3\n' | peel v1.2.3)" refused
 
-patch="$(mktemp)"
-trap 'rm -f "${patch}"' EXIT
 touching() {
-  local path
-  for path in "$@"; do
-    printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-a\n+b\n' "${path}" "${path}" "${path}" "${path}"
-  done >"${patch}"
-  if "${bump}" check "${patch}" >/dev/null 2>&1; then echo accepted; else echo refused; fi
+  if printf '%s\0' "$@" | "${bump}" check >/dev/null 2>&1; then echo accepted; else echo refused; fi
 }
 
-check "a patch of the pin and every generated path is accepted" "$(touching core.pin \
+check "a change to the pin and every generated path is accepted" "$(touching core.pin \
   Sources/MarfaCore/MarfaCore.swift Sources/MarfaTypes/Item.swift Sources/MarfaAPI/Generated/Client.swift \
   Sources/MarfaIcons/LucideIconSet.swift Sources/MarfaIcons/Lucide.xcassets/lucide-a.imageset/a.svg \
   Sources/MarfaBrandIcons/SimpleIconsIconSet.swift \
@@ -64,8 +58,8 @@ check "a patch of the pin and every generated path is accepted" "$(touching core
 for path in Sources/MarfaIcons/LucideSymbols.swift Sources/MarfaIcons/TypeIcon.swift \
   Sources/MarfaBrandIcons/MarfaBrandIcons.swift Sources/MarfaAPI/Client.swift Package.swift scripts/icons.mjs \
   .github/workflows/ci.yml core.pins; do
-  check "a patch that also touches ${path} is refused" "$(touching core.pin "${path}")" refused
+  check "a change that also touches ${path} is refused" "$(touching core.pin "${path}")" refused
 done
-check "a patch that changes nothing is refused" "$(touching)" refused
+check "no change at all is refused" "$("${bump}" check </dev/null 2>/dev/null || echo refused)" refused
 
 exit "${failed}"

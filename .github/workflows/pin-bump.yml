@@ -136,7 +136,7 @@ jobs:
           git add -A -- core.pin Sources
           git diff --cached --binary --no-renames > "${RUNNER_TEMP}/bump.patch"
           git diff --cached --no-renames --name-only | cut -d/ -f1-3 | sort | uniq -c
-          scripts/pin-bump.sh check "${RUNNER_TEMP}/bump.patch"
+          git diff --cached --no-renames --name-only -z | scripts/pin-bump.sh check
 
       - uses: actions/upload-artifact@v7
         if: ${{ steps.decide.outputs.bump == 'true' && env.REAL_RUN == 'true' }}
@@ -170,11 +170,11 @@ jobs:
           path: ${{ runner.temp }}/bump
 
       # The patch came from a build of code this repository does not control: the pin and the generated sources only.
+      # `--cached` leaves the working tree, and so the script that checks the patch, as main has it.
       - name: Apply the patch
         run: |
-          patch="${RUNNER_TEMP}/bump/bump.patch"
-          scripts/pin-bump.sh check "${patch}"
-          git apply --index "${patch}"
+          git apply --cached "${RUNNER_TEMP}/bump/bump.patch"
+          git diff --cached --no-renames --name-only -z | scripts/pin-bump.sh check
 
       # Made only now: contents write reaches every branch and tag, and nothing else in this job runs
       # code this repository does not control.
