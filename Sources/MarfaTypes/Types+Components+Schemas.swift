@@ -16387,6 +16387,88 @@ extension Components {
                 case nextCursor = "next_cursor"
             }
         }
+        /// What the instance keeps for a source that no connector is registered for.
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeptConnectorSource`.
+        public struct KeptConnectorSource: Codable, Hashable, Sendable {
+            /// The source the connector held.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSource/source`.
+            public var source: Swift.String
+            /// The installed plugin whose connector holds the source and isn't registered yet, or `null` if there is none. That connector needs these records when it next runs.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSource/plugin`.
+            public var plugin: Swift.String?
+            /// `true` if the source has a state document.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSource/state`.
+            public var state: Swift.Bool
+            /// How many agreements the source has.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSource/agreements`.
+            public var agreements: Swift.Int
+            /// How many purged links the source has.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSource/purged_links`.
+            public var purgedLinks: Swift.Int
+            /// Creates a new `KeptConnectorSource`.
+            ///
+            /// - Parameters:
+            ///   - source: The source the connector held.
+            ///   - plugin: The installed plugin whose connector holds the source and isn't registered yet, or `null` if there is none. That connector needs these records when it next runs.
+            ///   - state: `true` if the source has a state document.
+            ///   - agreements: How many agreements the source has.
+            ///   - purgedLinks: How many purged links the source has.
+            public init(
+                source: Swift.String,
+                plugin: Swift.String? = nil,
+                state: Swift.Bool,
+                agreements: Swift.Int,
+                purgedLinks: Swift.Int
+            ) {
+                self.source = source
+                self.plugin = plugin
+                self.state = state
+                self.agreements = agreements
+                self.purgedLinks = purgedLinks
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case plugin
+                case state
+                case agreements
+                case purgedLinks = "purged_links"
+            }
+        }
+        /// A page holding every kept source.
+        ///
+        /// - Remark: Generated from `#/components/schemas/KeptConnectorSourcePage`.
+        public struct KeptConnectorSourcePage: Codable, Hashable, Sendable {
+            /// Every kept source.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSourcePage/data`.
+            public var data: [Components.Schemas.KeptConnectorSource]
+            /// Always `null`: Marfa returns every kept source in one page.
+            ///
+            /// - Remark: Generated from `#/components/schemas/KeptConnectorSourcePage/next_cursor`.
+            public var nextCursor: Swift.String?
+            /// Creates a new `KeptConnectorSourcePage`.
+            ///
+            /// - Parameters:
+            ///   - data: Every kept source.
+            ///   - nextCursor: Always `null`: Marfa returns every kept source in one page.
+            public init(
+                data: [Components.Schemas.KeptConnectorSource],
+                nextCursor: Swift.String? = nil
+            ) {
+                self.data = data
+                self.nextCursor = nextCursor
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
+                case nextCursor = "next_cursor"
+            }
+        }
         /// A purged link is the `link` of an agreement whose item was purged. It says which record the connector had agreed, not that the record is to be deleted.
         ///
         /// - Remark: Generated from `#/components/schemas/PurgedLink`.
@@ -30277,7 +30359,7 @@ extension Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/PluginRemoved/kept/edge_types`.
                 public var edgeTypes: [Swift.String]
-                /// What stays of the plugin's connector with its source, or `null` for a plugin with no connector.
+                /// What stays of the plugin's connector with its source, or `null` for a plugin with no connector. `DELETE /connectors/kept/{source}` deletes it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/PluginRemoved/kept/connector`.
                 public struct ConnectorPayload: Codable, Hashable, Sendable {
@@ -30347,7 +30429,7 @@ extension Components {
                         ])
                     }
                 }
-                /// What stays of the plugin's connector with its source, or `null` for a plugin with no connector.
+                /// What stays of the plugin's connector with its source, or `null` for a plugin with no connector. `DELETE /connectors/kept/{source}` deletes it.
                 ///
                 /// - Remark: Generated from `#/components/schemas/PluginRemoved/kept/connector`.
                 public var connector: Components.Schemas.PluginRemoved.KeptPayload.ConnectorPayload?
@@ -30356,7 +30438,7 @@ extension Components {
                 /// - Parameters:
                 ///   - types: The types the plugin installed that the instance still holds, which stay with their items and provenance.
                 ///   - edgeTypes: The edge types any installed version of the plugin brought that the instance still holds, which stay with their edges.
-                ///   - connector: What stays of the plugin's connector with its source, or `null` for a plugin with no connector.
+                ///   - connector: What stays of the plugin's connector with its source, or `null` for a plugin with no connector. `DELETE /connectors/kept/{source}` deletes it.
                 public init(
                     types: [Swift.String],
                     edgeTypes: [Swift.String],
@@ -33275,6 +33357,89 @@ extension Components {
             /// - Parameters:
             ///   - error: What went wrong.
             public init(error: Components.Schemas.ConnectorSourceHeldRefusal._ErrorPayload) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// An error response.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal`.
+        public struct ConnectorSourceHeldOrInstanceChangedRefusal: Codable, Hashable, Sendable {
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error`.
+            public struct _ErrorPayload: Codable, Hashable, Sendable {
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error/code`.
+                @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case connectorSourceHeld = "connector_source_held"
+                    case instanceChanged = "instance_changed"
+                }
+                /// A machine-readable code for the error. Use it in your logic.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error/code`.
+                public var code: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload.CodePayload
+                /// A description of the error for a person to read. It can change, so don't match on it.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error/message`.
+                public var message: Swift.String
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error/details`.
+                public struct DetailsPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
+                    /// Creates a new `DetailsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    public init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    public func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// More about the error, such as the field it concerns. Each code defines its own details.
+                ///
+                /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error/details`.
+                public var details: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload.DetailsPayload?
+                /// Creates a new `_ErrorPayload`.
+                ///
+                /// - Parameters:
+                ///   - code: A machine-readable code for the error. Use it in your logic.
+                ///   - message: A description of the error for a person to read. It can change, so don't match on it.
+                ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
+                public init(
+                    code: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload.CodePayload,
+                    message: Swift.String,
+                    details: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                ) {
+                    self.code = code
+                    self.message = message
+                    self.details = details
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case code
+                    case message
+                    case details
+                }
+            }
+            /// What went wrong.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ConnectorSourceHeldOrInstanceChangedRefusal/error`.
+            public var error: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload
+            /// Creates a new `ConnectorSourceHeldOrInstanceChangedRefusal`.
+            ///
+            /// - Parameters:
+            ///   - error: What went wrong.
+            public init(error: Components.Schemas.ConnectorSourceHeldOrInstanceChangedRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {

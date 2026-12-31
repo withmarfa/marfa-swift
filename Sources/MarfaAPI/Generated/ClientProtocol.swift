@@ -615,6 +615,20 @@ public protocol ClientProtocol: Sendable {
     /// - Remark: HTTP `DELETE /connectors/{id}/state`.
     /// - Remark: Generated from `#/paths//connectors/{id}/state/delete(deleteConnectorState)`.
     func deleteConnectorState(_ input: Operations.DeleteConnectorState.Input) async throws -> Operations.DeleteConnectorState.Output
+    /// List kept connector sources
+    ///
+    /// Returns each source that no connector is registered for and that keeps a state document, agreements or purged links, ordered by source. A removed plugin leaves one, and so does a restore, until the plugin's connector registers again.
+    ///
+    /// - Remark: HTTP `GET /connectors/kept`.
+    /// - Remark: Generated from `#/paths//connectors/kept/get(listKeptConnectorSources)`.
+    func listKeptConnectorSources(_ input: Operations.ListKeptConnectorSources.Input) async throws -> Operations.ListKeptConnectorSources.Output
+    /// Delete what a kept source holds
+    ///
+    /// Deletes a source's records, not its items. If `plugin` is set, its connector starts from nothing and may send or bring in everything again, with older values after a restore. If not, connectors syncing your own items can send, change and delete them.
+    ///
+    /// - Remark: HTTP `DELETE /connectors/kept/{source}`.
+    /// - Remark: Generated from `#/paths//connectors/kept/{source}/delete(deleteKeptConnectorSource)`.
+    func deleteKeptConnectorSource(_ input: Operations.DeleteKeptConnectorSource.Input) async throws -> Operations.DeleteKeptConnectorSource.Output
     /// List inbound endpoints
     ///
     /// Returns the connector's inbound endpoints, newest first, retired ones included.
@@ -2257,6 +2271,30 @@ extension ClientProtocol {
         headers: Operations.DeleteConnectorState.Input.Headers = .init()
     ) async throws -> Operations.DeleteConnectorState.Output {
         try await deleteConnectorState(Operations.DeleteConnectorState.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// List kept connector sources
+    ///
+    /// Returns each source that no connector is registered for and that keeps a state document, agreements or purged links, ordered by source. A removed plugin leaves one, and so does a restore, until the plugin's connector registers again.
+    ///
+    /// - Remark: HTTP `GET /connectors/kept`.
+    /// - Remark: Generated from `#/paths//connectors/kept/get(listKeptConnectorSources)`.
+    public func listKeptConnectorSources(headers: Operations.ListKeptConnectorSources.Input.Headers = .init()) async throws -> Operations.ListKeptConnectorSources.Output {
+        try await listKeptConnectorSources(Operations.ListKeptConnectorSources.Input(headers: headers))
+    }
+    /// Delete what a kept source holds
+    ///
+    /// Deletes a source's records, not its items. If `plugin` is set, its connector starts from nothing and may send or bring in everything again, with older values after a restore. If not, connectors syncing your own items can send, change and delete them.
+    ///
+    /// - Remark: HTTP `DELETE /connectors/kept/{source}`.
+    /// - Remark: Generated from `#/paths//connectors/kept/{source}/delete(deleteKeptConnectorSource)`.
+    public func deleteKeptConnectorSource(
+        path: Operations.DeleteKeptConnectorSource.Input.Path,
+        headers: Operations.DeleteKeptConnectorSource.Input.Headers = .init()
+    ) async throws -> Operations.DeleteKeptConnectorSource.Output {
+        try await deleteKeptConnectorSource(Operations.DeleteKeptConnectorSource.Input(
             path: path,
             headers: headers
         ))
