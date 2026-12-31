@@ -209,13 +209,21 @@ jobs:
           fi
           node --test generator/generate.test.mjs
 
+      - name: Regenerate the icons
+        run: node scripts/icons.mjs
+
       - name: Check what the pin generates
         run: |
-          if [[ -n "$(git status --porcelain -- Sources/MarfaCore Sources/MarfaTypes Sources/MarfaAPI/Generated)" ]]; then
-            git status --porcelain -- Sources/MarfaCore Sources/MarfaTypes Sources/MarfaAPI/Generated
-            git add -A -- Sources/MarfaCore Sources/MarfaTypes Sources/MarfaAPI/Generated
+          generated=(
+            Sources/MarfaCore Sources/MarfaTypes Sources/MarfaAPI/Generated
+            Sources/MarfaIcons/LucideIconSet.swift Sources/MarfaIcons/Lucide.xcassets
+            Sources/MarfaBrandIcons/SimpleIconsIconSet.swift Sources/MarfaBrandIcons/SimpleIcons.xcassets
+          )
+          if [[ -n "$(git status --porcelain -- "${generated[@]}")" ]]; then
+            git status --porcelain -- "${generated[@]}"
+            git add -A -- "${generated[@]}"
             git diff --cached --binary --no-renames > "${RUNNER_TEMP}/generated.patch"
-            echo "::error::The glue, the wire types or the client are not what the pinned commit generates. Run scripts/core.sh and commit them."
+            echo "::error::The glue, the wire types, the client or the icons are not what the pinned commit generates. Run scripts/core.sh and scripts/icons.mjs and commit what they write."
             exit 1
           fi
 

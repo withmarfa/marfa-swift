@@ -70,8 +70,10 @@ jobs:
           # An annotated tag points at a tag object, so the commit is the peeled line.
           commit="$(git ls-remote https://github.com/withmarfa/marfa "refs/tags/${tag}" "refs/tags/${tag}^{}" |
             scripts/pin-bump.sh peel "${tag}")"
-          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1000 --json files \
-            --jq '[.[] | select(any(.files[]; .path == "core.pin"))] | length')"
+          # GitHub lists a pull request's first 100 files, and one that moves the icons changes thousands, so the
+          # bump's own is known by its branch as well.
+          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1000 --json files,headRefName \
+            --jq '[.[] | select(.headRefName == env.BRANCH or any(.files[]; .path == "core.pin"))] | length')"
           result="$(scripts/pin-bump.sh decide "${current}" "${commit}" "${open}")"
           echo "marfa's newest release is ${tag}, at ${commit}: ${result}"
           {
@@ -237,8 +239,8 @@ jobs:
   # A failed bump opens no pull request, so without this the only sign is a red run.
   report-failure:
     name: Report the failure
-    needs: bump
-    if: ${{ always() && needs.bump.result == 'failure' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+    needs: [bump, open]
+    if: ${{ always() && contains(needs.*.result, 'failure') && (github.event_name == 'schedule' || !inputs.dry_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
