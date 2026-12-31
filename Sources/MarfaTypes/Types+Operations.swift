@@ -8120,7 +8120,7 @@ public enum Operations {
     }
     /// Preview trashing items
     ///
-    /// Returns what `POST /items/trash` would move to the trash for the same `ids`: each item and every item you can read that a cascading edge such as `parent-of` reaches, or comment or attachment whose hosts would all be in the trash. Nothing changes.
+    /// Returns what `POST /items/trash` would move to the trash for the same `ids`: each item and every item you can read that a cascading edge such as `parent-of` reaches, or comment, attachment or excerpt whose hosts would all be there. Nothing changes.
     ///
     /// - Remark: HTTP `POST /items/trash-preview`.
     /// - Remark: Generated from `#/paths//items/trash-preview/post(previewItemTrash)`.

@@ -6676,7 +6676,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TrashPreviewItem/fingerprint`.
             public var fingerprint: Swift.String?
-            /// The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment or attachment whose hosts would all be in the trash.
+            /// The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment, attachment or excerpt whose hosts would all be there.
             ///
             /// - Remark: Generated from `#/components/schemas/TrashPreviewItem/takes`.
             public var takes: [Components.Schemas.TrashPreviewEntry]
@@ -6695,7 +6695,7 @@ extension Components {
             ///   - _type: The item's type.
             ///   - version: The item's version.
             ///   - fingerprint: The item's fingerprint at this version, as the item's `fingerprint` gives it. `null` where Marfa withholds it from you or hasn't computed it yet.
-            ///   - takes: The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment or attachment whose hosts would all be in the trash.
+            ///   - takes: The other items you can read that trashing the named items would take into the trash with this item, leaves first, at most 100: what a cascading edge such as `parent-of` reaches, and each comment, attachment or excerpt whose hosts would all be there.
             ///   - count: How many items you can read that trashing the named items would move to the trash with this item, the item itself included.
             ///   - truncated: `true` if `takes` was cut at its limit. Absent when it lists every item.
             public init(
