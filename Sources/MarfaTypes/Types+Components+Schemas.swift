@@ -16669,7 +16669,7 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/AttentionConcern`.
         public struct AttentionConcern: Codable, Hashable, Sendable {
-            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: trouble; setting: secret to set; clock: wrong; fault: recent; file: damaged or unreadable; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             @frozen public enum KindPayload: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
@@ -16723,7 +16723,7 @@ extension Components {
                     }
                 }
             }
-            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            /// health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: trouble; setting: secret to set; clock: wrong; fault: recent; file: damaged or unreadable; unavailable: no answer.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/kind`.
             public var kind: Components.Schemas.AttentionConcern.KindPayload
@@ -16735,33 +16735,41 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/title`.
             public var title: Swift.String
-            /// What needs attention or remains unknown.
+            /// What is wrong and what the owner can do, in plain words. It names no operation, command or setting's key, except in an error a connector reported.
             ///
             /// - Remark: Generated from `#/components/schemas/AttentionConcern/description`.
             public var description: Swift.String
+            /// The settings to change to clear the concern, by the keys `GET /config/settings` lists, in the order to set them. Present only when the description says to change a setting. A list can offer alternatives, such as a backup folder or an object store.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AttentionConcern/settings`.
+            public var settings: [Swift.String]?
             /// Creates a new `AttentionConcern`.
             ///
             /// - Parameters:
-            ///   - kind: health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: needs a look; setting: secret to set; clock: ahead or behind; fault: recent; file: damaged; unavailable: no answer.
+            ///   - kind: health: degraded or down; job: run failed; connector: failing or silent; folder: sync issues; key: expiring; webhook: failing; backup: trouble; setting: secret to set; clock: wrong; fault: recent; file: damaged or unreadable; unavailable: no answer.
             ///   - reference: A component, job, connector, folder, key or webhook ID, a plugin's name, an unanswered check, a backup concern like `store`, a secret to set, `clock_ahead` or `clock_behind`, a fault's kind and place (`database:GET /items`), `damaged`, or `other`.
             ///   - title: A short name for the concern.
-            ///   - description: What needs attention or remains unknown.
+            ///   - description: What is wrong and what the owner can do, in plain words. It names no operation, command or setting's key, except in an error a connector reported.
+            ///   - settings: The settings to change to clear the concern, by the keys `GET /config/settings` lists, in the order to set them. Present only when the description says to change a setting. A list can offer alternatives, such as a backup folder or an object store.
             public init(
                 kind: Components.Schemas.AttentionConcern.KindPayload,
                 reference: Swift.String,
                 title: Swift.String,
-                description: Swift.String
+                description: Swift.String,
+                settings: [Swift.String]? = nil
             ) {
                 self.kind = kind
                 self.reference = reference
                 self.title = title
                 self.description = description
+                self.settings = settings
             }
             public enum CodingKeys: String, CodingKey {
                 case kind
                 case reference
                 case title
                 case description
+                case settings
             }
         }
         /// An error response.
