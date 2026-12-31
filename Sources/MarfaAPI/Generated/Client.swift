@@ -7780,6 +7780,167 @@ public struct Client: ClientProtocol {
             }
         )
     }
+    /// List kept connector sources
+    ///
+    /// Returns each source that no connector is registered for and that keeps a state document, agreements or purged links, ordered by source. A removed plugin leaves one, and so does a restore, until the plugin's connector registers again.
+    ///
+    /// - Remark: HTTP `GET /connectors/kept`.
+    /// - Remark: Generated from `#/paths//connectors/kept/get(listKeptConnectorSources)`.
+    public func listKeptConnectorSources(_ input: Operations.ListKeptConnectorSources.Input) async throws -> Operations.ListKeptConnectorSources.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.ListKeptConnectorSources.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/connectors/kept",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let headers: Operations.ListKeptConnectorSources.Output.Ok.Headers = .init(
+                        xMarfaContract: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Marfa-Contract",
+                            as: Components.Headers.XMarfaContract.self
+                        ),
+                        xRequestID: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Request-ID",
+                            as: Components.Headers.XRequestID.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.ListKeptConnectorSources.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.KeptConnectorSourcePage.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(
+                        headers: headers,
+                        body: body
+                    ))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Delete what a kept source holds
+    ///
+    /// Deletes a source's records, not its items. If `plugin` is set, its connector starts from nothing and may send or bring in everything again, with older values after a restore. If not, connectors syncing your own items can send, change and delete them.
+    ///
+    /// - Remark: HTTP `DELETE /connectors/kept/{source}`.
+    /// - Remark: Generated from `#/paths//connectors/kept/{source}/delete(deleteKeptConnectorSource)`.
+    public func deleteKeptConnectorSource(_ input: Operations.DeleteKeptConnectorSource.Input) async throws -> Operations.DeleteKeptConnectorSource.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.DeleteKeptConnectorSource.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/connectors/kept/{}",
+                    parameters: [
+                        input.path.source
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Marfa-Instance-Id",
+                    value: input.headers.xMarfaInstanceId
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let headers: Operations.DeleteKeptConnectorSource.Output.Ok.Headers = .init(
+                        xMarfaContract: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Marfa-Contract",
+                            as: Components.Headers.XMarfaContract.self
+                        ),
+                        xRequestID: try converter.getOptionalHeaderFieldAsURI(
+                            in: response.headerFields,
+                            name: "X-Request-ID",
+                            as: Components.Headers.XRequestID.self
+                        )
+                    )
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.DeleteKeptConnectorSource.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.KeptConnectorSource.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(
+                        headers: headers,
+                        body: body
+                    ))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// List inbound endpoints
     ///
     /// Returns the connector's inbound endpoints, newest first, retired ones included.
