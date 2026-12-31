@@ -221,9 +221,9 @@ extension Server {
     /// and its items in every state, oldest first.
     ///
     /// Send `next` as `after` for the next page; a page holds 1 to 200 items. Needs `grants.manage`, or the owner's
-    /// browser session; an app's own sign-in reads only its own namespaces. Throws ``OwnerRefusal/appVendorNotFound``
-    /// for a namespace no app or owner holds, and ``MarfaError/validation(code:message:details:server:)`` for a name that
-    /// is not an `app.<vendor>` namespace.
+    /// browser session; an app's sign-in or a key also needs read on every type under the namespace. Throws
+    /// ``OwnerRefusal/appVendorNotFound`` for a namespace no app or owner holds, and
+    /// ``MarfaError/validation(code:message:details:server:)`` for a name that is not an `app.<vendor>` namespace.
     public func appData(
         vendor: String, after cursor: String? = nil, limit: Int? = nil, timeout: Duration = Server.defaultTimeout
     ) async throws(MarfaError) -> AppVendorDataPage {
