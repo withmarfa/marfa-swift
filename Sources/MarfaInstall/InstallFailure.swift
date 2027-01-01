@@ -45,6 +45,12 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// release's workflow made, whatever ``InstallConfiguration/requireReleaseProof`` says. Offer no way past it,
         /// and do not run the same install again.
         case proofFailed
+        /// This version of the package cannot check the release's proof of origin, because the proof names a key or a
+        /// format it does not know, so nothing was run.
+        ///
+        /// Whether the release's workflow made what was downloaded is not known: a new key at Sigstore causes this, and
+        /// so can a forged proof. Offer no way past it. An update of the app may be able to check it.
+        case proofOutdated
         /// The release's proof of origin could not be fetched in up to three tries over at most 90 seconds, for no
         /// connection, a time-out, a rate limit or a server error, so nothing was run.
         ///

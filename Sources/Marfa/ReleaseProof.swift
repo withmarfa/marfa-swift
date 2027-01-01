@@ -10,8 +10,13 @@ package typealias ProvenFile = MarfaCore.ProvenFile
 
 package struct ProofRefusal: Error, Sendable, Hashable {
     package let reason: String
+    // Whether the core could not check the proof, which says nothing of whether it holds.
+    package let isOutdated: Bool
 
-    package init(reason: String) { self.reason = reason }
+    package init(reason: String, isOutdated: Bool = false) {
+        self.reason = reason
+        self.isOutdated = isOutdated
+    }
 }
 
 // The files `proof` names, once it holds for `file` at `sha256` in release `version` of `source`.
@@ -22,6 +27,8 @@ package func provenFiles(_ source: ReleaseSource, version: String, proof: Data, 
         return try releaseProof(source: source, version: version, bundle: proof, file: file, sha256: sha256)
     } catch ProofError.Refused(let reason) {
         throw ProofRefusal(reason: reason)
+    } catch ProofError.Outdated(let reason) {
+        throw ProofRefusal(reason: reason, isOutdated: true)
     } catch ProofError.Fault(let message) {
         throw ProofRefusal(reason: "The release's proof could not be checked: \(message)")
     } catch {

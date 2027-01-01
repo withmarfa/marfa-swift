@@ -37,8 +37,9 @@ public struct LocalConnectorHost: Sendable {
     /// Finds the newest release, or ``InstallConfiguration/connectorHostRelease``, downloads its install script and
     /// checks it, and installs nothing.
     ///
-    /// Check first, and make the one-time link only once this returns. A release whose proof of origin does not hold or
-    /// cannot be fetched always throws, whatever ``InstallConfiguration/requireReleaseProof`` says.
+    /// Check first, and make the one-time link only once this returns. A release whose proof of origin does not hold,
+    /// cannot be fetched or cannot be checked by this version always throws, whatever
+    /// ``InstallConfiguration/requireReleaseProof`` says.
     public func checkRelease(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> ConnectorHostRelease
     {

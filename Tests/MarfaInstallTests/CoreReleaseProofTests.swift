@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import Marfa
+import MarfaTestSupport
 import Testing
 
 @testable import MarfaInstall
@@ -94,6 +95,35 @@ struct CoreReleaseProofTests {
             ).installPrograms()
         }
         #expect(failed?.kind == .proofFailed && failed?.reason.hasSuffix(" Nothing was installed.") == true)
+        #expect(runner.runs.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func aProofThatNamesAnUnknownLogAsksForANewerAppAndNothingRuns(required: Bool) async throws {
+        var release = FakeRelease()
+        release.version = "0.0.121"
+        release.answers["marfa-0.0.121-checksums.txt"] = .success(try fixture("marfa-0.0.121-checksums.txt"))
+        release.answers["marfa-0.0.121-checksums.txt.sigstore.json"] = .success(
+            try namingAnUnknownLog(fixture("marfa-0.0.121-checksums.txt.sigstore.json")))
+        // The script must match the checksum file, or the install stops before it reads the proof.
+        let listed = try fixture("marfa-0.0.121-checksums.txt")
+        release.answers["marfa-0.0.121-checksums.txt"] = .success(
+            listed + Data("\(sha256Hex(of: release.script))  marfa-0.0.121-install.sh\n".utf8))
+        var settings = configuration(URL(filePath: "/nowhere"))
+        settings.release = "0.0.121"
+        settings.requireReleaseProof = required
+        let runner = FakeRunner()
+        let failed = await #expect(throws: InstallFailure.self) {
+            try await LocalMarfa(
+                configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
+            ).installPrograms()
+        }
+        #expect(failed?.kind == .proofOutdated && failed?.stage == .downloading)
+        #expect(
+            failed?.reason
+                == "This version cannot tell whether the proof of release 0.0.121's origin holds: it names a "
+                + "transparency log this version does not know. A newer version may be able to check it. Nothing was "
+                + "installed.")
         #expect(runner.runs.isEmpty)
     }
 

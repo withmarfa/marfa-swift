@@ -1,4 +1,5 @@
 import Foundation
+import MarfaTestSupport
 import MarfaTesting
 import Synchronization
 import Testing
@@ -108,6 +109,17 @@ struct PluginReleaseProofTests {
         }
         #expect(reason.contains("does not match any subject"))
         #expect(server.tries(of: proof) == 1)
+    }
+
+    @Test func aProofThatNamesAnUnknownLogIsToldApartFromOneThatDoesNotHold() async throws {
+        let server = try server { $0[proof] = try namingAnUnknownLog(#require($0[proof])) }
+        let error = await failure { () async throws(PluginReleaseError) in try await server.release().index() }
+        guard case .proofOutdated(server.address(), let reason)? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(reason.hasPrefix("This version cannot tell whether the proof of release 0.0.43's origin holds:"))
+        #expect(error?.description.hasSuffix(reason) == true)
     }
 
     @Test func aBundleWithOneByteChangedIsRefused() async throws {
