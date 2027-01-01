@@ -25,6 +25,8 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         case removing
         case connectorHostUpdate
         case connectorHostSettings
+        /// The connector host installing, updating or removing the Apple bridge.
+        case bridge
     }
 
     /// How it ended.
@@ -77,6 +79,22 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// Homebrew installed the programs, so nothing was changed. `command` is what the person runs in Terminal to
         /// do what was asked.
         case ownedByHomebrew(FoundMarfa, command: String)
+        /// The connector host here is already linked to a Marfa. Nothing was changed, and the new link was not used.
+        ///
+        /// ``LocalConnectorHost/install(_:link:arguments:progress:)`` says how to replace its link.
+        case hostAlreadyLinked
+        /// The connector host is older than 0.0.72, the first that looks after the Apple bridge. Nothing was changed.
+        ///
+        /// ``LocalConnectorHost/update()`` it, and try again.
+        case hostTooOld
+        /// The Apple bridge can't run on this Mac, such as on an older macOS than it needs. Nothing was changed.
+        case bridgeUnsupported
+        /// The new version of the Apple bridge did not start, so the previous one is back. The reason says whether that
+        /// one runs.
+        case bridgePutBack
+        /// The connector host refused to touch the Apple bridge, and nothing was changed: the release's proof,
+        /// signature or version does not check out, or the bridge here is not one that WithMarfa signed.
+        case bridgeRefused
         /// The program was ended by a signal from elsewhere.
         case killed
         /// The program finished but printed an answer this package cannot read.
@@ -141,6 +159,12 @@ struct Refusal: Sendable, Hashable {
         return Refusal(reason: "", code: nil, serverCode: nil)
     }
 
+    // The connector host's `bridge` writes one message, which can run to several lines.
+    static func whole(_ result: ProgramResult) -> Refusal {
+        let message = result.errors.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return Refusal(reason: message, code: nil, serverCode: nil)
+    }
+
     private struct Envelope: Decodable {
         struct Server: Decodable { let code: String? }
         struct Body: Decodable {
@@ -155,14 +179,15 @@ struct Refusal: Sendable, Hashable {
 extension InstallFailure {
     // Every end but a clean exit 0, and a launch that failed, become a failure of `stage`.
     static func of(
-        _ result: ProgramResult, stage: Stage, program: String, refusal: (ProgramResult) -> Refusal
+        _ result: ProgramResult, stage: Stage, program: String, refusal: (ProgramResult) -> Refusal,
+        kinds: [Int32: Kind] = [:]
     ) -> InstallFailure? {
         switch result.end {
         case .exited(0): return nil
         case .exited(let status):
             let said = refusal(result)
             return InstallFailure(
-                stage: stage, kind: .refused, exitStatus: status,
+                stage: stage, kind: kinds[status] ?? .refused, exitStatus: status,
                 reason: said.reason.isEmpty
                     ? "\(program) ended with status \(status) and gave no reason." : said.reason,
                 code: said.code)

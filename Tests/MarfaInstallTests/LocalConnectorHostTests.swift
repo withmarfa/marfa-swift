@@ -214,6 +214,90 @@ struct LocalConnectorHostTests {
         #expect(runner.runs.allSatisfy { $0.environment["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin" })
     }
 
+    private func host(_ runner: FakeRunner) throws -> LocalConnectorHost {
+        let settings = try hostConfiguration(try temporaryRoot())
+        linkHost(settings)
+        return LocalConnectorHost(configuration: settings, runner: runner, fetcher: FakeFetcher())
+    }
+
+    @Test func theHostInstallsAndRemovesTheBridgeAndNothingElseIsFetched() async throws {
+        let runner = FakeRunner { run in
+            run.arguments[1] == "install"
+                ? .json(#"{"release":"0.0.9","newest":"0.0.9","updated":true}"#) : .json(#"{"removed":false}"#)
+        }
+        let settings = try hostConfiguration(try temporaryRoot())
+        let fetcher = FakeFetcher()
+        let host = LocalConnectorHost(configuration: settings, runner: runner, fetcher: fetcher)
+        let progress = Recorded<LocalConnectorHost.Progress>()
+        #expect(
+            try await host.installBridge { progress.add($0) }
+                == BridgeInstallReport(release: "0.0.9", newest: "0.0.9", updated: true))
+        #expect(try await host.removeBridge() == false)
+        #expect(progress.all == [.installing] && fetcher.requests.isEmpty)
+        #expect(runner.runs.map(\.arguments) == [["bridge", "install", "--json"], ["bridge", "remove", "--json"]])
+        #expect(runner.runs.allSatisfy { $0.executable == settings.connectorHost && $0.timeLimit > .seconds(240) })
+    }
+
+    @Test(arguments: [
+        (Int32(1), InstallFailure.Kind.refused), (69, .bridgeUnsupported), (76, .bridgePutBack),
+        (77, .bridgeRefused),
+    ])
+    func eachWayTheBridgeCanFailIsToldApart(status: Int32, kind: InstallFailure.Kind) async throws {
+        let said = ["The Apple bridge 0.0.9 did not finish installing.", "To finish, run it again."]
+        let host = try host(FakeRunner { _ in Scripted(errors: said + [""], end: .exited(status)) })
+        for call in [{ _ = try await host.installBridge() }, { _ = try await host.removeBridge() }] {
+            let failed = await #expect(throws: InstallFailure.self) { try await call() }
+            #expect(failed?.kind == kind && failed?.stage == .bridge && failed?.exitStatus == status)
+            #expect(failed?.reason == said.joined(separator: "\n") && failed?.summary == said[0])
+        }
+        // The same exit status means nothing of the kind from another command.
+        #expect(await #expect(throws: InstallFailure.self) { try await host.update() }?.kind == .refused)
+    }
+
+    @Test func aHostWithNoBridgeCommandIsSaidToBeTooOld() async throws {
+        let host = try host(FakeRunner { _ in Scripted(errors: ["Usage:", "  status"], end: .exited(2)) })
+        for call in [{ _ = try await host.installBridge() }, { _ = try await host.removeBridge() }] {
+            let failed = await #expect(throws: InstallFailure.self) { try await call() }
+            #expect(failed?.kind == .hostTooOld && failed?.stage == .bridge)
+            #expect(failed?.reason == "This connector host is too old to look after the Apple bridge. Update it first.")
+        }
+    }
+
+    @Test func aHostAlreadyLinkedIsToldApartAndReplacedOnlyWhenAsked() async throws {
+        let linked = #"This host is already linked: "studio" to https://mira.marfa.so. Nothing was changed."#
+        let runner = FakeRunner { run in
+            run.arguments.contains("--replace")
+                ? Scripted()
+                : Scripted(
+                    errors: ["marfa-connector-host: \(linked)", "To replace it, run: sh", "To keep it, run: update"],
+                    end: .exited(73))
+        }
+        let host = try host(runner)
+        let release = try await host.checkRelease()
+        let link = URL(filePath: "/link")
+        let failed = await #expect(throws: InstallFailure.self) { try await host.install(release, link: link) }
+        #expect(failed?.kind == .hostAlreadyLinked && failed?.reason == linked)
+        try await host.install(release, link: link, arguments: ["--replace"])
+        #expect(runner.runs.map { $0.arguments.contains("--replace") } == [false, true])
+    }
+
+    @Test func theBridgeIsReadFromTheStatusOfAHostThatLooksAfterIt() throws {
+        func status(_ bridge: String) throws -> ConnectorHostStatus {
+            try JSONDecoder().decode(ConnectorHostStatus.self, from: Data(#"{"linked": false\#(bridge)}"#.utf8))
+        }
+        let read = try status(
+            #", "bridge": {"version": "0.0.9", "path": "/b.app", "signed_by_withmarfa": true, "service": "off", "#
+                + #""running": null, "newest": "0.0.10", "update_error": "no answer"}"#)
+        let bridge = try #require(read.bridge)
+        #expect(read.managesBridge && bridge.version == "0.0.9" && bridge.path == "/b.app")
+        #expect(bridge.isSignedByWithMarfa == true && bridge.service == "off" && bridge.running == nil)
+        #expect(bridge.newest == "0.0.10" && bridge.updateError == "no answer")
+        let none = try status(#", "bridge": null"#)
+        #expect(none.managesBridge && none.bridge == nil)
+        let older = try status("")
+        #expect(!older.managesBridge && older.bridge == nil)
+    }
+
     @Test func aFailedCheckSaysWhy() async throws {
         let root = try temporaryRoot()
         let settings = try hostConfiguration(root)

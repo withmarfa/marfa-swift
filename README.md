@@ -63,6 +63,8 @@ For Marfa's own install, `requireReleaseProof` decides, and it's on by default. 
 
 Checking the connector host is a step of its own. Call `LocalConnectorHost.checkRelease()` first, then make the one-time link, and then call `install(_:link:)` with the release it returned, so a release that fails its check never uses up a link. The release holds the script that was checked, and the install downloads neither the script nor the proof again.
 
+`LocalConnectorHost.installBridge()` and `removeBridge()` have the connector host install, update and remove the Apple bridge, and `status()` reports it. The host downloads and checks the bridge itself. A host older than 0.0.72 throws `hostTooOld`: call `update()`, then try again. There's one bridge for each account on a Mac, so these calls change the person's own bridge even with a test home folder set.
+
 The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it. A word that a server newer than your build adds to a list in `MarfaTypes` arrives as the list's `.other` case, which holds the word.
 
 The core is built for Apple silicon only. Set **Excluded Architectures** to `x86_64` in your app target, for **Any iOS Simulator SDK** in an iOS target and for every SDK in a Mac or multiplatform target, as the sample app does, or some builds fail to link.

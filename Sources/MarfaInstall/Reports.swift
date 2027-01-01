@@ -187,9 +187,13 @@ public struct ConnectorHostStatus: Sendable, Hashable, Decodable {
     public let polledAt: Date?
     /// Why its last request to its Marfa failed.
     public let pollError: String?
+    /// Whether the host looks after the Apple bridge, as releases from 0.0.72 do.
+    public let managesBridge: Bool
+    /// The Apple bridge on this Mac, or `nil` when there is none or ``managesBridge`` is `false`.
+    public let bridge: BridgeStatus?
 
     enum CodingKeys: String, CodingKey {
-        case linked, name, id, origin, release, files, service, running, pid
+        case linked, name, id, origin, release, files, service, running, pid, bridge
         case dailyUpdates = "daily_updates"
         case polledAt = "polled_at"
         case pollError = "poll_error"
@@ -209,7 +213,46 @@ public struct ConnectorHostStatus: Sendable, Hashable, Decodable {
         pid = try values.decodeIfPresent(Int.self, forKey: .pid)
         polledAt = try values.decodeIfPresent(String.self, forKey: .polledAt).flatMap(instant)
         pollError = try values.decodeIfPresent(String.self, forKey: .pollError)
+        managesBridge = values.contains(.bridge)
+        bridge = try values.decodeIfPresent(BridgeStatus.self, forKey: .bridge)
     }
+}
+
+/// The Apple bridge on this Mac, as `marfa-connector-host status --json` reports it.
+public struct BridgeStatus: Sendable, Hashable, Decodable {
+    /// The version installed, `nil` when the copy names none.
+    public let version: String?
+    /// The installed app.
+    public let path: String
+    /// Whether WithMarfa signed it, `nil` when that could not be checked.
+    ///
+    /// The host leaves a bridge that WithMarfa did not sign alone.
+    public let isSignedByWithMarfa: Bool?
+    /// What the bridge says of its service: `on`, `off`, `turnedOffInLoginItems`, `anotherProgram` or a later word, and
+    /// `nil` for version 0.0.7 and earlier.
+    public let service: String?
+    /// Whether it runs, `nil` when that could not be told.
+    public let running: Bool?
+    /// The newest release when the host last looked.
+    public let newest: String?
+    /// Why its latest update did not go through.
+    public let updateError: String?
+
+    enum CodingKeys: String, CodingKey {
+        case version, path, service, running, newest
+        case isSignedByWithMarfa = "signed_by_withmarfa"
+        case updateError = "update_error"
+    }
+}
+
+/// What ``LocalConnectorHost/installBridge(progress:)`` did.
+public struct BridgeInstallReport: Sendable, Hashable, Decodable {
+    /// The version installed now, which can be newer than ``newest``.
+    public let release: String
+    /// The newest release published.
+    public let newest: String
+    /// Whether the installed version changed.
+    public let updated: Bool
 }
 
 /// What `marfa-connector-host update --check --json` reports.
