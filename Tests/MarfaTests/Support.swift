@@ -21,16 +21,18 @@ func temporaryStore() -> URL {
 }
 
 // A missed bound must end the test: the lines after a wait index what it waited for.
-// The default is long because a loaded machine stalls threads for seconds.
+// The bound counts this task's turns, about 40 a second on an idle machine, not the time that passed: a starved process
+// runs out of time before what it waits for has had a turn.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool
 ) async throws {
-    let deadline = Date.now.addingTimeInterval(seconds)
+    var turns = Int(seconds * 40)
     while try await !condition() {
-        guard Date.now < deadline else {
+        guard turns > 0 else {
             throw NeverHappened(what: what)
         }
+        turns -= 1
         try await Task.sleep(for: .milliseconds(20))
     }
 }
@@ -285,15 +287,13 @@ final class FakeCore: Core, @unchecked Sendable {
     }
 
     func waitForPlace(_ index: Int) async -> Bool {
-        let deadline = Date.now.addingTimeInterval(20)
-        while places.count <= index, Date.now < deadline, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        guard places.count > index else {
-            if !Task.isCancelled { Issue.record("never: the feed took place \(index) in the watch") }
+        do {
+            try await eventually("the feed took place \(index) in the watch") { places.count > index }
+            return true
+        } catch {
+            if !Task.isCancelled { Issue.record(error) }
             return false
         }
-        return true
     }
 
     func fail(_ index: Int, with error: MarfaCore.MarfaError) async {

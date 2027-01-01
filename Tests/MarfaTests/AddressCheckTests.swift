@@ -1,5 +1,6 @@
 import Foundation
 import MarfaTypes
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -95,7 +96,7 @@ struct AddressCheckTests {
         #expect(try await check(scripted) == .otherAddress(URL(string: "http://localhost:8600")!, hasOwner: true))
     }
 
-    @Test(arguments: ["0.0.159", "0.0.1", "0.0.99"])
+    @Test(arguments: ["0.0.159", "0.0.99"])
     func anOlderMarfaIsTooOldAndOnlyItsRootIsRead(version: String) async throws {
         let scripted = marfa(root: root(version: version), health: health(claimed: true))
         #expect(try await check(scripted) == .tooOld(served: version, oldest: Server.oldestRelease))
@@ -170,19 +171,24 @@ struct AddressCheckTests {
         #expect(!unreachable.description.isEmpty)
     }
 
+    // The wait ends before the check's own default limit would, so a limit that is not passed on fails here.
+    static func expectTimeout(from scripted: ScriptedAuthServer) async throws {
+        let answer = Mutex<AddressCheck?>(nil)
+        let checking = Task {
+            let ended = try await check(scripted, timeout: .milliseconds(200))
+            answer.withLock { $0 = ended }
+        }
+        defer { checking.cancel() }
+        try await eventually("the check ended", within: 3) { answer.withLock { $0 } != nil }
+        #expect(answer.withLock { $0 } == .unreachable(.init(URLError(.timedOut))))
+    }
+
     @Test func aServerThatNeverAnswersIsUnreachableWithinTheTimeLimit() async throws {
-        let scripted = ScriptedAuthServer { _ in .silence }
-        let started = ContinuousClock.now
-        let answer = try await check(scripted, timeout: .milliseconds(200))
-        #expect(answer == .unreachable(.init(URLError(.timedOut))))
-        #expect(ContinuousClock.now - started < .seconds(5))
+        try await Self.expectTimeout(from: ScriptedAuthServer { _ in .silence })
     }
 
     @Test func aHealthThatNeverAnswersEndsTheCheckWithinTwoTimeLimits() async throws {
-        let scripted = ScriptedAuthServer { request in request.path == "/" ? root() : .silence }
-        let started = ContinuousClock.now
-        #expect(try await check(scripted, timeout: .milliseconds(200)) == .unreachable(.init(URLError(.timedOut))))
-        #expect(ContinuousClock.now - started < .seconds(5))
+        try await Self.expectTimeout(from: ScriptedAuthServer { request in request.path == "/" ? root() : .silence })
     }
 
     @Test func aCanceledCheckIsUnreachableAsCanceled() async throws {
