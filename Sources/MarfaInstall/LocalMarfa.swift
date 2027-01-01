@@ -87,7 +87,8 @@ public struct LocalMarfa: Sendable {
     ///
     /// One whose folder is there again stops the install, and so does one under another name in the folder that the
     /// new install takes. When one has the new install's name, `marfa server install` refuses, with the programs already
-    /// in place: give the new install another ``InstallConfiguration/name``.
+    /// in place: give the new install another ``InstallConfiguration/name``, and another
+    /// ``InstallConfiguration/serverFolder`` too when the missing one's folder is the same.
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
     ///
