@@ -79,8 +79,8 @@ public struct LocalMarfa: Sendable {
     /// ``InstallFailure/Kind/alreadyInstalled(_:)``, or the failure that says why that Marfa cannot be read.
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
-    /// Installing over the data that ``remove()`` keeps brings back the same instance. When that data is of another
-    /// release than the programs, it is refused at ``InstallFailure/Stage/starting``.
+    /// Installing over the data that ``remove()`` keeps brings back the same instance. A release that cannot open that
+    /// data is refused at ``InstallFailure/Stage/starting``, with its programs already in place.
     public func install(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> InstallReport
     {
