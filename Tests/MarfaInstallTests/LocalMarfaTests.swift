@@ -500,7 +500,10 @@ struct LocalMarfaRemoveTests {
             ])
         #expect(!runner.runs[0].arguments.contains("--delete-data"))
         #expect(try left(root) == ["marfa", "other"])
-        #expect(removed == RemoveReport(deleted: ["marfa-server", "cloudflared"], kept: [], keptFor: []))
+        #expect(
+            removed
+                == RemoveReport(
+                    keptFolder: marfa.folder, deleted: ["marfa-server", "cloudflared"], kept: [], keptFor: []))
     }
 
     @Test func removingKeepsTheProgramsAnotherInstallRunsFrom() async throws {
@@ -524,7 +527,7 @@ struct LocalMarfaRemoveTests {
         #expect(
             removed
                 == RemoveReport(
-                    deleted: [], kept: ["marfa-server", "cloudflared"],
+                    keptFolder: marfa.folder, deleted: [], kept: ["marfa-server", "cloudflared"],
                     keptFor: ["so.marfa.server.linked", "so.marfa.server.work"]))
     }
 
@@ -639,7 +642,7 @@ struct LocalMarfaRemoveTests {
         let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
             .remove(marfa)
         #expect(try left(root) == ["marfa"])
-        #expect(removed == RemoveReport(deleted: ["marfa-server"], kept: [], keptFor: []))
+        #expect(removed == RemoveReport(keptFolder: marfa.folder, deleted: ["marfa-server"], kept: [], keptFor: []))
     }
 
     @Test func removingDeletesThisInstallsKeptProgramsAndLeavesAnotherInstallsInTheSameFolder() async throws {

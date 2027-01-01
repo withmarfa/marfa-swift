@@ -90,8 +90,13 @@ public struct LocalMarfa: Sendable {
     /// in place: give the new install another ``InstallConfiguration/name``.
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
-    /// Installing over the data that ``remove(_:)`` keeps brings back the same instance. A release that cannot open that
-    /// data is refused at ``InstallFailure/Stage/starting``, with its programs already in place.
+    ///
+    /// Installing in the folder that ``remove(_:)`` kept goes on with the same Marfa, under the name it had. A release
+    /// that cannot open its data is refused at ``InstallFailure/Stage/starting``, with its programs already in place.
+    ///
+    /// - Warning: After the removal of a Marfa from another folder than ``InstallConfiguration/serverFolder``, this starts
+    ///   a new, empty Marfa, and nothing on this Mac says where the kept data is. To go on with that Marfa, set
+    ///   ``InstallConfiguration/serverFolder`` to the report's ``RemoveReport/keptFolder``.
     public func install(
         passingOver missing: [FoundMarfa] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) -> InstallReport {
@@ -100,7 +105,7 @@ public struct LocalMarfa: Sendable {
         progress(.starting)
         var arguments = [
             "server", "install", "--access", "local", "--json", "--yes", "--dir", configuration.serverFolder.plainPath,
-            "--name", configuration.name,
+            "--name", newName,
         ]
         if let port = configuration.port { arguments += ["--port", String(port)] }
         if !configuration.autostart { arguments.append("--no-autostart") }
@@ -262,8 +267,10 @@ public struct LocalMarfa: Sendable {
     /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
     /// the programs. It never touches the files kept for another install in the folder.
     ///
-    /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
-    /// same instance, and ``status(showing:)`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
+    /// It keeps the data, `marfa.env` with the secrets the data needs, the logs and the `marfa` command line. Only the
+    /// report's ``RemoveReport/keptFolder`` says where the data is: ``status(showing:)`` gives
+    /// ``Status/removedKeepingData`` for ``InstallConfiguration/serverFolder`` alone. So show the person that folder, and
+    /// keep it for installing again.
     ///
     /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from those programs, or whose
     /// LaunchAgent there cannot be read; one that does not start at login keeps its LaunchAgent in its own folder, so it
@@ -291,7 +298,7 @@ public struct LocalMarfa: Sendable {
         }
         let ours = realPath(configuration.programs.plainPath)
         guard exists(place.program), place.programs.plainPath == ours else {
-            return RemoveReport(deleted: [], kept: [], keptFor: [])
+            return RemoveReport(keptFolder: place.folder, deleted: [], kept: [], keptFor: [])
         }
         let others = installsSharingPrograms(with: place)
         let shared = ["marfa-server", "cloudflared"]
@@ -299,7 +306,8 @@ public struct LocalMarfa: Sendable {
             FileManager.default.fileExists(atPath: place.programs.appending(path: $0).plainPath)
         }
         let deleted = try delete((others.isEmpty ? shared : []) + keptProgramFiles(of: place), from: place.programs)
-        return RemoveReport(deleted: deleted, kept: others.isEmpty ? [] : present, keptFor: others)
+        return RemoveReport(
+            keptFolder: place.folder, deleted: deleted, kept: others.isEmpty ? [] : present, keptFor: others)
     }
 
     private func refuseUpgradingHomebrew(_ place: Place, _ stage: InstallFailure.Stage) throws(InstallFailure) {

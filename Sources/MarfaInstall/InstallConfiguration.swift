@@ -20,6 +20,8 @@ public struct InstallConfiguration: Sendable, Hashable {
     /// folder. With any other folder set, it looks in that folder alone.
     public var serverFolder: URL
     /// The install's name, which names its LaunchAgent `so.marfa.server.<name>` and its log.
+    ///
+    /// An install over kept data keeps the name that is there.
     public var name: String
     /// The port on this Mac's loopback address, or `nil` for the command line's choice: 8600, or the next free one.
     public var port: UInt16?

@@ -47,6 +47,8 @@ A Mac can have several, such as a server someone uses and one they're trying. Pa
 - To move it to a newer release, call `installPrograms(for:)` and then `upgrade(_:)`.
 - When Homebrew owns the programs, `installPrograms(for:)`, `upgrade(_:)` and `remove(_:)` change nothing. They throw `ownedByHomebrew` with the command for the person to run.
 
+`remove(_:)` keeps the data, and its report's `keptFolder` says where. Keep that folder, and set `InstallConfiguration.serverFolder` to it to install again with the same Marfa. With the default folder, `install()` starts a new, empty Marfa when the first one was in another folder.
+
 In a test or a Debug build, set `InstallConfiguration.serverFolder` to a folder of your own. `LocalMarfa` then looks in that folder alone.
 
 ### What MarfaInstall checks before it runs a script

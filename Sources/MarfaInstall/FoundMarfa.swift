@@ -141,10 +141,13 @@ extension LocalMarfa {
         return configured.standing == .removed ? .removedKeepingData : .notInstalled
     }
 
+    // `marfa server install` refuses a folder with kept data under any name but the one it had.
+    var newName: String { InstallSettings(in: configuration.serverFolder)?.name ?? configuration.name }
+
     // One in the new install's folder under another name is not: its LaunchAgent would run the new install as well.
     private func isPassedOver(_ place: Place, _ missing: [FoundMarfa]) -> Bool {
         guard place.standing == .agentAlone, missing.contains(where: place.isRunAs) else { return false }
-        return place.name == configuration.name
+        return place.name == newName
             || !isSameFolder(place.folder.plainPath, configuration.serverFolder)
     }
 

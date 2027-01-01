@@ -401,6 +401,22 @@ struct FoundMarfaTests {
         #expect(mac.ran.last == "\(given) server upgrade --json --dir \(folder)")
     }
 
+    @Test func installingInTheFolderThatARemovalKeptGoesOnWithTheSameMarfa() async throws {
+        let mac = try Mac()
+        let folder = try mac.install("work", name: "work", program: try mac.program("tools/marfa"))
+        let found = try #require(try await mac.local.status().found)
+        let removed = try await mac.local.remove(found)
+        #expect(removed.keptFolder.plainPath == folder)
+        try FileManager.default.removeItem(at: mac.agents)
+        var configuration = mac.configuration
+        configuration.serverFolder = removed.keptFolder
+        let again = LocalMarfa(configuration: configuration, runner: mac.runner, fetcher: mac.fetcher)
+        #expect(try await again.status() == .removedKeepingData)
+        _ = try await again.install()
+        // `marfa server install` refuses a kept folder under any name but its own.
+        #expect(mac.ran.last?.contains(" --dir \(folder) --name work") == true)
+    }
+
     @Test func removingAMarfaWhoseProgramsHomebrewRemovedLeavesHomebrewsFolderAlone() async throws {
         let mac = try Mac()
         let own = try mac.homebrew()
