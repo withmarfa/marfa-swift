@@ -142,7 +142,8 @@ final class TransferScript: Sendable {
         self.report = report
         self.served = served
         self.override = override
-        scripted.answer { [unowned self] in self.answer($0) }
+        // A request canceled as its test ends can still arrive after the script is gone.
+        scripted.answer { [weak self] in self?.answer($0) ?? .silence }
     }
 
     var reads: Int { state.withLock { $0.reads } }

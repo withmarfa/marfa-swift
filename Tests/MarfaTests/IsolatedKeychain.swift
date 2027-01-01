@@ -20,7 +20,7 @@ func inIsolatedKeychainAsync(_ body: (Keychain, URL) async throws -> Void) async
 // would hold every thread for seconds, and no other test's task could run.
 private final class KeychainThreads: TaskExecutor {
     static let shared = KeychainThreads()
-    private let queue = CoreQueue(limit: 4)
+    private let queue = CoreQueue(limit: 8)
 
     func enqueue(_ job: consuming ExecutorJob) {
         let job = UnownedJob(job)
