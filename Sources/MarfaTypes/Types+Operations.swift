@@ -22578,12 +22578,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/items/addresses/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/items/addresses/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FindItemsByAddress.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FindItemsByAddress.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.FindItemsByAddress.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -22955,7 +22964,7 @@ public enum Operations {
                 }
             }
             /// - `missing_required_field`: `addresses` is missing.
-            /// - `validation_error`: an address is not an absolute URL (`details.field` names its position, such as `addresses[2]`), a list is empty or too long, `type` is malformed, `state` or `include` names a value it doesn't take, or the body has a field this endpoint doesn't take.
+            /// - `validation_error`: an address is not an absolute URL (`details.field` names its position, such as `addresses.2`), a list is empty or too long, `type` is malformed, `state` or `include` names a value it doesn't take, or the body has a field this endpoint doesn't take.
             /// - `unknown_type`: `type` names a concrete type that nothing registers.
             ///
             /// - Remark: Generated from `#/paths//items/addresses/post(findItemsByAddress)/responses/400`.
@@ -43526,12 +43535,21 @@ public enum Operations {
             public var path: Operations.ConfirmTransfer.Input.Path
             /// - Remark: Generated from `#/paths/transfers/{id}/confirm/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/transfers/{id}/confirm/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmTransfer.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmTransfer.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmTransfer.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -44628,12 +44646,21 @@ public enum Operations {
             public var path: Operations.CancelTransfer.Input.Path
             /// - Remark: Generated from `#/paths/transfers/{id}/cancel/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/transfers/{id}/cancel/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelTransfer.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelTransfer.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelTransfer.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -57960,17 +57987,24 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/header/Idempotency-Key`.
                 public var idempotencyKey: Swift.String?
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/rows/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.WriteTableRows.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
                 ///   - idempotencyKey: A unique key that makes the request safe to retry. If you send the same request with the same key again, Marfa returns the first response and doesn't write again. A key belongs to the credential that sends it.
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
                 public init(
                     idempotencyKey: Swift.String? = nil,
+                    xMarfaInstanceId: Swift.String? = nil,
                     accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.WriteTableRows.AcceptableContentType>] = .defaultValues()
                 ) {
                     self.idempotencyKey = idempotencyKey
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -62719,12 +62753,21 @@ public enum Operations {
             public var path: Operations.GetTableGroups.Input.Path
             /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/groups/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/groups/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetTableGroups.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetTableGroups.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetTableGroups.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -65123,17 +65166,24 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/header/Idempotency-Key`.
                 public var idempotencyKey: Swift.String?
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/items/{id}/tables/{table}/batches/{batch}/undo/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UndoTableBatch.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
                 ///   - idempotencyKey: A unique key that makes the request safe to retry. If you send the same request with the same key again, Marfa returns the first response and doesn't write again. A key belongs to the credential that sends it.
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
                 public init(
                     idempotencyKey: Swift.String? = nil,
+                    xMarfaInstanceId: Swift.String? = nil,
                     accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UndoTableBatch.AcceptableContentType>] = .defaultValues()
                 ) {
                     self.idempotencyKey = idempotencyKey
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -83241,94 +83291,6 @@ public enum Operations {
                     }
                 }
             }
-            public struct Conflict: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/headers`.
-                public struct Headers: Sendable, Hashable {
-                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/headers/X-Marfa-Contract`.
-                    public var xMarfaContract: Components.Headers.XMarfaContract?
-                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/headers/X-Request-ID`.
-                    public var xRequestID: Components.Headers.XRequestID?
-                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/headers/X-Error-Code`.
-                    public var xErrorCode: Components.Headers.XErrorCode?
-                    /// Creates a new `Headers`.
-                    ///
-                    /// - Parameters:
-                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    public init(
-                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
-                    ) {
-                        self.xMarfaContract = xMarfaContract
-                        self.xRequestID = xRequestID
-                        self.xErrorCode = xErrorCode
-                    }
-                }
-                /// Received HTTP response headers
-                public var headers: Operations.GetPluginConnector.Output.Conflict.Headers
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedRefusal)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedRefusal {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.GetPluginConnector.Output.Conflict.Body
-                /// Creates a new `Conflict`.
-                ///
-                /// - Parameters:
-                ///   - headers: Received HTTP response headers
-                ///   - body: Received HTTP response body
-                public init(
-                    headers: Operations.GetPluginConnector.Output.Conflict.Headers = .init(),
-                    body: Operations.GetPluginConnector.Output.Conflict.Body
-                ) {
-                    self.headers = headers
-                    self.body = body
-                }
-            }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
-            ///
-            /// - Remark: Generated from `#/paths//plugins/{name}/connector/get(getPluginConnector)/responses/409`.
-            ///
-            /// HTTP response code: `409 conflict`.
-            case conflict(Operations.GetPluginConnector.Output.Conflict)
-            /// The associated value of the enum case if `self` is `.conflict`.
-            ///
-            /// - Throws: An error if `self` is not `.conflict`.
-            /// - SeeAlso: `.conflict`.
-            public var conflict: Operations.GetPluginConnector.Output.Conflict {
-                get throws {
-                    switch self {
-                    case let .conflict(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "conflict",
-                            response: self
-                        )
-                    }
-                }
-            }
             public struct PreconditionFailed: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/plugins/{name}/connector/GET/responses/412/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -85572,94 +85534,6 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Conflict: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/headers`.
-                public struct Headers: Sendable, Hashable {
-                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/headers/X-Marfa-Contract`.
-                    public var xMarfaContract: Components.Headers.XMarfaContract?
-                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/headers/X-Request-ID`.
-                    public var xRequestID: Components.Headers.XRequestID?
-                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/headers/X-Error-Code`.
-                    public var xErrorCode: Components.Headers.XErrorCode?
-                    /// Creates a new `Headers`.
-                    ///
-                    /// - Parameters:
-                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    public init(
-                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
-                    ) {
-                        self.xMarfaContract = xMarfaContract
-                        self.xRequestID = xRequestID
-                        self.xErrorCode = xErrorCode
-                    }
-                }
-                /// Received HTTP response headers
-                public var headers: Operations.GetPluginConnectorSettings.Output.Conflict.Headers
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/settings/GET/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedRefusal)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedRefusal {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.GetPluginConnectorSettings.Output.Conflict.Body
-                /// Creates a new `Conflict`.
-                ///
-                /// - Parameters:
-                ///   - headers: Received HTTP response headers
-                ///   - body: Received HTTP response body
-                public init(
-                    headers: Operations.GetPluginConnectorSettings.Output.Conflict.Headers = .init(),
-                    body: Operations.GetPluginConnectorSettings.Output.Conflict.Body
-                ) {
-                    self.headers = headers
-                    self.body = body
-                }
-            }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
-            ///
-            /// - Remark: Generated from `#/paths//plugins/{name}/connector/settings/get(getPluginConnectorSettings)/responses/409`.
-            ///
-            /// HTTP response code: `409 conflict`.
-            case conflict(Operations.GetPluginConnectorSettings.Output.Conflict)
-            /// The associated value of the enum case if `self` is `.conflict`.
-            ///
-            /// - Throws: An error if `self` is not `.conflict`.
-            /// - SeeAlso: `.conflict`.
-            public var conflict: Operations.GetPluginConnectorSettings.Output.Conflict {
-                get throws {
-                    switch self {
-                    case let .conflict(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "conflict",
                             response: self
                         )
                     }
@@ -92488,12 +92362,12 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/plugins/{name}/connector/sign-in/GET/responses/409/content`.
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/plugins/{name}/connector/sign-in/GET/responses/409/content/application\/json`.
-                    case json(Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal)
+                    case json(Components.Schemas.ConnectorSignInNotDeclaredRefusal)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal {
+                    public var json: Components.Schemas.ConnectorSignInNotDeclaredRefusal {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -92517,8 +92391,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// - `connector_sign_in_not_declared`: the plugin's connector declares no `sign_in`.
-            /// - `instance_changed`: `X-Marfa-Instance-Id` names another instance. Rebuild the working copy from the instance at this address.
+            /// `connector_sign_in_not_declared`: the plugin's connector declares no `sign_in`.
             ///
             /// - Remark: Generated from `#/paths//plugins/{name}/connector/sign-in/get(getPluginConnectorSignIn)/responses/409`.
             ///
@@ -100203,94 +100076,6 @@ public enum Operations {
                     }
                 }
             }
-            public struct Conflict: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/headers`.
-                public struct Headers: Sendable, Hashable {
-                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/headers/X-Marfa-Contract`.
-                    public var xMarfaContract: Components.Headers.XMarfaContract?
-                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/headers/X-Request-ID`.
-                    public var xRequestID: Components.Headers.XRequestID?
-                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/headers/X-Error-Code`.
-                    public var xErrorCode: Components.Headers.XErrorCode?
-                    /// Creates a new `Headers`.
-                    ///
-                    /// - Parameters:
-                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    public init(
-                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
-                    ) {
-                        self.xMarfaContract = xMarfaContract
-                        self.xRequestID = xRequestID
-                        self.xErrorCode = xErrorCode
-                    }
-                }
-                /// Received HTTP response headers
-                public var headers: Operations.ListMappingPreviews.Output.Conflict.Headers
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedRefusal)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedRefusal {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.ListMappingPreviews.Output.Conflict.Body
-                /// Creates a new `Conflict`.
-                ///
-                /// - Parameters:
-                ///   - headers: Received HTTP response headers
-                ///   - body: Received HTTP response body
-                public init(
-                    headers: Operations.ListMappingPreviews.Output.Conflict.Headers = .init(),
-                    body: Operations.ListMappingPreviews.Output.Conflict.Body
-                ) {
-                    self.headers = headers
-                    self.body = body
-                }
-            }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
-            ///
-            /// - Remark: Generated from `#/paths//plugins/{name}/connector/previews/get(listMappingPreviews)/responses/409`.
-            ///
-            /// HTTP response code: `409 conflict`.
-            case conflict(Operations.ListMappingPreviews.Output.Conflict)
-            /// The associated value of the enum case if `self` is `.conflict`.
-            ///
-            /// - Throws: An error if `self` is not `.conflict`.
-            /// - SeeAlso: `.conflict`.
-            public var conflict: Operations.ListMappingPreviews.Output.Conflict {
-                get throws {
-                    switch self {
-                    case let .conflict(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "conflict",
-                            response: self
-                        )
-                    }
-                }
-            }
             public struct PreconditionFailed: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/GET/responses/412/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -102517,94 +102302,6 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Conflict: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/headers`.
-                public struct Headers: Sendable, Hashable {
-                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/headers/X-Marfa-Contract`.
-                    public var xMarfaContract: Components.Headers.XMarfaContract?
-                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/headers/X-Request-ID`.
-                    public var xRequestID: Components.Headers.XRequestID?
-                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    ///
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/headers/X-Error-Code`.
-                    public var xErrorCode: Components.Headers.XErrorCode?
-                    /// Creates a new `Headers`.
-                    ///
-                    /// - Parameters:
-                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
-                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
-                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
-                    public init(
-                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
-                    ) {
-                        self.xMarfaContract = xMarfaContract
-                        self.xRequestID = xRequestID
-                        self.xErrorCode = xErrorCode
-                    }
-                }
-                /// Received HTTP response headers
-                public var headers: Operations.GetMappingPreview.Output.Conflict.Headers
-                /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/plugins/{name}/connector/previews/{id}/GET/responses/409/content/application\/json`.
-                    case json(Components.Schemas.InstanceChangedRefusal)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.InstanceChangedRefusal {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.GetMappingPreview.Output.Conflict.Body
-                /// Creates a new `Conflict`.
-                ///
-                /// - Parameters:
-                ///   - headers: Received HTTP response headers
-                ///   - body: Received HTTP response body
-                public init(
-                    headers: Operations.GetMappingPreview.Output.Conflict.Headers = .init(),
-                    body: Operations.GetMappingPreview.Output.Conflict.Body
-                ) {
-                    self.headers = headers
-                    self.body = body
-                }
-            }
-            /// `instance_changed`: `X-Marfa-Instance-Id` names another instance. Nothing is written. Rebuild the working copy from the instance at this address.
-            ///
-            /// - Remark: Generated from `#/paths//plugins/{name}/connector/previews/{id}/get(getMappingPreview)/responses/409`.
-            ///
-            /// HTTP response code: `409 conflict`.
-            case conflict(Operations.GetMappingPreview.Output.Conflict)
-            /// The associated value of the enum case if `self` is `.conflict`.
-            ///
-            /// - Throws: An error if `self` is not `.conflict`.
-            /// - SeeAlso: `.conflict`.
-            public var conflict: Operations.GetMappingPreview.Output.Conflict {
-                get throws {
-                    switch self {
-                    case let .conflict(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "conflict",
                             response: self
                         )
                     }
@@ -120083,6 +119780,10 @@ public enum Operations {
             public var path: Operations.MoveType.Input.Path
             /// - Remark: Generated from `#/paths/types/{id}/move/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// A unique key that makes the request safe to retry. If you send the same request with the same key again, Marfa returns the first response and doesn't write again. A key belongs to the credential that sends it.
+                ///
+                /// - Remark: Generated from `#/paths/types/{id}/move/POST/header/Idempotency-Key`.
+                public var idempotencyKey: Swift.String?
                 /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///
                 /// - Remark: Generated from `#/paths/types/{id}/move/POST/header/X-Marfa-Instance-Id`.
@@ -120091,12 +119792,15 @@ public enum Operations {
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - idempotencyKey: A unique key that makes the request safe to retry. If you send the same request with the same key again, Marfa returns the first response and doesn't write again. A key belongs to the credential that sends it.
                 ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
                 public init(
+                    idempotencyKey: Swift.String? = nil,
                     xMarfaInstanceId: Swift.String? = nil,
                     accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MoveType.AcceptableContentType>] = .defaultValues()
                 ) {
+                    self.idempotencyKey = idempotencyKey
                     self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
@@ -120224,17 +119928,43 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/200/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/200/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -120305,17 +120035,43 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/202/headers/X-Request-ID`.
                     public var xRequestID: Components.Headers.XRequestID?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/202/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
-                        xRequestID: Components.Headers.XRequestID? = nil
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -120390,20 +120146,46 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/400/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/400/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -120657,20 +120439,46 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/404/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/404/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -120833,20 +120641,46 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/409/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/409/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -120861,20 +120695,25 @@ public enum Operations {
                         public var value2: Components.Schemas.ConfirmationStaleRefusal?
                         /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/409/content/json/value3`.
                         public var value3: Components.Schemas.InstanceChangedRefusal?
+                        /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/409/content/json/value4`.
+                        public var value4: Components.Schemas.IdempotencyKeyInFlightRefusal?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - value1:
                         ///   - value2:
                         ///   - value3:
+                        ///   - value4:
                         public init(
                             value1: Components.Schemas.TypeMoveBlockedRefusal? = nil,
                             value2: Components.Schemas.ConfirmationStaleRefusal? = nil,
-                            value3: Components.Schemas.InstanceChangedRefusal? = nil
+                            value3: Components.Schemas.InstanceChangedRefusal? = nil,
+                            value4: Components.Schemas.IdempotencyKeyInFlightRefusal? = nil
                         ) {
                             self.value1 = value1
                             self.value2 = value2
                             self.value3 = value3
+                            self.value4 = value4
                         }
                         public init(from decoder: any Swift.Decoder) throws {
                             var errors: [any Swift.Error] = []
@@ -120893,11 +120732,17 @@ public enum Operations {
                             } catch {
                                 errors.append(error)
                             }
+                            do {
+                                self.value4 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
                             try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
                                 [
                                     self.value1,
                                     self.value2,
-                                    self.value3
+                                    self.value3,
+                                    self.value4
                                 ],
                                 type: Self.self,
                                 codingPath: decoder.codingPath,
@@ -120908,6 +120753,7 @@ public enum Operations {
                             try self.value1?.encode(to: encoder)
                             try self.value2?.encode(to: encoder)
                             try self.value3?.encode(to: encoder)
+                            try self.value4?.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/409/content/application\/json`.
@@ -121141,6 +120987,122 @@ public enum Operations {
                     }
                 }
             }
+            public struct UnprocessableContent: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/headers`.
+                public struct Headers: Sendable, Hashable {
+                    /// The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/headers/X-Marfa-Contract`.
+                    public var xMarfaContract: Components.Headers.XMarfaContract?
+                    /// This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/headers/X-Request-ID`.
+                    public var xRequestID: Components.Headers.XRequestID?
+                    /// The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/headers/X-Error-Code`.
+                    public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
+                    /// Creates a new `Headers`.
+                    ///
+                    /// - Parameters:
+                    ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
+                    ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
+                    ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    public init(
+                        xMarfaContract: Components.Headers.XMarfaContract? = nil,
+                        xRequestID: Components.Headers.XRequestID? = nil,
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
+                    ) {
+                        self.xMarfaContract = xMarfaContract
+                        self.xRequestID = xRequestID
+                        self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
+                    }
+                }
+                /// Received HTTP response headers
+                public var headers: Operations.MoveType.Output.UnprocessableContent.Headers
+                /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/422/content/application\/json`.
+                    case json(Components.Schemas.IdempotencyContractChangedOrIdempotencyKeyReusedOrIdempotencyResultNotRetainedRefusal)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.IdempotencyContractChangedOrIdempotencyKeyReusedOrIdempotencyResultNotRetainedRefusal {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.MoveType.Output.UnprocessableContent.Body
+                /// Creates a new `UnprocessableContent`.
+                ///
+                /// - Parameters:
+                ///   - headers: Received HTTP response headers
+                ///   - body: Received HTTP response body
+                public init(
+                    headers: Operations.MoveType.Output.UnprocessableContent.Headers = .init(),
+                    body: Operations.MoveType.Output.UnprocessableContent.Body
+                ) {
+                    self.headers = headers
+                    self.body = body
+                }
+            }
+            /// - `idempotency_contract_changed`: the first response was made under another contract version, so Marfa can't replay it. The write isn't repeated.
+            /// - `idempotency_key_reused`: the key was first used for a different request. Nothing is written.
+            /// - `idempotency_result_not_retained`: the first response was too large to keep, so Marfa can't replay it. The write isn't repeated.
+            ///
+            /// - Remark: Generated from `#/paths//types/{id}/move/post(moveType)/responses/422`.
+            ///
+            /// HTTP response code: `422 unprocessableContent`.
+            case unprocessableContent(Operations.MoveType.Output.UnprocessableContent)
+            /// The associated value of the enum case if `self` is `.unprocessableContent`.
+            ///
+            /// - Throws: An error if `self` is not `.unprocessableContent`.
+            /// - SeeAlso: `.unprocessableContent`.
+            public var unprocessableContent: Operations.MoveType.Output.UnprocessableContent {
+                get throws {
+                    switch self {
+                    case let .unprocessableContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unprocessableContent",
+                            response: self
+                        )
+                    }
+                }
+            }
             public struct TooManyRequests: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/429/headers`.
                 public struct Headers: Sendable, Hashable {
@@ -121160,6 +121122,29 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/429/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/429/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
@@ -121167,16 +121152,19 @@ public enum Operations {
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
                     ///   - retryAfter: Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
                         xErrorCode: Components.Headers.XErrorCode? = nil,
-                        retryAfter: Components.Headers.RetryAfter? = nil
+                        retryAfter: Components.Headers.RetryAfter? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
                         self.retryAfter = retryAfter
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -121251,20 +121239,46 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/500/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/500/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -121343,6 +121357,29 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/503/headers/Retry-After`.
                     public var retryAfter: Components.Headers.RetryAfter?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/503/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
@@ -121350,16 +121387,19 @@ public enum Operations {
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
                     ///   - retryAfter: Whole seconds to wait before retrying, sent with `429 rate_limited` and with a write turned away while a restore runs. For a rate limit it is rounded up from the time left until the latest end among the limits that are spent, and never fewer than 1, so a client that honors it needs no backoff of its own. For a request that waited too long behind the bodies or the unread answers of your other requests, it is always 5. While a restore runs it is always 5.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
                         xErrorCode: Components.Headers.XErrorCode? = nil,
-                        retryAfter: Components.Headers.RetryAfter? = nil
+                        retryAfter: Components.Headers.RetryAfter? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
                         self.retryAfter = retryAfter
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -121434,20 +121474,46 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/507/headers/X-Error-Code`.
                     public var xErrorCode: Components.Headers.XErrorCode?
+                    /// - Remark: Generated from `#/components/headers/Idempotency-Replayed`.
+                    @frozen public enum IdempotencyReplayed: RawRepresentable, Codable, Hashable, Sendable, CaseIterable {
+                        case _true
+                        /// A value this build does not know, as the server names it.
+                        case other(Swift.String)
+                        public static var allCases: [Self] { [._true] }
+                        public init(rawValue: Swift.String) {
+                            switch rawValue {
+                            case "true": self = ._true
+                            default: self = .other(rawValue)
+                            }
+                        }
+                        public var rawValue: Swift.String {
+                            switch self {
+                            case ._true: "true"
+                            case .other(let word): word
+                            }
+                        }
+                    }
+                    /// Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
+                    ///
+                    /// - Remark: Generated from `#/paths/types/{id}/move/POST/responses/507/headers/Idempotency-Replayed`.
+                    public var idempotencyReplayed: Components.Headers.IdempotencyReplayed?
                     /// Creates a new `Headers`.
                     ///
                     /// - Parameters:
                     ///   - xMarfaContract: The contract version this server speaks, the same integer as the document's `info.version` and the root's `contract`. Sent on every response the application gives, refusals included, so a client can check the answer it is about to read. A client generated for another number cannot trust the body. A request refused by the HTTP layer before it reaches the application, such as one with a malformed host, is answered without it.
                     ///   - xRequestID: This request's identifier, the same one written to the server's request log. Echoes the caller's own `X-Request-ID` when it sends one matching `[A-Za-z0-9_-]{1,128}`, and is a generated UUIDv7 otherwise, so a client can either adopt the server's id or impose its own. Quote it when reporting a problem: it is the one value that finds the request again.
                     ///   - xErrorCode: The machine-readable error code, identical to `error.code` in the body and drawn from the same enum the response schema lists. Read it rather than matching on `error.message`, which is prose written for a person and may be reworded. Present on every error the server renders, including one served from an idempotency record.
+                    ///   - idempotencyReplayed: Sent as `true` when this response was served from the record of an earlier request carrying the same `Idempotency-Key`, rather than by performing the write. It is only ever sent on a replay and only with that value, so its absence means the write was performed. The status and body are the first attempt's, which is why the header can arrive on an error: a recorded 409 replays as a 409. Read a replayed response exactly as the original would have been read: the header says where the answer came from, not that anything went wrong.
                     public init(
                         xMarfaContract: Components.Headers.XMarfaContract? = nil,
                         xRequestID: Components.Headers.XRequestID? = nil,
-                        xErrorCode: Components.Headers.XErrorCode? = nil
+                        xErrorCode: Components.Headers.XErrorCode? = nil,
+                        idempotencyReplayed: Components.Headers.IdempotencyReplayed? = nil
                     ) {
                         self.xMarfaContract = xMarfaContract
                         self.xRequestID = xRequestID
                         self.xErrorCode = xErrorCode
+                        self.idempotencyReplayed = idempotencyReplayed
                     }
                 }
                 /// Received HTTP response headers
@@ -139792,7 +139858,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/webhooks/POST/requestBody/json/events`.
                     public var events: Operations.CreateWebhook.Input.Body.JsonPayload.EventsPayload
-                    /// Send item events only for this type and its subtypes, such as `core.media`, or for every type a pattern such as `app.*` matches. The type needn't be registered. Edge events aren't filtered. Leave it out, blank or `null` for every type.
+                    /// Send item events only for this type and its subtypes, or a pattern such as `app.*`. It needn't be registered. Hidden types (`system.*`, `app.*`) are sent only if named, or by an `app.` pattern. Edge events aren't filtered. Omit for every other type.
                     ///
                     /// - Remark: Generated from `#/paths/webhooks/POST/requestBody/json/type_filter`.
                     public var typeFilter: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
@@ -139805,7 +139871,7 @@ public enum Operations {
                     /// - Parameters:
                     ///   - url: The URL Marfa posts events to: `http` or `https`, with no user name or password. Unless the instance allows private addresses, it must reach a public address: Marfa refuses a URL whose host resolves to a private one, and checks again at each delivery.
                     ///   - events: The events to send. Name each one: there's no wildcard.
-                    ///   - typeFilter: Send item events only for this type and its subtypes, such as `core.media`, or for every type a pattern such as `app.*` matches. The type needn't be registered. Edge events aren't filtered. Leave it out, blank or `null` for every type.
+                    ///   - typeFilter: Send item events only for this type and its subtypes, or a pattern such as `app.*`. It needn't be registered. Hidden types (`system.*`, `app.*`) are sent only if named, or by an `app.` pattern. Edge events aren't filtered. Omit for every other type.
                     ///   - secret: The key Marfa signs each delivery with. Leave it out for Marfa to generate one.
                     public init(
                         url: Swift.String,
@@ -142090,7 +142156,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/webhooks/{id}/PATCH/requestBody/json/events`.
                     public var events: Operations.UpdateWebhook.Input.Body.JsonPayload.EventsPayload?
-                    /// Send item events only for this type and its subtypes, such as `core.media`, or for every type a pattern such as `app.*` matches. The type needn't be registered. Edge events aren't filtered. Blank or `null` removes it.
+                    /// Send item events only for this type and its subtypes, or a pattern such as `app.*`. It needn't be registered. Hidden types (`system.*`, `app.*`) are sent only if named, or by an `app.` pattern. Edge events aren't filtered. `null` removes it.
                     ///
                     /// - Remark: Generated from `#/paths/webhooks/{id}/PATCH/requestBody/json/type_filter`.
                     public var typeFilter: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
@@ -142107,7 +142173,7 @@ public enum Operations {
                     /// - Parameters:
                     ///   - url: The URL Marfa posts events to: `http` or `https`, with no user name or password. Unless the instance allows private addresses, it must reach a public address: Marfa refuses a URL whose host resolves to a private one, and checks again at each delivery.
                     ///   - events: The events to send. Name each one: there's no wildcard.
-                    ///   - typeFilter: Send item events only for this type and its subtypes, such as `core.media`, or for every type a pattern such as `app.*` matches. The type needn't be registered. Edge events aren't filtered. Blank or `null` removes it.
+                    ///   - typeFilter: Send item events only for this type and its subtypes, or a pattern such as `app.*`. It needn't be registered. Hidden types (`system.*`, `app.*`) are sent only if named, or by an `app.` pattern. Edge events aren't filtered. `null` removes it.
                     ///   - active: `false` stops sending events and cancels pending deliveries. `true` starts again.
                     ///   - version: The version of the webhook you read. If the webhook has changed since, Marfa refuses the change.
                     public init(
@@ -176253,12 +176319,21 @@ public enum Operations {
             public var path: Operations.GetConnectorAccessToken.Input.Path
             /// - Remark: Generated from `#/paths/connectors/{id}/access-token/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/connectors/{id}/access-token/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetConnectorAccessToken.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetConnectorAccessToken.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetConnectorAccessToken.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -200740,7 +200815,7 @@ public enum Operations {
     }
     /// Update an API key
     ///
-    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. Requires `keys.mint`, `keys.manage`, or local authority.
+    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. A key's `source` can't change. Requires `keys.mint`, `keys.manage`, or local authority.
     ///
     /// - Remark: HTTP `PATCH /keys/{id}`.
     /// - Remark: Generated from `#/paths//keys/{id}/patch(updateKey)`.
@@ -200911,10 +200986,6 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/keys/{id}/PATCH/requestBody/json/expires_at`.
                     public var expiresAt: Components.Schemas.MarfaNullableMarfaInline00404e686415370f?
-                    /// Can't change. To give a key another source, create a new key and revoke this one.
-                    ///
-                    /// - Remark: Generated from `#/paths/keys/{id}/PATCH/requestBody/json/source`.
-                    public var source: Swift.String?
                     /// `true` to refuse the update if it would give the key more: a permission, map entry or claimed source it doesn't hold, a later `expires_at` or none, or an `enforcement_override` other than its own. Defaults to `false`.
                     ///
                     /// - Remark: Generated from `#/paths/keys/{id}/PATCH/requestBody/json/narrow_only`.
@@ -200933,7 +201004,6 @@ public enum Operations {
                     ///   - permissions: The permissions the key holds, such as `audit.read`.
                     ///   - enforcementOverride: Replaces the key's enforcement levers whole. `null` clears them.
                     ///   - expiresAt: Replaces when the key stops working, as an ISO 8601 date and time in the future. `null` clears it. Leave it out to keep it. It can't be later than the key's current one with `narrow_only`, or for a key an app made without `keys.manage`. It also can't be later than your own key's `expires_at`, unless you hold `keys.manage` and it isn't later than the key's current one.
-                    ///   - source: Can't change. To give a key another source, create a new key and revoke this one.
                     ///   - narrowOnly: `true` to refuse the update if it would give the key more: a permission, map entry or claimed source it doesn't hold, a later `expires_at` or none, or an `enforcement_override` other than its own. Defaults to `false`.
                     public init(
                         label: Swift.String? = nil,
@@ -200947,7 +201017,6 @@ public enum Operations {
                         permissions: [Components.Schemas.Permission]? = nil,
                         enforcementOverride: Components.Schemas.MarfaNullableEnforcementOverride? = nil,
                         expiresAt: Components.Schemas.MarfaNullableMarfaInline00404e686415370f? = nil,
-                        source: Swift.String? = nil,
                         narrowOnly: Swift.Bool? = nil
                     ) {
                         self.label = label
@@ -200961,7 +201030,6 @@ public enum Operations {
                         self.permissions = permissions
                         self.enforcementOverride = enforcementOverride
                         self.expiresAt = expiresAt
-                        self.source = source
                         self.narrowOnly = narrowOnly
                     }
                     public enum CodingKeys: String, CodingKey {
@@ -200976,7 +201044,6 @@ public enum Operations {
                         case permissions
                         case enforcementOverride = "enforcement_override"
                         case expiresAt = "expires_at"
-                        case source
                         case narrowOnly = "narrow_only"
                     }
                     public init(from decoder: any Swift.Decoder) throws {
@@ -201025,10 +201092,6 @@ public enum Operations {
                             Components.Schemas.MarfaNullableMarfaInline00404e686415370f.self,
                             forKey: .expiresAt
                         )
-                        self.source = try container.decodeIfPresent(
-                            Swift.String.self,
-                            forKey: .source
-                        )
                         self.narrowOnly = try container.decodeIfPresent(
                             Swift.Bool.self,
                             forKey: .narrowOnly
@@ -201045,7 +201108,6 @@ public enum Operations {
                             "permissions",
                             "enforcement_override",
                             "expires_at",
-                            "source",
                             "narrow_only"
                         ])
                     }
@@ -238005,12 +238067,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/config/address-check/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/config/address-check/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CheckAddressChange.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CheckAddressChange.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CheckAddressChange.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -247770,12 +247841,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/clock/confirm/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/clock/confirm/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmClock.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmClock.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ConfirmClock.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -254497,12 +254577,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/backups/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/backups/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RunBackup.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RunBackup.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RunBackup.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -255608,12 +255697,21 @@ public enum Operations {
         public struct Input: Sendable, Hashable {
             /// - Remark: Generated from `#/paths/backups/folder/adopt/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/backups/folder/adopt/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AdoptBackupFolder.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AdoptBackupFolder.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AdoptBackupFolder.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }
@@ -256702,12 +256800,21 @@ public enum Operations {
             public var query: Operations.RestoreBackup.Input.Query
             /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/header`.
             public struct Headers: Sendable, Hashable {
+                /// The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
+                ///
+                /// - Remark: Generated from `#/paths/backups/{instance_id}/{name}/restore/POST/header/X-Marfa-Instance-Id`.
+                public var xMarfaInstanceId: Swift.String?
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RestoreBackup.AcceptableContentType>]
                 /// Creates a new `Headers`.
                 ///
                 /// - Parameters:
+                ///   - xMarfaInstanceId: The ID of the instance you expect, as `GET /` returns it. If another instance answers at this address, Marfa returns `409 instance_changed` and doesn't write. Leave it out to send the request to whichever instance answers.
                 ///   - accept:
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RestoreBackup.AcceptableContentType>] = .defaultValues()) {
+                public init(
+                    xMarfaInstanceId: Swift.String? = nil,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RestoreBackup.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xMarfaInstanceId = xMarfaInstanceId
                     self.accept = accept
                 }
             }

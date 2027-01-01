@@ -21369,7 +21369,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/events`.
             public var events: [Swift.String]
-            /// The type, with its subtypes, or the pattern whose item events Marfa sends. `null` when Marfa sends item events of every type. Edge events aren't filtered.
+            /// The type, with its subtypes, or the pattern whose item events Marfa sends. `null` when Marfa sends item events of every type but hidden ones (`system.*`, `app.*`). Edge events aren't filtered.
             ///
             /// - Remark: Generated from `#/components/schemas/Webhook/type_filter`.
             public var typeFilter: Swift.String?
@@ -21399,7 +21399,7 @@ extension Components {
             ///   - id: Unique identifier for the webhook.
             ///   - url: The URL Marfa posts events to.
             ///   - events: The events Marfa sends, such as `item.created`.
-            ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends. `null` when Marfa sends item events of every type. Edge events aren't filtered.
+            ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends. `null` when Marfa sends item events of every type but hidden ones (`system.*`, `app.*`). Edge events aren't filtered.
             ///   - secret: The key Marfa signs each delivery with. Only `POST /webhooks` and `POST /webhooks/{id}/secret` return it whole; other responses show `****` and its last four characters.
             ///   - active: `true` if Marfa sends events to the webhook.
             ///   - version: The webhook's version. It starts at 1 and goes up by 1 each time `url`, `events`, `type_filter`, `active` or `secret` changes.
@@ -33613,30 +33613,29 @@ extension Components {
         }
         /// An error response.
         ///
-        /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal`.
-        public struct ConnectorSignInNotDeclaredOrInstanceChangedRefusal: Codable, Hashable, Sendable {
+        /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal`.
+        public struct ConnectorSignInNotDeclaredRefusal: Codable, Hashable, Sendable {
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error`.
+            /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error`.
             public struct _ErrorPayload: Codable, Hashable, Sendable {
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error/code`.
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error/code`.
                 @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case connectorSignInNotDeclared = "connector_sign_in_not_declared"
-                    case instanceChanged = "instance_changed"
                 }
                 /// A machine-readable code for the error. Use it in your logic.
                 ///
-                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error/code`.
-                public var code: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload.CodePayload
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error/code`.
+                public var code: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload.CodePayload
                 /// A description of the error for a person to read. It can change, so don't match on it.
                 ///
-                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error/message`.
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error/message`.
                 public var message: Swift.String
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error/details`.
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error/details`.
                 public struct DetailsPayload: Codable, Hashable, Sendable {
                     /// A container of undocumented properties.
                     public var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer]
@@ -33656,8 +33655,8 @@ extension Components {
                 }
                 /// More about the error, such as the field it concerns. Each code defines its own details.
                 ///
-                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error/details`.
-                public var details: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload.DetailsPayload?
+                /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error/details`.
+                public var details: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload.DetailsPayload?
                 /// Creates a new `_ErrorPayload`.
                 ///
                 /// - Parameters:
@@ -33665,9 +33664,9 @@ extension Components {
                 ///   - message: A description of the error for a person to read. It can change, so don't match on it.
                 ///   - details: More about the error, such as the field it concerns. Each code defines its own details.
                 public init(
-                    code: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload.CodePayload,
+                    code: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload.CodePayload,
                     message: Swift.String,
-                    details: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload.DetailsPayload? = nil
+                    details: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload.DetailsPayload? = nil
                 ) {
                     self.code = code
                     self.message = message
@@ -33681,13 +33680,13 @@ extension Components {
             }
             /// What went wrong.
             ///
-            /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredOrInstanceChangedRefusal/error`.
-            public var error: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload
-            /// Creates a new `ConnectorSignInNotDeclaredOrInstanceChangedRefusal`.
+            /// - Remark: Generated from `#/components/schemas/ConnectorSignInNotDeclaredRefusal/error`.
+            public var error: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload
+            /// Creates a new `ConnectorSignInNotDeclaredRefusal`.
             ///
             /// - Parameters:
             ///   - error: What went wrong.
-            public init(error: Components.Schemas.ConnectorSignInNotDeclaredOrInstanceChangedRefusal._ErrorPayload) {
+            public init(error: Components.Schemas.ConnectorSignInNotDeclaredRefusal._ErrorPayload) {
                 self.error = error
             }
             public enum CodingKeys: String, CodingKey {
@@ -37702,7 +37701,7 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/EndingWebhook/events`.
             public var events: [Swift.String]
-            /// The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type.
+            /// The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type but hidden ones (`system.*`, `app.*`).
             ///
             /// - Remark: Generated from `#/components/schemas/EndingWebhook/type_filter`.
             public var typeFilter: Swift.String?
@@ -37716,7 +37715,7 @@ extension Components {
             ///   - id: Unique identifier for the webhook.
             ///   - url: Where Marfa sends the events.
             ///   - events: The events Marfa sends, such as `item.created`.
-            ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type.
+            ///   - typeFilter: The type, with its subtypes, or the pattern whose item events Marfa sends, or `null` for every type but hidden ones (`system.*`, `app.*`).
             ///   - active: Whether Marfa sends events.
             public init(
                 id: Swift.String,
