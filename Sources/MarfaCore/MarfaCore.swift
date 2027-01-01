@@ -11820,7 +11820,7 @@ public struct Remembered: Equatable, Hashable {
      */
     public var notRead: [FolderLeft]
     /**
-     * Remembered directories that differ from `dir` only in case, which are not forgotten.
+     * Directories remembered, or waited on by a held file, that differ from `dir` only in case. They are not forgotten.
      */
     public var alike: [String]
 
@@ -11837,7 +11837,7 @@ public struct Remembered: Equatable, Hashable {
          * Listed folders whose memory could not be read, each with why.
          */notRead: [FolderLeft], 
         /**
-         * Remembered directories that differ from `dir` only in case, which are not forgotten.
+         * Directories remembered, or waited on by a held file, that differ from `dir` only in case. They are not forgotten.
          */alike: [String]) {
         self.dir = dir
         self.listed = listed
