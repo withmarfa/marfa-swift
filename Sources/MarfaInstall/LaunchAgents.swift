@@ -9,6 +9,10 @@ struct ServerAgent: Hashable {
     let label: String
     let marfa: String
     let folder: String
+    // A Docker install's LaunchAgent runs `server start`.
+    let isNative: Bool
+
+    var name: String { String(label.dropFirst(Self.prefix.count)) }
 
     static let prefix = "so.marfa.server."
 
@@ -52,7 +56,7 @@ struct ServerAgent: Hashable {
             let marfa = strings.first, strings.contains("server"), let dir = strings.firstIndex(of: "--dir"),
             dir + 1 < strings.count, strings[dir + 1].hasPrefix("/")
         else { return nil }
-        return ServerAgent(label: label, marfa: marfa, folder: strings[dir + 1])
+        return ServerAgent(label: label, marfa: marfa, folder: strings[dir + 1], isNative: strings.contains("run"))
     }
 
     private static func startedByLauncher(_ strings: [String]) -> Bool {

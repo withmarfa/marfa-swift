@@ -49,7 +49,7 @@ struct LiveLocalMarfaTests {
         #expect(link.url.absoluteString.hasPrefix("\(address.absoluteString)/setup#handoff="))
         #expect(link.url != setup)
 
-        guard case .installed(let running) = try await local.status() else {
+        guard case .installed(_, let running) = try await local.status() else {
             Issue.record("the install is not there")
             return
         }
@@ -57,13 +57,13 @@ struct LiveLocalMarfaTests {
         #expect(running.release == report.release)
 
         try await local.stop()
-        guard case .installed(let stopped) = try await local.status() else {
+        guard case .installed(_, let stopped) = try await local.status() else {
             Issue.record("the install is not there")
             return
         }
         #expect(!stopped.running && !stopped.answering)
         try await local.start()
-        guard case .installed(let started) = try await local.status() else {
+        guard case .installed(_, let started) = try await local.status() else {
             Issue.record("the install is not there")
             return
         }
@@ -76,7 +76,7 @@ struct LiveLocalMarfaTests {
         #expect(again.all.contains(.installing(release: report.release)))
         let upgraded = try await local.upgrade()
         #expect(!upgraded.changed && upgraded.release == report.release)
-        guard case .installed(let afterUpgrade) = try await local.status() else {
+        guard case .installed(_, let afterUpgrade) = try await local.status() else {
             Issue.record("the install is not there")
             return
         }

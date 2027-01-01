@@ -57,7 +57,7 @@ scripts/lint.sh                               # before every push
 - It runs the install scripts and the command lines that marfa and withmarfa/plugins publish, and never reimplements them.
 - **Nothing runs before its release is checked.** The DocC on `InstallConfiguration.requireReleaseProof` states what is checked and what is trusted. Turning that setting off covers Marfa's own install only. The connector host has no way past a proof that cannot be fetched, because its script downloads the same proof itself and refuses without it.
 - Every download goes through `FileFetcher`, which caps its size.
-- Every path, the install name and the port come from `InstallConfiguration`, so that a test or a Debug build never touches a Marfa that the person runs.
+- Every path, the install name and the port come from `InstallConfiguration`, so that a test or a Debug build never touches a Marfa that the person runs. `LocalMarfa` looks for one in other folders only while `serverFolder` is the default, and then acts on it with its own programs.
 
 ### `MarfaTesting`
 

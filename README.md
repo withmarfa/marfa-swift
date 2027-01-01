@@ -36,6 +36,16 @@ A Mac app that sets up Marfa on its own Mac also adds the `MarfaInstall` product
 .product(name: "MarfaInstall", package: "marfa-swift", condition: .when(platforms: [.macOS])),
 ```
 
+### Use the Marfa that's already on the Mac
+
+Call `LocalMarfa.status()` before you offer to install. It finds a Marfa that someone set up in Terminal, in a folder of their own or with Homebrew, and gives a `FoundMarfa` that says where it is, its release, the program that runs it and whether Homebrew owns that program. Each later call on that `LocalMarfa` acts on the Marfa it found.
+
+- `install()` changes nothing when a Marfa is there, and throws `InstallFailure.Kind.alreadyInstalled` with what it found.
+- To move it to a newer release, call `installPrograms()` and then `upgrade()`.
+- When Homebrew owns the programs, `installPrograms()`, `upgrade()` and `remove()` change nothing. They throw `ownedByHomebrew` with the command for the person to run.
+
+In a test or a Debug build, set `InstallConfiguration.serverFolder` to a folder of your own. `LocalMarfa` then looks in that folder alone.
+
 ### What MarfaInstall checks before it runs a script
 
 `MarfaInstall` runs the install script that each release publishes as one of its files: `marfa-<version>-install.sh` for Marfa and `install-host.sh` for the connector host. It runs nothing until it has checked what it downloaded.

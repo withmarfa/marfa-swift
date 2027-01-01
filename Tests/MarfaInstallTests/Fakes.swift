@@ -280,6 +280,14 @@ func installSettings(_ root: URL, name: String) throws {
     try Data().write(to: folder.appending(path: "marfa.env"))
 }
 
+// An install in `<root>/marfa-server` that starts at login with the programs in `<root>/bin`.
+func installed(_ root: URL, name: String) throws {
+    try installSettings(root, name: name)
+    try launchAgent(
+        name: name, marfa: root.appending(path: "bin/marfa").path, dir: root.appending(path: "marfa-server").path,
+        in: launchAgents(root))
+}
+
 // The report `marfa server install --access local --json --yes` printed for a new install, as `install.rs` writes it.
 let installReport = """
     {

@@ -374,62 +374,42 @@ struct LocalMarfaCommandTests {
         }
     }
 
-    @Test func noProgramsAndNoInstallIsNotInstalledWithoutRunningAnything() async throws {
-        let runner = FakeRunner()
-        let status = try await LocalMarfa(
-            configuration: configuration(try temporaryRoot()), runner: runner, fetcher: FakeFetcher()
-        )
-        .status()
-        #expect(status == .notInstalled && runner.runs.isEmpty)
-    }
-
-    @Test func aFolderWithNoInstallIsNotInstalled() async throws {
+    @Test(arguments: [[], ["marfa"]])
+    func aFolderWithNoInstallIsNotInstalledWithoutRunningAnything(present: [String]) async throws {
         let root = try temporaryRoot()
-        try programs(root, ["marfa"])
-        let runner = FakeRunner { _ in
-            .refused(
-                #"{"error":{"code":"usage","message":"no install in /tmp/x: `marfa server install` makes one"},"exit":2}"#,
-                exit: 2)
-        }
-        #expect(
-            try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher()).status()
-                == .notInstalled)
-        #expect(
-            runner.runs.first?.arguments == [
-                "server", "status", "--json", "--dir", root.appending(path: "marfa-server").path,
-            ])
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, present)
+        let runner = FakeRunner()
+        let status = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .status()
+        #expect(status == .notInstalled && runner.runs.isEmpty)
     }
 
     @Test func statusReadsTheReport() async throws {
         let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
         try programs(root, ["marfa"])
+        try installed(root, name: "marfa-test")
         let runner = FakeRunner { _ in .json(statusReport) }
         guard
-            case .installed(let status) = try await LocalMarfa(
+            case .installed(let found, let status) = try await LocalMarfa(
                 configuration: configuration(root), runner: runner, fetcher: FakeFetcher()
             ).status()
         else {
             Issue.record("not installed")
             return
         }
+        let folder = root.appending(path: "marfa-server")
+        #expect(
+            runner.runs.map(\.arguments) == [["server", "status", "--json", "--dir", folder.path]])
+        #expect(found.folder.path == folder.path && found.name == "marfa-test" && found.release == "0.0.137")
+        #expect(found.program.path == root.appending(path: "bin/marfa").path && !found.isFromHomebrew)
+        #expect(found.log.path == root.appending(path: "home/Library/Logs/Marfa/marfa-test.log").path)
         #expect(status.running && status.answering && status.healthy && status.claimed == false)
         #expect(status.health == ServerStatus.Health(http: 200, status: "ok", problems: []))
         #expect(status.release == "0.0.137" && status.runningRelease == "0.0.137" && status.port == 8642)
         #expect(status.autostart == "off" && status.log.isEmpty && status.address == "http://localhost:8642")
         #expect(status.service == "the launchd agent so.marfa.server.marfa-test")
-    }
-
-    @Test func anInstallWhoseProgramIsGoneCannotBeRead() async throws {
-        let root = try temporaryRoot()
-        try installSettings(root, name: "marfa-test")
-        let folder = root.appending(path: "marfa-server")
-        try launchAgent(name: "marfa-test", marfa: "/x/marfa", dir: folder.path, in: folder)
-        await #expect {
-            _ = try await LocalMarfa(configuration: configuration(root), runner: FakeRunner(), fetcher: FakeFetcher())
-                .status()
-        } throws: { error in
-            (error as? InstallFailure)?.kind == .notStarted
-        }
     }
 
     @Test func aRemovedInstallWithItsDataKeptSaysSoWithoutRunningAnything() async throws {
@@ -531,6 +511,7 @@ struct LocalMarfaRemoveTests {
         try FileManager.default.createSymbolicLink(
             atPath: root.appending(path: "linked").path, withDestinationPath: bin)
         let agents = launchAgents(root)
+        try installSettings(root, name: "marfa")
         try launchAgent(
             name: "marfa", marfa: "\(bin)/marfa", dir: root.appending(path: "marfa-server").path, in: agents)
         try launchAgent(name: "work", marfa: "\(bin)/marfa", dir: "/srv/work & <play>", in: agents)

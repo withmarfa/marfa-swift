@@ -15,6 +15,9 @@ public struct InstallConfiguration: Sendable, Hashable {
     /// The folder the server keeps its settings and data in, as `--dir`.
     ///
     /// Its private socket, `data/control/marfa.sock` inside it, must be at most 100 characters.
+    ///
+    /// Left at the default, `marfa-server` in ``home``, ``LocalMarfa`` also finds a Marfa that runs from another
+    /// folder. With any other folder set, it looks in that folder alone.
     public var serverFolder: URL
     /// The install's name, which names its LaunchAgent `so.marfa.server.<name>` and its log.
     public var name: String
@@ -64,7 +67,7 @@ public struct InstallConfiguration: Sendable, Hashable {
     public init(home: URL) {
         self.home = home
         programs = home.appending(path: ".local/bin", directoryHint: .isDirectory)
-        serverFolder = home.appending(path: "marfa-server", directoryHint: .isDirectory)
+        serverFolder = Self.defaultServerFolder(in: home)
         name = "marfa"
         port = nil
         autostart = true
@@ -78,18 +81,30 @@ public struct InstallConfiguration: Sendable, Hashable {
     public var marfa: URL { programs.appending(path: "marfa", directoryHint: .notDirectory) }
 
     /// The server's log; the command line keeps one earlier log beside it as `<name>.log.1`.
-    public var log: URL {
-        home.appending(path: "Library/Logs/Marfa/\(name).log", directoryHint: .notDirectory)
-    }
+    ///
+    /// A Marfa that ``LocalMarfa/status()`` finds can have another name, so show its ``FoundMarfa/log``.
+    public var log: URL { log(of: name) }
 
     /// The server's private socket.
-    public var socket: URL {
-        serverFolder.appending(path: "data/control/marfa.sock", directoryHint: .notDirectory)
-    }
+    public var socket: URL { Self.socket(in: serverFolder) }
 
     /// The link the connector host's installer makes to the connector host.
     public var connectorHost: URL {
         home.appending(path: ".local/bin/marfa-connector-host", directoryHint: .notDirectory)
+    }
+
+    static func socket(in folder: URL) -> URL {
+        folder.appending(path: "data/control/marfa.sock", directoryHint: .notDirectory)
+    }
+
+    func log(of name: String) -> URL {
+        home.appending(path: "Library/Logs/Marfa/\(name).log", directoryHint: .notDirectory)
+    }
+
+    var usesDefaultFolder: Bool { serverFolder.plainPath == Self.defaultServerFolder(in: home).plainPath }
+
+    private static func defaultServerFolder(in home: URL) -> URL {
+        home.appending(path: "marfa-server", directoryHint: .isDirectory)
     }
 
     // `FileManager`'s home is the container in a sandboxed app, and `HOME` is whatever launched it.
