@@ -673,7 +673,7 @@ public protocol ClientProtocol: Sendable {
     func getCurrentKey(_ input: Operations.GetCurrentKey.Input) async throws -> Operations.GetCurrentKey.Output
     /// Update an API key
     ///
-    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. Requires `keys.mint`, `keys.manage`, or local authority.
+    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. A key's `source` can't change. Requires `keys.mint`, `keys.manage`, or local authority.
     ///
     /// - Remark: HTTP `PATCH /keys/{id}`.
     /// - Remark: Generated from `#/paths//keys/{id}/patch(updateKey)`.
@@ -2381,7 +2381,7 @@ extension ClientProtocol {
     }
     /// Update an API key
     ///
-    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. Requires `keys.mint`, `keys.manage`, or local authority.
+    /// Updates a key and returns it, keeping its secret. Each supplied field replaces its value; omitted fields stay unchanged. A key's `source` can't change. Requires `keys.mint`, `keys.manage`, or local authority.
     ///
     /// - Remark: HTTP `PATCH /keys/{id}`.
     /// - Remark: Generated from `#/paths//keys/{id}/patch(updateKey)`.
