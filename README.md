@@ -43,6 +43,7 @@ Call `LocalMarfa.status()` before you offer to install. It finds a Marfa that so
 A Mac can have several, such as a server someone uses and one they're trying. Pass the `FoundMarfa` you show to each call that acts on it, such as `stop(_:)` or `remove(_:)`, and to `status(showing:)` when you look again. When it isn't what's there anymore, the call changes nothing and throws `InstallFailure.Kind.marfaChanged`: call `status()`, and show the person what it gives.
 
 - `install()` changes nothing when a Marfa is there, and throws `InstallFailure.Kind.alreadyInstalled` with what it found.
+- A LaunchAgent whose folder is gone throws `installMissing`. The folder can be on a disk that isn't connected, so offer both ways on: connect the disk and look again, or set up a new Marfa with `install(passingOver:)`, which takes each missing one that you showed the person.
 - To move it to a newer release, call `installPrograms(for:)` and then `upgrade(_:)`.
 - When Homebrew owns the programs, `installPrograms(for:)`, `upgrade(_:)` and `remove(_:)` change nothing. They throw `ownedByHomebrew` with the command for the person to run.
 

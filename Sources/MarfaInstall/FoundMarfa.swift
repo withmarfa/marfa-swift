@@ -73,6 +73,12 @@ struct Place: Sendable {
     // Whether a LaunchAgent is to run it, with or without its folder.
     var hasService: Bool { standing == .installed || standing == .agentAlone }
 
+    // Whether the same LaunchAgent runs the same folder with the same program.
+    func isRunAs(_ marfa: FoundMarfa) -> Bool {
+        isSameFolder(marfa.folder.plainPath, folder) && name == marfa.name
+            && program.plainPath == marfa.program.plainPath
+    }
+
     func found(release: String? = nil) -> FoundMarfa {
         FoundMarfa(
             folder: folder, name: name, program: program, release: release, isFromHomebrew: isFromHomebrew(program),
@@ -104,7 +110,9 @@ struct InstallSettings {
 extension LocalMarfa {
     // The install to show: the one given while it has a service, else the default folder's, else one that runs, else
     // the first.
-    func look(_ stage: InstallFailure.Stage, showing: FoundMarfa? = nil) async throws(InstallFailure) -> Status {
+    func look(_ stage: InstallFailure.Stage, showing: FoundMarfa? = nil, passingOver missing: [FoundMarfa] = [])
+        async throws(InstallFailure) -> Status
+    {
         if let showing, looks(in: showing.folder) {
             let place = place(showing.folder)
             if place.hasService, place.name == showing.name { return try await read(place, stage) }
@@ -113,13 +121,14 @@ extension LocalMarfa {
         var waiting: InstallFailure?
         switch configured.standing {
         case .installed: return try await read(configured, stage)
-        case .agentAlone: waiting = .installMissing(configured.found(), stage: stage)
-        case .removed, .nothing: break
+        case .agentAlone where !isPassedOver(configured, missing):
+            waiting = .installMissing(configured.found(), stage: stage)
+        case .agentAlone, .removed, .nothing: break
         }
         var standing: Status?
-        for folder in foldersElsewhere() {
+        for place in foldersElsewhere().map(place) where !isPassedOver(place, missing) {
             do throws(InstallFailure) {
-                let status = try await read(place(folder), stage)
+                let status = try await read(place, stage)
                 if status.isRunning { return status }
                 if standing == nil { standing = status }
             } catch {
@@ -130,6 +139,13 @@ extension LocalMarfa {
         if let standing { return standing }
         if let waiting { throw waiting }
         return configured.standing == .removed ? .removedKeepingData : .notInstalled
+    }
+
+    // One in the new install's folder under another name is not: its LaunchAgent would run the new install as well.
+    private func isPassedOver(_ place: Place, _ missing: [FoundMarfa]) -> Bool {
+        guard place.standing == .agentAlone, missing.contains(where: place.isRunAs) else { return false }
+        return place.name == configuration.name
+            || !isSameFolder(place.folder.plainPath, configuration.serverFolder)
     }
 
     private func read(_ place: Place, _ stage: InstallFailure.Stage) async throws(InstallFailure) -> Status {
@@ -145,9 +161,9 @@ extension LocalMarfa {
     // The install a call was given, once it is seen to be what is there: the same folder, LaunchAgent and program.
     func target(_ marfa: FoundMarfa, _ stage: InstallFailure.Stage) throws(InstallFailure) -> Place {
         let target = place(marfa.folder)
-        guard looks(in: marfa.folder), target.hasService, target.name == marfa.name,
-            target.program.plainPath == marfa.program.plainPath
-        else { throw .marfaChanged(marfa, stage: stage) }
+        guard looks(in: marfa.folder), target.hasService, target.isRunAs(marfa) else {
+            throw .marfaChanged(marfa, stage: stage)
+        }
         if target.standing == .agentAlone { throw .installMissing(target.found(), stage: stage) }
         return target
     }

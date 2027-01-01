@@ -320,6 +320,62 @@ struct FoundMarfaTests {
         #expect(try await mac.local.status().found?.name == "whole")
     }
 
+    @Test func anInstallPassesOverTheMissingMarfasThePersonWasShownAndNoOther() async throws {
+        let mac = try Mac()
+        let own = try mac.program("tools/marfa")
+        for name in ["trial", "older"] { try mac.install(name, name: name, program: own, settings: false) }
+        let trial = mac.found("trial", name: "trial", program: own)
+        let older = mac.found("older", name: "older", program: own)
+        let install: (_ over: [FoundMarfa]) async -> InstallFailure.Kind? = { over in
+            await kind { () async throws(InstallFailure) in _ = try await mac.local.install(passingOver: over) }
+        }
+        #expect(await install([trial])?.found?.name == "older")
+        #expect(await install([older])?.found?.name == "trial")
+        #expect(await install([trial, mac.found("older", name: "older", program: "/x/marfa")])?.found?.name == "older")
+        #expect(mac.runner.runs.isEmpty && mac.fetcher.requests.isEmpty)
+        #expect(await install([trial, older]) == nil)
+        #expect(mac.ran.last?.contains("server install ") == true)
+
+        // The disk is back.
+        try mac.install("trial", name: "trial", program: own)
+        guard case .alreadyInstalled(let found)? = await install([trial, older]) else {
+            Issue.record("installed beside a Marfa that is there")
+            return
+        }
+        #expect(found.name == "trial")
+    }
+
+    @Test(arguments: ["home/marfa-server", "trial"])
+    func aMissingMarfaOfTheSameNameIsLeftToTheCommandLineToRefuse(folder: String) async throws {
+        let mac = try Mac()
+        let own = try mac.program("tools/marfa")
+        try mac.install(folder, name: "marfa", program: own, settings: false)
+        let said = "the launchd agent so.marfa.server.marfa already exists, and no install in /x made it"
+        let runner = FakeRunner { run in
+            run.executable.path == "/bin/sh"
+                ? Scripted() : .refused(#"{"error":{"code":"usage","message":"\#(said)"},"exit":2}"#, exit: 2)
+        }
+        let local = LocalMarfa(configuration: mac.configuration, runner: runner, fetcher: mac.fetcher)
+        do throws(InstallFailure) {
+            _ = try await local.install(passingOver: [mac.found(folder, name: "marfa", program: own)])
+            Issue.record("installed")
+        } catch {
+            #expect(error.kind == .refused && error.stage == .starting && error.reason == said)
+        }
+    }
+
+    // Its LaunchAgent would run the new install too, beside the new one's own.
+    @Test func aMissingMarfaOfAnotherNameInTheNewOnesFolderIsNotPassedOver() async throws {
+        let mac = try Mac()
+        let own = try mac.program("tools/marfa")
+        try mac.install("home/marfa-server", name: "trial", program: own, settings: false)
+        let trial = mac.found("home/marfa-server", name: "trial", program: own)
+        let refused = await kind { () async throws(InstallFailure) in
+            _ = try await mac.local.install(passingOver: [trial])
+        }
+        #expect(refused?.found?.name == "trial" && mac.runner.runs.isEmpty)
+    }
+
     @Test func aProgramThatIsGoneIsSaidToBeAndAnUpgradeGivesTheInstallOthers() async throws {
         let mac = try Mac()
         let folder = try mac.install("elsewhere", name: "work", program: mac.path("gone/marfa"))

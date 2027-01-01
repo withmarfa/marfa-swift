@@ -4,7 +4,7 @@ import Foundation
 /// Why a step of setting up, running or removing Marfa or the connector host did not finish.
 ///
 /// A step that stops part-way can leave files behind; running it again is safe and repeats only what is not yet done.
-/// Once ``LocalMarfa/install(progress:)`` has made the service, running it again throws
+/// Once ``LocalMarfa/install(passingOver:progress:)`` has made the service, running it again throws
 /// ``Kind/alreadyInstalled(_:)``, and ``LocalMarfa/start(_:)`` and ``LocalMarfa/setupLink(for:)`` carry on.
 public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible {
     /// The step that did not finish.
@@ -63,13 +63,16 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// ``InstallConfiguration/requireReleaseProof`` off, which runs the script with nothing to prove who made it.
         /// ``LocalConnectorHost`` has no way past it: check again later.
         case proofUnavailable
-        /// A Marfa is already on this Mac, so ``LocalMarfa/install(progress:)`` changed nothing.
+        /// A Marfa is already on this Mac, so ``LocalMarfa/install(passingOver:progress:)`` changed nothing.
         ///
         /// Offer to use it, or to move it to a newer release with ``LocalMarfa/installPrograms(for:progress:)`` and then
         /// ``LocalMarfa/upgrade(_:)``.
         case alreadyInstalled(FoundMarfa)
         /// A LaunchAgent runs a Marfa from a folder that is gone or holds no install, such as one on a disk that is
         /// not connected. Nothing was changed.
+        ///
+        /// Do not say that it was deleted, which is not known. Offer to look again once the disk is connected, or to set
+        /// up a new Marfa with ``LocalMarfa/install(passingOver:progress:)``.
         case installMissing(FoundMarfa)
         /// The `marfa` that runs the install is gone, so the install can neither be read nor started.
         ///

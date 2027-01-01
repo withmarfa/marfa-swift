@@ -19,7 +19,7 @@ import Synchronization
 ///
 /// Each call runs a program and waits for it. Canceling the task stops that program and every process it started.
 public struct LocalMarfa: Sendable {
-    /// A step of ``install(progress:)``, reported as it begins.
+    /// A step of ``install(passingOver:progress:)``, reported as it begins.
     public enum Progress: Sendable, Hashable {
         /// Finding the release, then fetching and checking its install script, then the script downloading it.
         case downloading(release: String?)
@@ -38,7 +38,7 @@ public struct LocalMarfa: Sendable {
         case installed(FoundMarfa, ServerStatus)
         /// ``InstallConfiguration/serverFolder`` keeps an install's data and settings, but the install has no
         /// LaunchAgent, so it cannot start: it was removed with ``LocalMarfa/remove(_:)``, or its install stopped first.
-        /// ``LocalMarfa/install(progress:)`` brings it back.
+        /// ``LocalMarfa/install(passingOver:progress:)`` brings it back.
         case removedKeepingData
     }
 
@@ -81,13 +81,21 @@ public struct LocalMarfa: Sendable {
     /// When ``status(showing:)`` finds a Marfa on this Mac, it changes nothing and throws
     /// ``InstallFailure/Kind/alreadyInstalled(_:)``, or the failure that says why that Marfa cannot be read.
     ///
+    /// A LaunchAgent can outlive its Marfa's folder, and nothing tells a deleted folder from one on a disk that is not
+    /// connected. When the person wants a new Marfa all the same, give each ``InstallFailure/Kind/installMissing(_:)``
+    /// that they were shown as `missing`. Its LaunchAgent stays, and runs that Marfa if the folder returns.
+    ///
+    /// One whose folder is there again stops the install, and so does one under another name in the folder that the
+    /// new install takes. When one has the new install's name, `marfa server install` refuses, with the programs already
+    /// in place: give the new install another ``InstallConfiguration/name``.
+    ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
     /// Installing over the data that ``remove(_:)`` keeps brings back the same instance. A release that cannot open that
     /// data is refused at ``InstallFailure/Stage/starting``, with its programs already in place.
-    public func install(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
-        -> InstallReport
-    {
-        if let found = try await look(.downloading).found { throw .alreadyInstalled(found) }
+    public func install(
+        passingOver missing: [FoundMarfa] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
+    ) async throws(InstallFailure) -> InstallReport {
+        if let found = try await look(.downloading, passingOver: missing).found { throw .alreadyInstalled(found) }
         try await installPrograms(in: configuration.programs, progress: progress)
         progress(.starting)
         var arguments = [
