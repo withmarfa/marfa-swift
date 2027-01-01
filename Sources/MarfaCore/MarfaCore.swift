@@ -3724,7 +3724,7 @@ public protocol FoldersProtocol: AnyObject, Sendable {
     /**
      * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
      * First asks the folder's server to drop this copy's status report; `report_kept` says why it may still hold it.
-     * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
+     * Refused while writes wait, or while a change is left that no file here shows, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
      * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
     func remove(dir: String) throws  -> FolderRemoval
@@ -4033,7 +4033,7 @@ open func remembering(dir: String)throws  -> Remembered  {
     /**
      * Takes the folder off this machine: its state under `.marfa` goes and its files stay.
      * First asks the folder's server to drop this copy's status report; `report_kept` says why it may still hold it.
-     * Refused while writes wait, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
+     * Refused while writes wait, or while a change is left that no file here shows, except for a first sync still waiting to be confirmed, which this cancels, and except where another Marfa instance answers at the folder's server, which none of them can reach; the answer then names each file holding a change the folder could not send.
      * Follows no symbolic link, and takes a path through one only where it is the path the registry lists. Where that path is gone, passes through a link, or holds state the registry does not show to be the folder's own, the folder is only taken off the registry. A watch that holds the folder then ends with `Removed` or `Unlisted`.
      */
 open func remove(dir: String)throws  -> FolderRemoval  {
@@ -23680,7 +23680,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_marfa_core_ffi_checksum_method_folders_remembering() != 6573) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 50610) {
+    if (uniffi_marfa_core_ffi_checksum_method_folders_remove() != 8770) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_marfa_core_ffi_checksum_method_folders_remove_unmatched() != 5259) {

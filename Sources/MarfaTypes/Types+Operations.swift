@@ -119814,7 +119814,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/requestBody/json/to`.
                     public var to: Swift.String
-                    /// Properties to merge into every item as it moves, such as a field the new type requires. A `null` value removes a property.
+                    /// Properties to merge into every item as it moves, such as a field the new type requires. A `null` removes nothing: the item keeps its value, and a `null` for a field the new type requires refuses that item.
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/requestBody/json/properties`.
                     public struct PropertiesPayload: Codable, Hashable, Sendable {
@@ -119834,7 +119834,7 @@ public enum Operations {
                             try encoder.encodeAdditionalProperties(additionalProperties)
                         }
                     }
-                    /// Properties to merge into every item as it moves, such as a field the new type requires. A `null` value removes a property.
+                    /// Properties to merge into every item as it moves, such as a field the new type requires. A `null` removes nothing: the item keeps its value, and a `null` for a field the new type requires refuses that item.
                     ///
                     /// - Remark: Generated from `#/paths/types/{id}/move/POST/requestBody/json/properties`.
                     public var properties: Operations.MoveType.Input.Body.JsonPayload.PropertiesPayload?
@@ -119850,7 +119850,7 @@ public enum Operations {
                     ///
                     /// - Parameters:
                     ///   - to: The identifier of the type to move items to, such as `acme.contract`. It must be registered.
-                    ///   - properties: Properties to merge into every item as it moves, such as a field the new type requires. A `null` value removes a property.
+                    ///   - properties: Properties to merge into every item as it moves, such as a field the new type requires. A `null` removes nothing: the item keeps its value, and a `null` for a field the new type requires refuses that item.
                     ///   - dryRun: `true` returns the items and settings the move would change and writes nothing. Defaults to `false`.
                     ///   - confirm: The `confirm` a dry run returned. The move then starts only if the items and settings are still what the dry run found, and rewrites only those settings. One it can't rewrite by then is left, in `result.settings_left` with an `error`, and the others are still rewritten. Not taken with `dry_run`.
                     public init(
