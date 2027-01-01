@@ -243,7 +243,9 @@ public struct LocalMarfa: Sendable {
     }
 
     /// Takes Marfa off this Mac: stops the server, removes its service, and deletes `marfa-server` and `cloudflared`
-    /// from the folder it runs from unless another install runs from there.
+    /// when it runs from ``InstallConfiguration/programs`` and no other install does.
+    ///
+    /// It deletes nothing from any other folder, such as Homebrew's.
     ///
     /// Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)``, and changes nothing, when Homebrew installed the
     /// programs. Its command also removes the `marfa` command line, which anything else that uses it then lacks.
@@ -255,7 +257,7 @@ public struct LocalMarfa: Sendable {
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
     /// same instance, and ``status(showing:)`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
     ///
-    /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder, or whose
+    /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from those programs, or whose
     /// LaunchAgent there cannot be read; one that does not start at login keeps its LaunchAgent in its own folder, so it
     /// is not found.
     @discardableResult
@@ -278,6 +280,10 @@ public struct LocalMarfa: Sendable {
             }
         } else {
             throw .programsMissing(found, stage: .removing)
+        }
+        let ours = realPath(configuration.programs.plainPath)
+        guard exists(place.program), place.programs.plainPath == ours else {
+            return RemoveReport(deleted: [], kept: [], keptFor: [])
         }
         let others = installsSharingPrograms(with: place)
         let shared = ["marfa-server", "cloudflared"]
@@ -338,13 +344,8 @@ public struct LocalMarfa: Sendable {
     private func installsSharingPrograms(with place: Place) -> [String] {
         let folder = configuration.launchAgents
         guard let agents = ServerAgent.all(in: folder) else { return [folder.plainPath] }
-        let programs = place.programs.plainPath
-        let ours = realPath(place.folder.plainPath) ?? place.folder.plainPath
-        let ourLabel = ServerAgent.prefix + place.name
-        let sharing = agents.read.filter {
-            (realPath($0.folder) ?? $0.folder) != ours && programsFolder(of: $0.marfa) == programs
-        }.map(\.label)
-        return (sharing + agents.unreadable.filter { $0 != ourLabel }).sorted()
+        let sharing = agents.read.filter { programsFolder(of: $0.marfa) == place.programs.plainPath }.map(\.label)
+        return (sharing + agents.unreadable).filter { $0 != ServerAgent.prefix + place.name }.sorted()
     }
 
     private func lifecycle(_ command: String, _ marfa: FoundMarfa, stage: InstallFailure.Stage)

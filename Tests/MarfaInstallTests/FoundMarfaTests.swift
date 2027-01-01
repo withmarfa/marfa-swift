@@ -127,7 +127,8 @@ struct FoundMarfaTests {
         try await local.installPrograms(for: found)
         try await local.upgrade(found)
         let removed = try await local.remove(found)
-        #expect(removed.deleted == ["marfa-server", ".marfa-server.ran.work"])
+        #expect(removed.deleted.isEmpty && removed.kept.isEmpty && removed.keptFor.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: mac.path("tools/marfa-server")))
         #expect(FileManager.default.fileExists(atPath: mac.path("home/.local/bin/marfa-server")))
         #expect(
             mac.ran.filter { !$0.hasPrefix("/bin/sh") } == [
@@ -342,6 +343,39 @@ struct FoundMarfaTests {
         let given = try mac.program("home/.local/bin/marfa")
         try await local.upgrade(found)
         #expect(mac.ran.last == "\(given) server upgrade --json --dir \(folder)")
+    }
+
+    @Test func removingAMarfaWhoseProgramsHomebrewRemovedLeavesHomebrewsFolderAlone() async throws {
+        let mac = try Mac()
+        let own = try mac.homebrew()
+        let cloudflared = try mac.program("brew/bin/cloudflared")
+        try mac.program("home/.local/bin/marfa")
+        let server = try mac.program("home/.local/bin/marfa-server")
+        try mac.install("home/marfa-server", name: "marfa", program: own)
+        try FileManager.default.removeItem(at: mac.root.appending(path: "brew/bin/marfa"))
+        try FileManager.default.removeItem(at: mac.root.appending(path: "brew/Cellar"))
+        let gone = await kind { () async throws(InstallFailure) in _ = try await mac.local.status() }
+        guard case .programsMissing(let found)? = gone else {
+            Issue.record("\(String(describing: gone))")
+            return
+        }
+        let removed = try await mac.local.remove(found)
+        #expect(mac.ran.last?.contains("/home/.local/bin/marfa server uninstall ") == true)
+        #expect(removed.deleted.isEmpty)
+        #expect([cloudflared, server].allSatisfy { FileManager.default.fileExists(atPath: $0) })
+    }
+
+    @Test func removingAMarfaThatALinkStartsLeavesTheProgramsTheLinkNames() async throws {
+        let mac = try Mac()
+        let real = try mac.program("build/marfa")
+        let server = try mac.program("build/marfa-server")
+        let link = mac.path("home/.local/bin/marfa")
+        try mac.program("home/.local/bin/other")
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: real)
+        try mac.install("home/marfa-server", name: "marfa", program: link)
+        let found = try #require(try await mac.local.status().found)
+        #expect(try await mac.local.remove(found).deleted.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: server))
     }
 
     @Test func aBrokenMarfaHidesNoOtherAndIsSaidWhenItIsTheOnlyOne() async throws {

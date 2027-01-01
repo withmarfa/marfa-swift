@@ -528,6 +528,20 @@ struct LocalMarfaRemoveTests {
                     keptFor: ["so.marfa.server.linked", "so.marfa.server.work"]))
     }
 
+    @Test func aSecondLaunchAgentForTheSameFolderKeepsThePrograms() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try programs(root, ["marfa", "marfa-server", "cloudflared"])
+        let marfa = try shown(root)
+        try launchAgent(
+            name: "twin", marfa: marfa.program.plainPath, dir: marfa.folder.plainPath, in: launchAgents(root))
+        let runner = FakeRunner { _ in .json(#"{"name":"marfa","stopped":true,"data_deleted":false}"#) }
+        let removed = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+            .remove(marfa)
+        #expect(try left(root) == ["cloudflared", "marfa", "marfa-server"])
+        #expect(removed.keptFor == ["so.marfa.server.twin"])
+    }
+
     @Test func aLaunchAgentThatStartsByTheLauncherKeepsTheProgramsItRunsAndTheLauncher() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
