@@ -63,12 +63,12 @@ struct ServerAgent: Hashable {
         guard let first = strings.first else { return false }
         return (first as NSString).pathComponents.suffix(4) == ["Library", "Application Support", "Marfa", "marfa"]
     }
+}
 
-    // `marfa server run` starts the `marfa-server` beside the real path of the `marfa` it runs as (`native.rs`).
-    var programsFolder: String {
-        let real = realPath(marfa) ?? marfa
-        return realPath((real as NSString).deletingLastPathComponent) ?? (real as NSString).deletingLastPathComponent
-    }
+// `marfa server run` starts the `marfa-server` beside the real path of the `marfa` it runs as (`native.rs`).
+func programsFolder(of marfa: String) -> String {
+    let folder = ((realPath(marfa) ?? marfa) as NSString).deletingLastPathComponent
+    return realPath(folder) ?? folder
 }
 
 func realPath(_ path: String) -> String? {

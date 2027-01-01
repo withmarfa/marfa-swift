@@ -10,8 +10,12 @@ import Synchronization
 /// inside the app, and keeps running when the app quits. Updating a running Marfa is the server's own job: ask it with
 /// `MarfaAPI`'s `updateStatus` and `startUpdate`.
 ///
-/// A Marfa that the person set up another way, such as with Homebrew or in a folder of their own, is found too. Every
-/// call then acts on it with its own programs: on the one ``status()`` last gave, or the one it would give.
+/// A Marfa that the person set up another way, such as with Homebrew or in a folder of their own, is found too, and a Mac
+/// can have several. So each call that acts on one takes the ``FoundMarfa`` that the app showed the person, and runs
+/// that Marfa's own programs.
+///
+/// When its folder, its LaunchAgent or the program that runs it is not as it was, the call changes nothing and throws
+/// ``InstallFailure/Kind/marfaChanged``.
 ///
 /// Each call runs a program and waits for it. Canceling the task stops that program and every process it started.
 public struct LocalMarfa: Sendable {
@@ -33,7 +37,7 @@ public struct LocalMarfa: Sendable {
         case notInstalled
         case installed(FoundMarfa, ServerStatus)
         /// ``InstallConfiguration/serverFolder`` keeps an install's data and settings, but the install has no
-        /// LaunchAgent, so it cannot start: it was removed with ``LocalMarfa/remove()``, or its install stopped first.
+        /// LaunchAgent, so it cannot start: it was removed with ``LocalMarfa/remove(_:)``, or its install stopped first.
         /// ``LocalMarfa/install(progress:)`` brings it back.
         case removedKeepingData
     }
@@ -43,7 +47,6 @@ public struct LocalMarfa: Sendable {
     let fetcher: any FileFetcher
     let checker: any ProofChecker
     let proofDownload: ProofDownload
-    let shown = Shown()
     var limits = Limits()
 
     struct Limits: Sendable {
@@ -75,11 +78,11 @@ public struct LocalMarfa: Sendable {
     /// Installs the newest release, or ``InstallConfiguration/release``, and starts the server, which only this Mac
     /// reaches, at `http://localhost:<port>`.
     ///
-    /// When ``status()`` finds a Marfa on this Mac, it changes nothing and throws
+    /// When ``status(showing:)`` finds a Marfa on this Mac, it changes nothing and throws
     /// ``InstallFailure/Kind/alreadyInstalled(_:)``, or the failure that says why that Marfa cannot be read.
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
-    /// Installing over the data that ``remove()`` keeps brings back the same instance. A release that cannot open that
+    /// Installing over the data that ``remove(_:)`` keeps brings back the same instance. A release that cannot open that
     /// data is refused at ``InstallFailure/Stage/starting``, with its programs already in place.
     public func install(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> InstallReport
@@ -101,24 +104,24 @@ public struct LocalMarfa: Sendable {
     /// Installs the programs of the newest release, or ``InstallConfiguration/release``, without touching the server.
     ///
     /// A running server keeps running on the programs it started from, but once they are replaced it is not started
-    /// again on them: ``upgrade()`` moves the install to their release first.
+    /// again on them: ``upgrade(_:)`` moves the install to their release first.
     ///
-    /// They go in the folder that the Marfa on this Mac runs from, or ``InstallConfiguration/programs`` when there is
-    /// none or its own are missing. Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)`` when they are
-    /// Homebrew's.
-    public func installPrograms(progress: @escaping @Sendable (Progress) -> Void = { _ in })
-        async throws(InstallFailure)
-    {
-        let place = try await target(.downloading)
+    /// They go in the folder that `marfa` runs from, or ``InstallConfiguration/programs`` when its own are missing. Any
+    /// other Marfa that runs from that folder gets them too. Throws
+    /// ``InstallFailure/Kind/ownedByHomebrew(_:command:)`` when they are Homebrew's.
+    public func installPrograms(
+        for marfa: FoundMarfa, progress: @escaping @Sendable (Progress) -> Void = { _ in }
+    ) async throws(InstallFailure) {
+        let place = try target(marfa, .downloading)
         try refuseUpgradingHomebrew(place, .downloading)
         let programs =
             place.isMissingProgram ? configuration.programs : place.program.deletingLastPathComponent()
-        try await installPrograms(in: programs, progress: progress)
+        try await installPrograms(in: programs, for: marfa, progress: progress)
     }
 
-    private func installPrograms(in programs: URL, progress: @escaping @Sendable (Progress) -> Void)
-        async throws(InstallFailure)
-    {
+    private func installPrograms(
+        in programs: URL, for marfa: FoundMarfa? = nil, progress: @escaping @Sendable (Progress) -> Void
+    ) async throws(InstallFailure) {
         progress(.downloading(release: nil))
         let release = try await release(of: .marfa, configured: configuration.release)
         progress(.downloading(release: release))
@@ -145,6 +148,8 @@ public struct LocalMarfa: Sendable {
         }
         let folder = try privateFolder(.downloading)
         let file = try write(script, named: "install.sh", in: folder, .downloading)
+        // The download can take minutes, in which the Marfa can change.
+        if let marfa { _ = try target(marfa, .downloading) }
         let watcher = ScriptProgress(progress, announced: release)
         let ran = try await run(
             ProgramRun(
@@ -165,8 +170,8 @@ public struct LocalMarfa: Sendable {
     /// A new one-time link that claims the instance, or `nil` once it has an owner.
     ///
     /// Earlier links keep working until they expire. The server must be running.
-    public func setupLink() async throws(InstallFailure) -> SetupLink? {
-        let place = try await target(.setupLink)
+    public func setupLink(for marfa: FoundMarfa) async throws(InstallFailure) -> SetupLink? {
+        let place = try target(marfa, .setupLink)
         let socket = InstallConfiguration.socket(in: place.folder)
         let arguments = ["--socket", socket.plainPath, "setup", "open", "--no-browser", "--json"]
         let ran = try await runMarfa(place, arguments, stage: .setupLink, timeLimit: limits.command)
@@ -184,35 +189,40 @@ public struct LocalMarfa: Sendable {
 
     /// Finds the Marfa on this Mac and says how it is.
     ///
-    /// It gives the one in ``InstallConfiguration/serverFolder``. When that is the default folder and holds none, it
-    /// gives one that a LaunchAgent in `Library/LaunchAgents` runs from a folder of this person's, and prefers one that
-    /// runs to one that is stopped. It does not find a Marfa in another folder that does not start at login, which
-    /// keeps its LaunchAgent in that folder, or one in Docker.
+    /// Give it the Marfa that the app already shows, and it keeps to that one for as long as its LaunchAgent is there,
+    /// even when it cannot be read. Without one, it gives the one in ``InstallConfiguration/serverFolder``.
+    ///
+    /// When that is the default folder and holds none, it gives one that a LaunchAgent in `Library/LaunchAgents` runs
+    /// from a folder of this person's, and prefers one that runs to one that is stopped. It does not find a Marfa in
+    /// another folder that does not start at login, which keeps its LaunchAgent in that folder, or one in Docker.
     ///
     /// Throws ``InstallFailure/Kind/installMissing(_:)`` or ``InstallFailure/Kind/programsMissing(_:)`` when what is
     /// left of a Marfa cannot run.
-    public func status() async throws(InstallFailure) -> Status {
-        try await look(.status)
+    public func status(showing marfa: FoundMarfa? = nil) async throws(InstallFailure) -> Status {
+        try await look(.status, showing: marfa)
     }
 
     /// Starts the server if it is not running.
-    public func start() async throws(InstallFailure) {
-        try await lifecycle("start", stage: .start)
+    public func start(_ marfa: FoundMarfa) async throws(InstallFailure) {
+        try await lifecycle("start", marfa, stage: .start)
     }
 
     /// Stops the server, keeping its service, data and settings.
     ///
     /// A server that starts at login starts again then.
-    public func stop() async throws(InstallFailure) {
-        try await lifecycle("stop", stage: .stop)
+    public func stop(_ marfa: FoundMarfa) async throws(InstallFailure) {
+        try await lifecycle("stop", marfa, stage: .stop)
     }
 
     /// Stops the server and starts it again, so it reads `marfa.env` anew.
-    public func restart() async throws(InstallFailure) {
-        try await lifecycle("restart", stage: .restart)
+    public func restart(_ marfa: FoundMarfa) async throws(InstallFailure) {
+        try await lifecycle("restart", marfa, stage: .restart)
     }
 
-    /// Moves the install to the release of its programs, after ``installPrograms(progress:)`` replaced them.
+    /// Moves the install to the release of its programs, after ``installPrograms(for:progress:)`` replaced them.
+    ///
+    /// When its own programs were missing, another program runs it afterward, so call ``status(showing:)`` before the
+    /// next call.
     ///
     /// Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)``, and changes nothing, when they are Homebrew's.
     ///
@@ -223,10 +233,10 @@ public struct LocalMarfa: Sendable {
     /// When it cannot put them back, the refusal says why and how to install the earlier release. A database it
     /// upgrades is first copied beside it as `marfa.db.before-upgrade`.
     @discardableResult
-    public func upgrade() async throws(InstallFailure) -> UpgradeReport {
-        let place = try await target(.upgrade)
+    public func upgrade(_ marfa: FoundMarfa) async throws(InstallFailure) -> UpgradeReport {
+        let place = try target(marfa, .upgrade)
         try refuseUpgradingHomebrew(place, .upgrade)
-        let ran = try await marfa(
+        let ran = try await self.marfa(
             place, ["server", "upgrade", "--json", "--dir", place.folder.plainPath], stage: .upgrade,
             timeLimit: limits.serverInstall, orWith: configuration.marfa)
         return try decode(ran, stage: .upgrade, what: "marfa server upgrade")
@@ -243,14 +253,14 @@ public struct LocalMarfa: Sendable {
     /// the programs. It never touches the files kept for another install in the folder.
     ///
     /// It keeps the data, `marfa.env` with the secrets the data needs, and the logs, so installing again brings back the
-    /// same instance, and ``status()`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
+    /// same instance, and ``status(showing:)`` reports ``Status/removedKeepingData``. It keeps the `marfa` command line too.
     ///
     /// Another install is one whose LaunchAgent in `Library/LaunchAgents` runs from the same folder, or whose
     /// LaunchAgent there cannot be read; one that does not start at login keeps its LaunchAgent in its own folder, so it
     /// is not found.
     @discardableResult
-    public func remove() async throws(InstallFailure) -> RemoveReport {
-        let place = try await target(.removing)
+    public func remove(_ marfa: FoundMarfa) async throws(InstallFailure) -> RemoveReport {
+        let place = try removalTarget(marfa)
         let found = place.found()
         if found.isFromHomebrew {
             throw .ownedByHomebrew(
@@ -261,15 +271,12 @@ public struct LocalMarfa: Sendable {
             let ran = try await runMarfa(
                 place, ["server", "uninstall", "--yes", "--json", "--dir", place.folder.plainPath], stage: .removing,
                 timeLimit: limits.command, orWith: configuration.marfa)
-            let noInstall =
-                ran.end == .exited(2) && Refusal.commandLine(ran).reason.hasPrefix("no install in ")
-            if !noInstall,
-                let failure = InstallFailure.of(
-                    ran, stage: .removing, program: "marfa server uninstall", refusal: Refusal.commandLine)
+            if let failure = InstallFailure.of(
+                ran, stage: .removing, program: "marfa server uninstall", refusal: Refusal.commandLine)
             {
                 throw failure
             }
-        } else if place.standing != .nothing {
+        } else {
             throw .programsMissing(found, stage: .removing)
         }
         let others = installsSharingPrograms(with: place)
@@ -331,18 +338,20 @@ public struct LocalMarfa: Sendable {
     private func installsSharingPrograms(with place: Place) -> [String] {
         let folder = configuration.launchAgents
         guard let agents = ServerAgent.all(in: folder) else { return [folder.plainPath] }
-        let programs = realPath(place.programs.plainPath) ?? place.programs.plainPath
+        let programs = place.programs.plainPath
         let ours = realPath(place.folder.plainPath) ?? place.folder.plainPath
         let ourLabel = ServerAgent.prefix + place.name
         let sharing = agents.read.filter {
-            (realPath($0.folder) ?? $0.folder) != ours && $0.programsFolder == programs
+            (realPath($0.folder) ?? $0.folder) != ours && programsFolder(of: $0.marfa) == programs
         }.map(\.label)
         return (sharing + agents.unreadable.filter { $0 != ourLabel }).sorted()
     }
 
-    private func lifecycle(_ command: String, stage: InstallFailure.Stage) async throws(InstallFailure) {
-        let place = try await target(stage)
-        _ = try await marfa(
+    private func lifecycle(_ command: String, _ marfa: FoundMarfa, stage: InstallFailure.Stage)
+        async throws(InstallFailure)
+    {
+        let place = try target(marfa, stage)
+        _ = try await self.marfa(
             place, ["server", command, "--json", "--dir", place.folder.plainPath], stage: stage,
             timeLimit: limits.serverInstall)
     }

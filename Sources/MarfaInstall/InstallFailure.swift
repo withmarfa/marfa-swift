@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A step that stops part-way can leave files behind; running it again is safe and repeats only what is not yet done.
 /// Once ``LocalMarfa/install(progress:)`` has made the service, running it again throws
-/// ``Kind/alreadyInstalled(_:)``, and ``LocalMarfa/start()`` and ``LocalMarfa/setupLink()`` carry on.
+/// ``Kind/alreadyInstalled(_:)``, and ``LocalMarfa/start(_:)`` and ``LocalMarfa/setupLink(for:)`` carry on.
 public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible {
     /// The step that did not finish.
     public enum Stage: Sendable, Hashable {
@@ -65,17 +65,22 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         case proofUnavailable
         /// A Marfa is already on this Mac, so ``LocalMarfa/install(progress:)`` changed nothing.
         ///
-        /// Offer to use it, or to move it to a newer release with ``LocalMarfa/installPrograms(progress:)`` and then
-        /// ``LocalMarfa/upgrade()``.
+        /// Offer to use it, or to move it to a newer release with ``LocalMarfa/installPrograms(for:progress:)`` and then
+        /// ``LocalMarfa/upgrade(_:)``.
         case alreadyInstalled(FoundMarfa)
         /// A LaunchAgent runs a Marfa from a folder that is gone or holds no install, such as one on a disk that is
         /// not connected. Nothing was changed.
         case installMissing(FoundMarfa)
         /// The `marfa` that runs the install is gone, so the install can neither be read nor started.
         ///
-        /// ``LocalMarfa/installPrograms(progress:)`` and then ``LocalMarfa/upgrade()`` give it programs again, from
+        /// ``LocalMarfa/installPrograms(for:progress:)`` and then ``LocalMarfa/upgrade(_:)`` give it programs again, from
         /// ``InstallConfiguration/programs``.
         case programsMissing(FoundMarfa)
+        /// The Marfa that a call was given is not what is there: its LaunchAgent or the program that runs it is another,
+        /// or it is gone. Nothing was changed.
+        ///
+        /// Call ``LocalMarfa/status(showing:)`` again, and show the person what it gives before you act on it.
+        case marfaChanged
         /// Homebrew installed the programs, so nothing was changed. `command` is what the person runs in Terminal to
         /// do what was asked.
         case ownedByHomebrew(FoundMarfa, command: String)

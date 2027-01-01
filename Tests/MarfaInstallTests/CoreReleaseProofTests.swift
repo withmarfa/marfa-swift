@@ -90,9 +90,9 @@ struct CoreReleaseProofTests {
         settings.requireReleaseProof = false
         let runner = FakeRunner()
         let failed = await #expect(throws: InstallFailure.self) {
-            try await LocalMarfa(
+            _ = try await LocalMarfa(
                 configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
-            ).installPrograms()
+            ).install()
         }
         #expect(failed?.kind == .proofFailed && failed?.reason.hasSuffix(" Nothing was installed.") == true)
         #expect(runner.runs.isEmpty)
@@ -114,9 +114,9 @@ struct CoreReleaseProofTests {
         settings.requireReleaseProof = required
         let runner = FakeRunner()
         let failed = await #expect(throws: InstallFailure.self) {
-            try await LocalMarfa(
+            _ = try await LocalMarfa(
                 configuration: settings, runner: runner, fetcher: FakeFetcher(release), checker: CoreReleaseProof()
-            ).installPrograms()
+            ).install()
         }
         #expect(failed?.kind == .proofOutdated && failed?.stage == .downloading)
         #expect(

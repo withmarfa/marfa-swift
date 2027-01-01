@@ -1,7 +1,6 @@
 #if os(macOS)
 import Darwin
 import Foundation
-import Synchronization
 
 /// A Marfa that is on this Mac: where it is, which programs run it, and what owns those programs.
 public struct FoundMarfa: Sendable, Hashable {
@@ -47,7 +46,8 @@ struct Place: Sendable {
     private let hasAgent: Bool
     private let log: URL
 
-    init(_ folder: URL, in configuration: InstallConfiguration) {
+    // `program` is what runs it when no LaunchAgent says.
+    init(_ folder: URL, in configuration: InstallConfiguration, program unsaid: URL) {
         let settings = InstallSettings(in: folder)
         // Where `launchd.rs` writes a LaunchAgent: `Library/LaunchAgents` when it starts at login, else the folder.
         let places = [configuration.launchAgents, folder]
@@ -55,9 +55,8 @@ struct Place: Sendable {
         let agent = agents.first { $0.name == settings?.name } ?? agents.first
         self.folder = folder
         name = agent?.name ?? settings?.name ?? configuration.name
-        program = agent.map { URL(filePath: $0.marfa, directoryHint: .notDirectory) } ?? configuration.marfa
-        programs =
-            agent.map { URL(filePath: $0.programsFolder, directoryHint: .isDirectory) } ?? configuration.programs
+        program = agent.map { URL(filePath: $0.marfa, directoryHint: .notDirectory) } ?? unsaid
+        programs = URL(filePath: programsFolder(of: program.plainPath), directoryHint: .isDirectory)
         log = configuration.log(of: name)
         hasAgent = agent != nil
         if let settings {
@@ -70,6 +69,9 @@ struct Place: Sendable {
 
     // Whether what runs it is gone: its LaunchAgent names a program that is not there.
     var isMissingProgram: Bool { (hasAgent || standing == .installed) && !exists(program) }
+
+    // Whether a LaunchAgent is to run it, with or without its folder.
+    var hasService: Bool { standing == .installed || standing == .agentAlone }
 
     func found(release: String? = nil) -> FoundMarfa {
         FoundMarfa(
@@ -99,30 +101,14 @@ struct InstallSettings {
     }
 }
 
-// The folder of the install that `status()` last showed, which later calls act on.
-final class Shown: Sendable {
-    private let held = Mutex<URL?>(nil)
-
-    var folder: URL? {
-        get { held.withLock { $0 } }
-        set { held.withLock { $0 = newValue } }
-    }
-}
-
 extension LocalMarfa {
-    // The install to show: the default folder's, else one that runs, else the one shown before, else the first.
-    func look(_ stage: InstallFailure.Stage) async throws(InstallFailure) -> Status {
-        do throws(InstallFailure) {
-            let status = try await search(stage, before: shown.folder)
-            shown.folder = status.found?.folder
-            return status
-        } catch {
-            shown.folder = error.kind.found?.folder
-            throw error
+    // The install to show: the one given while it has a service, else the default folder's, else one that runs, else
+    // the first.
+    func look(_ stage: InstallFailure.Stage, showing: FoundMarfa? = nil) async throws(InstallFailure) -> Status {
+        if let showing, looks(in: showing.folder) {
+            let place = place(showing.folder)
+            if place.hasService, place.name == showing.name { return try await read(place, stage) }
         }
-    }
-
-    private func search(_ stage: InstallFailure.Stage, before: URL?) async throws(InstallFailure) -> Status {
         let configured = place(configuration.serverFolder)
         var waiting: InstallFailure?
         switch configured.standing {
@@ -135,7 +121,7 @@ extension LocalMarfa {
             do throws(InstallFailure) {
                 let status = try await read(place(folder), stage)
                 if status.isRunning { return status }
-                if standing == nil || folder == before { standing = status }
+                if standing == nil { standing = status }
             } catch {
                 if error.kind == .canceled { throw error }
                 waiting = waiting ?? error
@@ -156,26 +142,31 @@ extension LocalMarfa {
         return .installed(place.found(release: status.release), status)
     }
 
-    // The install a call acts on: the one last shown, so that no call acts on another than the person sees.
-    func target(_ stage: InstallFailure.Stage) async throws(InstallFailure) -> Place {
-        let target = try await chosen(stage)
+    // The install a call was given, once it is seen to be what is there: the same folder, LaunchAgent and program.
+    func target(_ marfa: FoundMarfa, _ stage: InstallFailure.Stage) throws(InstallFailure) -> Place {
+        let target = place(marfa.folder)
+        guard looks(in: marfa.folder), target.hasService, target.name == marfa.name,
+            target.program.plainPath == marfa.program.plainPath
+        else { throw .marfaChanged(marfa, stage: stage) }
         if target.standing == .agentAlone { throw .installMissing(target.found(), stage: stage) }
         return target
     }
 
-    private func chosen(_ stage: InstallFailure.Stage) async throws(InstallFailure) -> Place {
-        if let folder = shown.folder { return place(folder) }
-        let configured = place(configuration.serverFolder)
-        if configured.standing == .installed { return configured }
-        let elsewhere = foldersElsewhere()
-        if elsewhere.count > 1, let found = try await look(stage).found { return place(found.folder) }
-        return elsewhere.first.map(place) ?? configured
+    // A removal that stopped once the service was gone can be finished.
+    func removalTarget(_ marfa: FoundMarfa) throws(InstallFailure) -> Place {
+        let removed = Place(marfa.folder, in: configuration, program: marfa.program)
+        if looks(in: marfa.folder), removed.standing == .removed, removed.name == marfa.name { return removed }
+        return try target(marfa, .removing)
     }
 
-    func place(_ folder: URL) -> Place { Place(folder, in: configuration) }
+    func place(_ folder: URL) -> Place { Place(folder, in: configuration, program: configuration.marfa) }
 
-    // Folders other than the default that this person's native servers run from. An app that sets a folder of its own,
-    // as a test or a Debug build does, is kept to that folder.
+    // An app that sets a folder of its own, as a test or a Debug build does, is kept to that folder.
+    private func looks(in folder: URL) -> Bool {
+        configuration.usesDefaultFolder || isSameFolder(folder.plainPath, configuration.serverFolder)
+    }
+
+    // Folders other than the default that this person's native servers run from.
     private func foldersElsewhere() -> [URL] {
         guard configuration.usesDefaultFolder else { return [] }
         var folders: [URL] = []
@@ -225,6 +216,13 @@ extension InstallFailure {
             stage: stage, kind: .installMissing(found),
             reason: "\(ServerAgent.prefix)\(found.name) runs the Marfa in \(found.folder.plainPath), and there is no "
                 + "install there. If it is on another disk, connect that disk.")
+    }
+
+    static func marfaChanged(_ marfa: FoundMarfa, stage: Stage) -> InstallFailure {
+        InstallFailure(
+            stage: stage, kind: .marfaChanged,
+            reason: "What runs the Marfa in \(marfa.folder.plainPath) is no longer "
+                + "\(ServerAgent.prefix)\(marfa.name) with \(marfa.program.plainPath), so nothing was changed.")
     }
 
     static func programsMissing(_ found: FoundMarfa, stage: Stage) -> InstallFailure {

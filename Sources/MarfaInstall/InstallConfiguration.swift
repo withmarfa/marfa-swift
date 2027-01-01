@@ -84,7 +84,7 @@ public struct InstallConfiguration: Sendable, Hashable {
 
     /// The server's log; the command line keeps one earlier log beside it as `<name>.log.1`.
     ///
-    /// A Marfa that ``LocalMarfa/status()`` finds can have another name, so show its ``FoundMarfa/log``.
+    /// A Marfa that ``LocalMarfa/status(showing:)`` finds can have another name, so show its ``FoundMarfa/log``.
     public var log: URL { log(of: name) }
 
     /// The server's private socket.

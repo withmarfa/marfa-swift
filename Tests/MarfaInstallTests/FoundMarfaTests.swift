@@ -26,6 +26,14 @@ private struct Mac {
         }
     }
 
+    // The Marfa in `folder`, as `status(showing:)` gave it.
+    func found(_ folder: String, name: String, program: String) -> FoundMarfa {
+        FoundMarfa(
+            folder: root.appending(path: folder, directoryHint: .isDirectory), name: name,
+            program: URL(filePath: program, directoryHint: .notDirectory), release: "0.0.137", isFromHomebrew: false,
+            log: configuration.log(of: name))
+    }
+
     private static func answer(to run: ProgramRun) -> String {
         if run.arguments.contains("install") { return installReport }
         if run.arguments.contains("setup") { return #"{"url":"http://localhost:8642/setup#handoff=abc"}"# }
@@ -83,6 +91,19 @@ private func kind(_ call: () async throws(InstallFailure) -> Void) async -> Inst
     }
 }
 
+private typealias Action = @Sendable (LocalMarfa, FoundMarfa) async throws(InstallFailure) -> Void
+
+// Every call that acts on a Marfa, by the word its command line has.
+private let actions: [(word: String, call: Action)] = [
+    ("start", { local, marfa async throws(InstallFailure) in try await local.start(marfa) }),
+    ("stop", { local, marfa async throws(InstallFailure) in try await local.stop(marfa) }),
+    ("restart", { local, marfa async throws(InstallFailure) in try await local.restart(marfa) }),
+    ("setup", { local, marfa async throws(InstallFailure) in _ = try await local.setupLink(for: marfa) }),
+    ("install.sh", { local, marfa async throws(InstallFailure) in try await local.installPrograms(for: marfa) }),
+    ("upgrade", { local, marfa async throws(InstallFailure) in try await local.upgrade(marfa) }),
+    ("uninstall", { local, marfa async throws(InstallFailure) in try await local.remove(marfa) }),
+]
+
 @Suite(.timeLimit(.minutes(1)))
 struct FoundMarfaTests {
     @Test func aMarfaInAnotherFolderIsFoundAndEveryCallActsOnItWithItsOwnPrograms() async throws {
@@ -100,12 +121,12 @@ struct FoundMarfaTests {
         #expect(found.folder.plainPath == folder && found.name == "work" && found.program.path == own)
         #expect(found.release == "0.0.137" && !found.isFromHomebrew)
         #expect(found.log.path == mac.path("home/Library/Logs/Marfa/work.log"))
-        try await local.stop()
-        try await local.start()
-        _ = try await local.setupLink()
-        try await local.installPrograms()
-        try await local.upgrade()
-        let removed = try await local.remove()
+        try await local.stop(found)
+        try await local.start(found)
+        _ = try await local.setupLink(for: found)
+        try await local.installPrograms(for: found)
+        try await local.upgrade(found)
+        let removed = try await local.remove(found)
         #expect(removed.deleted == ["marfa-server", ".marfa-server.ran.work"])
         #expect(FileManager.default.fileExists(atPath: mac.path("home/.local/bin/marfa-server")))
         #expect(
@@ -130,7 +151,7 @@ struct FoundMarfaTests {
             return
         }
         #expect(found.isFromHomebrew && found.program.path == own && found.folder.plainPath == folder)
-        try await local.start()
+        try await local.start(found)
         let ran = mac.ran
         #expect(ran.last == "\(own) server start --json --dir \(folder)")
         let unread = FoundMarfa(
@@ -138,10 +159,11 @@ struct FoundMarfaTests {
             log: found.log)
         let upgrade = InstallFailure.Kind.ownedByHomebrew(
             unread, command: "brew upgrade marfa && \(own) server upgrade --dir \(folder)")
-        #expect(await kind { () async throws(InstallFailure) in try await local.installPrograms() } == upgrade)
-        #expect(await kind { () async throws(InstallFailure) in try await local.upgrade() } == upgrade)
         #expect(
-            await kind { () async throws(InstallFailure) in try await local.remove() }
+            await kind { () async throws(InstallFailure) in try await local.installPrograms(for: found) } == upgrade)
+        #expect(await kind { () async throws(InstallFailure) in try await local.upgrade(found) } == upgrade)
+        #expect(
+            await kind { () async throws(InstallFailure) in try await local.remove(found) }
                 == .ownedByHomebrew(
                     unread, command: "\(own) server uninstall --dir \(folder) && brew uninstall marfa"))
         #expect(mac.ran == ran && mac.fetcher.requests.isEmpty)
@@ -169,36 +191,120 @@ struct FoundMarfaTests {
         let own = try mac.program("tools/marfa")
         for name in ["a", "b", "c"] { try mac.install(name, name: name, program: own) }
         #expect(try await mac.local.status().found?.name == "b")
-        try await mac.local.stop()
-        #expect(mac.ran.last == "\(own) server stop --json --dir \(mac.path("b"))")
         try mac.install("home/marfa-server", name: "marfa", program: own)
         #expect(try await mac.local.status().found?.name == "marfa")
     }
 
-    @Test func aCallActsOnTheMarfaLastShownAfterAnotherStarts() async throws {
-        let mac = try Mac()
+    @Test func everyCallActsOnTheMarfaItIsGivenWhicheverStatusGives() async throws {
+        let mac = try Mac(running: ["trial"])
+        let (own, other) = (try mac.program("real/marfa"), try mac.program("tools/marfa"))
+        try mac.install("work", name: "work", program: own)
+        let local = mac.local
+        let work = try #require(try await local.status().found)
+        try mac.install("trial", name: "trial", program: other)
+        for (word, call) in actions {
+            #expect(try await local.status().found?.name == "trial")
+            try await call(local, work)
+            let run = try #require(mac.runner.runs.last)
+            if word == "install.sh" {
+                #expect(run.environment["MARFA_INSTALL_DIR"] == mac.path("real"))
+            } else {
+                #expect(run.executable.path == own && run.arguments.contains(word))
+                #expect(run.arguments.contains { $0.hasPrefix(mac.path("work")) })
+            }
+        }
+    }
+
+    @Test func aStatusThatFailsMovesNoCallToAnotherMarfa() async throws {
+        let mac = try Mac(running: ["b"], refusing: ["a"])
         let own = try mac.program("tools/marfa")
+        let folder = try mac.install("a", name: "a", program: own)
         try mac.install("b", name: "b", program: own)
         let local = mac.local
-        #expect(try await local.status().found?.name == "b")
-        try mac.install("a", name: "a", program: own)
+        let shown = mac.found("a", name: "a", program: own)
+        #expect(
+            await kind { () async throws(InstallFailure) in _ = try await local.status(showing: shown) } == .refused)
+        try await local.start(shown)
+        #expect(mac.ran.last == "\(own) server start --json --dir \(folder)")
+    }
+
+    @Test(arguments: ["program", "name", "gone", "another app's"])
+    func noCallActsOnAMarfaThatIsNotTheOneShown(change: String) async throws {
+        let mac = try Mac()
+        let own = try mac.program("home/.local/bin/marfa")
+        try mac.program("home/.local/bin/marfa-server")
         try mac.install("home/marfa-server", name: "marfa", program: own)
-        try await local.start()
-        #expect(mac.ran.last == "\(own) server start --json --dir \(mac.path("b"))")
-        try FileManager.default.removeItem(at: mac.root.appending(path: "home/marfa-server/.env"))
-        try FileManager.default.removeItem(at: mac.agents.appending(path: "so.marfa.server.marfa.plist"))
-        #expect(try await local.status().found?.name == "b")
+        try mac.install("work", name: "work", program: own)
+        var local = mac.local
+        let shown = mac.found("work", name: "work", program: own)
+        switch change {
+        case "program": try mac.install("work", name: "work", program: try mac.program("tools/marfa"))
+        case "name":
+            try FileManager.default.removeItem(at: mac.agents.appending(path: "so.marfa.server.work.plist"))
+            try mac.install("work", name: "other", program: own)
+        case "gone":
+            try FileManager.default.removeItem(at: mac.agents.appending(path: "so.marfa.server.work.plist"))
+            try FileManager.default.removeItem(at: mac.root.appending(path: "work"))
+        default:
+            var configuration = mac.configuration
+            configuration.serverFolder = mac.root.appending(path: "debug", directoryHint: .isDirectory)
+            local = LocalMarfa(configuration: configuration, runner: mac.runner, fetcher: mac.fetcher)
+        }
+        for (word, call) in actions {
+            let refused = await kind { () async throws(InstallFailure) in try await call(local, shown) }
+            #expect(refused == .marfaChanged, "\(word)")
+        }
+        #expect(mac.runner.runs.isEmpty && mac.fetcher.requests.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: mac.path("home/.local/bin/marfa-server")))
+    }
+
+    @Test func aMarfaThatChangesDuringTheDownloadGetsNoPrograms() async throws {
+        let mac = try Mac()
+        let (own, other) = (try mac.program("tools/marfa"), try mac.program("other/marfa"))
+        try mac.install("work", name: "work", program: own)
+        let release = FakeRelease()
+        let fetcher = FakeFetcher { address in
+            try? launchAgent(name: "work", marfa: other, dir: mac.path("work"), in: mac.agents)
+            return release.answer(address)
+        }
+        let local = LocalMarfa(configuration: mac.configuration, runner: mac.runner, fetcher: fetcher)
+        let shown = mac.found("work", name: "work", program: own)
+        #expect(
+            await kind { () async throws(InstallFailure) in try await local.installPrograms(for: shown) }
+                == .marfaChanged)
+        #expect(mac.runner.runs.isEmpty && !fetcher.requests.isEmpty)
+    }
+
+    @Test func statusKeepsToTheMarfaShownWhileItIsThere() async throws {
+        let mac = try Mac(running: ["b"])
+        let own = try mac.program("tools/marfa")
+        for name in ["a", "b"] { try mac.install(name, name: name, program: own) }
+        try mac.install("home/marfa-server", name: "marfa", program: own)
+        let shown = mac.found("a", name: "a", program: own)
+        #expect(try await mac.local.status(showing: shown).found?.name == "a")
+        try FileManager.default.removeItem(at: mac.root.appending(path: "a"))
+        let missing = await kind { () async throws(InstallFailure) in
+            _ = try await mac.local.status(showing: shown)
+        }
+        guard case .installMissing(let found)? = missing else {
+            Issue.record("\(String(describing: missing))")
+            return
+        }
+        #expect(found.name == "a")
+        try FileManager.default.removeItem(at: mac.agents.appending(path: "so.marfa.server.a.plist"))
+        #expect(try await mac.local.status(showing: shown).found?.name == "marfa")
     }
 
     @Test func aFolderThatIsGoneIsSaidToBeAndStopsAnInstallBeforeAnythingIsFetched() async throws {
         let mac = try Mac()
         let own = try mac.program("tools/marfa")
         try mac.install("unplugged", name: "marfa", program: own, settings: false)
+        let missing = mac.found("unplugged", name: "marfa", program: own)
         let calls: [(LocalMarfa) async throws(InstallFailure) -> Void] = [
             { local async throws(InstallFailure) in _ = try await local.status() },
             { local async throws(InstallFailure) in _ = try await local.install() },
-            { local async throws(InstallFailure) in try await local.start() },
-            { local async throws(InstallFailure) in try await local.installPrograms() },
+            { local async throws(InstallFailure) in try await local.start(missing) },
+            { local async throws(InstallFailure) in try await local.installPrograms(for: missing) },
         ]
         for call in calls {
             let refused = await kind { () async throws(InstallFailure) in try await call(mac.local) }
@@ -217,11 +323,12 @@ struct FoundMarfaTests {
         let mac = try Mac()
         let folder = try mac.install("elsewhere", name: "work", program: mac.path("gone/marfa"))
         let local = mac.local
+        let found = mac.found("elsewhere", name: "work", program: mac.path("gone/marfa"))
         for refused in [
             await kind { () async throws(InstallFailure) in _ = try await local.status() },
             await kind { () async throws(InstallFailure) in _ = try await local.install() },
-            await kind { () async throws(InstallFailure) in try await local.start() },
-            await kind { () async throws(InstallFailure) in try await local.upgrade() },
+            await kind { () async throws(InstallFailure) in try await local.start(found) },
+            await kind { () async throws(InstallFailure) in try await local.upgrade(found) },
         ] {
             guard case .programsMissing(let found)? = refused else {
                 Issue.record("\(String(describing: refused))")
@@ -230,10 +337,10 @@ struct FoundMarfaTests {
             #expect(found.program.path == mac.path("gone/marfa") && found.release == nil)
         }
         #expect(mac.runner.runs.isEmpty && mac.fetcher.requests.isEmpty)
-        try await local.installPrograms()
+        try await local.installPrograms(for: found)
         #expect(mac.runner.runs.last?.environment["MARFA_INSTALL_DIR"] == mac.path("home/.local/bin"))
         let given = try mac.program("home/.local/bin/marfa")
-        try await local.upgrade()
+        try await local.upgrade(found)
         #expect(mac.ran.last == "\(given) server upgrade --json --dir \(folder)")
     }
 
@@ -267,8 +374,6 @@ struct FoundMarfaTests {
         configuration.serverFolder = mac.root.appending(path: "debug", directoryHint: .isDirectory)
         let debug = LocalMarfa(configuration: configuration, runner: mac.runner, fetcher: mac.fetcher)
         #expect(try await debug.status() == .notInstalled)
-        try await debug.stop()
-        #expect(mac.ran.last?.hasSuffix(" server stop --json --dir \(mac.path("debug"))") == true)
         #expect(try await mac.local.status().found?.name == "marfa")
     }
 }
