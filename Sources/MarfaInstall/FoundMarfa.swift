@@ -250,10 +250,13 @@ extension InstallFailure {
             reason: "\(found.program.plainPath) is missing, and it runs the Marfa in \(found.folder.plainPath).")
     }
 
-    static func ownedByHomebrew(_ found: FoundMarfa, stage: Stage, doing: String, command: String) -> InstallFailure {
+    static func ownedByHomebrew(_ found: FoundMarfa, stage: Stage, doing: String, command: String, note: String = "")
+        -> InstallFailure
+    {
         InstallFailure(
             stage: stage, kind: .ownedByHomebrew(found, command: command),
-            reason: "Homebrew installed this Marfa's programs, so nothing was changed. To \(doing) it, run: \(command)")
+            reason: "Homebrew installed this Marfa's programs, so nothing was changed.\(note) To \(doing) it, run: "
+                + command)
     }
 }
 
@@ -272,7 +275,7 @@ private func belongsToThisPerson(_ folder: URL) -> Bool {
 }
 
 // As `native.rs`: Homebrew's programs are in `<prefix>/Cellar/<formula>/<version>/` once links are followed.
-private func isFromHomebrew(_ program: URL) -> Bool {
+func isFromHomebrew(_ program: URL) -> Bool {
     guard let real = realPath(program.plainPath) else { return false }
     let parts = (real as NSString).pathComponents
     guard let cellar = parts.firstIndex(of: "Cellar") else { return false }

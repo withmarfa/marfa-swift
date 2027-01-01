@@ -170,6 +170,31 @@ struct FoundMarfaTests {
         #expect(mac.ran == ran && mac.fetcher.requests.isEmpty)
     }
 
+    // Two versions in the Cellar are one formula, which one `brew uninstall` removes.
+    @Test(arguments: ["brew/bin/marfa", "brew/Cellar/marfa/0.0.136/libexec/marfa", "tools/marfa"])
+    func theHomebrewRemovalLeavesTheProgramsThatAnotherMarfaRunsFrom(other: String) async throws {
+        let mac = try Mac()
+        let own = try mac.homebrew()
+        let folder = try mac.install("home/marfa-server", name: "marfa", program: own)
+        if !exists(mac.root.appending(path: other)) { try mac.program(other) }
+        try mac.install("work", name: "work", program: mac.path(other))
+        let found = try #require(try await mac.local.status().found)
+        do throws(InstallFailure) {
+            try await mac.local.remove(found)
+            Issue.record("removed")
+        } catch {
+            guard case .ownedByHomebrew(_, let command) = error.kind else {
+                Issue.record("\(error.kind)")
+                return
+            }
+            let isShared = other != "tools/marfa"
+            #expect(
+                command == "\(own) server uninstall --dir \(folder)" + (isShared ? "" : " && brew uninstall marfa"))
+            #expect(error.reason.contains("so.marfa.server.work") == isShared)
+            #expect(error.reason.hasSuffix("run: \(command)"))
+        }
+    }
+
     @Test(arguments: ["home/marfa-server", "elsewhere"])
     func installingBesideAMarfaChangesNothingAndNamesIt(folder: String) async throws {
         let mac = try Mac()

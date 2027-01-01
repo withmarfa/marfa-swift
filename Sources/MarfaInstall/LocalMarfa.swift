@@ -262,7 +262,7 @@ public struct LocalMarfa: Sendable {
     /// It deletes nothing from any other folder, such as Homebrew's.
     ///
     /// Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)``, and changes nothing, when Homebrew installed the
-    /// programs. Its command also removes the `marfa` command line, which anything else that uses it then lacks.
+    /// programs. Its command leaves out `brew uninstall marfa` when another install may run from them.
     ///
     /// It deletes with them the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
     /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
@@ -281,9 +281,14 @@ public struct LocalMarfa: Sendable {
         let place = try removalTarget(marfa)
         let found = place.found()
         if found.isFromHomebrew {
+            let others = installsSharingPrograms(with: place)
+            let uninstall = command("uninstall", of: found)
             throw .ownedByHomebrew(
                 found, stage: .removing, doing: "remove",
-                command: "\(command("uninstall", of: found)) && brew uninstall marfa")
+                command: others.isEmpty ? "\(uninstall) && brew uninstall marfa" : uninstall,
+                note: others.isEmpty
+                    ? ""
+                    : " The programs stay, because others may run from them: \(others.joined(separator: ", ")).")
         }
         if exists(place.isMissingProgram ? configuration.marfa : place.program) {
             let ran = try await runMarfa(
@@ -361,7 +366,11 @@ public struct LocalMarfa: Sendable {
     private func installsSharingPrograms(with place: Place) -> [String] {
         let folder = configuration.launchAgents
         guard let agents = ServerAgent.all(in: folder) else { return [folder.plainPath] }
-        let sharing = agents.read.filter { programsFolder(of: $0.marfa) == place.programs.plainPath }.map(\.label)
+        let isHomebrews = isFromHomebrew(place.program)
+        let sharing = agents.read.filter {
+            programsFolder(of: $0.marfa) == place.programs.plainPath
+                || isHomebrews && isFromHomebrew(URL(filePath: $0.marfa, directoryHint: .notDirectory))
+        }.map(\.label)
         return (sharing + agents.unreadable).filter { $0 != ServerAgent.prefix + place.name }.sorted()
     }
 
