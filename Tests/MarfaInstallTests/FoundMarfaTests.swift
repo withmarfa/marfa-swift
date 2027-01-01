@@ -348,7 +348,7 @@ struct FoundMarfaTests {
     @Test(arguments: ["home/marfa-server", "trial"])
     func aMissingMarfaOfTheSameNameIsLeftToTheCommandLineToRefuse(folder: String) async throws {
         let mac = try Mac()
-        let own = try mac.program("tools/marfa")
+        let own = mac.path("gone/marfa")
         try mac.install(folder, name: "marfa", program: own, settings: false)
         let said = "the launchd agent so.marfa.server.marfa already exists, and no install in /x made it"
         let runner = FakeRunner { run in
@@ -361,6 +361,7 @@ struct FoundMarfaTests {
             Issue.record("installed")
         } catch {
             #expect(error.kind == .refused && error.stage == .starting && error.reason == said)
+            #expect(runner.runs.last?.executable.path == mac.path("home/.local/bin/marfa"))
         }
     }
 

@@ -109,8 +109,9 @@ public struct LocalMarfa: Sendable {
         ]
         if let port = configuration.port { arguments += ["--port", String(port)] }
         if !configuration.autostart { arguments.append("--no-autostart") }
-        let installed = try await marfa(
-            place(configuration.serverFolder), arguments, stage: .starting, timeLimit: limits.serverInstall)
+        let installed = try succeeded(
+            await run(configuration.marfa, arguments, stage: .starting, timeLimit: limits.serverInstall),
+            stage: .starting)
         return try decode(installed, stage: .starting, what: "marfa server install")
     }
 
@@ -377,7 +378,11 @@ public struct LocalMarfa: Sendable {
         _ place: Place, _ arguments: [String], stage: InstallFailure.Stage, timeLimit: Duration,
         orWith standIn: URL? = nil
     ) async throws(InstallFailure) -> ProgramResult {
-        let ran = try await runMarfa(place, arguments, stage: stage, timeLimit: timeLimit, orWith: standIn)
+        try succeeded(
+            await runMarfa(place, arguments, stage: stage, timeLimit: timeLimit, orWith: standIn), stage: stage)
+    }
+
+    private func succeeded(_ ran: ProgramResult, stage: InstallFailure.Stage) throws(InstallFailure) -> ProgramResult {
         if let failure = InstallFailure.of(ran, stage: stage, program: "marfa", refusal: Refusal.commandLine) {
             throw failure
         }
@@ -395,9 +400,15 @@ public struct LocalMarfa: Sendable {
             guard let standIn, exists(standIn) else { throw .programsMissing(place.found(), stage: stage) }
             program = standIn
         }
-        return try await run(
+        return try await run(program, arguments, stage: stage, timeLimit: timeLimit)
+    }
+
+    private func run(_ marfa: URL, _ arguments: [String], stage: InstallFailure.Stage, timeLimit: Duration)
+        async throws(InstallFailure) -> ProgramResult
+    {
+        try await run(
             ProgramRun(
-                executable: program, arguments: arguments,
+                executable: marfa, arguments: arguments,
                 environment: configuration.environment(["MARFA_NO_KEYCHAIN": "1"]), timeLimit: timeLimit),
             stage: stage)
     }
