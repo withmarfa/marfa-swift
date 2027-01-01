@@ -191,6 +191,7 @@ struct FoundMarfaTests {
             #expect(
                 command == "\(own) server uninstall --dir \(folder)" + (isShared ? "" : " && brew uninstall marfa"))
             #expect(error.reason.contains("so.marfa.server.work") == isShared)
+            #expect(error.reason.contains("also removes the `marfa` command line") == !isShared)
             #expect(error.reason.hasSuffix("run: \(command)"))
         }
     }

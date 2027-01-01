@@ -262,7 +262,8 @@ public struct LocalMarfa: Sendable {
     /// It deletes nothing from any other folder, such as Homebrew's.
     ///
     /// Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)``, and changes nothing, when Homebrew installed the
-    /// programs. Its command leaves out `brew uninstall marfa` when another install may run from them.
+    /// programs. Its command also removes the `marfa` command line, which a synced folder on this Mac may use. When
+    /// another install may run from the programs, the command leaves them in place.
     ///
     /// It deletes with them the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
     /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
@@ -287,7 +288,7 @@ public struct LocalMarfa: Sendable {
                 found, stage: .removing, doing: "remove",
                 command: others.isEmpty ? "\(uninstall) && brew uninstall marfa" : uninstall,
                 note: others.isEmpty
-                    ? ""
+                    ? " Removing them also removes the `marfa` command line, which a synced folder on this Mac may use."
                     : " The programs stay, because others may run from them: \(others.joined(separator: ", ")).")
         }
         if exists(place.isMissingProgram ? configuration.marfa : place.program) {
