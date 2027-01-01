@@ -259,13 +259,13 @@ public struct LocalMarfa: Sendable {
     /// Takes Marfa off this Mac: stops the server, removes its service, and deletes `marfa-server` and `cloudflared`
     /// when it runs from ``InstallConfiguration/programs`` and no other install does.
     ///
-    /// It deletes nothing from any other folder, such as Homebrew's.
+    /// It deletes neither from any other folder, such as Homebrew's.
     ///
     /// Throws ``InstallFailure/Kind/ownedByHomebrew(_:command:)``, and changes nothing, when Homebrew installed the
     /// programs. Its command also removes the `marfa` command line, which a synced folder on this Mac may use. When
     /// another install may run from the programs, the command leaves them in place.
     ///
-    /// It deletes with them the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
+    /// It also deletes the programs `marfa server run` kept for this install, `.marfa.ran.<name>`,
     /// `.marfa-server.ran.<name>`, `.cloudflared.ran.<name>` and any `.<program>.ran.<name>.<pid>`, even when it keeps
     /// the programs. It never touches the files kept for another install in the folder.
     ///
