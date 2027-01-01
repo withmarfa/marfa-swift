@@ -6,11 +6,12 @@ import Synchronization
 /// Marfa on this Mac: installs it with Marfa's own install script and command line, and starts, stops, upgrades and
 /// removes it.
 ///
-/// The server runs as a LaunchAgent from the programs in ``InstallConfiguration/programs``, never from inside the app,
-/// and keeps running when the app quits. A Marfa that the person set up another way, such as with Homebrew or in a folder
-/// of their own, is found too, and every call acts on it with its own programs: on the one ``status()`` last gave, or
-/// the one it would give. Updating a running Marfa is the server's own job: ask it with `MarfaAPI`'s
-/// `updateStatus` and `startUpdate`.
+/// A server this installs runs as a LaunchAgent from the programs in ``InstallConfiguration/programs``, never from
+/// inside the app, and keeps running when the app quits. Updating a running Marfa is the server's own job: ask it with
+/// `MarfaAPI`'s `updateStatus` and `startUpdate`.
+///
+/// A Marfa that the person set up another way, such as with Homebrew or in a folder of their own, is found too. Every
+/// call then acts on it with its own programs: on the one ``status()`` last gave, or the one it would give.
 ///
 /// Each call runs a program and waits for it. Canceling the task stops that program and every process it started.
 public struct LocalMarfa: Sendable {
@@ -31,9 +32,9 @@ public struct LocalMarfa: Sendable {
     public enum Status: Sendable, Hashable {
         case notInstalled
         case installed(FoundMarfa, ServerStatus)
-        /// ``InstallConfiguration/serverFolder`` keeps an install's data and settings, but the install has no LaunchAgent, so it cannot start: it
-        /// was removed with ``LocalMarfa/remove()``, or its install stopped first. ``LocalMarfa/install(progress:)``
-        /// brings it back.
+        /// ``InstallConfiguration/serverFolder`` keeps an install's data and settings, but the install has no
+        /// LaunchAgent, so it cannot start: it was removed with ``LocalMarfa/remove()``, or its install stopped first.
+        /// ``LocalMarfa/install(progress:)`` brings it back.
         case removedKeepingData
     }
 

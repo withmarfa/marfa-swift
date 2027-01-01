@@ -46,9 +46,11 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///
     /// A proof that does not hold, or that GitHub does not serve, always stops the install, as
     /// ``InstallFailure/Kind/proofFailed``, and so does one this version cannot check, as
-    /// ``InstallFailure/Kind/proofOutdated``. A proof that cannot be fetched in up to three tries, for no connection, a
-    /// time-out, a rate limit or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``: the connector
-    /// host's always, and Marfa's while this is on, the default.
+    /// ``InstallFailure/Kind/proofOutdated``.
+    ///
+    /// A proof that cannot be fetched in up to three tries, for no connection, a time-out, a rate limit or a server
+    /// error, stops it as ``InstallFailure/Kind/proofUnavailable``: the connector host's always, and Marfa's while this
+    /// is on, the default.
     ///
     /// With it off, Marfa's install then runs the script as GitHub's servers gave it, with nothing to prove who made
     /// it, checked only against the release's own checksum file, and ``LocalMarfa/Progress/warning(_:)`` says so. The
