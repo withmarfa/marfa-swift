@@ -121,7 +121,7 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         self.code = code
     }
 
-    /// The reason's first line, for a short message; ``InstallConfiguration/log`` holds the rest of a server's story.
+    /// The reason's first line, for a short message; ``FoundMarfa/log`` holds the rest of a server's story.
     public var summary: String {
         String(reason.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: true).first ?? "")
     }
