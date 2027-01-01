@@ -67,7 +67,7 @@ public protocol APIProtocol: Sendable {
     func trashNamedItems(_ input: Operations.TrashNamedItems.Input) async throws -> Operations.TrashNamedItems.Output
     /// Restore an item
     ///
-    /// Restores a trashed item to `active`, along with every item its trash took through a cascading edge such as `parent-of`. Items that were already in the trash before then stay there.
+    /// Restores a trashed item to `active`, along with every item its trash took through a cascading edge such as `parent-of`, each `active` or `archived` as it was. Items that were already in the trash before then stay there.
     ///
     /// - Remark: HTTP `POST /items/{id}/restore`.
     /// - Remark: Generated from `#/paths//items/{id}/restore/post(restoreItem)`.
@@ -1669,7 +1669,7 @@ extension APIProtocol {
     }
     /// Restore an item
     ///
-    /// Restores a trashed item to `active`, along with every item its trash took through a cascading edge such as `parent-of`. Items that were already in the trash before then stay there.
+    /// Restores a trashed item to `active`, along with every item its trash took through a cascading edge such as `parent-of`, each `active` or `archived` as it was. Items that were already in the trash before then stay there.
     ///
     /// - Remark: HTTP `POST /items/{id}/restore`.
     /// - Remark: Generated from `#/paths//items/{id}/restore/post(restoreItem)`.
