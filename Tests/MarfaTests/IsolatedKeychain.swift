@@ -8,16 +8,24 @@ import Security
 ///
 /// Turns off keychain prompts for the whole test process, the login keychain's included, and never turns
 /// them back on: a call that would ask a person fails instead.
-func inIsolatedKeychain(_ body: (Keychain, URL) throws -> Void) throws {
-    let isolated = try IsolatedKeychain()
-    defer { isolated.remove() }
-    try body(isolated.keychain, isolated.file)
+func inIsolatedKeychainAsync(_ body: (Keychain, URL) async throws -> Void) async throws {
+    try await withTaskExecutorPreference(KeychainThreads.shared) {
+        let isolated = try IsolatedKeychain()
+        defer { isolated.remove() }
+        try await body(isolated.keychain, isolated.file)
+    }
 }
 
-func inIsolatedKeychainAsync(_ body: (Keychain, URL) async throws -> Void) async throws {
-    let isolated = try IsolatedKeychain()
-    defer { isolated.remove() }
-    try await body(isolated.keychain, isolated.file)
+// Every call to a keychain file waits for one lock in Security, so on the cooperative pool these tests
+// would hold every thread for seconds, and no other test's task could run.
+private final class KeychainThreads: TaskExecutor {
+    static let shared = KeychainThreads()
+    private let queue = CoreQueue(limit: 4)
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.perform { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
 }
 
 private struct IsolatedKeychain {
