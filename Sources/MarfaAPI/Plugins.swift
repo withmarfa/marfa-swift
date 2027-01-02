@@ -43,6 +43,7 @@ public struct PluginRemoval: Sendable, Hashable {
         /// Whether the source keeps a state document, for the plugin's connector when it is installed again.
         public let hasState: Bool
         public let agreements: Int
+        public let purgedLinks: Int
     }
 
     public let name: String
@@ -53,6 +54,8 @@ public struct PluginRemoval: Sendable, Hashable {
     public let keptTypes: [String]
     public let keptEdgeTypes: [String]
     /// What stays of the connector with its source, or `nil` for a plugin with none.
+    ///
+    /// ``Server/deleteKeptConnectorSource(_:expecting:timeout:)`` deletes it.
     public let keptConnector: KeptConnector?
 }
 
@@ -214,6 +217,12 @@ private struct PluginRemovedWire: Decodable {
             let source: String
             let state: Bool
             let agreements: Int
+            let purgedLinks: Int?
+
+            enum CodingKeys: String, CodingKey {
+                case source, state, agreements
+                case purgedLinks = "purged_links"
+            }
         }
 
         let types: [String]
@@ -236,7 +245,9 @@ private struct PluginRemovedWire: Decodable {
                 .init(source: $0.source, keyID: $0.keyId, registrations: $0.registrations)
             }, keptTypes: kept.types, keptEdgeTypes: kept.edgeTypes,
             keptConnector: kept.connector.map {
-                .init(source: $0.source, hasState: $0.state, agreements: $0.agreements)
+                .init(
+                    source: $0.source, hasState: $0.state, agreements: $0.agreements,
+                    purgedLinks: $0.purgedLinks ?? 0)
             })
     }
 }

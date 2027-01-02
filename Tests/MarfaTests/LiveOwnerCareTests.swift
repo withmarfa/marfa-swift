@@ -54,7 +54,13 @@ struct LiveOwnerCare {
     @Test func healthAndMaintenanceReadAgainstARealServer() async throws {
         try await withOwn { own in
             let server = own.server
-            _ = try await server.attention()
+            let concerns = try await server.attention()
+            let backups = try #require(concerns.first { $0.reference == "no_backup_destination" }, "\(concerns)")
+            #expect(
+                backups.settings == [
+                    "backup_path", "object_store_bucket", "object_store_endpoint", "object_store_access_key_id",
+                    "object_store_secret_access_key",
+                ])
             let metrics = try await server.metrics()
             #expect(metrics.itemCount >= 0 && !metrics.process.version.isEmpty)
             let page = try await server.auditLog()

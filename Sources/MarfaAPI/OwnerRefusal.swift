@@ -193,7 +193,7 @@ extension MarfaError {
             .entryUnrestorable(entry: details?.object?["entry"])
         case .server(409, "enforcement_unreadable", _, _, _): .enforcementUnreadable
         case .server(409, "link_taken", _, _, _): .linkTaken
-        case .server(409, "connector_source_held", _, let details, _):
+        case .server(409, "connector_source_held", _, let details, _) where details?.object?["connector_id"] == nil:
             .sourceHeld(plugin: details?.object?["plugin"]?.string, keyID: details?.object?["key_id"]?.string)
         case .server(409, "copies_below_minimum", _, _, _): .copiesBelowMinimum
         case .server(409, "copy_held_by_backup", _, _, _): .copyHeldByBackup

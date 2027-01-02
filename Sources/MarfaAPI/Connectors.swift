@@ -67,7 +67,53 @@ public struct ConnectorRunPage: Sendable, Hashable {
     public let next: String?
 }
 
+/// What a source with no registered connector keeps, as ``Server/removePlugin(named:expecting:timeout:)`` or a restore
+/// leaves it.
+public struct KeptConnectorSource: Sendable, Hashable, Identifiable {
+    public let source: String
+    /// The installed plugin whose connector holds the source and needs what is kept when it next runs, or `nil`.
+    public let plugin: String?
+    public let hasState: Bool
+    public let agreements: Int
+    public let purgedLinks: Int
+
+    public var id: String { source }
+}
+
 extension Server {
+    /// Every source that no connector is registered for and that keeps a state document, agreements or purged links,
+    /// ordered by code.
+    ///
+    /// Needs `connectors.manage`, and Marfa 0.0.192 or later.
+    public func keptConnectorSources(timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
+        -> [KeptConnectorSource]
+    {
+        let call = "the kept sources"
+        let data = try await send("GET", "/connectors/kept", timeout: timeout)
+        let page = try connectorParse(call, data) { object in
+            (try object.entries("data").map(KeptConnectorSource.init), object)
+        }
+        try wholeAnswer(call, page.1)
+        return page.0
+    }
+
+    /// Deletes for good the source's state document, agreements and purged links; its items, name and mark stay.
+    ///
+    /// A connector of ``KeptConnectorSource/plugin`` starts from nothing and may send or bring in everything again, with
+    /// older values after a restore. With no plugin, the items count as the owner's unless another connector claims the
+    /// source, so a connector that syncs the owner's items can send, change and delete them.
+    ///
+    /// Needs `connectors.manage`, and Marfa 0.0.192 or later. Throws ``ConnectorRefusal/sourceNotFound`` and
+    /// ``ConnectorRefusal/sourceRegistered(connectorID:)``.
+    @discardableResult
+    public func deleteKeptConnectorSource(
+        _ source: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
+    ) async throws(MarfaError) -> KeptConnectorSource {
+        let path = "/connectors/kept/\(try Server.connectorID(source, "a source's code"))"
+        let data = try await connectorWrite("DELETE", path, instanceID: instanceID, timeout: timeout)
+        return try connectorParse("the removal of a kept source", data, KeptConnectorSource.init)
+    }
+
     /// The connector registrations the sign-in can read, newest first: every one with `connectors.manage`, else the
     /// sign-in's own.
     public func connectors(timeout: Duration = Server.defaultTimeout) async throws(MarfaError) -> [Connector] {
@@ -121,6 +167,15 @@ extension Server {
             guard let message = member.value.string else { throw ConnectorReadFault() }
             return ConnectorProblem(key: member.key, message: message)
         }
+    }
+}
+
+extension KeptConnectorSource {
+    fileprivate init(_ object: JSONObject) throws {
+        self.init(
+            source: try object.text("source"), plugin: try object.optionalText("plugin"),
+            hasState: try object.flag("state"), agreements: try object.count("agreements"),
+            purgedLinks: try object.count("purged_links"))
     }
 }
 
