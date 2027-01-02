@@ -147,15 +147,59 @@ struct ConnectorCallsTests {
             ok(
                 """
                 {"removed":{"name":"rss","version":"1.0.0","connector":{"source":"rss","key_id":null,"registrations":["r1"]}},
-                 "kept":{"types":["x.a"],"edge_types":[],"connector":{"source":"rss","state":true,"agreements":2}},"extra":1}
+                 "kept":{"types":["x.a"],"edge_types":[],
+                   "connector":{"source":"rss","state":true,"agreements":2,"purged_links":1}},"extra":1}
                 """)
         }
         try await withServer(scripted) { server in
             let removal = try await server.removePlugin(named: "rss", expecting: instance)
             #expect(scripted.requests.first?.method == "DELETE" && scripted.requests.first?.path == "/plugins/rss")
             #expect(removal.removedConnector == .init(source: "rss", keyID: nil, registrations: ["r1"]))
-            #expect(removal.keptConnector == .init(source: "rss", hasState: true, agreements: 2))
+            #expect(removal.keptConnector == .init(source: "rss", hasState: true, agreements: 2, purgedLinks: 1))
             #expect(removal.keptTypes == ["x.a"] && removal.version == PluginVersion(major: 1, minor: 0, patch: 0))
+        }
+    }
+
+    @Test func keptSourcesAreListedAndDeletedUnderAnEscapedCode() async throws {
+        let removed = #"{"source":"a/b?c#d%","plugin":null,"state":true,"agreements":2,"purged_links":3}"#
+        let held = #"{"source":"rss","plugin":"rss","state":false,"agreements":0,"purged_links":1}"#
+        let scripted = ScriptedAuthServer { request in
+            request.method == "GET" ? ok("{\"data\":[\(removed),\(held)],\"next_cursor\":null}") : ok(removed)
+        }
+        try await withServer(scripted) { server in
+            let first = KeptConnectorSource(
+                source: "a/b?c#d%", plugin: nil, hasState: true, agreements: 2, purgedLinks: 3)
+            let second = KeptConnectorSource(
+                source: "rss", plugin: "rss", hasState: false, agreements: 0, purgedLinks: 1)
+            let listed = try await server.keptConnectorSources()
+            let deleted = try await server.deleteKeptConnectorSource(first.source, expecting: instance)
+            #expect(listed == [first, second] && deleted == first)
+            let sent = scripted.requests.map { "\($0.method) \($0.path) \($0.headers["X-Marfa-Instance-Id"] ?? "-")" }
+            #expect(sent == ["GET /connectors/kept -", "DELETE /connectors/kept/a%2Fb%3Fc%23d%25 \(instance)"])
+        }
+    }
+
+    @Test func aRefusedDeleteOfAKeptSourceSaysWhy() async throws {
+        let scripted = ScriptedAuthServer()
+        try await withServer(scripted) { server in
+            @Sendable func answered(_ reply: ScriptedAuthServer.Reply) async -> MarfaError? {
+                scripted.answer { _ in reply }
+                return await failure { try await server.deleteKeptConnectorSource("rss") }
+            }
+            #expect(await answered(refused(404, "source_not_found"))?.connectorRefusal == .sourceNotFound)
+            let registered = await answered(
+                refused(409, "connector_source_held", details: ["source": "rss", "connector_id": "c1"]))
+            #expect(registered?.connectorRefusal == .sourceRegistered(connectorID: "c1"))
+            // A plugin or a key that holds a source names no registration, so it is not this refusal.
+            let claimed = await answered(
+                refused(409, "connector_source_held", details: ["source": "rss", "plugin": "mail"]))
+            #expect(claimed != nil && claimed?.connectorRefusal == nil)
+            let moved = await answered(refused(409, "instance_changed"))
+            let denied = await answered(refused(403, "forbidden"))
+            guard case .instanceChanged? = moved, case .forbidden? = denied else {
+                Issue.record("\(String(describing: moved)), \(String(describing: denied))")
+                return
+            }
         }
     }
 
@@ -275,6 +319,7 @@ struct ConnectorCallsTests {
                     != nil)
             #expect(await failure { try await server.connectorHost(id: "") } != nil)
             #expect(await failure { try await server.connectorRuns(id: "c1", limit: 201) } != nil)
+            #expect(await failure { try await server.deleteKeptConnectorSource("") } != nil)
             #expect(scripted.requests.isEmpty)
             // The witness: inputs at the edges go out.
             _ = try await server.setConnectorInterval(5, ofPlugin: "a")

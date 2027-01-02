@@ -94,6 +94,10 @@ struct OwnerMaintenanceTests {
                 Issue.record("a named next page read as a whole answer")
                 return
             }
+            guard case .decoding? = await ownerFailure({ try await server.keptConnectorSources() }) else {
+                Issue.record("a named next page read as a whole answer")
+                return
+            }
         }
         let end = ScriptedAuthServer { _ in ownerOK("{\"data\":[],\"next_cursor\":null}") }
         try await withOwnerServer(end) { server in

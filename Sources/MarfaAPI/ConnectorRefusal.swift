@@ -1,8 +1,8 @@
 import Foundation
 import Marfa
 
-/// Why the server refused a call about plugins, connectors, hosts, mappings or previews, for the refusals an app tells
-/// apart.
+/// Why the server refused a call about plugins, connectors, hosts, mappings, previews or sources, for the refusals an
+/// app tells apart.
 ///
 /// A refusal every call can meet stays a ``MarfaError`` case: ``MarfaError/validation(code:message:details:server:)``,
 /// ``MarfaError/forbidden(code:message:server:)`` (a sign-in without `connectors.manage` names it in
@@ -34,6 +34,11 @@ public enum ConnectorRefusal: Sendable, Hashable {
     ///
     /// `settings` names each such setting.
     case signInSettingsMissing(settings: [String])
+    /// The source keeps nothing to delete, or `source(_:)` finds none (404 `source_not_found`).
+    case sourceNotFound
+    /// A connector is registered for the source, so nothing was deleted (409 `connector_source_held`); `connectorID` is
+    /// its registration.
+    case sourceRegistered(connectorID: String)
 }
 
 extension MarfaError {
@@ -45,6 +50,9 @@ extension MarfaError {
         case .notFound("connector_not_found", _, _): .connectorNotFound
         case .notFound("connector_host_not_found", _, _): .connectorHostNotFound
         case .notFound("connector_preview_not_found", _, _): .previewNotFound
+        case .notFound("source_not_found", _, _): .sourceNotFound
+        case .server(409, "connector_source_held", _, let details, _):
+            details?.object?["connector_id"]?.string.map { .sourceRegistered(connectorID: $0) }
         case .server(409, "connector_mapping_stale", _, let details, _):
             .mappingStale(currentVersion: details?.object?["version"]?.integer.flatMap { Int(exactly: $0) })
         case .server(409, "connector_paused", _, _, _): .paused
