@@ -202,7 +202,7 @@ extension LocalMarfa {
             return try checker.provenFiles(repository, release: release, bundle: bundle, covering: file)
         } catch {
             throw InstallFailure(
-                stage: .downloading, kind: .proofFailed,
+                stage: .downloading, kind: error.isOutdated ? .proofOutdated : .proofFailed,
                 reason: "\(error.reason) Nothing was installed.")
         }
     }

@@ -9,11 +9,13 @@ import Marfa
 /// `so.marfa.connector-host.<hash>` for any other, including one under a test ``InstallConfiguration/home``. Each
 /// call runs a program and waits for it; canceling the task stops that program and every process it started.
 public struct LocalConnectorHost: Sendable {
-    /// A step of ``checkRelease(progress:)`` or ``install(_:link:arguments:progress:)``, reported as it begins.
+    /// A step of ``checkRelease(progress:)``, ``install(_:link:arguments:progress:)`` or ``installBridge(progress:)``,
+    /// reported as it begins.
     public enum Progress: Sendable, Hashable {
         /// Finding the release, then fetching and checking its install script.
         case downloading
-        /// The script downloading, checking and linking the host, then the host starting.
+        /// The script downloading, checking and linking the host, then the host starting; or the host downloading,
+        /// checking and installing the Apple bridge.
         case installing
     }
 
@@ -37,8 +39,9 @@ public struct LocalConnectorHost: Sendable {
     /// Finds the newest release, or ``InstallConfiguration/connectorHostRelease``, downloads its install script and
     /// checks it, and installs nothing.
     ///
-    /// Check first, and make the one-time link only once this returns. A release whose proof of origin does not hold or
-    /// cannot be fetched always throws, whatever ``InstallConfiguration/requireReleaseProof`` says.
+    /// Check first, and make the one-time link only once this returns. A release whose proof of origin does not hold,
+    /// cannot be fetched or cannot be checked by this version always throws, whatever
+    /// ``InstallConfiguration/requireReleaseProof`` says.
     public func checkRelease(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
         -> ConnectorHostRelease
     {
@@ -63,6 +66,10 @@ public struct LocalConnectorHost: Sendable {
     /// `link` is the one-time link from `MarfaAPI`'s `createConnectorHost` or `marfa hosts add`, which works once, for 15
     /// minutes. `arguments` go to the host's `install` after the link, such as `--no-service`. The script names a
     /// failure before it spends the link.
+    ///
+    /// Over a host that is already linked it changes nothing, leaves the link unused and throws
+    /// ``InstallFailure/Kind/hostAlreadyLinked``. To replace that link, which deletes every connector's key and code on
+    /// this Mac, ask the person first and then pass `--replace` in `arguments`.
     public func install(
         _ release: ConnectorHostRelease, link: URL, arguments: [String] = [],
         progress: @escaping @Sendable (Progress) -> Void = { _ in }
@@ -82,7 +89,8 @@ public struct LocalConnectorHost: Sendable {
             stage: .installing)
         withExtendedLifetime(folder) {}
         if let failure = InstallFailure.of(
-            ran, stage: .installing, program: "The connector host's install script", refusal: Self.refusal)
+            ran, stage: .installing, program: "The connector host's install script", refusal: Self.refusal,
+            kinds: [73: .hostAlreadyLinked])
         {
             throw failure
         }
@@ -120,18 +128,66 @@ public struct LocalConnectorHost: Sendable {
         _ = try await host(["uninstall", "--yes"], stage: .removing)
     }
 
+    /// Has the host install the newest Apple bridge, or update the one that is here to it.
+    ///
+    /// It never turns the bridge on, and an update keeps the bridge's permissions and approvals. The host checks the
+    /// release itself. It can take four minutes once the download is done; canceling can leave it part-way, and
+    /// running it again finishes it.
+    ///
+    /// There is one bridge for each account, in the account's own home folder, so this changes the person's own bridge
+    /// whatever ``InstallConfiguration/home`` and ``InstallConfiguration/connectorHostHome`` say.
+    ///
+    /// Throws ``InstallFailure/Kind/hostTooOld`` when the host has no such command: ``update()`` it, and try again.
+    public func installBridge(progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws(InstallFailure)
+        -> BridgeInstallReport
+    {
+        progress(.installing)
+        let ran = try await bridge("install", timeLimit: local.limits.script)
+        return try decode(ran, stage: .bridge, what: "marfa-connector-host bridge install")
+    }
+
+    /// Has the host turn the Apple bridge off and remove it, and says whether there was one.
+    ///
+    /// The bridge's approvals and settings stay, and macOS forgets its permissions. It removes the account's one
+    /// bridge, and throws ``InstallFailure/Kind/hostTooOld``, as ``installBridge(progress:)`` does.
+    @discardableResult
+    public func removeBridge() async throws(InstallFailure) -> Bool {
+        struct Removed: Decodable { let removed: Bool }
+        let ran = try await bridge("remove", timeLimit: local.limits.serverInstall)
+        let report: Removed = try decode(ran, stage: .bridge, what: "marfa-connector-host bridge remove")
+        return report.removed
+    }
+
+    private func bridge(_ command: String, timeLimit: Duration) async throws(InstallFailure) -> ProgramResult {
+        do throws(InstallFailure) {
+            return try await host(
+                ["bridge", command, "--json"], stage: .bridge, timeLimit: timeLimit, refusal: Refusal.whole,
+                kinds: [2: .hostTooOld, 69: .bridgeUnsupported, 76: .bridgePutBack, 77: .bridgeRefused])
+        } catch {
+            guard error.kind == .hostTooOld else { throw error }
+            // A host with no `bridge` command prints its whole usage.
+            throw InstallFailure(
+                stage: error.stage, kind: error.kind, exitStatus: error.exitStatus,
+                reason: "This connector host is too old to look after the Apple bridge. Update it first.")
+        }
+    }
+
     private var installed: Bool {
         FileManager.default.fileExists(atPath: configuration.connectorHost.plainPath)
     }
 
-    private func host(_ arguments: [String], stage: InstallFailure.Stage) async throws(InstallFailure) -> ProgramResult
-    {
+    private func host(
+        _ arguments: [String], stage: InstallFailure.Stage, timeLimit: Duration? = nil,
+        refusal: (ProgramResult) -> Refusal = Self.refusal, kinds: [Int32: InstallFailure.Kind] = [:]
+    ) async throws(InstallFailure) -> ProgramResult {
         let ran = try await local.run(
             ProgramRun(
                 executable: configuration.connectorHost, arguments: arguments,
-                environment: configuration.hostEnvironment(), timeLimit: local.limits.command),
+                environment: configuration.hostEnvironment(), timeLimit: timeLimit ?? local.limits.command),
             stage: stage)
-        if let failure = InstallFailure.of(ran, stage: stage, program: "marfa-connector-host", refusal: Self.refusal) {
+        if let failure = InstallFailure.of(
+            ran, stage: stage, program: "marfa-connector-host", refusal: refusal, kinds: kinds)
+        {
             throw failure
         }
         return ran

@@ -36,6 +36,23 @@ A Mac app that sets up Marfa on its own Mac also adds the `MarfaInstall` product
 .product(name: "MarfaInstall", package: "marfa-swift", condition: .when(platforms: [.macOS])),
 ```
 
+### Use the Marfa that's already on the Mac
+
+Call `LocalMarfa.status()` before you offer to install. It finds a Marfa that someone set up in Terminal, in a folder of their own or with Homebrew, and gives a `FoundMarfa` that says where it is, its release, the program that runs it and whether Homebrew owns that program.
+
+A Mac can have several, such as a server someone uses and one they're trying. Pass the `FoundMarfa` you show to each call that acts on it, such as `stop(_:)` or `remove(_:)`, and to `status(showing:)` when you look again. When it isn't what's there anymore, the call changes nothing and throws `InstallFailure.Kind.marfaChanged`: call `status()`, and show the person what it gives.
+
+- `install()` changes nothing when a Marfa is there, and throws `InstallFailure.Kind.alreadyInstalled` with what it found.
+- A LaunchAgent whose folder is gone throws `installMissing`. The folder can be on a disk that isn't connected, so offer both ways on: connect the disk and look again, or set up a new Marfa with `install(passingOver:)`, which takes each missing one that you showed the person.
+- To move it to a newer release, call `installPrograms(for:)` and then `upgrade(_:)`.
+- When Homebrew owns the programs, `installPrograms(for:)`, `upgrade(_:)` and `remove(_:)` change nothing. They throw `ownedByHomebrew` with the command for the person to run.
+
+`remove(_:)` keeps the data, and its report's `keptFolder` says where. Keep that folder, and set `InstallConfiguration.serverFolder` to it to install again with the same Marfa. With the default folder, `install()` starts a new, empty Marfa when the first one was in another folder.
+
+The kept Marfa also keeps its name, and a name belongs to one service. While a Marfa in another folder has that name, each call on the kept one changes nothing and throws `nameInUse` with the other folder. `install()` in the kept folder refuses too, with `nameInUse` or, in the default folder, `alreadyInstalled`. To have both, give the new Marfa its own `InstallConfiguration.name` when you install it.
+
+In a test or a Debug build, set `InstallConfiguration.serverFolder` to a folder of your own. `LocalMarfa` then looks in that folder alone.
+
 ### What MarfaInstall checks before it runs a script
 
 `MarfaInstall` runs the install script that each release publishes as one of its files: `marfa-<version>-install.sh` for Marfa and `install-host.sh` for the connector host. It runs nothing until it has checked what it downloaded.
@@ -45,11 +62,15 @@ A Mac app that sets up Marfa on its own Mac also adds the `MarfaInstall` product
 
 A proof that doesn't hold always stops the install with `InstallFailure.Kind.proofFailed`, whatever `InstallConfiguration.requireReleaseProof` says. So does a release with no proof to check: GitHub answers 404 or another 4xx, other than 408 and 429, for the proof file, or serves an empty file, one over its size cap, or one that isn't a single Sigstore bundle. Every release the package can install is published with its proof, so a release without one isn't what its workflow made. The package refuses a connector host release before 0.0.43, the first published with both its install script and its proof, before it downloads anything.
 
+A proof that names a key or a format this version of the package doesn't know stops the install with `proofOutdated`, and a plugins release with `PluginReleaseError.proofOutdated`. Whether the release's workflow made it isn't known then: Sigstore may have added a key, and a forged proof can name an unknown one too. There's no way past it, so ask the person to update your app.
+
 The package tries to fetch the proof up to three times, within 90 seconds, when there's no connection, the request times out, or GitHub answers with a rate limit or a server error. A proof that still can't be fetched stops the install with `proofUnavailable`. For the connector host there's no way past that, so your app checks again later.
 
 For Marfa's own install, `requireReleaseProof` decides, and it's on by default. Your app can ask the person whether to go on, and run the install again with it off. That install runs a script nothing proves, as GitHub's download servers served it: the package checks the script only against the release's own checksum file, from the same servers, and reports a `LocalMarfa.Progress.warning` that says so. The script's own check with the GitHub CLI or `cosign` adds nothing, because the unchecked script runs it.
 
 Checking the connector host is a step of its own. Call `LocalConnectorHost.checkRelease()` first, then make the one-time link, and then call `install(_:link:)` with the release it returned, so a release that fails its check never uses up a link. The release holds the script that was checked, and the install downloads neither the script nor the proof again.
+
+`LocalConnectorHost.installBridge()` and `removeBridge()` have the connector host install, update and remove the Apple bridge, and `status()` reports it. The host downloads and checks the bridge itself. A host older than 0.0.72 throws `hostTooOld`: call `update()`, then try again. There's one bridge for each account on a Mac, so these calls change the person's own bridge even with a test home folder set.
 
 The SDK's enums are exhaustive. Switch over them without `@unknown default`, so a case a later release adds stops the build at each switch that must handle it. A word that a server newer than your build adds to a list in `MarfaTypes` arrives as the list's `.other` case, which holds the word.
 

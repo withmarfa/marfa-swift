@@ -27,7 +27,11 @@ final class FakeRunner: ProgramRunner {
     private let script: Mutex<@Sendable (ProgramRun) -> Scripted>
     private let seen = Mutex<[ProgramRun]>([])
 
-    init(_ script: @escaping @Sendable (ProgramRun) -> Scripted = { _ in Scripted() }) {
+    init(
+        _ script: @escaping @Sendable (ProgramRun) -> Scripted = { run in
+            run.arguments.starts(with: ["server", "install"]) ? .json(installReport) : Scripted()
+        }
+    ) {
         self.script = Mutex(script)
     }
 
@@ -278,6 +282,24 @@ func installSettings(_ root: URL, name: String) throws {
         "MARFA_NAME=\(name)\nMARFA_PORT=8642\nMARFA_ACCESS=local\nMARFA_RUNTIME=native\nMARFA_SERVICE=launchd\n"
     try Data(settings.utf8).write(to: folder.appending(path: ".env"))
     try Data().write(to: folder.appending(path: "marfa.env"))
+}
+
+// An install in `<root>/marfa-server` that starts at login with the programs in `<root>/bin`.
+func installed(_ root: URL, name: String) throws {
+    try installSettings(root, name: name)
+    try launchAgent(
+        name: name, marfa: root.appending(path: "bin/marfa").path, dir: root.appending(path: "marfa-server").path,
+        in: launchAgents(root))
+}
+
+// The install that `installed` makes, as `status(showing:)` gives it, with the `marfa` that runs it in place.
+func shown(_ root: URL, name: String = "marfa") throws -> FoundMarfa {
+    try installed(root, name: name)
+    let marfa = root.appending(path: "bin/marfa")
+    if !exists(marfa) { try programs(root, ["marfa"]) }
+    return FoundMarfa(
+        folder: root.appending(path: "marfa-server", directoryHint: .isDirectory), name: name, program: marfa,
+        release: "0.0.137", isFromHomebrew: false, log: configuration(root).log(of: name))
 }
 
 // The report `marfa server install --access local --json --yes` printed for a new install, as `install.rs` writes it.

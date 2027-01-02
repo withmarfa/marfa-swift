@@ -15,8 +15,13 @@ public struct InstallConfiguration: Sendable, Hashable {
     /// The folder the server keeps its settings and data in, as `--dir`.
     ///
     /// Its private socket, `data/control/marfa.sock` inside it, must be at most 100 characters.
+    ///
+    /// Left at the default, `marfa-server` in ``home``, ``LocalMarfa`` also finds a Marfa that runs from another
+    /// folder. With any other folder set, it looks in that folder alone.
     public var serverFolder: URL
     /// The install's name, which names its LaunchAgent `so.marfa.server.<name>` and its log.
+    ///
+    /// An install over kept data keeps the name that is there.
     public var name: String
     /// The port on this Mac's loopback address, or `nil` for the command line's choice: 8600, or the next free one.
     public var port: UInt16?
@@ -42,9 +47,12 @@ public struct InstallConfiguration: Sendable, Hashable {
     ///   GitHub's download servers and the network are not trusted.
     ///
     /// A proof that does not hold, or that GitHub does not serve, always stops the install, as
-    /// ``InstallFailure/Kind/proofFailed``. A proof that cannot be fetched in up to three tries, for no connection, a
-    /// time-out, a rate limit or a server error, stops it as ``InstallFailure/Kind/proofUnavailable``: the connector
-    /// host's always, and Marfa's while this is on, the default.
+    /// ``InstallFailure/Kind/proofFailed``, and so does one this version cannot check, as
+    /// ``InstallFailure/Kind/proofOutdated``.
+    ///
+    /// A proof that cannot be fetched in up to three tries, for no connection, a time-out, a rate limit or a server
+    /// error, stops it as ``InstallFailure/Kind/proofUnavailable``: the connector host's always, and Marfa's while this
+    /// is on, the default.
     ///
     /// With it off, Marfa's install then runs the script as GitHub's servers gave it, with nothing to prove who made
     /// it, checked only against the release's own checksum file, and ``LocalMarfa/Progress/warning(_:)`` says so. The
@@ -63,7 +71,7 @@ public struct InstallConfiguration: Sendable, Hashable {
     public init(home: URL) {
         self.home = home
         programs = home.appending(path: ".local/bin", directoryHint: .isDirectory)
-        serverFolder = home.appending(path: "marfa-server", directoryHint: .isDirectory)
+        serverFolder = Self.defaultServerFolder(in: home)
         name = "marfa"
         port = nil
         autostart = true
@@ -77,18 +85,30 @@ public struct InstallConfiguration: Sendable, Hashable {
     public var marfa: URL { programs.appending(path: "marfa", directoryHint: .notDirectory) }
 
     /// The server's log; the command line keeps one earlier log beside it as `<name>.log.1`.
-    public var log: URL {
-        home.appending(path: "Library/Logs/Marfa/\(name).log", directoryHint: .notDirectory)
-    }
+    ///
+    /// A Marfa that ``LocalMarfa/status(showing:)`` finds can have another name, so show its ``FoundMarfa/log``.
+    public var log: URL { log(of: name) }
 
     /// The server's private socket.
-    public var socket: URL {
-        serverFolder.appending(path: "data/control/marfa.sock", directoryHint: .notDirectory)
-    }
+    public var socket: URL { Self.socket(in: serverFolder) }
 
     /// The link the connector host's installer makes to the connector host.
     public var connectorHost: URL {
         home.appending(path: ".local/bin/marfa-connector-host", directoryHint: .notDirectory)
+    }
+
+    static func socket(in folder: URL) -> URL {
+        folder.appending(path: "data/control/marfa.sock", directoryHint: .notDirectory)
+    }
+
+    func log(of name: String) -> URL {
+        home.appending(path: "Library/Logs/Marfa/\(name).log", directoryHint: .notDirectory)
+    }
+
+    var usesDefaultFolder: Bool { serverFolder.plainPath == Self.defaultServerFolder(in: home).plainPath }
+
+    private static func defaultServerFolder(in home: URL) -> URL {
+        home.appending(path: "marfa-server", directoryHint: .isDirectory)
     }
 
     // `FileManager`'s home is the container in a sandboxed app, and `HOME` is whatever launched it.

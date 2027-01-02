@@ -165,6 +165,9 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
     case proofMissing(address: String)
     /// The release is not proved to be made by withmarfa/plugins, or its index lists a bundle the proof does not name.
     case proofFailed(address: String, reason: String)
+    /// This version of the package cannot check the release's proof, because the proof names a key or a format it does
+    /// not know. Whether withmarfa/plugins made the release is not known; an update of the app may be able to tell.
+    case proofOutdated(address: String, reason: String)
     /// The release's proof could not be downloaded, so nothing shows who made the release.
     case proofUnavailable(address: String, reason: String)
     /// The bundle's SHA-256 is not the one the index lists.
@@ -184,6 +187,8 @@ public enum PluginReleaseError: Error, Sendable, Hashable, CustomStringConvertib
         case .proofMissing(let address): "the plugins release at \(address) has no proof of who made it"
         case .proofFailed(let address, let reason):
             "the plugins release at \(address) is not proved to be made by withmarfa/plugins: \(reason)"
+        case .proofOutdated(let address, let reason):
+            "the plugins release at \(address) could not be checked: \(reason)"
         case .proofUnavailable(let address, let reason):
             "the proof of who made the plugins release at \(address) could not be downloaded: \(reason)"
         case .digestMismatch(let file, let found, let listed):
@@ -351,7 +356,9 @@ public struct PluginRelease: Sendable {
             do {
                 return try prove(release.version, proof, index)
             } catch {
-                throw .proofFailed(address: release.address, reason: error.reason)
+                throw error.isOutdated
+                    ? .proofOutdated(address: release.address, reason: error.reason)
+                    : .proofFailed(address: release.address, reason: error.reason)
             }
         case .failure(let failure) where failure.cause == .canceled:
             throw .canceled

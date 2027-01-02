@@ -32,11 +32,11 @@ enum Install: CaseIterable, Sendable, CustomTestStringConvertible {
         do throws(InstallFailure) {
             switch self {
             case .marfa:
-                try await LocalMarfa(
+                _ = try await LocalMarfa(
                     configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
                     proofDownload: .withoutWaiting
                 )
-                .installPrograms { if case .warning(let text) = $0 { warnings.add(text) } }
+                .install { if case .warning(let text) = $0 { warnings.add(text) } }
             case .connectorHost:
                 let host = LocalConnectorHost(
                     configuration: settings, runner: runner, fetcher: fetcher, checker: checker,
