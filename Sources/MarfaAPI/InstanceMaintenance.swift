@@ -8,6 +8,10 @@ public struct AttentionItem: Sendable, Hashable, Identifiable {
     public let reference: String
     public let title: String
     public let description: String
+    /// The keys of the settings to change to clear the concern, in the order to set them.
+    ///
+    /// Empty where there is none to change. Some lists offer alternatives, such as a backup folder or an object store.
+    public let settings: [String]
 
     public var id: String { "\(kind.rawValue):\(reference)" }
 }
@@ -192,7 +196,8 @@ extension Server {
             try object.entries("data").map {
                 AttentionItem(
                     kind: .init(rawValue: try $0.text("kind")), reference: try $0.text("reference"),
-                    title: try $0.text("title"), description: try $0.text("description"))
+                    title: try $0.text("title"), description: try $0.text("description"),
+                    settings: try $0.optionalTexts("settings") ?? [])
             }
         }
     }

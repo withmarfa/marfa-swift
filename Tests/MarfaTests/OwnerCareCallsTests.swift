@@ -44,6 +44,19 @@ struct OwnerMaintenanceTests {
         }
     }
 
+    @Test func attentionGivesTheSettingsThatClearAnEntry() async throws {
+        let entry = #""kind":"backup","reference":"r","title":"t","description":"d""#
+        let scripted = ScriptedAuthServer { _ in
+            ownerOK(
+                "{\"data\":[{\(entry),\"settings\":[\"backup_path\",\"object_store_bucket\"]},"
+                    + "{\(entry)},{\(entry),\"settings\":null}]}")
+        }
+        try await withOwnerServer(scripted) { server in
+            let settings = try await server.attention().map(\.settings)
+            #expect(settings == [["backup_path", "object_store_bucket"], [], []])
+        }
+    }
+
     @Test func auditPagesEndAtANullCursorAndAnEmptyListReadsAsEmpty() async throws {
         let entry = """
             {"id":"a1","created_at":"2026-12-01T10:00:00.000Z","actor":{"kind":"passkey","id":"s1","name":"Ann"},
