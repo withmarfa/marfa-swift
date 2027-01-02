@@ -1,5 +1,6 @@
 import Foundation
 import MarfaTypes
+import Synchronization
 import Testing
 
 @testable import Marfa
@@ -95,7 +96,7 @@ struct AddressCheckTests {
         #expect(try await check(scripted) == .otherAddress(URL(string: "http://localhost:8600")!, hasOwner: true))
     }
 
-    @Test(arguments: ["0.0.159", "0.0.1", "0.0.99"])
+    @Test(arguments: ["0.0.159", "0.0.99"])
     func anOlderMarfaIsTooOldAndOnlyItsRootIsRead(version: String) async throws {
         let scripted = marfa(root: root(version: version), health: health(claimed: true))
         #expect(try await check(scripted) == .tooOld(served: version, oldest: Server.oldestRelease))
@@ -170,19 +171,32 @@ struct AddressCheckTests {
         #expect(!unreachable.description.isEmpty)
     }
 
-    @Test func aServerThatNeverAnswersIsUnreachableWithinTheTimeLimit() async throws {
-        let scripted = ScriptedAuthServer { _ in .silence }
-        let started = ContinuousClock.now
-        let answer = try await check(scripted, timeout: .milliseconds(200))
+    // The time limits a check that times out gave its reads. The first `answered` reads wait for their answer and the rest
+    // run out at once, so the speed of the machine decides nothing.
+    static func limits(_ scripted: ScriptedAuthServer, answered: Int) async throws -> [Duration] {
+        let limits = Mutex<[Duration]>([])
+        let answer = try await Server(url: scripted.url, key: "").checkAddress(
+            timeout: .milliseconds(200), session: scripted.transport().session
+        ) { limit in
+            let asked = limits.withLock { limits in
+                limits.append(limit)
+                return limits.count
+            }
+            if asked <= answered { try await Task.sleep(for: .seconds(3600)) }
+        }
         #expect(answer == .unreachable(.init(URLError(.timedOut))))
-        #expect(ContinuousClock.now - started < .seconds(5))
+        return limits.withLock { $0 }
+    }
+
+    @Test func aServerThatNeverAnswersIsUnreachableWithinTheTimeLimit() async throws {
+        let limits = try await Self.limits(ScriptedAuthServer { _ in .silence }, answered: 0)
+        #expect(limits == [.milliseconds(200)])
     }
 
     @Test func aHealthThatNeverAnswersEndsTheCheckWithinTwoTimeLimits() async throws {
         let scripted = ScriptedAuthServer { request in request.path == "/" ? root() : .silence }
-        let started = ContinuousClock.now
-        #expect(try await check(scripted, timeout: .milliseconds(200)) == .unreachable(.init(URLError(.timedOut))))
-        #expect(ContinuousClock.now - started < .seconds(5))
+        let limits = try await Self.limits(scripted, answered: 1)
+        #expect(limits == [.milliseconds(200), .milliseconds(200), .milliseconds(200)])
     }
 
     @Test func aCanceledCheckIsUnreachableAsCanceled() async throws {

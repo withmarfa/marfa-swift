@@ -9,8 +9,8 @@ struct KeychainKeyStoreBehavior {
     let service = "com.withmarfa.marfa-swift.tests"
     let address = URL(string: "https://\(UUID().uuidString.lowercased()).invalid")!
 
-    @Test func noKeyIsNilAndASavedKeyIsReadBack() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func noKeyIsNilAndASavedKeyIsReadBack() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             let store = KeychainKeyStore(keychain: keychain, service: service)
             #expect(try store.key(for: address) == nil)
             try store.save("mk_a", for: address)
@@ -19,8 +19,8 @@ struct KeychainKeyStoreBehavior {
         }
     }
 
-    @Test func savingAgainReplacesAndDeletingForgets() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func savingAgainReplacesAndDeletingForgets() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             let store = KeychainKeyStore(keychain: keychain, service: service)
             try store.save("mk_a", for: address)
             try store.save("mk_b", for: address)
@@ -31,15 +31,15 @@ struct KeychainKeyStoreBehavior {
         }
     }
 
-    @Test func theAccountIsTheServerAddress() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func theAccountIsTheServerAddress() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             try KeychainKeyStore(keychain: keychain, service: service).save("mk_a", for: address)
             #expect(try keychain.key(service: service, account: address.absoluteString) == "mk_a")
         }
     }
 
-    @Test func oneServerWrittenSeveralWaysIsOneAccount() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func oneServerWrittenSeveralWaysIsOneAccount() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             let store = KeychainKeyStore(keychain: keychain, service: service)
             let host = try #require(address.host())
             try store.save("mk_a", for: address)
@@ -81,8 +81,8 @@ struct KeychainKeyStoreBehavior {
         #expect(!account.contains("hunter2") && !account.contains("owner") && !account.contains("@"))
     }
 
-    @Test func twoServicesKeepTheirOwnKeys() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func twoServicesKeepTheirOwnKeys() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             let installed = KeychainKeyStore(keychain: keychain, service: "\(service).installed")
             let debug = KeychainKeyStore(keychain: keychain, service: "\(service).debug")
             try installed.save("mk_a", for: address)

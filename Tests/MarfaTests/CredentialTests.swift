@@ -63,8 +63,8 @@ struct KeychainKeys {
     let service = "com.withmarfa.marfa-swift.tests"
     let account = "https://\(UUID().uuidString.lowercased()).invalid"
 
-    @Test func savingAgainReplacesTheKey() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func savingAgainReplacesTheKey() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             try keychain.save(key: "first", service: service, account: account)
             #expect(try keychain.key(service: service, account: account) == "first")
             try keychain.save(key: "second", service: service, account: account)
@@ -72,16 +72,16 @@ struct KeychainKeys {
         }
     }
 
-    @Test func aKeyNeverKeptIsNothing() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func aKeyNeverKeptIsNothing() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             #expect(try keychain.key(service: service, account: "never") == nil)
             try keychain.save(key: "k", service: service, account: account)
             #expect(try keychain.key(service: service, account: account) == "k")
         }
     }
 
-    @Test func deletingAKeyNeverKeptIsNoError() throws {
-        try inIsolatedKeychain { keychain, _ in
+    @Test func deletingAKeyNeverKeptIsNoError() async throws {
+        try await inIsolatedKeychainAsync { keychain, _ in
             try keychain.delete(service: service, account: "never")
             try keychain.save(key: "k", service: service, account: account)
             try keychain.delete(service: service, account: account)
@@ -90,8 +90,8 @@ struct KeychainKeys {
     }
 
     /// Reads the search list, never an item of the login keychain.
-    @Test func anIsolatedKeychainIsOutsideTheSearchList() throws {
-        try inIsolatedKeychain { keychain, file in
+    @Test func anIsolatedKeychainIsOutsideTheSearchList() async throws {
+        try await inIsolatedKeychainAsync { keychain, file in
             try keychain.save(key: "k", service: service, account: account)
             #expect(try keychain.holds(service: service, account: account))
             let resolved = file.resolvingSymlinksInPath().path
@@ -108,8 +108,8 @@ struct KeychainKeys {
         }
     }
 
-    @Test func aKeychainThatLockedItselfIsUnlockedWithoutAskingAnyone() throws {
-        try inIsolatedKeychain { keychain, file in
+    @Test func aKeychainThatLockedItselfIsUnlockedWithoutAskingAnyone() async throws {
+        try await inIsolatedKeychainAsync { keychain, file in
             try keychain.save(key: "k", service: service, account: account)
             var opened: SecKeychain?
             #expect(SecKeychainOpen(file.path, &opened) == errSecSuccess)
@@ -121,9 +121,9 @@ struct KeychainKeys {
         }
     }
 
-    @Test func aDiscardedKeychainLeavesNothingBehind() throws {
+    @Test func aDiscardedKeychainLeavesNothingBehind() async throws {
         var folder: URL?
-        try inIsolatedKeychain { _, file in
+        try await inIsolatedKeychainAsync { _, file in
             folder = file.deletingLastPathComponent()
             #expect(FileManager.default.fileExists(atPath: file.path))
         }

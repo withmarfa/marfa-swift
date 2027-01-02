@@ -70,7 +70,7 @@ scripts/lint.sh                               # before every push
 - Use Swift Testing, not XCTest: CI reads its verdict from Swift Testing's event stream.
 - **An offline test of a supported public call** goes in `Tests/MarfaBehaviorTests` with `@Test(arguments: CopyKind.allCases)`, and passes on both the real copy and the fake. If the fake cannot match, narrow what it supports rather than weaken the test.
 - **A test that needs a reopened store, a damaged file, hydration or a server** goes in `Tests/MarfaTests`.
-- **No test reads or writes the login keychain or raises a dialog.** A test that keeps a key uses `inIsolatedKeychain`, or `MemoryKeychain` from `MarfaTesting`. CI compares the login keychain only under the tests' own service, and nothing checks a local run.
+- **No test reads or writes the login keychain or raises a dialog.** A test that keeps a key uses `inIsolatedKeychainAsync`, or `MemoryKeychain` from `MarfaTesting`. CI compares the login keychain only under the tests' own service, and nothing checks a local run.
 - **Every file a test makes goes in `TestRun.folder`,** never straight in the temporary directory, because the next run sweeps the folder of a run that was killed. A test that needs a short path for a socket makes its own folder in `/private/tmp` and removes it.
 - **Folder tests never touch the Mac's own folder registry.** They set `MARFA_FOLDER_REGISTRY` before any folder call reads it, as `FolderFixture` does.
 - **`LiveLocalMarfaTests` installs for real.** It runs only when `MARFA_INSTALL_TEST_ROOT`, `MARFA_INSTALL_TEST_NAME` and `MARFA_INSTALL_TEST_PORT` are set. Never point them at `~/.local/bin` or `~/marfa-server`.

@@ -99,12 +99,15 @@ extension Server {
         await checkAddress(timeout: timeout, session: SignInTransport.standard.session)
     }
 
-    func checkAddress(timeout: Duration, session: URLSession) async -> AddressCheck {
+    func checkAddress(
+        timeout: Duration, session: URLSession,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async -> AddressCheck {
         guard let origin = Marfa.origin(of: url) else {
             return .notMarfa(reason: "\(url.absoluteString) is not an http or https address.")
         }
         let root: Fetched
-        switch await Self.fetch("/", at: origin, session: session, timeout: timeout) {
+        switch await Self.fetch("/", at: origin, session: session, timeout: timeout, sleep: sleep) {
         case .failed(let error): return .unreachable(.init(error))
         case .answered(let answer): root = answer
         }
@@ -120,9 +123,9 @@ extension Server {
                 ? .tooNew(served: contract)
                 : .tooOld(served: description.version ?? "", oldest: Self.oldestRelease)
         }
-        async let healthRead = Self.fetch("/health", at: origin, session: session, timeout: timeout)
+        async let healthRead = Self.fetch("/health", at: origin, session: session, timeout: timeout, sleep: sleep)
         async let discoveryRead = Self.fetch(
-            "/.well-known/oauth-authorization-server", at: origin, session: session, timeout: timeout)
+            "/.well-known/oauth-authorization-server", at: origin, session: session, timeout: timeout, sleep: sleep)
         let (health, discovery) = await (healthRead, discoveryRead)
         let claimed: Bool?
         switch health {
@@ -190,7 +193,10 @@ extension Server {
         case failed(URLError)
     }
 
-    private static func fetch(_ path: String, at origin: String, session: URLSession, timeout: Duration) async -> Read {
+    private static func fetch(
+        _ path: String, at origin: String, session: URLSession, timeout: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void
+    ) async -> Read {
         guard let address = URL(string: origin + path) else { return .failed(URLError(.badURL)) }
         var asked = URLRequest(url: address)
         asked.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -208,7 +214,7 @@ extension Server {
                 }
             }
             group.addTask {
-                guard (try? await Task.sleep(for: timeout)) != nil else { return nil }
+                guard (try? await sleep(timeout)) != nil else { return nil }
                 return .failed(URLError(.timedOut))
             }
             let first = await group.next() ?? nil

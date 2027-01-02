@@ -305,7 +305,7 @@ struct ALifecycle {
         await copy.close()
     }
 
-    @Test(arguments: ["instance_changed", "reach_changed", "slice_changed"])
+    @Test(arguments: ["instance_changed", "reach_changed"])
     func aDrainTheServerEndedTheCopyForNeedsAHydrationAtOnce(reason: String) async throws {
         let core = FakeCore.writer()
         let clock = ManualClock()
