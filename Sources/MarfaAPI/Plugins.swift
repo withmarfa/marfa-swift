@@ -217,7 +217,7 @@ private struct PluginRemovedWire: Decodable {
             let source: String
             let state: Bool
             let agreements: Int
-            let purgedLinks: Int
+            let purgedLinks: Int?
 
             enum CodingKeys: String, CodingKey {
                 case source, state, agreements
@@ -246,7 +246,8 @@ private struct PluginRemovedWire: Decodable {
             }, keptTypes: kept.types, keptEdgeTypes: kept.edgeTypes,
             keptConnector: kept.connector.map {
                 .init(
-                    source: $0.source, hasState: $0.state, agreements: $0.agreements, purgedLinks: $0.purgedLinks)
+                    source: $0.source, hasState: $0.state, agreements: $0.agreements,
+                    purgedLinks: $0.purgedLinks ?? 0)
             })
     }
 }

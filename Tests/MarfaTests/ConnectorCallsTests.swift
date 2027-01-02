@@ -157,6 +157,16 @@ struct ConnectorCallsTests {
             #expect(removal.removedConnector == .init(source: "rss", keyID: nil, registrations: ["r1"]))
             #expect(removal.keptConnector == .init(source: "rss", hasState: true, agreements: 2, purgedLinks: 1))
             #expect(removal.keptTypes == ["x.a"] && removal.version == PluginVersion(major: 1, minor: 0, patch: 0))
+            // Marfa before 0.0.179 keeps no purged links and names none.
+            scripted.answer { _ in
+                ok(
+                    """
+                    {"removed":{"name":"rss","version":"1.0.0","connector":null},
+                     "kept":{"types":[],"edge_types":[],"connector":{"source":"rss","state":true,"agreements":2}}}
+                    """)
+            }
+            let older = try await server.removePlugin(named: "rss")
+            #expect(older.keptConnector == .init(source: "rss", hasState: true, agreements: 2, purgedLinks: 0))
         }
     }
 
@@ -190,6 +200,7 @@ struct ConnectorCallsTests {
             let registered = await answered(
                 refused(409, "connector_source_held", details: ["source": "rss", "connector_id": "c1"]))
             #expect(registered?.connectorRefusal == .sourceRegistered(connectorID: "c1"))
+            #expect(registered?.ownerRefusal == nil)
             // A plugin or a key that holds a source names no registration, so it is not this refusal.
             let claimed = await answered(
                 refused(409, "connector_source_held", details: ["source": "rss", "plugin": "mail"]))

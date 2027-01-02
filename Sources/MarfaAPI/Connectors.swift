@@ -84,7 +84,7 @@ extension Server {
     /// Every source that no connector is registered for and that keeps a state document, agreements or purged links,
     /// ordered by code.
     ///
-    /// Needs `connectors.manage`.
+    /// Needs `connectors.manage`, and Marfa 0.0.192 or later.
     public func keptConnectorSources(timeout: Duration = Server.defaultTimeout) async throws(MarfaError)
         -> [KeptConnectorSource]
     {
@@ -99,10 +99,12 @@ extension Server {
 
     /// Deletes for good the source's state document, agreements and purged links; its items, name and mark stay.
     ///
-    /// A connector of ``KeptConnectorSource/plugin`` starts from nothing and may send or bring in everything again. With
-    /// no plugin, the items count as the owner's unless another connector claims the source, so a connector that syncs
-    /// the owner's items can send, change and delete them. Needs `connectors.manage`. Throws
-    /// ``ConnectorRefusal/sourceNotFound`` and ``ConnectorRefusal/sourceRegistered(connectorID:)``.
+    /// A connector of ``KeptConnectorSource/plugin`` starts from nothing and may send or bring in everything again, with
+    /// older values after a restore. With no plugin, the items count as the owner's unless another connector claims the
+    /// source, so a connector that syncs the owner's items can send, change and delete them.
+    ///
+    /// Needs `connectors.manage`, and Marfa 0.0.192 or later. Throws ``ConnectorRefusal/sourceNotFound`` and
+    /// ``ConnectorRefusal/sourceRegistered(connectorID:)``.
     @discardableResult
     public func deleteKeptConnectorSource(
         _ source: String, expecting instanceID: String? = nil, timeout: Duration = Server.defaultTimeout
