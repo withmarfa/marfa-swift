@@ -11,8 +11,8 @@ func temporaryStore() -> URL {
 }
 
 // A missed bound must end the test: the lines after a wait read what it waited for.
-// The bound counts this task's turns, about 40 a second on an idle machine, not the time that passed: a starved process
-// runs out of time before what it waits for has had a turn.
+// The bound counts this task's turns, about 40 a second on an idle machine, not the time that passed: on a clock, a
+// starved process can run out of time before what it waits for has had a turn.
 func eventually(
     _ what: String, within seconds: Double = 30, isolation: isolated (any Actor)? = #isolation,
     _ condition: () async throws -> Bool

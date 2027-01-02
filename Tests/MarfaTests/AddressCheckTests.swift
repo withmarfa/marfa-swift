@@ -171,24 +171,32 @@ struct AddressCheckTests {
         #expect(!unreachable.description.isEmpty)
     }
 
-    // The wait ends before the check's own default limit would, so a limit that is not passed on fails here.
-    static func expectTimeout(from scripted: ScriptedAuthServer) async throws {
-        let answer = Mutex<AddressCheck?>(nil)
-        let checking = Task {
-            let ended = try await check(scripted, timeout: .milliseconds(200))
-            answer.withLock { $0 = ended }
+    // The time limits a check that times out gave its reads. The first `answered` reads wait for their answer and the rest
+    // run out at once, so the speed of the machine decides nothing.
+    static func limits(_ scripted: ScriptedAuthServer, answered: Int) async throws -> [Duration] {
+        let limits = Mutex<[Duration]>([])
+        let answer = try await Server(url: scripted.url, key: "").checkAddress(
+            timeout: .milliseconds(200), session: scripted.transport().session
+        ) { limit in
+            let asked = limits.withLock { limits in
+                limits.append(limit)
+                return limits.count
+            }
+            if asked <= answered { try await Task.sleep(for: .seconds(3600)) }
         }
-        defer { checking.cancel() }
-        try await eventually("the check ended", within: 3) { answer.withLock { $0 } != nil }
-        #expect(answer.withLock { $0 } == .unreachable(.init(URLError(.timedOut))))
+        #expect(answer == .unreachable(.init(URLError(.timedOut))))
+        return limits.withLock { $0 }
     }
 
     @Test func aServerThatNeverAnswersIsUnreachableWithinTheTimeLimit() async throws {
-        try await Self.expectTimeout(from: ScriptedAuthServer { _ in .silence })
+        let limits = try await Self.limits(ScriptedAuthServer { _ in .silence }, answered: 0)
+        #expect(limits == [.milliseconds(200)])
     }
 
     @Test func aHealthThatNeverAnswersEndsTheCheckWithinTwoTimeLimits() async throws {
-        try await Self.expectTimeout(from: ScriptedAuthServer { request in request.path == "/" ? root() : .silence })
+        let scripted = ScriptedAuthServer { request in request.path == "/" ? root() : .silence }
+        let limits = try await Self.limits(scripted, answered: 1)
+        #expect(limits == [.milliseconds(200), .milliseconds(200), .milliseconds(200)])
     }
 
     @Test func aCanceledCheckIsUnreachableAsCanceled() async throws {

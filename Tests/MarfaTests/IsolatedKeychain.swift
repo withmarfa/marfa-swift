@@ -16,7 +16,7 @@ func inIsolatedKeychainAsync(_ body: (Keychain, URL) async throws -> Void) async
     }
 }
 
-// Every call to a keychain file waits for one lock in Security, so on the cooperative pool these tests
+// Every call to a keychain file waits for one lock in Security (macOS 27), so on the cooperative pool these tests
 // would hold every thread for seconds, and no other test's task could run.
 private final class KeychainThreads: TaskExecutor {
     static let shared = KeychainThreads()
