@@ -49,6 +49,8 @@ A Mac can have several, such as a server someone uses and one they're trying. Pa
 
 `remove(_:)` keeps the data, and its report's `keptFolder` says where. Keep that folder, and set `InstallConfiguration.serverFolder` to it to install again with the same Marfa. With the default folder, `install()` starts a new, empty Marfa when the first one was in another folder.
 
+The kept Marfa also keeps its name, and a name belongs to one service. While a Marfa in another folder has that name, each call on the kept one changes nothing and throws `nameInUse` with the other folder. `install()` in the kept folder refuses too, with `nameInUse` or, in the default folder, `alreadyInstalled`. To have both, give the new Marfa its own `InstallConfiguration.name` when you install it.
+
 In a test or a Debug build, set `InstallConfiguration.serverFolder` to a folder of your own. `LocalMarfa` then looks in that folder alone.
 
 ### What MarfaInstall checks before it runs a script

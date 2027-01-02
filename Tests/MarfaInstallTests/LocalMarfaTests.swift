@@ -422,6 +422,21 @@ struct LocalMarfaCommandTests {
         #expect(status == .removedKeepingData && runner.runs.isEmpty)
     }
 
+    @Test func keptDataWhoseLaunchAgentCannotBeReadStopsAnInstall() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try shown(root)
+        try Data("not a plist".utf8).write(to: launchAgents(root).appending(path: "so.marfa.server.marfa.plist"))
+        let runner = FakeRunner { _ in .json(statusReport) }
+        await #expect {
+            _ = try await LocalMarfa(configuration: configuration(root), runner: runner, fetcher: FakeFetcher())
+                .install()
+        } throws: { error in
+            (error as? InstallFailure)?.kind.found?.name == "marfa"
+        }
+        #expect(runner.runs.allSatisfy { $0.arguments.contains("status") })
+    }
+
     @Test(arguments: [false, true])
     func anInstallWithItsLaunchAgentIsRead(atLogin: Bool) async throws {
         let root = try temporaryRoot()

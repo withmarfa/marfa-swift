@@ -15,7 +15,8 @@ import Synchronization
 /// that Marfa's own programs.
 ///
 /// When its folder, its LaunchAgent or the program that runs it is not as it was, the call changes nothing and throws
-/// ``InstallFailure/Kind/marfaChanged``.
+/// ``InstallFailure/Kind/marfaChanged``, or ``InstallFailure/Kind/nameInUse(folder:)`` when its name is now that of a
+/// Marfa in another folder.
 ///
 /// Each call runs a program and waits for it. Canceling the task stops that program and every process it started.
 public struct LocalMarfa: Sendable {
@@ -86,9 +87,12 @@ public struct LocalMarfa: Sendable {
     /// that they were shown as `missing`. Its LaunchAgent stays, and runs that Marfa if the folder returns.
     ///
     /// One whose folder is there again stops the install, and so does one under another name in the folder that the
-    /// new install takes. When one has the new install's name, `marfa server install` refuses, with the programs already
-    /// in place: give the new install another ``InstallConfiguration/name``, and another
-    /// ``InstallConfiguration/serverFolder`` too when the missing one's folder is the same.
+    /// new install takes. When one has the new install's name and its folder, `marfa server install` refuses, with the
+    /// programs already in place: give the new install another ``InstallConfiguration/name`` and
+    /// ``InstallConfiguration/serverFolder``.
+    ///
+    /// Throws ``InstallFailure/Kind/nameInUse(folder:)`` when a LaunchAgent of the new install's name runs another
+    /// folder, whether or not that folder is there.
     ///
     /// The report's ``InstallReport/setupURL`` claims the new instance; once it has an owner, the report has none.
     ///
@@ -102,6 +106,7 @@ public struct LocalMarfa: Sendable {
         passingOver missing: [FoundMarfa] = [], progress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws(InstallFailure) -> InstallReport {
         if let found = try await look(.downloading, passingOver: missing).found { throw .alreadyInstalled(found) }
+        try refuseNameInUse(configuration.name, for: configuration.serverFolder, .downloading)
         try await installPrograms(in: configuration.programs, progress: progress)
         progress(.starting)
         var arguments = [
@@ -110,6 +115,8 @@ public struct LocalMarfa: Sendable {
         ]
         if let port = configuration.port { arguments += ["--port", String(port)] }
         if !configuration.autostart { arguments.append("--no-autostart") }
+        // The download can take minutes, in which another Marfa can take the name.
+        try refuseNameInUse(configuration.name, for: configuration.serverFolder, .starting)
         let installed = try succeeded(
             await run(configuration.marfa, arguments, stage: .starting, timeLimit: limits.serverInstall),
             stage: .starting)

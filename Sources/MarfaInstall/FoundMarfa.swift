@@ -60,8 +60,11 @@ struct Place: Sendable {
         log = configuration.log(of: name)
         hasAgent = agent != nil
         if let settings {
-            let unread = settings.name.map { name in places.contains { exists(ServerAgent.file(named: name, in: $0)) } }
-            standing = hasAgent || unread ?? true ? .installed : .removed
+            let name = name
+            let isUnread = places.contains {
+                exists(ServerAgent.file(named: name, in: $0)) && ServerAgent.named(name, in: $0) == nil
+            }
+            standing = hasAgent || settings.isDocker || settings.name == nil || isUnread ? .installed : .removed
         } else {
             standing = hasAgent ? .agentAlone : .nothing
         }
@@ -88,8 +91,9 @@ struct Place: Sendable {
 
 // What `marfa server install` wrote in `.env`, which `uninstall` keeps.
 struct InstallSettings {
-    // `nil` for a Docker install, which no LaunchAgent need run.
     let name: String?
+    // No LaunchAgent need run a Docker install.
+    let isDocker: Bool
 
     init?(in folder: URL) {
         let file = folder.appending(path: ".env", directoryHint: .notDirectory)
@@ -103,7 +107,8 @@ struct InstallSettings {
                     .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
             }
         }
-        name = values["MARFA_RUNTIME"] == "docker" ? nil : values["MARFA_NAME"].flatMap { $0.isEmpty ? nil : $0 }
+        name = values["MARFA_NAME"].flatMap { $0.isEmpty ? nil : $0 }
+        isDocker = values["MARFA_RUNTIME"] == "docker"
     }
 }
 
@@ -163,10 +168,10 @@ extension LocalMarfa {
 
     // The install a call was given, once it is seen to be what is there: the same folder, LaunchAgent and program.
     func target(_ marfa: FoundMarfa, _ stage: InstallFailure.Stage) throws(InstallFailure) -> Place {
+        guard looks(in: marfa.folder) else { throw .marfaChanged(marfa, stage: stage) }
+        try refuseNameInUse(marfa.name, for: marfa.folder, stage)
         let target = place(marfa.folder)
-        guard looks(in: marfa.folder), target.hasService, target.isRunAs(marfa) else {
-            throw .marfaChanged(marfa, stage: stage)
-        }
+        guard target.hasService, target.isRunAs(marfa) else { throw .marfaChanged(marfa, stage: stage) }
         if target.standing == .agentAlone { throw .installMissing(target.found(), stage: stage) }
         return target
     }
@@ -174,8 +179,21 @@ extension LocalMarfa {
     // A removal that stopped once the service was gone can be finished.
     func removalTarget(_ marfa: FoundMarfa) throws(InstallFailure) -> Place {
         let removed = Place(marfa.folder, in: configuration, program: marfa.program)
-        if looks(in: marfa.folder), removed.standing == .removed, removed.name == marfa.name { return removed }
-        return try target(marfa, .removing)
+        guard looks(in: marfa.folder), removed.standing == .removed, removed.name == marfa.name else {
+            return try target(marfa, .removing)
+        }
+        try refuseNameInUse(marfa.name, for: marfa.folder, .removing)
+        return removed
+    }
+
+    // `marfa server` takes the name from the folder's `.env`, and finds the service by that name whatever folder it runs.
+    func refuseNameInUse(_ unsaid: String, for folder: URL, _ stage: InstallFailure.Stage) throws(InstallFailure) {
+        let name = InstallSettings(in: folder)?.name ?? unsaid
+        for place in [configuration.launchAgents, folder] {
+            if let agent = ServerAgent.named(name, in: place), !isSameFolder(agent.folder, folder) {
+                throw .nameInUse(agent, for: folder, stage: stage)
+            }
+        }
     }
 
     func place(_ folder: URL) -> Place { Place(folder, in: configuration, program: configuration.marfa) }
@@ -235,6 +253,13 @@ extension InstallFailure {
             stage: stage, kind: .installMissing(found),
             reason: "\(ServerAgent.prefix)\(found.name) runs the Marfa in \(found.folder.plainPath), and there is no "
                 + "install there. If it is on another disk, connect that disk.")
+    }
+
+    static func nameInUse(_ agent: ServerAgent, for folder: URL, stage: Stage) -> InstallFailure {
+        InstallFailure(
+            stage: stage, kind: .nameInUse(folder: URL(filePath: agent.folder, directoryHint: .isDirectory)),
+            reason: "\(agent.label) runs the Marfa in \(agent.folder), so nothing was done with \(folder.plainPath), "
+                + "which has the same name.")
     }
 
     static func marfaChanged(_ marfa: FoundMarfa, stage: Stage) -> InstallFailure {

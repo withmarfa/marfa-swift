@@ -371,11 +371,10 @@ struct FoundMarfaTests {
         #expect(found.name == "trial")
     }
 
-    @Test(arguments: ["home/marfa-server", "trial"])
-    func aMissingMarfaOfTheSameNameIsLeftToTheCommandLineToRefuse(folder: String) async throws {
+    @Test func aMissingMarfaOfTheSameNameInTheSameFolderIsLeftToTheCommandLineToRefuse() async throws {
         let mac = try Mac()
         let own = mac.path("gone/marfa")
-        try mac.install(folder, name: "marfa", program: own, settings: false)
+        try mac.install("home/marfa-server", name: "marfa", program: own, settings: false)
         let said = "the launchd agent so.marfa.server.marfa already exists, and no install in /x made it"
         let runner = FakeRunner { run in
             run.executable.path == "/bin/sh"
@@ -383,12 +382,24 @@ struct FoundMarfaTests {
         }
         let local = LocalMarfa(configuration: mac.configuration, runner: runner, fetcher: mac.fetcher)
         do throws(InstallFailure) {
-            _ = try await local.install(passingOver: [mac.found(folder, name: "marfa", program: own)])
+            _ = try await local.install(passingOver: [mac.found("home/marfa-server", name: "marfa", program: own)])
             Issue.record("installed")
         } catch {
             #expect(error.kind == .refused && error.stage == .starting && error.reason == said)
             #expect(runner.runs.last?.executable.path == mac.path("home/.local/bin/marfa"))
         }
+    }
+
+    @Test func aMissingMarfaOfTheSameNameInAnotherFolderStopsAnInstallBeforeAnythingIsFetched() async throws {
+        let mac = try Mac()
+        let own = mac.path("gone/marfa")
+        try mac.install("trial", name: "marfa", program: own, settings: false)
+        let trial = mac.found("trial", name: "marfa", program: own)
+        let refused = await kind { () async throws(InstallFailure) in
+            _ = try await mac.local.install(passingOver: [trial])
+        }
+        #expect(refused == .nameInUse(folder: trial.folder))
+        #expect(mac.runner.runs.isEmpty && mac.fetcher.requests.isEmpty)
     }
 
     // Its LaunchAgent would run the new install too, beside the new one's own.
@@ -442,6 +453,76 @@ struct FoundMarfaTests {
         _ = try await again.install()
         // `marfa server install` refuses a kept folder under any name but its own.
         #expect(mac.ran.last?.contains(" --dir \(folder) --name work") == true)
+    }
+
+    @Test(arguments: [("work", "home/marfa-server"), ("home/marfa-server", "work")])
+    func keptDataIsLeftAloneWhileAMarfaInAnotherFolderHasItsName(kept: String, live: String) async throws {
+        let mac = try Mac()
+        let own = try mac.program("home/.local/bin/marfa")
+        let server = try mac.program("home/.local/bin/marfa-server")
+        for folder in [kept, live] { try mac.install(folder, name: "marfa", program: own) }
+        let (shown, running) = (
+            mac.found(kept, name: "marfa", program: own), mac.found(live, name: "marfa", program: own)
+        )
+        var configuration = mac.configuration
+        configuration.serverFolder = shown.folder
+        let local = LocalMarfa(configuration: configuration, runner: mac.runner, fetcher: mac.fetcher)
+        let install = { () async throws(InstallFailure) in _ = try await local.install() }
+
+        // With the default folder set, the other one is found too.
+        if kept == "work" {
+            #expect(try await local.status(showing: shown) == .removedKeepingData)
+            #expect(await kind(install) == .nameInUse(folder: running.folder))
+        } else {
+            #expect(try await local.status(showing: shown).found == running)
+            #expect(await kind(install) == .alreadyInstalled(running))
+        }
+        for (word, call) in actions {
+            let refused = await kind { () async throws(InstallFailure) in try await call(local, shown) }
+            #expect(refused == .nameInUse(folder: running.folder), "\(word)")
+        }
+        #expect(mac.runner.runs.allSatisfy { $0.arguments.contains("status") } && mac.fetcher.requests.isEmpty)
+        #expect(exists(URL(filePath: server)))
+
+        // The witness: with the other's LaunchAgent gone, the same calls go ahead.
+        try FileManager.default.removeItem(at: mac.agents)
+        try await local.remove(shown)
+        #expect(mac.ran.last == "\(own) server uninstall --yes --json --dir \(mac.path(kept))")
+        try await install()
+        #expect(mac.ran.last?.contains(" --dir \(mac.path(kept)) --name marfa") == true)
+    }
+
+    // The command line goes by the name in `.env`, for a Docker install's LaunchAgent too.
+    @Test(arguments: ["native", "docker"])
+    func noCallActsOnAMarfaWhoseSettingsNameAnotherFoldersService(runtime: String) async throws {
+        let mac = try Mac()
+        let own = try mac.program("home/.local/bin/marfa")
+        try mac.install("work", name: "work", program: own)
+        try mac.install("home/marfa-server", name: "marfa", program: own)
+        try Data("MARFA_NAME=marfa\nMARFA_RUNTIME=\(runtime)\n".utf8)
+            .write(to: mac.root.appending(path: "work/.env"))
+        let live = mac.configuration.serverFolder
+        for (word, call) in actions {
+            let refused = await kind { () async throws(InstallFailure) in
+                try await call(mac.local, mac.found("work", name: "work", program: own))
+            }
+            #expect(refused == .nameInUse(folder: live), "\(word)")
+        }
+        #expect(mac.runner.runs.isEmpty && mac.fetcher.requests.isEmpty)
+    }
+
+    @Test func aNameThatIsTakenDuringTheDownloadIsNotUsed() async throws {
+        let mac = try Mac()
+        let release = FakeRelease()
+        let fetcher = FakeFetcher { address in
+            try? launchAgent(name: "marfa", marfa: "/x/marfa", dir: mac.path("work"), in: mac.agents)
+            return release.answer(address)
+        }
+        let local = LocalMarfa(configuration: mac.configuration, runner: mac.runner, fetcher: fetcher)
+        #expect(
+            await kind { () async throws(InstallFailure) in _ = try await local.install() }
+                == .nameInUse(folder: mac.root.appending(path: "work", directoryHint: .isDirectory)))
+        #expect(mac.runner.runs.map(\.executable.path) == ["/bin/sh"])
     }
 
     @Test func removingAMarfaWhoseProgramsHomebrewRemovedLeavesHomebrewsFolderAlone() async throws {

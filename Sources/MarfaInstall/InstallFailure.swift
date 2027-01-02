@@ -74,6 +74,11 @@ public struct InstallFailure: Error, Sendable, Hashable, CustomStringConvertible
         /// Do not say that it was deleted, which is not known. Offer to look again once the disk is connected, or to set
         /// up a new Marfa with ``LocalMarfa/install(passingOver:progress:)``.
         case installMissing(FoundMarfa)
+        /// A LaunchAgent of the install's name runs a Marfa in another folder, `folder`. Nothing was done to either.
+        ///
+        /// The command line finds a service by its name alone, so it would act on the other one. Give a new install
+        /// another ``InstallConfiguration/name``. Kept data keeps its name, so it waits until the other is removed.
+        case nameInUse(folder: URL)
         /// The `marfa` that runs the install is gone, so the install can neither be read nor started.
         ///
         /// ``LocalMarfa/installPrograms(for:progress:)`` and then ``LocalMarfa/upgrade(_:)`` give it programs again, from

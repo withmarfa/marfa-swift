@@ -20,6 +20,10 @@ struct ServerAgent: Hashable {
         folder.appending(path: "\(prefix)\(name).plist", directoryHint: .notDirectory)
     }
 
+    static func named(_ name: String, in folder: URL) -> ServerAgent? {
+        (try? Data(contentsOf: file(named: name, in: folder))).flatMap { read($0, label: prefix + name) }
+    }
+
     /// The server LaunchAgents in `folder`, and the labels of those that could not be read; `nil` when `folder`
     /// exists but cannot be listed.
     static func all(in folder: URL) -> (read: [ServerAgent], unreadable: [String])? {
